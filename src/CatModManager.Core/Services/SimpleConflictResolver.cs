@@ -30,6 +30,11 @@ public class SimpleConflictResolver : IConflictResolver
     {
         var finalMap = new Dictionary<string, IFileSource>(StringComparer.OrdinalIgnoreCase);
 
+        // The base folder is scanned before any mod, so the game's own directories are the ones that
+        // settle their spelling — which is what Windows does when it resolves against what is
+        // already on disk.
+        var caseRegistry = new PathCaseRegistry();
+
         // Where the overlay will land. Files under it get a descriptor held open, because after the
         // mount their path resolves back through the overlay; files outside it can be re-opened
         // normally. Mods usually live outside — but nothing stops one sitting inside, so this is
@@ -44,7 +49,8 @@ public class SimpleConflictResolver : IConflictResolver
             if (Directory.Exists(scanRoot))
             {
                 // Everything here sits under the directory about to be mounted over.
-                ScanRecursive(scanRoot, scanRoot, finalMap, p => p, forbiddenPath, pinHandles: true);
+                ScanRecursive(scanRoot, scanRoot, finalMap, p => p, forbiddenPath, caseRegistry,
+                              pinHandles: true);
             }
 
             shadowRoot = scanRoot;
@@ -66,7 +72,10 @@ public class SimpleConflictResolver : IConflictResolver
                         string cleanKey = file.Trim('\\');
                         if (string.IsNullOrEmpty(cleanKey)) continue;
 
-                        finalMap[cleanKey] = new ArchiveFileSource(mod.ModRootPath, cleanKey);
+                        // The archive entry keeps naming the file inside the archive; only the key
+                        // the mount will write to is canonicalized.
+                        finalMap[caseRegistry.Canonicalize(cleanKey)] =
+                            new ArchiveFileSource(mod.ModRootPath, cleanKey);
                     }
                 }
                 catch (Exception ex)
@@ -76,7 +85,7 @@ public class SimpleConflictResolver : IConflictResolver
             }
             else if (Directory.Exists(mod.ModRootPath))
             {
-                ScanRecursive(mod.ModRootPath, mod.ModRootPath, finalMap, p => p, null,
+                ScanRecursive(mod.ModRootPath, mod.ModRootPath, finalMap, p => p, null, caseRegistry,
                               pinHandles: IsUnder(mod.ModRootPath, shadowRoot));
             }
         }
@@ -211,6 +220,7 @@ public class SimpleConflictResolver : IConflictResolver
         IDictionary<string, IFileSource> map, 
         Func<string, string> pathTransform,
         string? forbiddenPath,
+        PathCaseRegistry caseRegistry,
         bool pinHandles = false)
     {
         try
@@ -222,12 +232,14 @@ public class SimpleConflictResolver : IConflictResolver
 
                 if (Directory.Exists(entry))
                 {
-                    ScanRecursive(entry, rootDir, map, pathTransform, forbiddenPath, pinHandles);
+                    ScanRecursive(entry, rootDir, map, pathTransform, forbiddenPath, caseRegistry,
+                                  pinHandles);
                 }
                 else
                 {
                     string relPath = Path.GetRelativePath(rootDir, entry);
                     string targetKey = pathTransform(relPath).Replace('/', '\\').Trim('\\');
+                    targetKey = caseRegistry.Canonicalize(targetKey);
 
                     if (!string.IsNullOrEmpty(targetKey))
                     {

@@ -58,6 +58,53 @@ public class SimpleConflictResolverTests : IDisposable
         return new Mod(name, root, priority);
     }
 
+    /// <summary>
+    /// Two mods spelling the same directory differently must land in one directory, not two.
+    ///
+    /// A mod packaged the Vortex way — everything under its own "Data/" — puts the folder names in
+    /// the archive rather than taking them from the mount point, so one mod's "textures" meets
+    /// another's "Textures". Windows resolves that to a single directory; a case-sensitive
+    /// filesystem grows two, and the game reads only the one it asked for. There is no conflict to
+    /// arbitrate here: the file names differ, so both files must survive, in the same folder.
+    /// </summary>
+    [Fact]
+    public void TwoModsSpellingADirectoryDifferentlyStillShareOneDirectory()
+    {
+        var resolver = new SimpleConflictResolver(_logService, _extractor);
+
+        var mods = new List<Mod>
+        {
+            ModWith("RuinsClutter", 1, @"Data\textures\clutter\lamp.dds"),
+            ModWith("Skyland",      2, @"Data\Textures\Clutter\wall.dds"),
+        };
+
+        var keys = resolver.ResolveConflicts(mods, null).Keys.ToList();
+
+        Assert.Equal(2, keys.Count);
+        Assert.Single(keys.Select(Path.GetDirectoryName).Distinct(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The game's own directories are scanned first, so they decide the spelling — which is what
+    /// Windows does when it resolves a new path against what is already on disk.
+    /// </summary>
+    [Fact]
+    public void TheGamesOwnSpellingWinsOverTheModsOwn()
+    {
+        var resolver = new SimpleConflictResolver(_logService, _extractor);
+
+        string baseDir = Path.Combine(_tempDir, "Game");
+        Directory.CreateDirectory(Path.Combine(baseDir, "Textures"));
+        File.WriteAllText(Path.Combine(baseDir, "Textures", "vanilla.dds"), "");
+
+        var mods = new List<Mod> { ModWith("Lowercase", 1, @"textures\mod.dds") };
+
+        var keys = resolver.ResolveConflicts(mods, baseDir).Keys;
+
+        Assert.Contains(@"Textures\mod.dds", keys);
+        Assert.DoesNotContain(@"textures\mod.dds", keys, StringComparer.Ordinal);
+    }
+
     private List<ModConflictInfo> ConflictsOf(IReadOnlyList<ConflictReport> reports, string modName) =>
         reports.Single(r => r.ModName == modName).Conflicts;
 
