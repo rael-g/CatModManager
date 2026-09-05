@@ -25,11 +25,31 @@ public static class ReEngineDetector
             ["StreetFighter6.exe"]      = new("sf6",        "Street Fighter 6",      "StreetFighter6.exe",      false),
         };
 
-    public static ReEngineGame? Detect(string? executablePath)
+    /// <param name="gameFolder">
+    /// The install folder CMM has configured for the profile. Checked because the configured
+    /// executable is not always the game: it can be a launcher, a script, or a bare command with no
+    /// directory at all when the game is started through a wrapper.
+    /// </param>
+    public static ReEngineGame? Detect(string? executablePath, string? gameFolder = null)
     {
-        if (string.IsNullOrEmpty(executablePath)) return null;
-        var exeName = Path.GetFileName(executablePath);
-        return _byExe.TryGetValue(exeName, out var game) ? game : null;
+        if (!string.IsNullOrEmpty(executablePath)
+            && _byExe.TryGetValue(Path.GetFileName(executablePath), out var byName))
+            return byName;
+
+        return FindInFolder(gameFolder)
+            ?? FindInFolder(string.IsNullOrEmpty(executablePath) ? null : Path.GetDirectoryName(executablePath));
+    }
+
+    /// <summary>Looks for any known game executable sitting directly in <paramref name="dir"/>.</summary>
+    private static ReEngineGame? FindInFolder(string? dir)
+    {
+        if (string.IsNullOrEmpty(dir)) return null;
+
+        foreach (var (knownExe, knownGame) in _byExe)
+            if (File.Exists(Path.Combine(dir, knownExe)))
+                return knownGame;
+
+        return null;
     }
 
     public static bool IsReFrameworkInstalled(string? gameFolder)

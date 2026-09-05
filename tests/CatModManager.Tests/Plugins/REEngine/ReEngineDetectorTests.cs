@@ -1,0 +1,85 @@
+using System;
+using System.IO;
+using CmmPlugin.REEngine.Services;
+using Xunit;
+
+namespace CatModManager.Tests.Plugins.REEngine;
+
+/// <summary>
+/// Which game the RE Engine plugin thinks it is looking at.
+///
+/// The configured executable is not always the game. A profile that launches through a wrapper —
+/// a script, a launcher, a bare command with no directory — has an executable path that matches
+/// nothing, and every feature of the plugin is gated on this answer.
+/// </summary>
+public class ReEngineDetectorTests : IDisposable
+{
+    private readonly string _gameDir = Path.Combine(Path.GetTempPath(), "CMM_REEngine_" + Guid.NewGuid().ToString("N"));
+
+    public ReEngineDetectorTests() => Directory.CreateDirectory(_gameDir);
+
+    public void Dispose() { try { Directory.Delete(_gameDir, true); } catch { } }
+
+    private string Install(string exeName)
+    {
+        var path = Path.Combine(_gameDir, exeName);
+        File.WriteAllText(path, "");
+        return path;
+    }
+
+    [Fact]
+    public void TheConfiguredExecutableNamesTheGame()
+    {
+        var game = ReEngineDetector.Detect(Install("re4.exe"));
+
+        Assert.Equal("re4r", game?.GameId);
+    }
+
+    [Fact]
+    public void AGameLaunchedThroughAWrapperIsFoundByItsInstallFolder()
+    {
+        Install("MonsterHunterWilds.exe");
+
+        var game = ReEngineDetector.Detect("/usr/bin/some-launcher.sh", _gameDir);
+
+        Assert.Equal("mh_wilds", game?.GameId);
+    }
+
+    /// <summary>
+    /// A command with no directory part at all — the case where falling back to the executable's
+    /// own folder has nothing to fall back to.
+    /// </summary>
+    [Fact]
+    public void ABareCommandStillResolvesThroughTheInstallFolder()
+    {
+        Install("DD2.exe");
+
+        Assert.Equal("dd2", ReEngineDetector.Detect("run-game", _gameDir)?.GameId);
+    }
+
+    /// <summary>
+    /// Without a configured install folder the executable's own directory is the last resort, so a
+    /// launcher sitting next to the game is still recognised.
+    /// </summary>
+    [Fact]
+    public void TheExecutableSiblingFolderIsTheLastResort()
+    {
+        Install("re8.exe");
+
+        var game = ReEngineDetector.Detect(Path.Combine(_gameDir, "launcher.exe"));
+
+        Assert.Equal("re_village", game?.GameId);
+    }
+
+    [Fact]
+    public void AFolderWithNoKnownGameDetectsNothing()
+    {
+        Assert.Null(ReEngineDetector.Detect("/usr/bin/some-launcher.sh", _gameDir));
+    }
+
+    [Fact]
+    public void NothingConfiguredDetectsNothing()
+    {
+        Assert.Null(ReEngineDetector.Detect(null, null));
+    }
+}

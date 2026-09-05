@@ -22,11 +22,12 @@ public class REEngineLaunchHook : IGameLaunchHook
 
     public Task OnBeforeLaunchAsync(LaunchContext ctx)
     {
-        var exe  = ctx.ExecutablePath ?? _state.GameExecutablePath;
-        var game = ReEngineDetector.Detect(exe);
+        var exe        = ctx.ExecutablePath ?? _state.GameExecutablePath;
+        var gameFolder = _state.DataFolderPath ?? Path.GetDirectoryName(exe ?? "");
+
+        var game = ReEngineDetector.Detect(exe, gameFolder);
         if (game == null) return Task.CompletedTask;
 
-        var gameFolder    = Path.GetDirectoryName(exe ?? "");
         var hasReFramework = ReEngineDetector.IsReFrameworkInstalled(gameFolder);
         var scriptCount   = ReEngineDetector.CountReFrameworkScripts(gameFolder);
 

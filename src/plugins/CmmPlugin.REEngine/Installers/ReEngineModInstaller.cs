@@ -27,7 +27,7 @@ public class ReEngineModInstaller : IModInstaller
     }
 
     public bool CanInstall(string archivePath) =>
-        ReEngineDetector.Detect(_state.GameExecutablePath) != null &&
+        ReEngineDetector.Detect(_state.GameExecutablePath, _state.DataFolderPath) != null &&
         IsArchive(archivePath);
 
     public async Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx)

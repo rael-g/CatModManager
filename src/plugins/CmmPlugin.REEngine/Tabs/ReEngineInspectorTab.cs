@@ -23,7 +23,7 @@ public class ReEngineInspectorTab : IInspectorTab
     }
 
     public bool IsVisible(IModInfo? selectedMod)
-        => ReEngineDetector.Detect(_state.GameExecutablePath) != null;
+        => ReEngineDetector.Detect(_state.GameExecutablePath, _state.DataFolderPath) != null;
 
     public object CreateView(IModInfo? mod)
     {

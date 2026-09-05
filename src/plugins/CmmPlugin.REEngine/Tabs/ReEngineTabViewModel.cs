@@ -22,8 +22,8 @@ public partial class ReEngineTabViewModel : ObservableObject
     public void Refresh()
     {
         var exe        = _state.GameExecutablePath;
-        var game       = ReEngineDetector.Detect(exe);
-        var gameFolder = Path.GetDirectoryName(exe ?? "");
+        var gameFolder = _state.DataFolderPath ?? Path.GetDirectoryName(exe ?? "");
+        var game       = ReEngineDetector.Detect(exe, gameFolder);
 
         if (game == null)
         {
