@@ -76,6 +76,31 @@ public class MainWindowViewModelTests : IDisposable
             new MockPluginLoader());
     }
 
+    /// <summary>
+    /// An unreachable mods folder scans as empty, and an empty scan is indistinguishable from "the
+    /// user deleted every mod". Acting on it removes every mod from the list, and saving the profile
+    /// then drops their inventory rows for good — a library on an external drive that did not come
+    /// up would be enough.
+    /// </summary>
+    [Fact]
+    public async Task AnUnreachableModsFolderIsNotScannedAsAnEmptyOne()
+    {
+        var vm = CreateViewModel();
+        await vm.InitialLoadTask;
+
+        vm.ModList.AllMods.Add(new Mod { Name = "KeepMe", ModRootPath = Path.Combine(_tempDir, "mods", "KeepMe") });
+
+        _mockFileService.ForceExists = false;
+        Assert.Null(await vm.ScanModsFolderAsync(Path.Combine(_tempDir, "mods")));
+        Assert.Single(vm.ModList.AllMods);
+
+        // The scanner really does report nothing, so the guard above is the only thing standing
+        // between an offline drive and an emptied list.
+        _mockFileService.ForceExists = true;
+        var scan = await vm.ScanModsFolderAsync(Path.Combine(_tempDir, "mods"));
+        Assert.Equal("KeepMe", Assert.Single(scan!.Value.Removed).Name);
+    }
+
     [Fact]
     public async Task RemoveMod_RefusesToDeleteOutsideTheModsFolder()
     {
