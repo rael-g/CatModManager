@@ -13,8 +13,8 @@ namespace CatModManager.Core.Services;
 /// one spelling — sees only half the files.
 ///
 /// Whoever registers a segment first defines its spelling, and every later path is rewritten to
-/// match. File names are left alone: they are not containers, and the caller's map already collapses
-/// them case-insensitively.
+/// match. Register the directories already on disk first and they win, which is the rule Windows
+/// actually applies.
 /// </summary>
 internal sealed class PathCaseRegistry
 {
@@ -24,16 +24,28 @@ internal sealed class PathCaseRegistry
     /// <param name="key">Relative path with '\' separators, as the conflict map keys them.</param>
     /// <returns>
     /// The same path with every directory segment spelled the way it was first registered. The file
-    /// name is returned untouched.
+    /// name is returned untouched — nothing nests inside it, and the conflict map already collapses
+    /// file names case-insensitively.
     /// </returns>
     public string Canonicalize(string key)
     {
         int lastSeparator = key.LastIndexOf('\\');
         if (lastSeparator <= 0) return key;
 
-        var canonical = new StringBuilder(key.Length);
+        return Settle(key[..lastSeparator]) + key[lastSeparator..];
+    }
 
-        foreach (var segment in key[..lastSeparator].Split('\\'))
+    /// <summary>
+    /// Registers every segment of a path that is entirely directories, and returns it respelled.
+    /// </summary>
+    public string CanonicalizeDirectory(string path) =>
+        string.IsNullOrEmpty(path) ? path : Settle(path);
+
+    private string Settle(string directories)
+    {
+        var canonical = new StringBuilder(directories.Length);
+
+        foreach (var segment in directories.Split('\\'))
         {
             if (segment.Length == 0) continue;
 
@@ -46,6 +58,6 @@ internal sealed class PathCaseRegistry
                 _canonical[probe] = probe;
         }
 
-        return canonical.Append(key[lastSeparator..]).ToString();
+        return canonical.ToString();
     }
 }

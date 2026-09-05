@@ -159,6 +159,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 planned.Add((mp, targetPath, vfs, map, modsForMp.Count));
             }
 
+            SettleCase(planned, options.GameFolderPath);
             SettleOverlaps(planned, options.ActiveMods);
 
             foreach (var p in planned)
@@ -221,6 +222,65 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// conflicts within one mount point — the difference is that it now applies across them too.
     /// Losing entries are dropped from their map before anything reaches the disk.
     /// </summary>
+    /// <summary>
+    /// Makes the mount points agree on how each directory below the game folder is spelled.
+    ///
+    /// Each mount point resolves its mods on its own, so its keys are relative to its own target and
+    /// cannot see the other's: a mod deployed at the game root writes <c>Data\textures\</c> while one
+    /// deployed into Data writes <c>Textures\</c>, and on a case-sensitive filesystem those become
+    /// two directories the game reads separately. Rebasing every key onto the game folder puts them
+    /// in one namespace, where a shared registry can settle them.
+    ///
+    /// Directories already on disk are registered first, so the game's own spelling wins. The mount
+    /// point paths come next: they are declared in the game's .toml and stable, unlike whichever mod
+    /// happened to sort first.
+    /// </summary>
+    internal static void SettleCase(
+        List<(MountPointDef Mp, string Target, CatVirtualFileSystem Vfs,
+              Dictionary<string, IFileSource> Map, int ModCount)> planned,
+        string gameFolderPath)
+    {
+        var registry = new PathCaseRegistry();
+
+        foreach (var dir in EnumerateDirectoriesSafe(gameFolderPath))
+            registry.CanonicalizeDirectory(RelativeKey(gameFolderPath, dir));
+
+        foreach (var p in planned)
+        {
+            string prefix = registry.CanonicalizeDirectory(RelativeKey(gameFolderPath, p.Target));
+
+            // Case-only rewrites never change length, so the prefix can be cut back off by size.
+            int cut = prefix.Length == 0 ? 0 : prefix.Length + 1;
+
+            // Sorted, so which mod settles a segment does not depend on hash order.
+            foreach (var key in p.Map.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList())
+            {
+                string settled = registry.Canonicalize(
+                    cut == 0 ? key : prefix + '\\' + key)[cut..];
+
+                if (settled.Equals(key, StringComparison.Ordinal)) continue;
+
+                // Remove before adding: the map compares keys case-insensitively, so assigning the
+                // respelled key would update the value while keeping the old spelling.
+                var source = p.Map[key];
+                p.Map.Remove(key);
+                p.Map[settled] = source;
+            }
+        }
+    }
+
+    private static string RelativeKey(string root, string path)
+    {
+        string relative = Path.GetRelativePath(root, path);
+        return relative == "." ? "" : relative.Replace('/', '\\').Trim('\\');
+    }
+
+    private static IEnumerable<string> EnumerateDirectoriesSafe(string root)
+    {
+        try { return Directory.EnumerateDirectories(root, "*", SearchOption.AllDirectories); }
+        catch { return Enumerable.Empty<string>(); }
+    }
+
     private void SettleOverlaps(
         List<(MountPointDef Mp, string Target, CatVirtualFileSystem Vfs,
               Dictionary<string, IFileSource> Map, int ModCount)> planned,
