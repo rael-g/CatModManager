@@ -12,7 +12,7 @@ public class PluginsInspectorTab : IInspectorTab
     private PluginsTabControl? _cachedControl;
 
     public string TabId    => "bethesda-plugins";
-    public string TabLabel => "PLUGINS";
+    public string TabLabel => "BETHESDA PLUGINS";
 
     public PluginsInspectorTab(PluginsTabViewModel vm) => _vm = vm;
 
