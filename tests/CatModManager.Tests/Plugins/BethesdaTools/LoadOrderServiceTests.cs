@@ -151,16 +151,7 @@ public class LoadOrderServiceTests
     public void Refresh_FindsPluginsNestedUnderModDataFolder()
     {
         // ARRANGE — plenty of archives ship plugins under "Data/" and get installed that way.
-        var mod = Substitute.For<IModInfo>();
-        string modRoot = Path.Combine("Mods", "Nested");
-        string modData = Path.Combine(modRoot, "Data");
-        mod.IsEnabled.Returns(true);
-        mod.ModRootPath.Returns(modRoot);
-
-        _fileService.DirectoryExists(modRoot).Returns(true);
-        _fileService.DirectoryExists(modData).Returns(true);
-        _fileService.GetFiles(modRoot, "*").Returns(Array.Empty<string>());
-        _fileService.GetFiles(modData, "*").Returns(new[] { Path.Combine(modData, "Nested.esp") });
+        var mod = ModWithSubfolder("Nested", "Data", "Nested.esp");
 
         // ACT
         _service.Refresh(null, null, new[] { mod });
@@ -239,5 +230,47 @@ public class LoadOrderServiceTests
         // ASSERT
         Assert.Equal(0, e1.LoadOrder);
         Assert.Equal(1, e2.LoadOrder);
+    }
+
+    /// <summary>A managed mod that ships its plugin one level down, in a subfolder of the given name.</summary>
+    private IModInfo ModWithSubfolder(string name, string subfolder, string plugin)
+    {
+        string root = Path.Combine("Mods", name);
+        string sub  = Path.Combine(root, subfolder);
+
+        var mod = Substitute.For<IModInfo>();
+        mod.ModRootPath.Returns(root);
+        mod.IsEnabled.Returns(true);
+
+        _fileService.DirectoryExists(root).Returns(true);
+        _fileService.GetFiles(root, "*").Returns(Array.Empty<string>());
+        _fileService.GetDirectories(root).Returns(new[] { sub });
+        _fileService.DirectoryExists(sub).Returns(true);
+        _fileService.GetFiles(sub, "*").Returns(new[] { Path.Combine(sub, plugin) });
+        return mod;
+    }
+
+    /// <summary>
+    /// A mod whose plugin sits under a lowercase "data" folder is still the mod's plugin.
+    ///
+    /// The subfolder name is matched case-insensitively even on a case-sensitive filesystem, where
+    /// joining the literal "Data" finds nothing. Getting this wrong does more than hide one row:
+    /// with the mod mounted the plugin is sitting in the game's Data folder, and a plugin no
+    /// managed mod appears to provide is taken for one the engine owns and filtered out on purpose.
+    /// </summary>
+    [Theory]
+    [InlineData("Data")]
+    [InlineData("data")]
+    public void APluginUnderTheModsOwnDataFolderIsNotMistakenForTheGamesOwn(string subfolder)
+    {
+        var mod = ModWithSubfolder("Folkvangr", subfolder, "Folkvangr.esp");
+
+        // Mounted: the plugin is in the game's Data folder alongside the engine's own master.
+        string gameData = GameData("Skyrim.esm", "Folkvangr.esp");
+
+        _service.Refresh(gameData, null, new[] { mod });
+
+        Assert.Contains(_service.Entries, e => e.FileName == "Folkvangr.esp");
+        Assert.DoesNotContain(_service.Entries, e => e.FileName == "Skyrim.esm");
     }
 }

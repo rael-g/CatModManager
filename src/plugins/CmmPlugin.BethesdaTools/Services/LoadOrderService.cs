@@ -158,10 +158,28 @@ public class LoadOrderService
     /// <summary>
     /// Plugins live at the root of a mod folder (the VFS mounts the mod root as Data/), but plenty
     /// of archives ship them one level down under "Data/" and get installed that way, so check both.
+    ///
+    /// The name is matched case-insensitively even where the filesystem is not: an archive that
+    /// spells it "data" is as common as one that spells it "Data", and joining the literal name
+    /// misses it on Linux. Missing it does not merely hide the plugin — a plugin no managed mod
+    /// appears to provide is taken for one of the game's own and filtered out on purpose.
     /// </summary>
     private IEnumerable<string> ScanForPlugins(string folder)
     {
-        return ScanFolder(folder).Concat(ScanFolder(Path.Combine(folder, "Data")));
+        var found = ScanFolder(folder);
+
+        foreach (var sub in GetDirectoriesSafe(folder))
+            if (string.Equals(Path.GetFileName(sub), "Data", StringComparison.OrdinalIgnoreCase))
+                found = found.Concat(ScanFolder(sub));
+
+        return found;
+    }
+
+    private string[] GetDirectoriesSafe(string folder)
+    {
+        if (!_fileService.DirectoryExists(folder)) return Array.Empty<string>();
+        try { return _fileService.GetDirectories(folder); }
+        catch { return Array.Empty<string>(); }
     }
 
     private IEnumerable<string> ScanFolder(string folder)
