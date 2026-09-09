@@ -14,52 +14,71 @@ namespace CatModManager.Core.Services;
 public class SevenZipArchiveExtractor : IArchiveExtractor
 {
     /// <summary>
-    /// Extracts every file in the archive, in one forward pass.
+    /// Extracts every file in the archive.
     ///
-    /// The single pass is the whole point. Calling <c>entry.WriteToDirectory</c> per entry is random
-    /// access, and in a *solid* archive — the default for <c>.7z</c> — every file shares one LZMA2
-    /// stream, so seeking to any file means decoding that stream from the start again. Extraction
-    /// then costs O(files × archive size): a 708 MB mod with 126 entries took over ten minutes and
-    /// was still slowing down, against 4 seconds for the `7z` CLI on the same file. Iterating with
-    /// <see cref="IArchive.ExtractAllEntries"/> decodes the stream once, which is what the CLI does.
+    /// A <em>solid</em> archive — the default for <c>.7z</c> — shares one LZMA2 stream across every
+    /// file, so seeking to a file means decoding that stream from the start again, and extracting
+    /// per entry costs O(files × archive size): a 708 MB mod with 126 entries took over ten minutes
+    /// and was still slowing down, against 4 seconds for the `7z` CLI. Those get one forward pass
+    /// through <see cref="IArchive.ExtractAllEntries"/>, which decodes the stream once.
+    ///
+    /// A zip stores each entry independently, so seeking is free and the per-entry path costs
+    /// nothing extra — and it is the only one available, since the forward reader refuses any
+    /// archive that is not solid.
     /// </summary>
     public async Task ExtractAsync(string archivePath, string destinationDir, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         await Task.Run(() =>
         {
-            using var archive = ArchiveFactory.Open(archivePath);
+            using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
             int total = archive.Entries.Count(e => !e.IsDirectory);
             int count = 0;
 
             var options = new ExtractionOptions { ExtractFullPath = true, Overwrite = true };
 
-            using var reader = archive.ExtractAllEntries();
             double lastReported = -1;
 
-            while (reader.MoveToNextEntry())
+            // Throttled to whole percentage points, the way the downloader already does it.
+            // Progress<T> marshals every report to the UI thread, and the handler there
+            // recomputes an aggregate over the mod list and invalidates layout. Reporting once
+            // per entry meant a large archive enqueued one such callback per file — tens of
+            // thousands of them, for several archives at once. The UI thread could not drain
+            // the queue as fast as extraction filled it, so the window stopped responding and
+            // the backlog grew until the process was killed for memory.
+            void Advance()
+            {
+                count++;
+                if (progress == null || total <= 0) return;
+
+                double pct = (double)count / total * 100;
+                if (pct - lastReported >= 1.0 || count == total)
+                {
+                    progress.Report(pct);
+                    lastReported = pct;
+                }
+            }
+
+            if (archive.IsSolid)
+            {
+                using var reader = archive.ExtractAllEntries();
+                while (reader.MoveToNextEntry())
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (reader.Entry.IsDirectory) continue;
+
+                    reader.WriteEntryToDirectory(destinationDir, options);
+                    Advance();
+                }
+                return;
+            }
+
+            foreach (var entry in archive.Entries)
             {
                 ct.ThrowIfCancellationRequested();
-                if (reader.Entry.IsDirectory) continue;
+                if (entry.IsDirectory) continue;
 
-                reader.WriteEntryToDirectory(destinationDir, options);
-                count++;
-
-                // Throttled to whole percentage points, the way the downloader already does it.
-                // Progress<T> marshals every report to the UI thread, and the handler there
-                // recomputes an aggregate over the mod list and invalidates layout. Reporting once
-                // per entry meant a large archive enqueued one such callback per file — tens of
-                // thousands of them, for several archives at once. The UI thread could not drain
-                // the queue as fast as extraction filled it, so the window stopped responding and
-                // the backlog grew until the process was killed for memory.
-                if (progress != null && total > 0)
-                {
-                    double pct = (double)count / total * 100;
-                    if (pct - lastReported >= 1.0 || count == total)
-                    {
-                        progress.Report(pct);
-                        lastReported = pct;
-                    }
-                }
+                entry.WriteToDirectory(destinationDir, options);
+                Advance();
             }
         }, ct);
     }
@@ -73,7 +92,7 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
     /// </summary>
     public IEnumerable<string> GetFileList(string archivePath)
     {
-        using var archive = ArchiveFactory.Open(archivePath);
+        using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
         return archive.Entries
             .Where(e => !e.IsDirectory)
             .Select(e => e.Key.Replace('/', '\\'))
@@ -86,7 +105,7 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
         // MemoryStream is safest for small metadata files (FOMOD, etc).
         // For larger files, this interface might need a more complex 'Entry' abstraction.
         
-        using var archive = ArchiveFactory.Open(archivePath);
+        using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
         var entry = archive.Entries.FirstOrDefault(e => 
             string.Equals(e.Key.Replace('/', '\\'), entryPath.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase));
         
@@ -116,7 +135,7 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
         var result = new Dictionary<string, Stream>(StringComparer.OrdinalIgnoreCase);
         if (wanted.Count == 0) return result;
 
-        using var archive = ArchiveFactory.Open(archivePath);
+        using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
         using var reader  = archive.ExtractAllEntries();
 
         while (reader.MoveToNextEntry())
