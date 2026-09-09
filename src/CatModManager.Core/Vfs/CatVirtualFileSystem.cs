@@ -30,7 +30,7 @@ public class CatVirtualFileSystem : IVirtualFileSystem, IFileSystem
     }
 
     public void Mount(string gameFolderPath, List<Mod> activeMods)
-        => MountPrepared(gameFolderPath, BuildFileMap(gameFolderPath, activeMods));
+        => MountPrepared(gameFolderPath, BuildFileMap(gameFolderPath, activeMods, null));
 
     /// <summary>
     /// Resolves the mods into the map of what this mount point would deploy, without touching the
@@ -39,10 +39,11 @@ public class CatVirtualFileSystem : IVirtualFileSystem, IFileSystem
     /// mount points resolving to the same file used to deploy over each other, each keeping its own
     /// backup, which overwrote the game's original with the other one's mod file.
     /// </summary>
-    public Dictionary<string, IFileSource> BuildFileMap(string gameFolderPath, List<Mod> activeMods)
+    public Dictionary<string, IFileSource> BuildFileMap(
+        string gameFolderPath, List<Mod> activeMods, IReadOnlyCollection<string>? excludedPaths)
     {
         // MountPoint is now implicitly gameFolderPath (already resolved by orchestrator)
-        var rawMap = _resolver.ResolveConflicts(activeMods, gameFolderPath, null, gameFolderPath);
+        var rawMap = _resolver.ResolveConflicts(activeMods, gameFolderPath, null, excludedPaths);
 
         var fileMap = new Dictionary<string, IFileSource>(StringComparer.OrdinalIgnoreCase);
         foreach (var kvp in rawMap)
@@ -73,19 +74,11 @@ public class CatVirtualFileSystem : IVirtualFileSystem, IFileSystem
 
     public void Unmount()
     {
-        // Before the driver, not after. Unmounting deletes the deployed links and renames the
-        // displaced game files back, and Windows will not let go of a file this process still
-        // holds a descriptor on — the deletes fail quietly and the mod files stay in the game
-        // folder for good.
         ReleaseBackend();
         _driver.Unmount();
     }
 
-    private void ReleaseBackend()
-    {
-        _backend?.Dispose();
-        _backend = null;
-    }
+    private void ReleaseBackend() => _backend = null;
 
     public void Dispose() => _driver.Dispose();
 

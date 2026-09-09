@@ -90,7 +90,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             {
                 GameFolderPath = config.BaseFolderPath,
                 ActiveMods     = modList.AllMods.Where(m => m.IsEnabled && !m.IsBroken).ToList(),
-                MountPoints    = config.EffectiveMountPoints.ToList()
+                MountPoints    = config.EffectiveMountPoints.ToList(),
+                WorkingFolders = new List<string> { config.ModsFolderPath ?? "", config.DownloadsFolderPath ?? "" }
             });
             
             if (res.IsSuccess)

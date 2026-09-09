@@ -140,7 +140,7 @@ public class BugReproductionTests : IDisposable
         Directory.CreateDirectory(baseDir);
         File.WriteAllText(Path.Combine(baseDir, "game.exe"), "content");
 
-        var result = await Task.Run(() => resolver.ResolveConflicts(new List<Mod>(), baseDir, null, baseDir));
+        var result = await Task.Run(() => resolver.ResolveConflicts(new List<Mod>(), baseDir, null, [baseDir]));
 
         Assert.NotEmpty(result);
         Assert.True(result.ContainsKey("game.exe"), "Should have scanned the root folder even if it's the forbidden path.");
@@ -157,7 +157,7 @@ public class BugReproductionTests : IDisposable
         File.WriteAllText(Path.Combine(baseDir, "root.txt"), "root");
         File.WriteAllText(Path.Combine(mountPoint, "nested.txt"), "nested");
 
-        var result = await Task.Run(() => resolver.ResolveConflicts(new List<Mod>(), baseDir, null, mountPoint));
+        var result = await Task.Run(() => resolver.ResolveConflicts(new List<Mod>(), baseDir, null, [mountPoint]));
 
         Assert.True(result.ContainsKey("root.txt"));
         Assert.False(result.ContainsKey("Data\\nested.txt"), "Should NOT have scanned inside the forbidden mount point.");

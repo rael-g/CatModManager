@@ -26,7 +26,7 @@ public class SimpleConflictResolver : IConflictResolver
         IEnumerable<Mod> mods, 
         string? baseFolderPath,
         string? dataSubFolder = null,
-        string? forbiddenPath = null)
+        IReadOnlyCollection<string>? excludedPaths = null)
     {
         var finalMap = new Dictionary<string, IFileSource>(StringComparer.OrdinalIgnoreCase);
 
@@ -35,25 +35,18 @@ public class SimpleConflictResolver : IConflictResolver
         // already on disk.
         var caseRegistry = new PathCaseRegistry();
 
-        // Where the overlay will land. Files under it get a descriptor held open, because after the
-        // mount their path resolves back through the overlay; files outside it can be re-opened
-        // normally. Mods usually live outside — but nothing stops one sitting inside, so this is
-        // decided per path rather than per scan.
-        string? shadowRoot = null;
+        var excluded = new HashSet<string>(excludedPaths ?? [], PathComparer);
 
         // 1. Map physical game files first (lowest priority)
         if (!string.IsNullOrEmpty(baseFolderPath) && Directory.Exists(baseFolderPath))
         {
-            string scanRoot = MountPointDef.Resolve(dataSubFolder, baseFolderPath);
+            // Normalized once, so every entry the scan produces below it is already normalized and
+            // the exclusion check is a plain string lookup instead of a GetFullPath per entry.
+            string scanRoot = Path.TrimEndingDirectorySeparator(
+                Path.GetFullPath(MountPointDef.Resolve(dataSubFolder, baseFolderPath)));
 
             if (Directory.Exists(scanRoot))
-            {
-                // Everything here sits under the directory about to be mounted over.
-                ScanRecursive(scanRoot, scanRoot, finalMap, p => p, forbiddenPath, caseRegistry,
-                              pinHandles: true);
-            }
-
-            shadowRoot = scanRoot;
+                ScanRecursive(scanRoot, scanRoot, finalMap, p => p, excluded, caseRegistry);
         }
 
         // 2. Overlay enabled mods (sorted by priority ASC, so higher priority overwrites)
@@ -85,8 +78,7 @@ public class SimpleConflictResolver : IConflictResolver
             }
             else if (Directory.Exists(mod.ModRootPath))
             {
-                ScanRecursive(mod.ModRootPath, mod.ModRootPath, finalMap, p => p, null, caseRegistry,
-                              pinHandles: IsUnder(mod.ModRootPath, shadowRoot));
+                ScanRecursive(mod.ModRootPath, mod.ModRootPath, finalMap, p => p, null, caseRegistry);
             }
         }
 
@@ -195,6 +187,11 @@ public class SimpleConflictResolver : IConflictResolver
     /// Whether <paramref name="path"/> sits inside <paramref name="root"/> — i.e. whether a mount
     /// over <paramref name="root"/> will shadow it. Linux paths are case-sensitive; Windows are not.
     /// </summary>
+    /// <summary>Windows paths are case-insensitive; Linux paths are not.</summary>
+    internal static StringComparer PathComparer => OperatingSystem.IsWindows()
+        ? StringComparer.OrdinalIgnoreCase
+        : StringComparer.Ordinal;
+
     internal static bool IsUnder(string? path, string? root)
     {
         if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(root)) return false;
@@ -214,26 +211,28 @@ public class SimpleConflictResolver : IConflictResolver
         catch { return false; }
     }
 
+    /// <param name="excluded">
+    /// Absolute paths not to descend into, matched against entries exactly — so they must be
+    /// normalized the same way <paramref name="currentDir"/> is.
+    /// </param>
     private void ScanRecursive(
-        string currentDir, 
-        string rootDir, 
-        IDictionary<string, IFileSource> map, 
+        string currentDir,
+        string rootDir,
+        IDictionary<string, IFileSource> map,
         Func<string, string> pathTransform,
-        string? forbiddenPath,
-        PathCaseRegistry caseRegistry,
-        bool pinHandles = false)
+        IReadOnlySet<string>? excluded,
+        PathCaseRegistry caseRegistry)
     {
         try
         {
             foreach (var entry in Directory.EnumerateFileSystemEntries(currentDir))
             {
-                if (forbiddenPath != null && entry.Equals(forbiddenPath, StringComparison.OrdinalIgnoreCase))
+                if (excluded != null && excluded.Contains(entry))
                     continue;
 
                 if (Directory.Exists(entry))
                 {
-                    ScanRecursive(entry, rootDir, map, pathTransform, forbiddenPath, caseRegistry,
-                                  pinHandles);
+                    ScanRecursive(entry, rootDir, map, pathTransform, excluded, caseRegistry);
                 }
                 else
                 {
@@ -245,7 +244,7 @@ public class SimpleConflictResolver : IConflictResolver
                     {
                         // Per entry, so one unreadable file costs one file — the whole scan used to
                         // stop at the first one, because the catch below wraps the enumeration.
-                        try { map[targetKey] = new PhysicalFileSource(entry, pinHandles); }
+                        try { map[targetKey] = new PhysicalFileSource(entry); }
                         catch (Exception ex)
                         {
                             _logService.LogError($"ConflictResolver: skipping unreadable file '{entry}'", ex);

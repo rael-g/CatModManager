@@ -140,6 +140,11 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             var planned = new List<(MountPointDef Mp, string Target, CatVirtualFileSystem Vfs,
                                     Dictionary<string, IFileSource> Map, int ModCount)>();
 
+            var workingFolders = options.WorkingFolders
+                .Where(p => !string.IsNullOrWhiteSpace(p))
+                .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)))
+                .ToList();
+
             foreach (var mp in mountPoints)
             {
                 // Mods with no MountPointId go to the first (default) mount point.
@@ -154,7 +159,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 // The driver depends on where we are deploying: a game on NTFS cannot take the
                 // FUSE overlay, so the factory needs the resolved target, not just the platform.
                 var vfs = new CatVirtualFileSystem(_resolver, _driverFactory(targetPath));
-                var map = await Task.Run(() => vfs.BuildFileMap(targetPath, modsForMp));
+                var map = await Task.Run(() => vfs.BuildFileMap(targetPath, modsForMp, workingFolders));
 
                 planned.Add((mp, targetPath, vfs, map, modsForMp.Count));
             }
@@ -295,6 +300,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         // absolute destination → (which map holds it, under which key, at which mod priority)
         var owners = new Dictionary<string, (int Index, string Key, int Priority)>(comparer);
         var drops  = new List<(int Index, string Key, string Dest, string WinnerMp)>();
+        var priorities = new ModPriorityIndex(activeMods);
 
         for (int i = 0; i < planned.Count; i++)
         {
@@ -309,7 +315,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 if (source is PhysicalFileSource pfs && comparer.Equals(Normalize(pfs.FilePath), dest))
                     continue;
 
-                int priority = PriorityOf(source, activeMods);
+                int priority = priorities.Of(source);
 
                 if (!owners.TryGetValue(dest, out var held))
                 {
@@ -346,23 +352,54 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         => path.StartsWith(@"\\?\", StringComparison.Ordinal) ? path[4..] : path;
 
     /// <summary>
-    /// The priority of the mod a file came from, found by which mod's folder contains it. Returns
-    /// int.MinValue for a source no mod claims, so a real mod always outranks it.
+    /// Answers "which mod does this file belong to, and at what priority?" by walking the file's
+    /// parent directories.
+    ///
+    /// Build it once and probe it per file: it costs one path normalization per mod up front, in
+    /// place of one per mod per file.
     /// </summary>
-    private static int PriorityOf(IFileSource source, IReadOnlyList<Mod> activeMods)
+    internal sealed class ModPriorityIndex
     {
-        if (source is not PhysicalFileSource pfs) return int.MinValue;
+        private readonly Dictionary<string, int> _byRoot;
 
-        string path = Normalize(pfs.FilePath);
-        int best = int.MinValue;
-
-        foreach (var mod in activeMods)
+        public ModPriorityIndex(IReadOnlyList<Mod> activeMods)
         {
-            if (string.IsNullOrEmpty(mod.ModRootPath)) continue;
-            if (SimpleConflictResolver.IsUnder(path, mod.ModRootPath) && mod.Priority > best)
-                best = mod.Priority;
+            _byRoot = new Dictionary<string, int>(SimpleConflictResolver.PathComparer);
+
+            foreach (var mod in activeMods)
+            {
+                if (string.IsNullOrEmpty(mod.ModRootPath)) continue;
+
+                string root;
+                try { root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(mod.ModRootPath)); }
+                catch { continue; }
+
+                if (!_byRoot.TryGetValue(root, out int held) || mod.Priority > held)
+                    _byRoot[root] = mod.Priority;
+            }
         }
-        return best;
+
+        /// <returns>int.MinValue when no mod claims the file, so a real mod always outranks it.</returns>
+        public int Of(IFileSource source)
+        {
+            if (source is not PhysicalFileSource pfs) return int.MinValue;
+            if (_byRoot.Count == 0) return int.MinValue;
+
+            string? dir;
+            try { dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Normalize(pfs.FilePath))); }
+            catch { return int.MinValue; }
+
+            // The whole chain, not the first hit: mod roots can nest, and the winner is the highest
+            // priority among them rather than the one closest to the file.
+            int best = int.MinValue;
+            while (!string.IsNullOrEmpty(dir))
+            {
+                if (_byRoot.TryGetValue(dir, out int priority) && priority > best) best = priority;
+                dir = Path.GetDirectoryName(dir);
+            }
+
+            return best;
+        }
     }
 
     internal static bool MountPointMatches(Mod mod, MountPointDef mp, MountPointDef defaultMp)

@@ -230,8 +230,7 @@ public class VfsOrchestrationServiceTests
     private class MockConflictResolver : IConflictResolver
     {
         private readonly IArchiveExtractor _extractor = new SevenZipArchiveExtractor();
-        public string? ForbiddenPath { get; set; }
-        public IDictionary<string, IFileSource> ResolveConflicts(IEnumerable<Mod> mods, string? baseFolderPath, string? dataSubFolder = null, string? forbiddenPath = null) => new Dictionary<string, IFileSource>();
+        public IDictionary<string, IFileSource> ResolveConflicts(IEnumerable<Mod> mods, string? baseFolderPath, string? dataSubFolder = null, IReadOnlyCollection<string>? excludedPaths = null) => new Dictionary<string, IFileSource>();
         public IReadOnlyList<ConflictReport> GetConflictReport(IEnumerable<Mod> activeMods) => Array.Empty<ConflictReport>();
     }
 }
