@@ -15,18 +15,27 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
     {
         using var conn = _db.Open();
         using var tx   = conn.BeginTransaction();
+
+        // One command, prepared once and rebound. A mount records one row per deployed file, and
+        // building a fresh command per row re-parses the same statement tens of thousands of times.
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            INSERT INTO hardlink_entries (mount_point, rel_path, dest_path, backup_path)
+            VALUES (@mp, @rel, @dest, @back)
+            """;
+        var mp   = cmd.Parameters.Add("@mp",   SqliteType.Text);
+        var rel  = cmd.Parameters.Add("@rel",  SqliteType.Text);
+        var dest = cmd.Parameters.Add("@dest", SqliteType.Text);
+        var back = cmd.Parameters.Add("@back", SqliteType.Text);
+        mp.Value = mountPoint;
+        cmd.Prepare();
+
         foreach (var e in entries)
         {
-            using var cmd = conn.CreateCommand();
-            cmd.Transaction = tx;
-            cmd.CommandText = """
-                INSERT INTO hardlink_entries (mount_point, rel_path, dest_path, backup_path)
-                VALUES (@mp, @rel, @dest, @back)
-                """;
-            cmd.Parameters.AddWithValue("@mp",   mountPoint);
-            cmd.Parameters.AddWithValue("@rel",  e.RelPath);
-            cmd.Parameters.AddWithValue("@dest", e.DestPath);
-            cmd.Parameters.AddWithValue("@back", (object?)e.BackupPath ?? DBNull.Value);
+            rel.Value  = e.RelPath;
+            dest.Value = e.DestPath;
+            back.Value = (object?)e.BackupPath ?? DBNull.Value;
             cmd.ExecuteNonQuery();
         }
         tx.Commit();

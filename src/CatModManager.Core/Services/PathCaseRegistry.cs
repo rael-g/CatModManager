@@ -21,6 +21,12 @@ internal sealed class PathCaseRegistry
     /// <summary>Canonical path so far, keyed by that same path with the last segment as written.</summary>
     private readonly Dictionary<string, string> _canonical = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Settled form of a whole directory path, keyed by the path as it was handed in. Every file in
+    /// a folder repeats that folder's path, and settling it walks and rebuilds it segment by segment.
+    /// </summary>
+    private readonly Dictionary<string, string> _settledDirectories = new(StringComparer.Ordinal);
+
     /// <param name="key">Relative path with '\' separators, as the conflict map keys them.</param>
     /// <returns>
     /// The same path with every directory segment spelled the way it was first registered. The file
@@ -42,6 +48,13 @@ internal sealed class PathCaseRegistry
         string.IsNullOrEmpty(path) ? path : Settle(path);
 
     private string Settle(string directories)
+    {
+        if (_settledDirectories.TryGetValue(directories, out var memo)) return memo;
+
+        return _settledDirectories[directories] = SettleUncached(directories);
+    }
+
+    private string SettleUncached(string directories)
     {
         var canonical = new StringBuilder(directories.Length);
 

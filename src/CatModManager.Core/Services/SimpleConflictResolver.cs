@@ -225,12 +225,16 @@ public class SimpleConflictResolver : IConflictResolver
     {
         try
         {
-            foreach (var entry in Directory.EnumerateFileSystemEntries(currentDir))
+            // FileSystemInfo, not the path string: the walk already asked the OS what each entry is
+            // and how big it is, and re-asking is a Directory.Exists plus a FileInfo per entry.
+            foreach (var info in new DirectoryInfo(currentDir).EnumerateFileSystemInfos())
             {
+                string entry = info.FullName;
+
                 if (excluded != null && excluded.Contains(entry))
                     continue;
 
-                if (Directory.Exists(entry))
+                if (info is DirectoryInfo)
                 {
                     ScanRecursive(entry, rootDir, map, pathTransform, excluded, caseRegistry);
                 }
@@ -244,7 +248,7 @@ public class SimpleConflictResolver : IConflictResolver
                     {
                         // Per entry, so one unreadable file costs one file — the whole scan used to
                         // stop at the first one, because the catch below wraps the enumeration.
-                        try { map[targetKey] = new PhysicalFileSource(entry); }
+                        try { map[targetKey] = new PhysicalFileSource(entry, (FileInfo)info); }
                         catch (Exception ex)
                         {
                             _logService.LogError($"ConflictResolver: skipping unreadable file '{entry}'", ex);

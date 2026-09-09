@@ -66,7 +66,7 @@ public class HardlinkDriver : IFileSystemDriver
         // recovery will ever restore, because the DB never learned they existed.
         try
         {
-            WalkAndLink(this, fileSystem, "", mountPoint, entries);
+            WalkAndLink(this, fileSystem, "", mountPoint, entries, new HashSet<string>(PathComparer));
             _store.Save(mountPoint, entries);
         }
         catch (Exception ex)
@@ -138,15 +138,20 @@ public class HardlinkDriver : IFileSystemDriver
             entries = _store.Load(_mountPoint);
         }
 
-        var dirsToCheck = new SortedSet<string>(PathComparer);
+        // Unordered: the deepest-first pass below sorts by length anyway, and a sorted set pays a
+        // comparison per insert for every ancestor of every entry.
+        var dirsToCheck = new HashSet<string>(PathComparer);
         var failed      = new List<HardlinkStateEntry>();
 
         foreach (var e in entries)
         {
             try
             {
-                if (File.Exists(e.DestPath))
-                    File.Delete(e.DestPath);
+                // Delete straight out: File.Delete is silent about a file that is already gone, and
+                // probing first doubles the syscalls for every entry. It is not silent about a
+                // missing parent directory, which is equally "already gone" here.
+                try { File.Delete(e.DestPath); }
+                catch (DirectoryNotFoundException) { }
 
                 if (e.BackupPath != null && File.Exists(e.BackupPath))
                 {
@@ -213,8 +218,13 @@ public class HardlinkDriver : IFileSystemDriver
 
     // ── Link walk ────────────────────────────────────────────────────────────
 
+    /// <param name="createdDirs">
+    /// Destination directories already created. <see cref="Directory.CreateDirectory"/> is a syscall
+    /// even when the directory is already there, and every file in a mod shares its parent.
+    /// </param>
     private static void WalkAndLink(
-        HardlinkDriver driver, IFileSystem fs, string relDir, string mountPoint, List<HardlinkStateEntry> entries)
+        HardlinkDriver driver, IFileSystem fs, string relDir, string mountPoint,
+        List<HardlinkStateEntry> entries, HashSet<string> createdDirs)
     {
         foreach (var name in fs.ReadDirectory(relDir))
         {
@@ -224,7 +234,7 @@ public class HardlinkDriver : IFileSystemDriver
 
             if (info.IsDirectory)
             {
-                WalkAndLink(driver, fs, rel, mountPoint, entries);
+                WalkAndLink(driver, fs, rel, mountPoint, entries, createdDirs);
                 continue;
             }
 
@@ -244,7 +254,9 @@ public class HardlinkDriver : IFileSystemDriver
             if (string.Equals(physPathNorm, destPath, PathComparison))
                 continue;
 
-            Directory.CreateDirectory(Path.GetDirectoryName(destPath)!);
+            string destDir = Path.GetDirectoryName(destPath)!;
+            if (createdDirs.Add(destDir))
+                Directory.CreateDirectory(destDir);
 
             string? backupPath = null;
             if (File.Exists(destPath))

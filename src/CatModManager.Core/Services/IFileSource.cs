@@ -20,7 +20,13 @@ public class PhysicalFileSource : IFileSource
     public long Length { get; }
     public DateTime LastWriteTime { get; }
 
-    public PhysicalFileSource(string filePath)
+    public PhysicalFileSource(string filePath) : this(filePath, new FileInfo(filePath)) { }
+
+    /// <param name="info">
+    /// Size and modification time already read. A directory walk hands these over for free; asking
+    /// for them again is a second <c>stat</c> of a file the caller just looked at.
+    /// </param>
+    public PhysicalFileSource(string filePath, FileInfo info)
     {
         // Use the long path prefix to bypass Windows 260-character limit
         if (OperatingSystem.IsWindows())
@@ -28,7 +34,6 @@ public class PhysicalFileSource : IFileSource
         else
             FilePath = Path.GetFullPath(filePath);
 
-        var info = new FileInfo(filePath);
         Length = info.Length;
         LastWriteTime = info.LastWriteTime;
     }
