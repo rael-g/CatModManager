@@ -3,6 +3,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Threading.Tasks;
 using CatModManager.Core.Services;
+using CatModManager.PluginSdk;
 using Xunit;
 
 namespace CatModManager.Tests.Core.Services;
@@ -64,11 +65,13 @@ public class ArchiveEscapeTests : IDisposable
         }
     }
 
-    [Fact]
-    public async Task AnEntryThatClimbsOutOfTheDestinationDoesNotLandOutsideIt()
+    [Theory]
+    [InlineData("sharpcompress")]
+    [InlineData("libarchive")]
+    public async Task AnEntryThatClimbsOutOfTheDestinationDoesNotLandOutsideIt(string which)
     {
         string archive = ZipWithEntries("../off-limits/planted.txt");
-        var extractor  = new SharpCompressArchiveExtractor();
+        var extractor  = Make(which);
 
         // Refusing the archive outright is a perfectly good answer. Writing outside it is not.
         try { await extractor.ExtractAsync(archive, _destination); }
@@ -78,11 +81,13 @@ public class ArchiveEscapeTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_offLimits, "planted.txt")));
     }
 
-    [Fact]
-    public async Task ADeeplyClimbingEntryDoesNotLandOutsideTheDestination()
+    [Theory]
+    [InlineData("sharpcompress")]
+    [InlineData("libarchive")]
+    public async Task ADeeplyClimbingEntryDoesNotLandOutsideTheDestination(string which)
     {
         string archive = ZipWithEntries("../../../../../../tmp/cmm_should_not_exist.txt");
-        var extractor  = new SharpCompressArchiveExtractor();
+        var extractor  = Make(which);
 
         try { await extractor.ExtractAsync(archive, _destination); }
         catch (Exception) { }
@@ -95,8 +100,10 @@ public class ArchiveEscapeTests : IDisposable
     /// The advisory that prompted these tests was about *directory* entries specifically, which the
     /// extractor skips — so this pins the case the reading of the code suggested we were safe from.
     /// </summary>
-    [Fact]
-    public async Task ADirectoryEntryThatClimbsOutDoesNotCreateADirectoryOutside()
+    [Theory]
+    [InlineData("sharpcompress")]
+    [InlineData("libarchive")]
+    public async Task ADirectoryEntryThatClimbsOutDoesNotCreateADirectoryOutside(string which)
     {
         string path = Path.Combine(_root, "dirtrav.zip");
         using (var fs  = new FileStream(path, FileMode.Create))
@@ -108,7 +115,7 @@ public class ArchiveEscapeTests : IDisposable
             writer.Write("ok");
         }
 
-        var extractor = new SharpCompressArchiveExtractor();
+        var extractor = Make(which);
         try { await extractor.ExtractAsync(path, _destination); }
         catch (Exception) { }
 
@@ -116,15 +123,28 @@ public class ArchiveEscapeTests : IDisposable
         AssertNothingEscaped(_destination, _offLimits);
     }
 
-    [Fact]
-    public async Task AnOrdinaryArchiveStillExtracts()
+    [Theory]
+    [InlineData("sharpcompress")]
+    [InlineData("libarchive")]
+    public async Task AnOrdinaryArchiveStillExtracts(string which)
     {
         string archive = ZipWithEntries("readme.txt", "textures/rock.dds");
-        var extractor  = new SharpCompressArchiveExtractor();
+        var extractor  = Make(which);
 
         await extractor.ExtractAsync(archive, _destination);
 
         Assert.True(File.Exists(Path.Combine(_destination, "readme.txt")));
         Assert.True(File.Exists(Path.Combine(_destination, "textures", "rock.dds")));
     }
+
+    /// <summary>
+    /// Both implementations, because these are the guarantees the app depends on, not one library's
+    /// behaviour. A swap that quietly loses one of them is the failure this file exists to prevent.
+    /// </summary>
+    private static IArchiveExtractor Make(string which) => which switch
+    {
+        "sharpcompress" => new SharpCompressArchiveExtractor(),
+        "libarchive"    => new LibArchiveExtractor(),
+        _               => throw new ArgumentOutOfRangeException(nameof(which), which, null)
+    };
 }

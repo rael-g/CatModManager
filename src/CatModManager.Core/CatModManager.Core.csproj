@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="LibArchive.Net" Version="0.3.1" />
     <PackageReference Include="Lilmihe.Lib" Version="1.1.0" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="9.0.4" />
     <PackageReference Include="Nett" Version="0.15.0" />

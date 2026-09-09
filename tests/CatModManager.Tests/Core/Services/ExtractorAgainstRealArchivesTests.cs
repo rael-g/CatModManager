@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using CatModManager.Core.Services;
+using CatModManager.PluginSdk;
 using Xunit;
 
 namespace CatModManager.Tests.Core.Services;
@@ -51,10 +52,12 @@ public class ExtractorAgainstRealArchivesTests : IDisposable
     /// The FOMOD parser reads the config and the wizard images through this call, and most mods ship
     /// as a zip. It is the path with a real user behind it and no test of its own.
     /// </summary>
-    [Fact]
-    public void OpenFileStreamsReadsSeveralEntriesOutOfANonSolidArchive()
+    [Theory]
+    [InlineData("sharpcompress")]
+    [InlineData("libarchive")]
+    public void OpenFileStreamsReadsSeveralEntriesOutOfANonSolidArchive(string which)
     {
-        var extractor = new SharpCompressArchiveExtractor();
+        var extractor = Make(which);
 
         var opened = extractor.OpenFileStreams(BuildZip(),
             [@"fomod\ModuleConfig.xml", @"fomod\preview.png"]);
@@ -64,10 +67,12 @@ public class ExtractorAgainstRealArchivesTests : IDisposable
         Assert.Equal("PNGDATA",   Read(opened[@"fomod\preview.png"]));
     }
 
-    [Fact]
-    public void OpenFileStreamsIgnoresEntriesTheArchiveDoesNotHave()
+    [Theory]
+    [InlineData("sharpcompress")]
+    [InlineData("libarchive")]
+    public void OpenFileStreamsIgnoresEntriesTheArchiveDoesNotHave(string which)
     {
-        var extractor = new SharpCompressArchiveExtractor();
+        var extractor = Make(which);
 
         var opened = extractor.OpenFileStreams(BuildZip(), [@"fomod\ModuleConfig.xml", @"nope\absent.xml"]);
 
@@ -75,33 +80,39 @@ public class ExtractorAgainstRealArchivesTests : IDisposable
         Assert.True(opened.ContainsKey(@"fomod\ModuleConfig.xml"));
     }
 
-    [Fact]
-    public void GetFileListReadsANonSolidArchive()
+    [Theory]
+    [InlineData("sharpcompress")]
+    [InlineData("libarchive")]
+    public void GetFileListReadsANonSolidArchive(string which)
     {
-        var files = new SharpCompressArchiveExtractor().GetFileList(BuildZip()).ToList();
+        var files = Make(which).GetFileList(BuildZip()).ToList();
 
         Assert.Equal(3, files.Count);
         Assert.Contains(@"textures\rock.dds", files);
     }
 
-    [Fact]
-    public async Task ExtractAsyncWritesEveryFileOfANonSolidArchive()
+    [Theory]
+    [InlineData("sharpcompress")]
+    [InlineData("libarchive")]
+    public async Task ExtractAsyncWritesEveryFileOfANonSolidArchive(string which)
     {
         string destination = Path.Combine(_dir, "out");
 
-        await new SharpCompressArchiveExtractor().ExtractAsync(BuildZip(), destination);
+        await Make(which).ExtractAsync(BuildZip(), destination);
 
         Assert.True(File.Exists(Path.Combine(destination, "fomod", "ModuleConfig.xml")));
         Assert.True(File.Exists(Path.Combine(destination, "textures", "rock.dds")));
     }
 
-    [Fact]
-    public async Task ProgressEndsAtOneHundred()
+    [Theory]
+    [InlineData("sharpcompress")]
+    [InlineData("libarchive")]
+    public async Task ProgressEndsAtOneHundred(string which)
     {
         double last = -1;
         var progress = new Progress<double>(p => last = p);
 
-        await new SharpCompressArchiveExtractor().ExtractAsync(BuildZip(), Path.Combine(_dir, "out2"), progress);
+        await Make(which).ExtractAsync(BuildZip(), Path.Combine(_dir, "out2"), progress);
 
         // Progress<T> posts asynchronously; give the callback a chance to land.
         for (int i = 0; i < 50 && last < 100; i++) await Task.Delay(10);
@@ -113,4 +124,15 @@ public class ExtractorAgainstRealArchivesTests : IDisposable
         using var reader = new StreamReader(s, Encoding.UTF8);
         return reader.ReadToEnd();
     }
+
+    /// <summary>
+    /// Both implementations, because these are the guarantees the app depends on, not one library's
+    /// behaviour. A swap that quietly loses one of them is the failure this file exists to prevent.
+    /// </summary>
+    private static IArchiveExtractor Make(string which) => which switch
+    {
+        "sharpcompress" => new SharpCompressArchiveExtractor(),
+        "libarchive"    => new LibArchiveExtractor(),
+        _               => throw new ArgumentOutOfRangeException(nameof(which), which, null)
+    };
 }
