@@ -780,7 +780,8 @@
                     <TextBlock Text="{Binding StatusMessage}" FontSize="11" Foreground="{DynamicResource TextMuted}" VerticalAlignment="Center"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding ModList.AllMods.Count, StringFormat='{}{0} Mods'}" FontSize="10" Foreground="{DynamicResource TextSubtle}"/>
+                    <TextBlock Text="{Binding ModList.ModCountSummary}" FontSize="10" Foreground="{DynamicResource TextSubtle}"
+                               ToolTip.Tip="Enabled mods / mods installed"/>
                     <TextBlock Text="·" Foreground="{DynamicResource TextSubtle}"/>
                     <TextBlock Text="{Binding Vfs.SafeSwapStatusText}" Foreground="{Binding Vfs.SafeSwapStatusColor}" FontSize="10" FontWeight="SemiBold"/>
                 </StackPanel>

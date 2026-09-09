@@ -121,6 +121,13 @@ public partial class ModListViewModel : ObservableObject
 
     public ObservableCollection<string> Categories    { get; } = new() { "All", "Uncategorized" };
     public ObservableCollection<Mod>    DisplayedMods { get; } = new();
+
+    /// <summary>
+    /// Enabled count against the total, for the status bar. The enabled one leads because it is what
+    /// a mount deploys; the total only says how much is sitting in the folder.
+    /// </summary>
+    public string ModCountSummary => $"{AllMods.Count(m => m.IsEnabled)} / {AllMods.Count} Mods";
+
     public System.Collections.Generic.List<Mod> SelectedMods { get; set; } = new();
 
     private bool _isRebuilding;
@@ -169,6 +176,10 @@ public partial class ModListViewModel : ObservableObject
         // would recreate every row container mid-gesture and make the next hit-test read a stale
         // row. EndDragReorder rebuilds once the gesture is over.
         if (_isDragging) return;
+
+        // Ahead of the early-outs below: enabling a mod while the filter is showing everything
+        // leaves the displayed rows identical, and the count still changed.
+        OnPropertyChanged(nameof(ModCountSummary));
 
         var savedMod = SelectedMod;
         _isRebuilding = true;
