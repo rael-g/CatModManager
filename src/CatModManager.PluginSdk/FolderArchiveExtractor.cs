@@ -16,6 +16,9 @@ namespace CatModManager.PluginSdk;
 /// </summary>
 public sealed class FolderArchiveExtractor : IArchiveExtractor
 {
+    /// <summary>A directory, since that is what every path here means.</summary>
+    public bool CanOpen(string archivePath) => Directory.Exists(archivePath);
+
     public IEnumerable<string> GetFileList(string archivePath) =>
         Directory.Exists(archivePath)
             ? Directory.EnumerateFiles(archivePath, "*", SearchOption.AllDirectories)

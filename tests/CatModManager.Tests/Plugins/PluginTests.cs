@@ -63,6 +63,7 @@ public class PluginTests
 
     private class MockArchiveExtractor : IArchiveExtractor {
         public List<string> FileList { get; } = new();
+        public bool CanOpen(string a) => true;
         public Task ExtractAsync(string a, string d, IProgress<double>? p, System.Threading.CancellationToken ct) => Task.CompletedTask;
         public IEnumerable<string> GetFileList(string a) => FileList;
         public System.IO.Stream? OpenFileStream(string a, string e) => null;

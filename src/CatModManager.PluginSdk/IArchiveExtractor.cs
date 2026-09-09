@@ -9,6 +9,18 @@ namespace CatModManager.PluginSdk;
 public interface IArchiveExtractor
 {
     /// <summary>
+    /// Whether this extractor can read the given path. Anything that offers a file as an
+    /// installable mod has to ask here first, or the user gets a row that only fails once clicked.
+    ///
+    /// Answer by looking at the file, not at its name. Mods ship with the extension lying — a
+    /// Fallout 4 patch on Nexus is named <c>.zip</c> and is a 7z inside — with no extension at all,
+    /// or with one invented by the author, and every one of those is installable.
+    ///
+    /// Must not throw: an unreadable or truncated file is a false, not an exception.
+    /// </summary>
+    bool CanOpen(string archivePath);
+
+    /// <summary>
     /// Extracts an archive to the specified directory with progress reporting.
     /// </summary>
     Task ExtractAsync(string archivePath, string destinationDir, IProgress<double>? progress = null, CancellationToken ct = default);

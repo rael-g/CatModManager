@@ -13,6 +13,19 @@ namespace CatModManager.Core.Services;
 
 public class SevenZipArchiveExtractor : IArchiveExtractor
 {
+    /// <summary>Reads the header only, so it costs one short read per candidate file.</summary>
+    public bool CanOpen(string archivePath)
+    {
+        try
+        {
+            return File.Exists(archivePath) && ArchiveFactory.IsArchive(archivePath, out _);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     /// <summary>
     /// Extracts every file in the archive.
     ///

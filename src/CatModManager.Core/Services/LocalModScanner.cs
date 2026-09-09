@@ -10,21 +10,19 @@ namespace CatModManager.Core.Services;
 
 public class LocalModScanner : IModScanner
 {
-    /// <summary>
-    /// What the scanner offers to install. It has to stay a subset of what the configured
-    /// <see cref="CatModManager.PluginSdk.IArchiveExtractor"/> can open, or a mod is listed and then
-    /// fails on install. Matched case-insensitively — an uppercase ".ZIP" used to be skipped too.
-    /// </summary>
-    public static readonly IReadOnlySet<string> SupportedArchiveExtensions =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".zip", ".7z", ".rar", ".tar" };
-
     private readonly IModParser _parser;
     private readonly IFileService _fileService;
+    private readonly IArchiveExtractor _extractor;
 
-    public LocalModScanner(IModParser parser, IFileService fileService)
+    /// <summary>
+    /// Which files count as installable mods is the extractor's answer, not the scanner's: listing
+    /// something it cannot open gives the user a row that fails only when clicked.
+    /// </summary>
+    public LocalModScanner(IModParser parser, IFileService fileService, IArchiveExtractor extractor)
     {
         _parser = parser;
         _fileService = fileService;
+        _extractor = extractor;
     }
 
     public async Task<IEnumerable<Mod>> ScanDirectoryAsync(string directoryPath)
@@ -58,7 +56,7 @@ public class LocalModScanner : IModScanner
                 }
 
                 foreach (var file in Directory.EnumerateFiles(directoryPath, "*.*")
-                    .Where(f => SupportedArchiveExtensions.Contains(Path.GetExtension(f))))
+                    .Where(f => _extractor.CanOpen(f)))
                 {
                     var mod = _parser.ParseModInfo(file);
                     if (mod != null) mods.Add(mod);
