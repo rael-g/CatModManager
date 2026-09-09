@@ -33,7 +33,7 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
             // The reader refuses to extract into a directory that is not already there.
             Directory.CreateDirectory(destinationDir);
 
-            using var archive = ArchiveFactory.Open(archivePath, new ReaderOptions());
+            using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
             int total = archive.Entries.Count(e => !e.IsDirectory);
             int count = 0;
 
@@ -95,7 +95,7 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
     /// </summary>
     public IEnumerable<string> GetFileList(string archivePath)
     {
-        using var archive = ArchiveFactory.Open(archivePath, new ReaderOptions());
+        using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
         return archive.Entries
             .Where(e => !e.IsDirectory)
             .Select(e => e.Key.Replace('/', '\\'))
@@ -108,7 +108,7 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
         // MemoryStream is safest for small metadata files (FOMOD, etc).
         // For larger files, this interface might need a more complex 'Entry' abstraction.
         
-        using var archive = ArchiveFactory.Open(archivePath, new ReaderOptions());
+        using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
         var entry = archive.Entries.FirstOrDefault(e => 
             string.Equals(e.Key.Replace('/', '\\'), entryPath.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase));
         
@@ -138,7 +138,7 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
         var result = new Dictionary<string, Stream>(StringComparer.OrdinalIgnoreCase);
         if (wanted.Count == 0) return result;
 
-        using var archive = ArchiveFactory.Open(archivePath, new ReaderOptions());
+        using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
 
         if (!archive.IsSolid)
         {
