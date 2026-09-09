@@ -30,7 +30,10 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
     {
         await Task.Run(() =>
         {
-            using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
+            // The reader refuses to extract into a directory that is not already there.
+            Directory.CreateDirectory(destinationDir);
+
+            using var archive = ArchiveFactory.Open(archivePath, new ReaderOptions());
             int total = archive.Entries.Count(e => !e.IsDirectory);
             int count = 0;
 
@@ -92,7 +95,7 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
     /// </summary>
     public IEnumerable<string> GetFileList(string archivePath)
     {
-        using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
+        using var archive = ArchiveFactory.Open(archivePath, new ReaderOptions());
         return archive.Entries
             .Where(e => !e.IsDirectory)
             .Select(e => e.Key.Replace('/', '\\'))
@@ -105,7 +108,7 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
         // MemoryStream is safest for small metadata files (FOMOD, etc).
         // For larger files, this interface might need a more complex 'Entry' abstraction.
         
-        using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
+        using var archive = ArchiveFactory.Open(archivePath, new ReaderOptions());
         var entry = archive.Entries.FirstOrDefault(e => 
             string.Equals(e.Key.Replace('/', '\\'), entryPath.Replace('/', '\\'), StringComparison.OrdinalIgnoreCase));
         
@@ -121,9 +124,9 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
     }
 
     /// <summary>
-    /// One forward pass for all of them, for the same reason <see cref="ExtractAsync"/> makes one:
-    /// a solid archive decodes from the start of the block for every random access, so the loop
-    /// this replaces cost O(entries × archive size).
+    /// Opens several entries at once, for the same reason <see cref="ExtractAsync"/> splits on
+    /// <see cref="IArchive.IsSolid"/>: a solid archive decodes from the start of the block on every
+    /// random access, so asking for entries one at a time costs O(entries × archive size).
     /// </summary>
     public IReadOnlyDictionary<string, Stream> OpenFileStreams(string archivePath, IEnumerable<string> entryPaths)
     {
@@ -135,18 +138,28 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
         var result = new Dictionary<string, Stream>(StringComparer.OrdinalIgnoreCase);
         if (wanted.Count == 0) return result;
 
-        using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
-        using var reader  = archive.ExtractAllEntries();
+        using var archive = ArchiveFactory.Open(archivePath, new ReaderOptions());
 
+        if (!archive.IsSolid)
+        {
+            foreach (var entry in archive.Entries)
+            {
+                if (entry.IsDirectory) continue;
+                if (!wanted.TryGetValue(entry.Key?.Replace('/', '\\') ?? "", out var asked)) continue;
+
+                result[asked] = CopyToMemory(entry.OpenEntryStream());
+                if (result.Count == wanted.Count) break;
+            }
+            return result;
+        }
+
+        using var reader = archive.ExtractAllEntries();
         while (reader.MoveToNextEntry())
         {
             if (reader.Entry.IsDirectory) continue;
             if (!wanted.TryGetValue(reader.Entry.Key?.Replace('/', '\\') ?? "", out var asked)) continue;
 
-            var ms = new MemoryStream();
-            using (var es = reader.OpenEntryStream()) es.CopyTo(ms);
-            ms.Position = 0;
-            result[asked] = ms;
+            result[asked] = CopyToMemory(reader.OpenEntryStream());
 
             // Nothing left to find: stop decoding the rest of the archive. For a wizard whose
             // images sit near the front, this is the difference between reading a few megabytes
@@ -155,5 +168,13 @@ public class SevenZipArchiveExtractor : IArchiveExtractor
         }
 
         return result;
+    }
+
+    private static MemoryStream CopyToMemory(Stream source)
+    {
+        var ms = new MemoryStream();
+        using (source) source.CopyTo(ms);
+        ms.Position = 0;
+        return ms;
     }
 }
