@@ -110,14 +110,14 @@ public class PluginsTabControl : UserControl
 
     private Panel BuildButtonBar(ListBox listBox)
     {
-        var btnRefresh = MakeButton("↺ Refresh", () => _vm.Refresh());
-        var btnSave = MakeButton("💾 Save", () => _vm.Save());
-        var btnSort = MakeButton("ESM first", () => _vm.SortMastersFirst());
-        var btnUp = MakeButton("▲", () =>
+        var btnRefresh = CmmControls.Button("↺ Refresh", () => _vm.Refresh());
+        var btnSave = CmmControls.Button("💾 Save", () => _vm.Save(), CmmButtonKind.Primary);
+        var btnSort = CmmControls.Button("ESM first", () => _vm.SortMastersFirst());
+        var btnUp = CmmControls.Button("▲", () =>
         {
             if (listBox.SelectedItem is EspEntry e) _vm.MoveUp(e);
         });
-        var btnDown = MakeButton("▼", () =>
+        var btnDown = CmmControls.Button("▼", () =>
         {
             if (listBox.SelectedItem is EspEntry e) _vm.MoveDown(e);
         });
@@ -140,13 +140,6 @@ public class PluginsTabControl : UserControl
             child.Bind(IsEnabledProperty, new Binding(nameof(PluginsTabViewModel.CanEdit)) { Source = _vm });
 
         return bar;
-    }
-
-    private static Button MakeButton(string label, Action onClick)
-    {
-        var btn = new Button { Content = label, Padding = new Thickness(6, 2) };
-        btn.Click += (_, _) => onClick();
-        return btn;
     }
 }
 
