@@ -20,7 +20,7 @@ public static class FomodParser
     /// <summary>Returns true if the archive contains a FOMOD ModuleConfig.xml.</summary>
     public static bool IsFomod(string archivePath, IArchiveExtractor extractor)
     {
-        if (!File.Exists(archivePath)) return false;
+        if (!File.Exists(archivePath) && !Directory.Exists(archivePath)) return false;
         try
         {
             var files = extractor.GetFileList(archivePath);

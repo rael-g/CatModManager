@@ -35,10 +35,18 @@ public class FomodModInstaller : IModInstaller
         return result;
     }
 
-    public bool CanInstall(string archivePath) => FomodParser.IsFomod(archivePath, _extractor);
+    /// <summary>
+    /// A folder is read as if it were an archive, so a mod extracted by hand still gets its wizard.
+    /// </summary>
+    private IArchiveExtractor ExtractorFor(string sourcePath) =>
+        System.IO.Directory.Exists(sourcePath) ? new FolderArchiveExtractor() : _extractor;
+
+    public bool CanInstall(string archivePath) => FomodParser.IsFomod(archivePath, ExtractorFor(archivePath));
 
     public async Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx)
     {
+        var extractor = ExtractorFor(archivePath);
+
         FomodPackage package;
         try
         {
@@ -46,7 +54,7 @@ public class FomodModInstaller : IModInstaller
             // the whole stream, which for a 335 MB skin set is 25 seconds; this used to run inline,
             // and since an async method runs synchronously up to its first await, those 25 seconds
             // were spent frozen on the UI thread before the wizard could even appear.
-            package = await Task.Run(() => FomodParser.Read(archivePath, _extractor));
+            package = await Task.Run(() => FomodParser.Read(archivePath, extractor));
         }
         catch (Exception ex)
         {
@@ -73,7 +81,7 @@ public class FomodModInstaller : IModInstaller
             var mainWindow = (Application.Current?.ApplicationLifetime
                 as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
 
-            var wizard = new FomodWizardWindow(config, _log, _extractor, archivePath, package.Previews);
+            var wizard = new FomodWizardWindow(config, _log, extractor, archivePath, package.Previews);
             result = await wizard.ShowDialog<InstallResult?>(mainWindow!)
                      ?? InstallResult.Failure("Installation cancelled by user.");
         });

@@ -83,12 +83,18 @@ public class ModManagementService : IModManagementService
         using var workspace = new TempWorkspace(targetBaseDir);
         try
         {
-            await _extractor.ExtractAsync(archivePath, workspace.Path, progress, ct);
+            // A folder is already extracted, and copying it to a workspace first would only duplicate
+            // it on disk to read the same files from a different place.
+            bool fromFolder = _fileService.DirectoryExists(archivePath);
+            string sourceRoot = fromFolder ? archivePath : workspace.Path;
+
+            if (!fromFolder)
+                await _extractor.ExtractAsync(archivePath, workspace.Path, progress, ct);
 
             _fileService.CreateDirectory(targetPath);
             foreach (var mapping in fileMapping)
             {
-                string sourceInTemp = Path.Combine(workspace.Path, mapping.Key);
+                string sourceInTemp = Path.Combine(sourceRoot, mapping.Key);
                 string destInTarget = Path.Combine(targetPath, mapping.Value);
 
                 if (File.Exists(sourceInTemp))
