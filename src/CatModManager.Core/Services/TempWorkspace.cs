@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Services;
 
@@ -9,12 +10,19 @@ namespace CatModManager.Core.Services;
 /// </summary>
 public class TempWorkspace : IDisposable
 {
+    private const string Prefix = ".cmm_tmp_";
+
     /// <summary>
-    /// Prefix of every workspace folder. The leading dot is load-bearing: a workspace is created
-    /// inside the mods folder, which the scanner also reads, and being hidden is what keeps a
-    /// half-extracted install from being listed as a mod.
+    /// Recognizes a workspace folder, for whoever reads the mods folder and must not offer one as a
+    /// mod. The naming stays in here — ask, do not spell it out again.
     /// </summary>
-    public const string Prefix = ".cmm_tmp_";
+    public sealed class Paths : IManagedPath
+    {
+        public bool Owns(string path) =>
+            System.IO.Path.GetFileName(path.TrimEnd(
+                System.IO.Path.DirectorySeparatorChar,
+                System.IO.Path.AltDirectorySeparatorChar)).StartsWith(Prefix, StringComparison.Ordinal);
+    }
 
     public string Path { get; }
 

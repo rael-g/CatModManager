@@ -86,8 +86,8 @@ public class ModManagementServiceTests : IDisposable
 
         await _service.InstallModAsync(source, targetBase, null, null, cts.Token);
 
-        var tempDirs = Directory.GetDirectories(targetBase, ".cmm_tmp_*");
-        Assert.Empty(tempDirs);
+        var owner = new TempWorkspace.Paths();
+        Assert.Empty(Directory.GetDirectories(targetBase).Where(owner.Owns));
     }
 
     [Fact]

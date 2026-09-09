@@ -29,8 +29,8 @@ public class TempWorkspaceCleanupTests : IDisposable
     [Fact]
     public void RemovesWorkspacesLeftByAPreviousRun()
     {
-        string orphan = Path.Combine(_baseDir, ".cmm_tmp_deadbeef");
-        Directory.CreateDirectory(orphan);
+        // Not disposed: this stands in for the workspace of a process that was killed.
+        string orphan = new TempWorkspace(_baseDir).Path;
         File.WriteAllText(Path.Combine(orphan, "half-extracted.bin"), "junk");
         // Predate this process, which is what marks it as another run's leftover.
         Directory.SetCreationTimeUtc(orphan, DateTime.UtcNow.AddDays(-1));
