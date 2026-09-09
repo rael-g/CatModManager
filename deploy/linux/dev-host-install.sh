@@ -34,6 +34,13 @@ if [ ${#missing[@]} -gt 0 ]; then
 fi
 
 echo "== Publishing self-contained build to $PUBLISH_DIR =="
+# `dotnet publish -o` decides whether to copy by comparing file dates, and NuGet
+# keeps each package's original timestamps — so a newer dependency can carry an
+# older file date than the deploy already on disk and be skipped. The generated
+# .deps.json is not date-checked, so it named a version the folder did not have
+# and the app failed to load the assembly at runtime.
+rm -rf "$PUBLISH_DIR/app"
+
 dotnet publish "$REPO_ROOT/src/CatModManager.Ui/CatModManager.Ui.csproj" \
     -c Release -r linux-x64 --self-contained true \
     -p:PublishSingleFile=false \
