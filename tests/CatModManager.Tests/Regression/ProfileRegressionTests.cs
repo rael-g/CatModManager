@@ -62,7 +62,7 @@ public class ProfileRegressionTests : IDisposable
             _mockModManagementService,
             _mockProcessService,
             new VfsOrchestrationService(
-                new SimpleConflictResolver(_mockLog, new SevenZipArchiveExtractor()),
+                new SimpleConflictResolver(_mockLog, new SharpCompressArchiveExtractor()),
                 new NullHardlinkStateStore(),
                 _stateService,
                 _mockLog),

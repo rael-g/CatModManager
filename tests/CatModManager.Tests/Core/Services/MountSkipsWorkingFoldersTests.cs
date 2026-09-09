@@ -17,7 +17,7 @@ public class MountSkipsWorkingFoldersTests : IDisposable
 {
     private readonly string _tempDir;
     private readonly ILogService _log = new LogService("");
-    private readonly IArchiveExtractor _extractor = new SevenZipArchiveExtractor();
+    private readonly IArchiveExtractor _extractor = new SharpCompressArchiveExtractor();
 
     public MountSkipsWorkingFoldersTests()
     {

@@ -87,7 +87,7 @@ public class MountPointCaseTests : IDisposable
     {
         var map = new Dictionary<string, IFileSource>(StringComparer.OrdinalIgnoreCase);
         foreach (var key in keys)
-            map[key] = new ArchiveFileSource("mod.7z", key, new SevenZipArchiveExtractor());
+            map[key] = new ArchiveFileSource("mod.7z", key, new SharpCompressArchiveExtractor());
 
         return (new MountPointDef(name.ToLowerInvariant(), name, path),
                 MountPointDef.Resolve(path, _gameFolder),

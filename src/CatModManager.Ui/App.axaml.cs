@@ -101,7 +101,7 @@ public partial class App : Application
         services.AddSingleton<IGameScanner, EpicScanner>();
         services.AddSingleton<IGameDiscoveryService, GameDiscoveryService>();
 
-        services.AddSingleton<IArchiveExtractor, SevenZipArchiveExtractor>();
+        services.AddSingleton<IArchiveExtractor, SharpCompressArchiveExtractor>();
         services.AddSingleton<IProcessService, ProcessService>();
         services.AddSingleton<IModParser, TomlModParser>();
         services.AddSingleton<IModScanner, LocalModScanner>();

@@ -68,7 +68,7 @@ public class ArchiveEscapeTests : IDisposable
     public async Task AnEntryThatClimbsOutOfTheDestinationDoesNotLandOutsideIt()
     {
         string archive = ZipWithEntries("../off-limits/planted.txt");
-        var extractor  = new SevenZipArchiveExtractor();
+        var extractor  = new SharpCompressArchiveExtractor();
 
         // Refusing the archive outright is a perfectly good answer. Writing outside it is not.
         try { await extractor.ExtractAsync(archive, _destination); }
@@ -82,7 +82,7 @@ public class ArchiveEscapeTests : IDisposable
     public async Task ADeeplyClimbingEntryDoesNotLandOutsideTheDestination()
     {
         string archive = ZipWithEntries("../../../../../../tmp/cmm_should_not_exist.txt");
-        var extractor  = new SevenZipArchiveExtractor();
+        var extractor  = new SharpCompressArchiveExtractor();
 
         try { await extractor.ExtractAsync(archive, _destination); }
         catch (Exception) { }
@@ -108,7 +108,7 @@ public class ArchiveEscapeTests : IDisposable
             writer.Write("ok");
         }
 
-        var extractor = new SevenZipArchiveExtractor();
+        var extractor = new SharpCompressArchiveExtractor();
         try { await extractor.ExtractAsync(path, _destination); }
         catch (Exception) { }
 
@@ -120,7 +120,7 @@ public class ArchiveEscapeTests : IDisposable
     public async Task AnOrdinaryArchiveStillExtracts()
     {
         string archive = ZipWithEntries("readme.txt", "textures/rock.dds");
-        var extractor  = new SevenZipArchiveExtractor();
+        var extractor  = new SharpCompressArchiveExtractor();
 
         await extractor.ExtractAsync(archive, _destination);
 

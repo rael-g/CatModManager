@@ -45,7 +45,7 @@ public class ScannerFollowsTheExtractorTests : IDisposable
     {
         WriteZip(Path.Combine(_dir, fileName));
 
-        var found = await Scan(new SevenZipArchiveExtractor());
+        var found = await Scan(new SharpCompressArchiveExtractor());
 
         Assert.Equal([fileName], found);
     }
@@ -55,7 +55,7 @@ public class ScannerFollowsTheExtractorTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_dir, "readme.zip"), "this is not an archive");
 
-        Assert.Empty(await Scan(new SevenZipArchiveExtractor()));
+        Assert.Empty(await Scan(new SharpCompressArchiveExtractor()));
     }
 
     /// <summary>Swapping the extractor moves what the scanner lists, with nothing else to edit.</summary>
@@ -81,7 +81,7 @@ public class ScannerFollowsTheExtractorTests : IDisposable
     [Fact]
     public void AMissingFileIsAFalseAndNotAThrow()
     {
-        Assert.False(new SevenZipArchiveExtractor().CanOpen(Path.Combine(_dir, "gone.7z")));
+        Assert.False(new SharpCompressArchiveExtractor().CanOpen(Path.Combine(_dir, "gone.7z")));
     }
 
     private async Task<List<string>> Scan(IArchiveExtractor extractor)

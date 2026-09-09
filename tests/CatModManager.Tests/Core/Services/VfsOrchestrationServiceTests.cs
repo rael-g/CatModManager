@@ -123,7 +123,7 @@ public class VfsOrchestrationServiceTests
             // already mounted and the second mount point would never be handed anything.
             var maps = new Dictionary<string, List<string>>();
             var service = new VfsOrchestrationService(
-                new SimpleConflictResolver(_logService, new SevenZipArchiveExtractor()),
+                new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
                 new MockHardlinkStateStore(), _stateService, _logService, null,
                 _ => new CapturingDriver(maps));
 
@@ -229,7 +229,7 @@ public class VfsOrchestrationServiceTests
 
     private class MockConflictResolver : IConflictResolver
     {
-        private readonly IArchiveExtractor _extractor = new SevenZipArchiveExtractor();
+        private readonly IArchiveExtractor _extractor = new SharpCompressArchiveExtractor();
         public IDictionary<string, IFileSource> ResolveConflicts(IEnumerable<Mod> mods, string? baseFolderPath, string? dataSubFolder = null, IReadOnlyCollection<string>? excludedPaths = null) => new Dictionary<string, IFileSource>();
         public IReadOnlyList<ConflictReport> GetConflictReport(IEnumerable<Mod> activeMods) => Array.Empty<ConflictReport>();
     }

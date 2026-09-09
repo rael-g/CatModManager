@@ -56,7 +56,7 @@ public class BugReproductionTests : IDisposable
             mockModManagementService, 
             mockProcessService,
             new VfsOrchestrationService(
-                new SimpleConflictResolver(_logService, new SevenZipArchiveExtractor()),
+                new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
                 new NullHardlinkStateStore(),
                 stateService,
                 _logService),
@@ -135,7 +135,7 @@ public class BugReproductionTests : IDisposable
     [Fact]
     public async Task SimpleConflictResolver_Should_Not_Exit_Immediately_If_ForbiddenPath_Is_Root()
     {
-        var resolver = new SimpleConflictResolver(_logService, new SevenZipArchiveExtractor());
+        var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
         string baseDir = Path.Combine(_tempDir, "BaseFolder");
         Directory.CreateDirectory(baseDir);
         File.WriteAllText(Path.Combine(baseDir, "game.exe"), "content");
@@ -149,7 +149,7 @@ public class BugReproductionTests : IDisposable
     [Fact]
     public async Task SimpleConflictResolver_Should_Prevent_Infinite_Recursion_If_Mounted_Inside()
     {
-        var resolver = new SimpleConflictResolver(_logService, new SevenZipArchiveExtractor());
+        var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
         string baseDir = Path.Combine(_tempDir, "GameRoot");
         string mountPoint = Path.Combine(baseDir, "Data"); 
         Directory.CreateDirectory(mountPoint);
@@ -183,7 +183,7 @@ public class BugReproductionTests : IDisposable
             mockModManagementService, 
             mockProcessService,
             new VfsOrchestrationService(
-                new SimpleConflictResolver(_logService, new SevenZipArchiveExtractor()),
+                new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
                 new NullHardlinkStateStore(),
                 stateService,
                 _logService),

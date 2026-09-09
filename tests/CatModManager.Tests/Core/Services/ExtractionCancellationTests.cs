@@ -54,7 +54,7 @@ public class ExtractionCancellationTests : IDisposable
         Directory.CreateDirectory(outDir);
 
         var cts = new CancellationTokenSource();
-        var extractor = new SevenZipArchiveExtractor();
+        var extractor = new SharpCompressArchiveExtractor();
 
         // Cancel as soon as extraction has visibly started, so we exercise mid-run cancellation
         // rather than a token that was already cancelled before the first check.
@@ -78,7 +78,7 @@ public class ExtractionCancellationTests : IDisposable
         cts.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => new SevenZipArchiveExtractor().ExtractAsync(zipPath, outDir, null, cts.Token));
+            () => new SharpCompressArchiveExtractor().ExtractAsync(zipPath, outDir, null, cts.Token));
 
         Assert.Empty(Directory.GetFiles(outDir, "*", SearchOption.AllDirectories));
     }

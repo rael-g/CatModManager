@@ -11,7 +11,8 @@ using SharpCompress.Readers;
 
 namespace CatModManager.Core.Services;
 
-public class SevenZipArchiveExtractor : IArchiveExtractor
+/// <summary>Reads every format SharpCompress handles — zip, rar, tar and 7z alike.</summary>
+public class SharpCompressArchiveExtractor : IArchiveExtractor
 {
     /// <summary>Reads the header only, so it costs one short read per candidate file.</summary>
     public bool CanOpen(string archivePath)

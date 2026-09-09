@@ -54,7 +54,7 @@ public class ExtractorAgainstRealArchivesTests : IDisposable
     [Fact]
     public void OpenFileStreamsReadsSeveralEntriesOutOfANonSolidArchive()
     {
-        var extractor = new SevenZipArchiveExtractor();
+        var extractor = new SharpCompressArchiveExtractor();
 
         var opened = extractor.OpenFileStreams(BuildZip(),
             [@"fomod\ModuleConfig.xml", @"fomod\preview.png"]);
@@ -67,7 +67,7 @@ public class ExtractorAgainstRealArchivesTests : IDisposable
     [Fact]
     public void OpenFileStreamsIgnoresEntriesTheArchiveDoesNotHave()
     {
-        var extractor = new SevenZipArchiveExtractor();
+        var extractor = new SharpCompressArchiveExtractor();
 
         var opened = extractor.OpenFileStreams(BuildZip(), [@"fomod\ModuleConfig.xml", @"nope\absent.xml"]);
 
@@ -78,7 +78,7 @@ public class ExtractorAgainstRealArchivesTests : IDisposable
     [Fact]
     public void GetFileListReadsANonSolidArchive()
     {
-        var files = new SevenZipArchiveExtractor().GetFileList(BuildZip()).ToList();
+        var files = new SharpCompressArchiveExtractor().GetFileList(BuildZip()).ToList();
 
         Assert.Equal(3, files.Count);
         Assert.Contains(@"textures\rock.dds", files);
@@ -89,7 +89,7 @@ public class ExtractorAgainstRealArchivesTests : IDisposable
     {
         string destination = Path.Combine(_dir, "out");
 
-        await new SevenZipArchiveExtractor().ExtractAsync(BuildZip(), destination);
+        await new SharpCompressArchiveExtractor().ExtractAsync(BuildZip(), destination);
 
         Assert.True(File.Exists(Path.Combine(destination, "fomod", "ModuleConfig.xml")));
         Assert.True(File.Exists(Path.Combine(destination, "textures", "rock.dds")));
@@ -101,7 +101,7 @@ public class ExtractorAgainstRealArchivesTests : IDisposable
         double last = -1;
         var progress = new Progress<double>(p => last = p);
 
-        await new SevenZipArchiveExtractor().ExtractAsync(BuildZip(), Path.Combine(_dir, "out2"), progress);
+        await new SharpCompressArchiveExtractor().ExtractAsync(BuildZip(), Path.Combine(_dir, "out2"), progress);
 
         // Progress<T> posts asynchronously; give the callback a chance to land.
         for (int i = 0; i < 50 && last < 100; i++) await Task.Delay(10);

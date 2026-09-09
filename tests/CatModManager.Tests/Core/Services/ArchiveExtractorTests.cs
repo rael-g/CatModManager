@@ -39,7 +39,7 @@ public class ArchiveExtractorTests : IDisposable
     [Fact]
     public void GetFileList_Should_Return_All_Files()
     {
-        var extractor = new SevenZipArchiveExtractor();
+        var extractor = new SharpCompressArchiveExtractor();
         var files = extractor.GetFileList(_zipPath).ToList();
 
         Assert.Equal(2, files.Count);
@@ -69,7 +69,7 @@ public class ArchiveExtractorTests : IDisposable
             writer.Write("binary");
         }
 
-        var files = new SevenZipArchiveExtractor().GetFileList(zipWithDirs).ToList();
+        var files = new SharpCompressArchiveExtractor().GetFileList(zipWithDirs).ToList();
 
         Assert.Equal(new[] { "Data\\SFSE\\Plugins\\sfee.dll" }, files);
     }
@@ -77,7 +77,7 @@ public class ArchiveExtractorTests : IDisposable
     [Fact]
     public async Task ExtractAsync_Should_Extract_All_Files()
     {
-        var extractor = new SevenZipArchiveExtractor();
+        var extractor = new SharpCompressArchiveExtractor();
         string extractDir = Path.Combine(_tempDir, "Extracted");
         Directory.CreateDirectory(extractDir);
         
@@ -91,7 +91,7 @@ public class ArchiveExtractorTests : IDisposable
     [Fact]
     public void OpenFileStream_Should_Return_Valid_Stream()
     {
-        var extractor = new SevenZipArchiveExtractor();
+        var extractor = new SharpCompressArchiveExtractor();
         using var stream = extractor.OpenFileStream(_zipPath, "file1.txt");
         
         Assert.NotNull(stream);

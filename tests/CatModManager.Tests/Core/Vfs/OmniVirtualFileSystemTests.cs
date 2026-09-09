@@ -30,7 +30,7 @@ public class OmniVirtualFileSystemTests : IDisposable
     [Fact]
     public void Vfs_Mount_And_Unmount_Flow()
     {
-        var resolver = new SimpleConflictResolver(_logService, new SevenZipArchiveExtractor());
+        var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
         var vfs = new CatVirtualFileSystem(resolver, new MockDriver());
         var mods = new List<Mod>();
 
@@ -44,7 +44,7 @@ public class OmniVirtualFileSystemTests : IDisposable
     [Fact]
     public void GetInfo_Returns_Correct_Nodes()
     {
-        var resolver = new SimpleConflictResolver(_logService, new SevenZipArchiveExtractor());
+        var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
         var vfs = new CatVirtualFileSystem(resolver, new MockDriver());
 
         // Create a mod with a test file so it appears in the VFS file map.

@@ -28,7 +28,7 @@ public class CriticalBugTests : IDisposable
     [Fact]
     public void SimpleConflictResolver_MUST_Scan_Root_Even_With_Forbidden_Name()
     {
-        var resolver = new SimpleConflictResolver(_logService, new SevenZipArchiveExtractor());
+        var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
         // Raiz com o nome proibido ".CMM_base"
         string backupDir = Path.Combine(_tempDir, "Game.CMM_base"); 
         Directory.CreateDirectory(backupDir);
@@ -46,7 +46,7 @@ public class CriticalBugTests : IDisposable
     {
         var state = new VfsStateService(new AppDatabase(_pathService), _logService);
         var orchestrator = new VfsOrchestrationService(
-            new SimpleConflictResolver(_logService, new SevenZipArchiveExtractor()),
+            new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
             new NullHardlinkStateStore(),
             state,
             _logService,

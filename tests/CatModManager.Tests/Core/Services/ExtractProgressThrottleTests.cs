@@ -46,7 +46,7 @@ public class ExtractProgressThrottleTests
             int reports = 0;
             var progress = new Progress<double>(_ => Interlocked.Increment(ref reports));
 
-            await new SevenZipArchiveExtractor()
+            await new SharpCompressArchiveExtractor()
                 .ExtractAsync(archivePath, dest, progress, CancellationToken.None);
 
             // Progress<T> dispatches asynchronously; without a sync context it goes to the thread

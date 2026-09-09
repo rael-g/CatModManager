@@ -25,7 +25,7 @@ public class ModManagementServiceTests : IDisposable
         Directory.CreateDirectory(_tempDir);
         _fileService = new MockFileService();
         _logService = new MockLogService();
-        _service = new ModManagementService(_fileService, _logService, new SevenZipArchiveExtractor());
+        _service = new ModManagementService(_fileService, _logService, new SharpCompressArchiveExtractor());
     }
 
     [Fact]
