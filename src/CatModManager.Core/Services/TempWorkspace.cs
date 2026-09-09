@@ -9,9 +9,16 @@ namespace CatModManager.Core.Services;
 /// </summary>
 public class TempWorkspace : IDisposable
 {
+    /// <summary>
+    /// Prefix of every workspace folder. The leading dot is load-bearing: a workspace is created
+    /// inside the mods folder, which the scanner also reads, and being hidden is what keeps a
+    /// half-extracted install from being listed as a mod.
+    /// </summary>
+    public const string Prefix = ".cmm_tmp_";
+
     public string Path { get; }
 
-    public TempWorkspace(string baseDir, string prefix = ".cmm_tmp_")
+    public TempWorkspace(string baseDir, string prefix = Prefix)
     {
         Path = System.IO.Path.Combine(baseDir, $"{prefix}{Guid.NewGuid():N}");
         Directory.CreateDirectory(Path);
@@ -42,7 +49,7 @@ public class TempWorkspace : IDisposable
     /// Only folders older than this process are touched, so a workspace belonging to an install
     /// running right now is never swept out from under it.
     /// </summary>
-    public static void CleanupStale(string baseDir, Action<string>? log = null, string prefix = ".cmm_tmp_")
+    public static void CleanupStale(string baseDir, Action<string>? log = null, string prefix = Prefix)
     {
         if (string.IsNullOrWhiteSpace(baseDir) || !Directory.Exists(baseDir)) return;
 

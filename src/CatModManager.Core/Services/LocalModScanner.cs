@@ -36,7 +36,7 @@ public class LocalModScanner : IModScanner
         {
             await Task.Run(() =>
             {
-                foreach (var dir in Directory.EnumerateDirectories(directoryPath))
+                foreach (var dir in Directory.EnumerateDirectories(directoryPath).Where(d => !IsHidden(d)))
                 {
                     var mod = _parser.ParseModInfo(dir);
                     if (mod == null)
@@ -56,7 +56,7 @@ public class LocalModScanner : IModScanner
                 }
 
                 foreach (var file in Directory.EnumerateFiles(directoryPath, "*.*")
-                    .Where(f => _extractor.CanOpen(f)))
+                    .Where(f => !IsHidden(f) && _extractor.CanOpen(f)))
                 {
                     var mod = _parser.ParseModInfo(file);
                     if (mod != null) mods.Add(mod);
@@ -71,5 +71,23 @@ public class LocalModScanner : IModScanner
         catch { }
 
         return mods;
+    }
+
+    /// <summary>
+    /// Whether an entry is hidden, and so not something the user put here to be installed.
+    ///
+    /// This is what keeps an install in progress out of the list: <see cref="TempWorkspace"/>
+    /// extracts into the mods folder itself, and a partial mod offered as installable is one the
+    /// user clicks and the installer then deletes underneath them.
+    ///
+    /// Both conventions, because the two disagree by platform: a leading dot hides nothing on
+    /// Windows, and the attribute is not set by anything on Linux.
+    /// </summary>
+    private static bool IsHidden(string path)
+    {
+        if (Path.GetFileName(path).StartsWith('.')) return true;
+
+        try { return File.GetAttributes(path).HasFlag(FileAttributes.Hidden); }
+        catch { return false; }
     }
 }
