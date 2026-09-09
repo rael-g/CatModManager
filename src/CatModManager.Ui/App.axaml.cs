@@ -103,7 +103,6 @@ public partial class App : Application
 
         services.AddSingleton<IArchiveExtractor, LibArchiveExtractor>();
         services.AddSingleton<IProcessService, ProcessService>();
-        services.AddSingleton<IModParser, TomlModParser>();
         services.AddSingleton<IManagedPath, TempWorkspace.Paths>();
         services.AddSingleton<IModScanner, LocalModScanner>();
         services.AddSingleton<IProfileService, SqliteProfileService>();

@@ -35,25 +35,6 @@ public class CoreServicesTests : IDisposable
     }
 
     [Fact]
-    public void TomlModParser_ShouldParseCorrectly()
-    {
-        // UNIT TEST: Testing TOML metadata parsing
-        var parser = new TomlModParser();
-        string modDir = Path.Combine(_tempDir, "TestMod");
-        Directory.CreateDirectory(modDir);
-        
-        string tomlContent = "Name = \"Awesome Mod\"\nVersion = \"2.1\"\nCategory = \"Visuals\"";
-        File.WriteAllText(Path.Combine(modDir, "mod_info.toml"), tomlContent);
-
-        var mod = parser.ParseModInfo(modDir);
-
-        Assert.NotNull(mod);
-        Assert.Equal("Awesome Mod", mod.Name);
-        Assert.Equal("2.1", mod.Version);
-        Assert.Equal("Visuals", mod.Category);
-    }
-
-    [Fact]
     public void ConfigService_Persistence_Integration()
     {
         // INTEGRATION TEST: Testing SQLite persistence

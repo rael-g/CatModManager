@@ -85,7 +85,7 @@ public class ScannerListsOnlyTheUsersFilesTests : IDisposable
 
     private async Task<string[]> Scan(params IManagedPath[] owners)
     {
-        var scanner = new LocalModScanner(new PassthroughParser(), new PhysicalFileService(),
+        var scanner = new LocalModScanner(new PhysicalFileService(),
                                           new LibArchiveExtractor(), owners);
         var mods = await scanner.ScanDirectoryAsync(_dir);
         return mods.Select(m => Path.GetFileName(m.ModRootPath)).Order().ToArray();
@@ -104,9 +104,4 @@ public class ScannerListsOnlyTheUsersFilesTests : IDisposable
         public bool Owns(string path) => Path.GetFileName(path) == name;
     }
 
-    private sealed class PassthroughParser : IModParser
-    {
-        public Mod? ParseModInfo(string path) =>
-            new(Path.GetFileNameWithoutExtension(path), path, 0, true, "Uncategorized");
-    }
 }

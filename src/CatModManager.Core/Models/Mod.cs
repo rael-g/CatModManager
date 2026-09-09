@@ -108,20 +108,12 @@ public class Mod : ObservableObject, IModInfo
         set => SetProperty(ref _isDragging, value);
     }
 
-    private bool _isBroken;
-    [TomlIgnore]
-    public bool IsBroken
-    {
-        get => _isBroken;
-        set => SetProperty(ref _isBroken, value);
-    }
-
     private string? _installError;
     /// <summary>
     /// Why the last install attempt failed, or null if it did not. Set this instead of dropping the
     /// row: a mod whose install threw has nothing on disk, so a rescan cannot rediscover it, and
     /// removing it leaves the user with a row that appeared and vanished. A mod carrying one is
-    /// excluded from mounting the same way <see cref="IsBroken"/> is.
+    /// held out of the mount until someone looks at it.
     /// </summary>
     [TomlIgnore]
     public string? InstallError
@@ -137,9 +129,9 @@ public class Mod : ObservableObject, IModInfo
     [TomlIgnore]
     public bool HasInstallError => !string.IsNullOrEmpty(_installError);
 
-    /// <summary>Neither mountable nor countable as active: no files, or an unusable set of them.</summary>
+    /// <summary>Neither mountable nor countable as active.</summary>
     [TomlIgnore]
-    public bool IsUsable => !IsBroken && !HasInstallError;
+    public bool IsUsable => !HasInstallError;
 
     private double _installProgress;
     [TomlIgnore]

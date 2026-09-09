@@ -155,8 +155,9 @@ public class SimpleConflictResolverTests : IDisposable
     }
 
     /// <summary>
-    /// Disabled and broken mods do not reach the mount, so reporting them would describe a conflict
-    /// that will not happen — and would hide that the remaining two no longer fight at all.
+    /// A mod that is off, and one whose install failed, do not reach the mount — so reporting them
+    /// would describe a conflict that will not happen, and would hide that the remaining two no
+    /// longer fight at all.
     /// </summary>
     [Fact]
     public void ModsThatWillNotBeMountedDoNotConflict()
@@ -167,7 +168,7 @@ public class SimpleConflictResolverTests : IDisposable
         var broken = ModWith("Broken", 2, "shared.txt");
         var live   = ModWith("Live",   3, "shared.txt");
         off.IsEnabled = false;
-        broken.IsBroken = true;
+        broken.InstallError = "extraction failed";
 
         var reports = resolver.GetConflictReport(new List<Mod> { off, broken, live });
 

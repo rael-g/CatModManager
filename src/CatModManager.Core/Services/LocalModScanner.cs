@@ -10,7 +10,6 @@ namespace CatModManager.Core.Services;
 
 public class LocalModScanner : IModScanner
 {
-    private readonly IModParser _parser;
     private readonly IFileService _fileService;
     private readonly IArchiveExtractor _extractor;
     private readonly IReadOnlyCollection<IManagedPath> _managed;
@@ -26,10 +25,9 @@ public class LocalModScanner : IModScanner
     /// scanner that recognized those by name would hold a copy of a convention it does not own, to
     /// be silently wrong the day the other side changes it.
     /// </summary>
-    public LocalModScanner(IModParser parser, IFileService fileService, IArchiveExtractor extractor,
+    public LocalModScanner(IFileService fileService, IArchiveExtractor extractor,
                            IEnumerable<IManagedPath>? managedPaths = null)
     {
-        _parser = parser;
         _fileService = fileService;
         _extractor = extractor;
         _managed = managedPaths?.ToArray() ?? [];
@@ -47,35 +45,11 @@ public class LocalModScanner : IModScanner
             await Task.Run(() =>
             {
                 foreach (var dir in Directory.EnumerateDirectories(directoryPath).Where(d => !IsOurs(d)))
-                {
-                    var mod = _parser.ParseModInfo(dir);
-                    if (mod == null)
-                    {
-                        string name = Path.GetFileName(dir);
-                        mod = new Mod(name, dir, mods.Count, false, "Uncategorized");
-                    }
-                    
-                    // Check for incomplete installation marker
-                    if (File.Exists(Path.Combine(dir, ".cmm_incomplete")))
-                    {
-                        mod.IsBroken = true;
-                        mod.Name = "[INCOMPLETE] " + mod.Name;
-                    }
-
-                    mods.Add(mod);
-                }
+                    mods.Add(new Mod(Path.GetFileName(dir), dir, mods.Count, false, "Uncategorized"));
 
                 foreach (var file in Directory.EnumerateFiles(directoryPath, "*.*")
                     .Where(f => !IsOurs(f) && _extractor.CanOpen(f)))
-                {
-                    var mod = _parser.ParseModInfo(file);
-                    if (mod != null) mods.Add(mod);
-                    else
-                    {
-                        string name = Path.GetFileNameWithoutExtension(file);
-                        mods.Add(new Mod(name, file, mods.Count, true, "Uncategorized"));
-                    }
-                }
+                    mods.Add(new Mod(Path.GetFileNameWithoutExtension(file), file, mods.Count, true, "Uncategorized"));
             });
         }
         catch { }

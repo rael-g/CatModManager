@@ -86,7 +86,7 @@ public class ScannerFollowsTheExtractorTests : IDisposable
 
     private async Task<List<string>> Scan(IArchiveExtractor extractor)
     {
-        var scanner = new LocalModScanner(new PassthroughParser(), new PhysicalFileService(), extractor);
+        var scanner = new LocalModScanner(new PhysicalFileService(), extractor);
         var mods = await scanner.ScanDirectoryAsync(_dir);
         return mods.Select(m => Path.GetFileName(m.ModRootPath)).Order().ToList();
     }
@@ -99,10 +99,6 @@ public class ScannerFollowsTheExtractorTests : IDisposable
         w.Write("DDS");
     }
 
-    private sealed class PassthroughParser : IModParser
-    {
-        public Mod? ParseModInfo(string path) => new(Path.GetFileNameWithoutExtension(path), path, 0, true, "Uncategorized");
-    }
 
     private sealed class OpensNothing : IArchiveExtractor
     {

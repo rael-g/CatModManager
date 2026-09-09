@@ -90,26 +90,13 @@ public class BugReproductionTests : IDisposable
         Assert.NotEqual("default", Path.GetFileName(Path.GetDirectoryName(installed.ModRootPath)));
 
         // ACT 2: Re-install same mod (update simulation)
-        // Instead of scanner, we now use .cmm_metadata.toml sidecar
-        string sidecarPath = Path.Combine(expectedInstallPath, ".cmm_metadata.toml");
-        
-        var metaObj = new ModMetadata { Name = "Awesome Mod", Version = "2.0.0", Category = "Visuals" };
-        string sidecarContent = Nett.Toml.WriteString(metaObj);
-        
-        // Create actual directory and file because Nett.Toml reads from disk directly
         Directory.CreateDirectory(expectedInstallPath);
-        File.WriteAllText(sidecarPath, sidecarContent);
-        // Also notify mock service so FileExists returns true
-        mockFileService.CreateFile(sidecarPath, sidecarContent);
 
         await vm.AddModCommand.ExecuteAsync(archivePath);
 
-        // ASSERT 2: No duplicates, metadata updated via sidecar
+        // ASSERT 2: the update replaces the row it already had
         Assert.Single(vm.ModList.AllMods);
-        var updated = vm.ModList.AllMods[0];
-        Assert.Equal("Awesome Mod", updated.Name);
-        Assert.Equal("2.0.0", updated.Version);
-        Assert.Equal("Visuals", updated.Category);
+        Assert.Equal(expectedInstallPath, vm.ModList.AllMods[0].ModRootPath);
     }
 
     [Fact]

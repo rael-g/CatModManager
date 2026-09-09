@@ -238,25 +238,6 @@ public partial class ModInstallationCoordinator : ObservableObject
             
             _sessionState.NotifyModInstalled(targetMod, sourcePath);
 
-            try
-            {
-                string sidecar = Path.Combine(installedPath, ".cmm_metadata.toml");
-                if (_fileService.FileExists(sidecar))
-                {
-                    var meta = Nett.Toml.ReadFile<ModMetadata>(sidecar);
-                    if (meta != null)
-                    {
-                        if (!string.IsNullOrEmpty(meta.Name) && string.Equals(targetMod.Name, baseName, StringComparison.OrdinalIgnoreCase))
-                            targetMod.Name = meta.Name;
-                        if (!string.IsNullOrEmpty(meta.Version) && meta.Version != "1.0.0")
-                            targetMod.Version = meta.Version;
-                        if (targetMod.Category == "Uncategorized" && !string.IsNullOrEmpty(meta.Category))
-                            targetMod.Category = meta.Category;
-                    }
-                }
-            }
-            catch { }
-
             targetMod.IsInstalling = false;
             
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
