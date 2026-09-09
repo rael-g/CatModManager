@@ -485,10 +485,6 @@
                                             <TextBlock Text="⚠️" HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        IsVisible="{Binding IsBroken}"
                                                        ToolTip.Tip="Incomplete installation! Remove and try again."/>
-
-                                            <TextBlock Text="⚠️" HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                       IsVisible="{Binding HasInstallError}"
-                                                       ToolTip.Tip="{Binding InstallError}"/>
                                         </Panel>
                                         
                                         <!-- Column 1: Priority / Progress % -->
