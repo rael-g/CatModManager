@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -67,6 +68,19 @@ public partial class MainWindowViewModel : ObservableObject
 
     public void NotifySelectedModMountPointChanged() => OnPropertyChanged(nameof(SelectedModMountPointName));
 
+    /// <summary>
+    /// Republishes a coordinator's notifications as our own, copying its status text into
+    /// <see cref="StatusMessage"/> by value rather than passing the colliding name through.
+    /// </summary>
+    private void AdoptStatus(INotifyPropertyChanged source, Func<string> readStatus)
+    {
+        source.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(StatusMessage)) StatusMessage = readStatus();
+            else OnPropertyChanged(e.PropertyName);
+        };
+    }
+
     public MainWindowViewModel(
         IModScanner              modScanner,
         IProfileService          profileService,
@@ -119,12 +133,12 @@ public partial class MainWindowViewModel : ObservableObject
             (mod, source) => { SyncActiveModsToState(); ProfileManager.AutoSave(); });
 
         // 3. Wire Events & Callbacks
-        Vfs.PropertyChanged       += (s, e) =>
-        {
-            if (e.PropertyName == nameof(Vfs.StatusMessage)) StatusMessage = Vfs.StatusMessage;
-            else OnPropertyChanged(e.PropertyName);
-        };
-        Installer.PropertyChanged += (s, e) => OnPropertyChanged(e.PropertyName);
+        // Forwarding a coordinator's PropertyChanged re-raises the *name* on this object, so a
+        // coordinator property that shares a name with one of ours makes the binding re-read ours
+        // and show its unchanged value. StatusMessage is the collision that exists; it is adopted
+        // by value here, and every other name is passed through untouched.
+        AdoptStatus(Vfs,       () => Vfs.StatusMessage);
+        AdoptStatus(Installer, () => Installer.StatusMessage);
         
         GameManager = new GameManagerViewModel(gameService, profileService, logService);
         GameManager.IsVfsMounted = () => Vfs.IsVfsMounted;
@@ -229,7 +243,7 @@ public partial class MainWindowViewModel : ObservableObject
         StatusMessage = "Launching game...";
         try
         {
-            var activeMods = ModList.AllMods.Where(m => m.IsEnabled && !m.IsBroken && !m.IsInstalling).ToList();
+            var activeMods = ModList.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).ToList();
             var result = await _gameLauncher.LaunchGameAsync(GameConfig.GameExecutablePath, GameConfig.LaunchArguments, GameConfig.ActiveGameSupport, activeMods, GameConfig.BaseFolderPath);
 
             if (!result.IsSuccess)
@@ -492,7 +506,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     private void SyncActiveModsToState()
     {
-        var active = ModList.AllMods.Where(m => m.IsEnabled && !m.IsBroken && !m.IsInstalling).OrderBy(m => m.Priority).ToList();
+        var active = ModList.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).OrderBy(m => m.Priority).ToList();
         _sessionState.ActiveMods = active;
         _sessionState.NexusDomain = GameConfig.ActiveGameSupport?.NexusDomain;
         _sessionState.GameId = GameConfig.ActiveGameSupport?.GameId;

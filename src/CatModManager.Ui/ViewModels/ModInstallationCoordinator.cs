@@ -121,6 +121,8 @@ public partial class ModInstallationCoordinator : ObservableObject
             targetMod = existingMod!;
             targetMod.IsInstalling = true;
             targetMod.InstallProgress = 0;
+            // Retrying is how a failed row gets cleared; it stays marked if this attempt fails too.
+            targetMod.InstallError = null;
         }
         else
         {
@@ -180,10 +182,18 @@ public partial class ModInstallationCoordinator : ObservableObject
                 var installResult = await chosen.InstallAsync(sourcePath, ctx);
                 if (installResult == null || !installResult.IsSuccess)
                 {
+                    // An installer that reports a reason failed; one that reports none was dismissed,
+                    // and a wizard the user closed should not leave a red row behind.
+                    if (!string.IsNullOrWhiteSpace(installResult?.ErrorMessage))
+                    {
+                        await FailAsync(targetMod, new InvalidOperationException(installResult!.ErrorMessage!), "Installer reported a failure");
+                        return;
+                    }
+
                     if (!isUpdate) modList.AllMods.Remove(targetMod);
                     targetMod.IsInstalling = false;
                     modList.RebuildDisplayedMods();
-                    StatusMessage = installResult?.ErrorMessage ?? "Install cancelled.";
+                    StatusMessage = "Install cancelled.";
                     return;
                 }
                 installTask = _modManagementService.InstallModFromMappingAsync(
@@ -195,10 +205,19 @@ public partial class ModInstallationCoordinator : ObservableObject
             }
 
             lock (_activeInstallTasks) _activeInstallTasks.Add(installTask);
+            // Cancelling and failing both end with no installed path, and telling them apart is the
+            // difference between dropping the row and keeping it: the user asked for one of them.
+            Exception? failure = null;
             try { installedPath = await installTask; }
             catch (OperationCanceledException) { installedPath = string.Empty; }
-            catch (Exception ex) { _logService.LogError("Install task failed", ex); installedPath = string.Empty; }
+            catch (Exception ex) { failure = ex; installedPath = string.Empty; }
             finally { lock (_activeInstallTasks) _activeInstallTasks.Remove(installTask); }
+
+            if (failure != null)
+            {
+                await FailAsync(targetMod, failure, "Install task failed");
+                return;
+            }
 
             if (string.IsNullOrEmpty(installedPath))
             {
@@ -251,16 +270,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         }
         catch (Exception ex)
         {
-            _logService.LogError("Installation error", ex);
-            StatusMessage = $"Error: {ex.Message}"; 
-            if (!isUpdate)
-            {
-                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
-                    modList.AllMods.Remove(targetMod);
-                    modList.RebuildDisplayedMods();
-                });
-            }
-            targetMod.IsInstalling = false;
+            await FailAsync(targetMod, ex, "Installation error");
         }
         finally
         {
@@ -269,6 +279,33 @@ public partial class ModInstallationCoordinator : ObservableObject
             cts.Dispose();
         }
     }
+
+    /// <summary>
+    /// Leaves the row in the list carrying the reason it failed, and the message in the status bar.
+    /// A failed install has nothing on disk for a rescan to find, so removing the row is the same as
+    /// never having shown it — which is what the user sees as a flicker.
+    ///
+    /// It applies to an update too: the target directory is replaced in place, so a failure partway
+    /// can leave the previous install damaged, and holding the mod out of the mount is the safe
+    /// reading until someone looks at it.
+    /// </summary>
+    private async Task FailAsync(Mod mod, Exception ex, string logContext)
+    {
+        _logService.LogError(logContext, ex);
+
+        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            mod.IsInstalling  = false;
+            mod.InstallProgress = 0;
+            mod.InstallError  = ex.Message;
+            _modListProvider().RebuildDisplayedMods();
+        });
+
+        StatusMessage = $"Install failed: {mod.Name} — {ex.Message}";
+    }
+
+    /// <summary>Clears the failure marks so the row goes back to being an ordinary mod.</summary>
+    public void ClearInstallError(Mod mod) => mod.InstallError = null;
 
     public void CancelAll()
     {

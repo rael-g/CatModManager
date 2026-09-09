@@ -482,9 +482,13 @@
                                                 <TextBlock Text="✕" FontSize="14" Foreground="{DynamicResource StatusDanger}" FontWeight="Black"/>
                                             </Button>
 
-                                            <TextBlock Text="⚠️" HorizontalAlignment="Center" VerticalAlignment="Center" 
-                                                       IsVisible="{Binding IsBroken}" 
+                                            <TextBlock Text="⚠️" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       IsVisible="{Binding IsBroken}"
                                                        ToolTip.Tip="Incomplete installation! Remove and try again."/>
+
+                                            <TextBlock Text="⚠️" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       IsVisible="{Binding HasInstallError}"
+                                                       ToolTip.Tip="{Binding InstallError}"/>
                                         </Panel>
                                         
                                         <!-- Column 1: Priority / Progress % -->
@@ -507,9 +511,13 @@
                                                      true and ignores the parameter — so it produced `true` where a
                                                      brush was expected and no mod ever turned red. -->
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13"
-                                                           Classes.broken="{Binding IsBroken}"/>
+                                                           Classes.broken="{Binding !IsUsable}"/>
                                                 <Border Background="{DynamicResource StatusDanger}" CornerRadius="2" Padding="4,0" VerticalAlignment="Center" IsVisible="{Binding IsBroken}">
                                                     <TextBlock Text="INCOMPLETE" FontSize="8" FontWeight="Black" Foreground="White"/>
+                                                </Border>
+                                                <Border Background="{DynamicResource StatusDanger}" CornerRadius="2" Padding="4,0" VerticalAlignment="Center" IsVisible="{Binding HasInstallError}"
+                                                        ToolTip.Tip="{Binding InstallError}">
+                                                    <TextBlock Text="INSTALL FAILED" FontSize="8" FontWeight="Black" Foreground="White"/>
                                                 </Border>
                                             </StackPanel>
                                             

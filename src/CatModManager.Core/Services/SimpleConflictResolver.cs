@@ -50,7 +50,7 @@ public class SimpleConflictResolver : IConflictResolver
         }
 
         // 2. Overlay enabled mods (sorted by priority ASC, so higher priority overwrites)
-        var sortedMods = mods.Where(m => m.IsEnabled && !m.IsBroken).OrderBy(m => m.Priority);
+        var sortedMods = mods.Where(m => m.IsEnabled && m.IsUsable).OrderBy(m => m.Priority);
 
         foreach (var mod in sortedMods)
         {
@@ -96,7 +96,7 @@ public class SimpleConflictResolver : IConflictResolver
     public IReadOnlyList<ConflictReport> GetConflictReport(IEnumerable<Mod> activeMods)
     {
         // Ascending priority, matching ResolveConflicts: later wins.
-        var mods = activeMods.Where(m => m.IsEnabled && !m.IsBroken)
+        var mods = activeMods.Where(m => m.IsEnabled && m.IsUsable)
                              .OrderBy(m => m.Priority)
                              .ToList();
 
