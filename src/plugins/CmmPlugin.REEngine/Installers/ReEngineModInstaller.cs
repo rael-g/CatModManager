@@ -13,7 +13,6 @@ namespace CmmPlugin.REEngine.Installers;
 
 /// <summary>
 /// Mod installer for RE Engine games.
-/// Uses IArchiveExtractor to remain independent of specific compression libraries.
 /// </summary>
 public class ReEngineModInstaller : IModInstaller
 {
@@ -35,7 +34,6 @@ public class ReEngineModInstaller : IModInstaller
         List<string> entries;
         try
         {
-            // Use the abstraction instead of SharpCompress directly
             entries = _extractor.GetFileList(archivePath)
                 .Select(e => e.Replace('\\', '/').Trim('/'))
                 .ToList();

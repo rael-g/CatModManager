@@ -68,7 +68,7 @@ public class SimpleConflictResolver : IConflictResolver
                         // The archive entry keeps naming the file inside the archive; only the key
                         // the mount will write to is canonicalized.
                         finalMap[caseRegistry.Canonicalize(cleanKey)] =
-                            new ArchiveFileSource(mod.ModRootPath, cleanKey);
+                            new ArchiveFileSource(mod.ModRootPath, cleanKey, _extractor);
                     }
                 }
                 catch (Exception ex)

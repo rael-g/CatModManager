@@ -11,8 +11,9 @@ namespace CatModManager.Core.Services;
 public class LocalModScanner : IModScanner
 {
     /// <summary>
-    /// Archive formats SharpCompress can open, so the scanner picks up everything the extractor can
-    /// actually handle. Matched case-insensitively — an uppercase ".ZIP" used to be skipped too.
+    /// What the scanner offers to install. It has to stay a subset of what the configured
+    /// <see cref="CatModManager.PluginSdk.IArchiveExtractor"/> can open, or a mod is listed and then
+    /// fails on install. Matched case-insensitively — an uppercase ".ZIP" used to be skipped too.
     /// </summary>
     public static readonly IReadOnlySet<string> SupportedArchiveExtensions =
         new HashSet<string>(StringComparer.OrdinalIgnoreCase) { ".zip", ".7z", ".rar", ".tar" };

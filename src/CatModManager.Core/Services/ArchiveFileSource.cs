@@ -6,7 +6,6 @@ namespace CatModManager.Core.Services;
 
 /// <summary>
 /// Source for a file that resides inside a compressed archive.
-/// Uses IArchiveExtractor to access the file stream.
 /// </summary>
 public class ArchiveFileSource : IFileSource
 {
@@ -28,13 +27,6 @@ public class ArchiveFileSource : IFileSource
         // For VFS performance, we usually cache these during the first scan.
         Length = 0; 
         LastWriteTime = DateTime.Now;
-    }
-
-    // Simplified constructor for existing code (using a default extractor if not provided)
-    // In a real refactor, we should ensure DI provides this everywhere.
-    public ArchiveFileSource(string archivePath, string entryPath) 
-        : this(archivePath, entryPath, new SevenZipArchiveExtractor())
-    {
     }
 
     public Stream OpenRead()
