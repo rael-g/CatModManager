@@ -1,0 +1,183 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Threading.Tasks;
+using CatModManager.Core.Models;
+using CatModManager.Core.Services;
+using CatModManager.Tests.Support;
+using CatModManager.VirtualFileSystem;
+using Xunit;
+
+namespace CatModManager.Tests.Core.Services;
+
+/// <summary>
+/// Carrying out what was decided earlier, on files that are really there.
+///
+/// This is the only part of the overwrite work that deletes anything, and it does so without asking
+/// again — so what it must never do is act on a path nobody answered for.
+/// </summary>
+[Integration]
+public class DispositionApplierTests : IDisposable
+{
+    private readonly string _dir;
+    private readonly string _game;
+    private readonly string _capture;
+
+    private readonly SqliteFileDecisionMemory _memory;
+    private readonly DispositionApplier       _applier;
+    private readonly List<string>             _logged = [];
+    private readonly long                     _gameId;
+
+    public DispositionApplierTests()
+    {
+        _dir     = Path.Combine(Path.GetTempPath(), "CMM_Apply_" + Guid.NewGuid().ToString("N"));
+        _game    = Path.Combine(_dir, "game");
+        _capture = Path.Combine(_dir, "overwrite");
+        Directory.CreateDirectory(_game);
+
+        var db  = new AppDatabase(new MockCatPathService(_dir));
+        _memory = new SqliteFileDecisionMemory(db);
+
+        var log = new MockLogService();
+        log.OnLog += _logged.Add;
+        _applier = new DispositionApplier(_memory, log);
+
+        _gameId = new SqliteGameService(db).SaveGameAsync(new Game
+        {
+            DisplayName        = "Skyrim",
+            BaseDataPath       = _game,
+            GameExecutablePath = Path.Combine(_game, "game.exe"),
+        }).GetAwaiter().GetResult();
+    }
+
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
+
+    [Fact]
+    public async Task APathNobodyAnsweredForIsLeftAloneAndHandedBack()
+    {
+        var file = Write("d3d11.log", "chatter");
+
+        var outcome = await Apply(("d3d11.log", 7));
+
+        Assert.True(File.Exists(file));
+        Assert.Equal("d3d11.log", Assert.Single(outcome.Undecided).RelPath);
+    }
+
+    [Fact]
+    public async Task DiscardDeletesAndSaysWhatItDeleted()
+    {
+        var file = Write("d3d11.log", "chatter");
+        await _memory.RememberAsync(_gameId, "d3d11.log", FileDisposition.Discard);
+
+        var outcome = await Apply(("d3d11.log", 7));
+
+        Assert.False(File.Exists(file));
+        Assert.Equal(1, outcome.Discarded);
+        Assert.Contains(_logged, l => l.Contains("Deleted 'd3d11.log'") && l.Contains("7 B"));
+    }
+
+    [Fact]
+    public async Task CaptureMovesTheFileOutKeepingWhereItSat()
+    {
+        Write(Path.Combine("enbcache", "a.bin"), "cache");
+        await _memory.RememberAsync(_gameId, "enbcache", FileDisposition.Capture);
+
+        var outcome = await Apply((Path.Combine("enbcache", "a.bin"), 5));
+
+        Assert.Equal(1, outcome.Captured);
+        Assert.False(File.Exists(Path.Combine(_game, "enbcache", "a.bin")));
+        Assert.Equal("cache", File.ReadAllText(Path.Combine(_capture, "enbcache", "a.bin")));
+    }
+
+    /// <summary>
+    /// Ignore is a promotion to file of the game, not an errand. Nothing happens to the file, which
+    /// is exactly the point — and it stops being asked about.
+    /// </summary>
+    [Fact]
+    public async Task IgnoreLeavesTheFileWhereItIsAndStopsAskingAboutIt()
+    {
+        var file = Write("Update.esm", "shipped later");
+        await _memory.RememberAsync(_gameId, "Update.esm", FileDisposition.Ignore);
+
+        var outcome = await Apply(("Update.esm", 13));
+
+        Assert.True(File.Exists(file));
+        Assert.Equal(1, outcome.Ignored);
+        Assert.Empty(outcome.Undecided);
+    }
+
+    /// <summary>
+    /// A decision on a folder answers for what turns up inside it later. That is the whole reason
+    /// decisions are inherited rather than recorded one per file.
+    /// </summary>
+    [Fact]
+    public async Task AFolderAnsweredOnceCoversTheFileThatShowedUpToday()
+    {
+        Write(Path.Combine("enbcache", "brand_new.bin"), "x");
+        await _memory.RememberAsync(_gameId, "enbcache", FileDisposition.Discard);
+
+        var outcome = await Apply((Path.Combine("enbcache", "brand_new.bin"), 1));
+
+        Assert.Equal(1, outcome.Discarded);
+        Assert.Empty(outcome.Undecided);
+    }
+
+    /// <summary>
+    /// A game folder left holding the skeleton of an emptied cache is the mess this was meant to
+    /// clear. The mount point itself is not a candidate, however empty it gets.
+    /// </summary>
+    [Fact]
+    public async Task TheFoldersEmptiedByTheWorkGoWithIt()
+    {
+        Write(Path.Combine("enbcache", "deep", "a.bin"), "x");
+        await _memory.RememberAsync(_gameId, "enbcache", FileDisposition.Discard);
+
+        await Apply((Path.Combine("enbcache", "deep", "a.bin"), 1));
+
+        Assert.False(Directory.Exists(Path.Combine(_game, "enbcache")));
+        Assert.True(Directory.Exists(_game));
+    }
+
+    [Fact]
+    public async Task AFolderThatStillHoldsSomethingStays()
+    {
+        Write(Path.Combine("enbcache", "a.bin"), "x");
+        Write(Path.Combine("enbcache", "keep.bin"), "x");
+        await _memory.RememberAsync(_gameId, "enbcache/a.bin", FileDisposition.Discard);
+
+        await Apply((Path.Combine("enbcache", "a.bin"), 1));
+
+        Assert.True(File.Exists(Path.Combine(_game, "enbcache", "keep.bin")));
+    }
+
+    /// <summary>
+    /// A file the game still holds open cannot be deleted, and the count has to say so — reporting a
+    /// deletion that did not happen is how a user stops trusting the log.
+    /// </summary>
+    [Fact]
+    public async Task AFileThatCannotBeActedOnIsNotCountedAsActedOn()
+    {
+        await _memory.RememberAsync(_gameId, "gone.log", FileDisposition.Capture);
+
+        var outcome = await Apply(("gone.log", 1));
+
+        Assert.Equal(0, outcome.Captured);
+        Assert.Contains(_logged, l => l.Contains("Could not capture"));
+    }
+
+    private Task<DispositionOutcome> Apply(params (string Path, long Size)[] files)
+    {
+        var appeared = new List<AppearedFile>();
+        foreach (var (path, size) in files) appeared.Add(new AppearedFile(path, size));
+
+        return _applier.ApplyAsync(_gameId, _game, _capture, appeared);
+    }
+
+    private string Write(string relPath, string content)
+    {
+        var full = Path.Combine(_game, relPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+        File.WriteAllText(full, content);
+        return full;
+    }
+}
