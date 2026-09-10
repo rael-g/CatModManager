@@ -123,6 +123,13 @@ public class MainWindowViewModelTests : IDisposable
         Assert.True(vm.IsInsideModsFolder(Path.Combine(mods, "SomeMod")));
     }
 
+    /// <summary>
+    /// A profile store that fails is reported, not swallowed.
+    ///
+    /// Asserted on the log service rather than on <c>vm.Logs</c>: the LOG tab is fed through
+    /// <c>Dispatcher.UIThread.Post</c>, which nothing pumps outside an Avalonia test, so reading the
+    /// collection tests the delivery instead of the error handling.
+    /// </summary>
     [Fact]
     public async Task Profile_Error_Handling_Coverage()
     {
@@ -132,37 +139,20 @@ public class MainWindowViewModelTests : IDisposable
         // Something has to be open for saving and loading to be attempted at all. Startup no longer
         // conjures a profile when there is no game — a fresh install is meant to be empty.
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
-        vm.Logs.Clear();
+
+        var logged = new List<string>();
+        _logService.OnLog += line => { lock (logged) logged.Add(line); };
 
         _mockFileService.ForceExists = true;
         _mockProfileService.ShouldFail = true;
 
-        // ACT: Save fail
         await vm.ProfileManager.SaveProfileCommand.ExecuteAsync(null);
-        Assert.True(await WaitForLog(vm, "SAVE ERROR"), "Log should contain SAVE ERROR");
+        Assert.Contains(Logged(), l => l.Contains("SAVE ERROR", StringComparison.OrdinalIgnoreCase));
 
-        // ACT: Load fail
         await vm.ProfileManager.LoadProfileAsync(vm.ProfileManager.CurrentProfile!.Id);
-        Assert.True(await WaitForLog(vm, "LOAD ERROR"), "Log should contain LOAD ERROR");
-    }
+        Assert.Contains(Logged(), l => l.Contains("LOAD ERROR", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>
-    /// Polls the log for a line, on a snapshot each time.
-    ///
-    /// The loop used to call Any() straight on vm.Logs while background work was still appending to
-    /// it, and threw "Collection was modified" — intermittently, roughly one full-suite run in four.
-    /// A failure that says nothing about the behaviour under test is worse than no test at all,
-    /// because it trains you to re-run instead of read.
-    /// </summary>
-    private static async Task<bool> WaitForLog(MainWindowViewModel vm, string fragment)
-    {
-        for (int i = 0; i < 20; i++)
-        {
-            if (vm.Logs.ToArray().Any(l => l.Contains(fragment, StringComparison.OrdinalIgnoreCase)))
-                return true;
-            await Task.Delay(100);
-        }
-        return false;
+        string[] Logged() { lock (logged) return logged.ToArray(); }
     }
 
     [Fact]
