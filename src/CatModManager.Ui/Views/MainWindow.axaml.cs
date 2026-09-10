@@ -142,6 +142,8 @@ public partial class MainWindow : Window
         // and this is the one moment the user is thinking about that game and can correct them.
         vm.GameManager.GameAdded = async () => await GameSettingsDialog.ShowAsync(this, vm);
 
+        vm.Installer.AskInstallLayout = request => InstallLayoutDialog.AskAsync(this, request);
+
         vm.GameManager.ConfirmDelete = async (game, profileCount) =>
         {
             var dialog = new ConfirmDialog(

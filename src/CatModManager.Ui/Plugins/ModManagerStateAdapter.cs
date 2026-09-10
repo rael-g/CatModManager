@@ -44,4 +44,7 @@ public class ModManagerStateAdapter : IModManagerState
 
     public void SetActiveDownloadCheck(Func<bool> check) =>
         _state.SetActiveDownloadCheck(check);
+
+    public void SetModNameSuggester(Func<string, string?> suggest) =>
+        _state.SetModNameSuggester(suggest);
 }

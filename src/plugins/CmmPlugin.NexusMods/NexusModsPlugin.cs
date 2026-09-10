@@ -85,12 +85,13 @@ public class NexusModsPlugin : ICmmPlugin
                 _trackingService.Track(mod.ModRootPath, trackEntry.ModId, trackEntry.FileId,
                     trackEntry.Version, trackEntry.GameDomain, trackEntry.SourceArchivePath);
 
-            // Enrich mod metadata from the download entry so the profile stores the real name/version/category.
-            var download = _downloadService?.Downloads
-                .FirstOrDefault(d => string.Equals(d.LocalPath, sourcePath, StringComparison.OrdinalIgnoreCase));
+            // Enrich mod metadata from the download entry so the profile stores the real version and
+            // category. Not the name: the user named this mod in the install dialog, and one Nexus
+            // page's files are many mods — main, optional and every variant share one ModName, so
+            // writing it here collapses them all into rows spelled the same.
+            var download = FindDownload(sourcePath);
             if (download != null)
             {
-                if (!string.IsNullOrEmpty(download.ModName))  mod.Name     = download.ModName;
                 if (!string.IsNullOrEmpty(download.Version))  mod.Version  = download.Version;
                 if (!string.IsNullOrEmpty(download.Category)) mod.Category = download.Category;
             }
@@ -104,8 +105,7 @@ public class NexusModsPlugin : ICmmPlugin
         {
             // Match on ModId + FileId: same file = update in place.
             // Different FileId = separate variant (e.g. different race body), install as new mod.
-            var downloadEntry = _downloadService?.Downloads
-                .FirstOrDefault(d => string.Equals(d.LocalPath, archivePath, StringComparison.OrdinalIgnoreCase));
+            var downloadEntry = FindDownload(archivePath);
 
             int modId  = downloadEntry?.ModId  ?? 0;
             int fileId = downloadEntry?.FileId ?? 0;
@@ -142,9 +142,17 @@ public class NexusModsPlugin : ICmmPlugin
 
         ctx.State.SetActiveDownloadCheck(() => _downloadService?.Downloads.Any(d => d.IsActive) ?? false);
 
+        // "SkyrimSE Re-Engaged ENB-1089-9.4i-225692" is the file as the site names it; the mod is
+        // called "SkyrimSE Re-Engaged ENB", and that is what the download entry already carries.
+        ctx.State.SetModNameSuggester(archivePath => FindDownload(archivePath)?.ModName);
 
         ctx.Log.Log($"[{DisplayName}] Initialized — Nexus Mods integration ready.");
     }
+
+    /// <summary>The download this archive came from, or null when it did not come from Nexus.</summary>
+    private DownloadEntry? FindDownload(string archivePath) =>
+        _downloadService?.Downloads
+            .FirstOrDefault(d => string.Equals(d.LocalPath, archivePath, StringComparison.OrdinalIgnoreCase));
 
     public Task ShutdownAsync()
     {

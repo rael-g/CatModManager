@@ -65,6 +65,17 @@ public sealed class AppSessionState
 
     public void SetActiveDownloadCheck(Func<bool> check) => CheckHasActiveDownloads = check;
 
+    /// <summary>
+    /// Asked, before anything is installed, what an archive should be called. A null answer leaves
+    /// the file name standing.
+    ///
+    /// Asked here rather than corrected in <see cref="ModInstalled"/>: by then the user has already
+    /// named the mod in the install dialog, and overwriting that is the manager arguing with them.
+    /// </summary>
+    public Func<string, string?>? SuggestModName { get; private set; }
+
+    public void SetModNameSuggester(Func<string, string?> suggest) => SuggestModName = suggest;
+
     // ── Notification helpers ───────────────────────────────────────────────────
 
     public void NotifyProfileChanged(string name) => ProfileChanged?.Invoke(name);

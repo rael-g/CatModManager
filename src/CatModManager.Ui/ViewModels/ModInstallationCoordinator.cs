@@ -74,17 +74,21 @@ public partial class ModInstallationCoordinator : ObservableObject
         _onModInstalled = onModInstalled;
     }
 
-    /// <summary>The archive's top-level names mapped onto themselves: what a verbatim extract would
-    /// produce, expressed as a mapping so a post-install stage has something to rewrite.</summary>
-    private Dictionary<string, string> IdentityMapping(string sourcePath)
-    {
-        var names = _fileService.DirectoryExists(sourcePath)
-            ? Directory.EnumerateFileSystemEntries(sourcePath).Select(Path.GetFileName)
-            : _extractor.GetFileList(sourcePath).Select(e => e.Replace('/', '\\').Split('\\')[0]);
+    /// <summary>
+    /// Asks the user which folder is the mod root and where it mounts. Null leaves the archive
+    /// installed as it came, which is what every test that does not care about the dialog wants.
+    /// </summary>
+    public Func<InstallLayoutRequest, Task<InstallLayoutChoice?>>? AskInstallLayout { get; set; }
 
-        return names.Where(n => !string.IsNullOrEmpty(n))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(n => n!, n => n!, StringComparer.OrdinalIgnoreCase);
+    /// <summary>Every file inside the source, relative to it and backslash-separated.</summary>
+    private IReadOnlyList<string> Entries(string sourcePath)
+    {
+        if (!_fileService.DirectoryExists(sourcePath))
+            return _extractor.GetFileList(sourcePath).ToList();
+
+        return Directory.EnumerateFiles(sourcePath, "*", SearchOption.AllDirectories)
+                        .Select(f => Path.GetRelativePath(sourcePath, f).Replace('/', '\\'))
+                        .ToList();
     }
 
     /// <summary>
@@ -109,10 +113,19 @@ public partial class ModInstallationCoordinator : ObservableObject
         return string.IsNullOrWhiteSpace(name) ? "Mod" : name;
     }
 
+    /// <summary>
+    /// What to call this mod before the user says otherwise: a plugin's answer when it recognises the
+    /// archive, and the file's own name when none does.
+    /// </summary>
+    private string SuggestedName(string sourcePath)
+    {
+        string? suggested = _sessionState.SuggestModName?.Invoke(sourcePath);
+        return string.IsNullOrWhiteSpace(suggested) ? DeriveModName(sourcePath) : suggested;
+    }
+
     public async Task InstallModAtMountPointAsync(string sourcePath, string? mountPointId)
     {
         var config = _gameConfigProvider();
-        var modList = _modListProvider();
 
         if (string.IsNullOrEmpty(config.ModsFolderPath))
         {
@@ -120,11 +133,46 @@ public partial class ModInstallationCoordinator : ObservableObject
             return;
         }
 
-        string targetBaseDir = config.ModsFolderPath;
-        var mountPoint = config.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == mountPointId) 
+        var chosenInstaller = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(sourcePath));
+        string suggestedName = SuggestedName(sourcePath);
+
+        // A FOMOD wizard already asks both questions, so asking again is the user answering twice.
+        if (chosenInstaller != null || AskInstallLayout == null)
+        {
+            await InstallOneAsync(sourcePath, suggestedName, null, mountPointId, chosenInstaller);
+            return;
+        }
+
+        // Asked before any row exists, so cancelling leaves the list exactly as it was.
+        var entries = Entries(sourcePath);
+        var answer  = await AskInstallLayout(new InstallLayoutRequest(
+            sourcePath, ArchiveNode.Build(entries), config.EffectiveMountPoints, mountPointId, suggestedName));
+
+        if (answer == null || answer.Roots.Count == 0) { StatusMessage = "Install cancelled."; return; }
+
+        foreach (var root in answer.Roots)
+            await InstallOneAsync(sourcePath, root.Name,
+                                  ArchiveNode.MappingForRoot(root.Path, entries), root.MountPointId, null);
+    }
+
+    /// <summary>
+    /// Installs one mod: the row, the extraction, and the list afterwards. One call is one row, so an
+    /// archive the user split into two roots comes through here twice.
+    /// </summary>
+    private async Task InstallOneAsync(
+        string sourcePath,
+        string baseName,
+        Dictionary<string, string>? layoutMapping,
+        string? mountPointId,
+        IModInstaller? chosenInstaller)
+    {
+        var config  = _gameConfigProvider();
+        var modList = _modListProvider();
+        string targetBaseDir = config.ModsFolderPath!;
+
+        var mountPoint = config.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == mountPointId)
                          ?? config.EffectiveMountPoints.FirstOrDefault();
-        
-        string baseName = DeriveModName(sourcePath);
+
         var existingMod = modList.AllMods.FirstOrDefault(m => 
             string.Equals(Path.GetFileName(m.ModRootPath), baseName, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(m.Name, baseName, StringComparison.OrdinalIgnoreCase));
@@ -188,19 +236,18 @@ public partial class ModInstallationCoordinator : ObservableObject
             await _concurrentInstalls.WaitAsync(cts.Token);
             holdsInstallSlot = true;
 
-            var chosen = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(sourcePath));
             var stages = _uiExtensionHost?.PostInstallStages ?? (IReadOnlyList<IPostInstallStage>)Array.Empty<IPostInstallStage>();
 
             Task<string> installTask;
-            if (chosen != null || stages.Count > 0)
+            if (chosenInstaller != null || stages.Count > 0 || layoutMapping != null)
             {
-                var ctx = new SimpleInstallContext(config.ModsFolderPath, new LogServiceAdapter(_logService),
-                    chosen != null ? _sessionState.ConsumePendingPreset() : null);
+                var ctx = new SimpleInstallContext(targetBaseDir, new LogServiceAdapter(_logService),
+                    chosenInstaller != null ? _sessionState.ConsumePendingPreset() : null);
 
                 Dictionary<string, string> mapping;
-                if (chosen != null)
+                if (chosenInstaller != null)
                 {
-                    var installResult = await chosen.InstallAsync(sourcePath, ctx);
+                    var installResult = await chosenInstaller.InstallAsync(sourcePath, ctx);
                     if (installResult == null || !installResult.IsSuccess)
                     {
                         // An installer that reports a reason failed; one that reports none was dismissed,
@@ -221,7 +268,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                 }
                 else
                 {
-                    mapping = IdentityMapping(sourcePath);
+                    mapping = layoutMapping ?? ArchiveNode.MappingForRoot("", Entries(sourcePath));
                 }
 
                 foreach (var stage in stages)
