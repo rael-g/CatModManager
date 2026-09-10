@@ -113,6 +113,16 @@ public partial class ModInstallationCoordinator : ObservableObject
         return string.IsNullOrWhiteSpace(name) ? "Mod" : name;
     }
 
+    /// <summary>
+    /// What to call this mod before the user says otherwise: a plugin's answer when it recognises the
+    /// archive, and the file's own name when none does.
+    /// </summary>
+    private string SuggestedName(string sourcePath)
+    {
+        string? suggested = _sessionState.SuggestModName?.Invoke(sourcePath);
+        return string.IsNullOrWhiteSpace(suggested) ? DeriveModName(sourcePath) : suggested;
+    }
+
     public async Task InstallModAtMountPointAsync(string sourcePath, string? mountPointId)
     {
         var config = _gameConfigProvider();
@@ -124,18 +134,19 @@ public partial class ModInstallationCoordinator : ObservableObject
         }
 
         var chosenInstaller = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(sourcePath));
+        string suggestedName = SuggestedName(sourcePath);
 
         // A FOMOD wizard already asks both questions, so asking again is the user answering twice.
         if (chosenInstaller != null || AskInstallLayout == null)
         {
-            await InstallOneAsync(sourcePath, DeriveModName(sourcePath), null, mountPointId, chosenInstaller);
+            await InstallOneAsync(sourcePath, suggestedName, null, mountPointId, chosenInstaller);
             return;
         }
 
         // Asked before any row exists, so cancelling leaves the list exactly as it was.
         var entries = Entries(sourcePath);
         var answer  = await AskInstallLayout(new InstallLayoutRequest(
-            sourcePath, ArchiveNode.Build(entries), config.EffectiveMountPoints, mountPointId));
+            sourcePath, ArchiveNode.Build(entries), config.EffectiveMountPoints, mountPointId, suggestedName));
 
         if (answer == null || answer.Roots.Count == 0) { StatusMessage = "Install cancelled."; return; }
 

@@ -10,6 +10,7 @@ using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.ViewModels;
+using CatModManager.Ui.Views;
 using CatModManager.Tests.Support;
 using Avalonia.Headless.XUnit;
 using Xunit;
@@ -144,6 +145,59 @@ public class InstallLayoutDialogTests
         Assert.Equal("root", world.ModList.AllMods.Single(m => m.Name == "MyENB — Optional").MountPointId);
     }
 
+    /// <summary>
+    /// A Nexus file is named for the site's own ids. The dialog offers the mod's real name, and the
+    /// user types over it or does not.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task ThePluginsNameIsWhatTheDialogOffers()
+    {
+        await using var world = new InstallWorld();
+        world.Session.SetModNameSuggester(_ => "SkyrimSE Re-Engaged ENB");
+
+        InstallLayoutRequest? seen = null;
+        world.Answer = r => { seen = r; return new InstallLayoutChoice("", r.SuggestedName); };
+
+        await world.InstallAsync();
+
+        Assert.Equal("SkyrimSE Re-Engaged ENB", seen!.SuggestedName);
+        Assert.Equal("SkyrimSE Re-Engaged ENB", Assert.Single(world.ModList.AllMods).Name);
+    }
+
+    /// <summary>Nobody knows better than the file name, so the file name stands.</summary>
+    [AvaloniaFact]
+    public async Task WithNoPluginTheFileNameIsWhatTheDialogOffers()
+    {
+        await using var world = new InstallWorld();
+
+        InstallLayoutRequest? seen = null;
+        world.Answer = r => { seen = r; return new InstallLayoutChoice("", r.SuggestedName); };
+
+        await world.InstallAsync();
+
+        Assert.Equal("WrappedMod", seen!.SuggestedName);
+    }
+
+    /// <summary>
+    /// Selecting a folder and a folder inside it would install everything under the inner one twice.
+    /// The click wins and the outer selection goes.
+    /// </summary>
+    [AvaloniaFact]
+    public void AFolderInsideAnAlreadyChosenOneReplacesIt()
+    {
+        var tree = ArchiveNode.Build([@"Mod\Main\a.esp", @"Mod\Optional\b.esp"]);
+        var dialog = new InstallLayoutDialog(
+            new InstallLayoutRequest("/tmp/Mod.zip", tree, [new MountPointDef("data", "Data", "Data")], "data", "Mod"));
+
+        var view = dialog.FolderTreeView;
+        var root = view.Items.OfType<Avalonia.Controls.TreeViewItem>().Single();
+        var mod  = root.Items.OfType<Avalonia.Controls.TreeViewItem>().Single();
+
+        view.SelectedItems!.Add(mod);
+
+        Assert.Equal(["Mod"], dialog.SelectedRootPaths);
+    }
+
     private sealed class ClaimsEverything : IModInstaller
     {
         public string Name => "claims-everything";
@@ -159,6 +213,7 @@ public class InstallLayoutDialogTests
         public string ModsFolder { get; }
         public UiExtensionHost Host { get; } = new();
         public ModListViewModel ModList { get; } = new();
+        public AppSessionState Session { get; } = new();
 
         /// <summary>Stands in for the dialog. Null is the user cancelling.</summary>
         public Func<InstallLayoutRequest, InstallLayoutChoice?> Answer { get; set; } = _ => null;
@@ -206,7 +261,7 @@ public class InstallLayoutDialogTests
                 extractor,
                 files,
                 log,
-                new AppSessionState(),
+                Session,
                 Host,
                 () => gameConfig,
                 () => ModList,

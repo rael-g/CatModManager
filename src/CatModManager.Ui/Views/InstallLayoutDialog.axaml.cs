@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
@@ -27,7 +28,10 @@ public partial class InstallLayoutDialog : Window
     private readonly MountPointDef? _defaultMountPoint;
     private readonly string _archiveName = "Mod";
 
+    private readonly TreeView _tree;
+
     private InstallLayoutChoice? _choice;
+    private bool _pruning;
 
     public InstallLayoutDialog() : this(null) { }
 
@@ -35,7 +39,7 @@ public partial class InstallLayoutDialog : Window
     {
         InitializeComponent();
 
-        var tree     = this.FindControl<TreeView>("FolderTree")!;
+        _tree        = this.FindControl<TreeView>("FolderTree")!;
         var rootRows = this.FindControl<ItemsControl>("RootRows")!;
 
         rootRows.ItemsSource = _rows;
@@ -46,16 +50,16 @@ public partial class InstallLayoutDialog : Window
             _defaultMountPoint = request.MountPoints.FirstOrDefault(mp => mp.Id == request.DefaultMountPointId)
                               ?? request.MountPoints.FirstOrDefault();
 
-            _archiveName = ModInstallationCoordinator.DeriveModName(request.SourcePath);
+            _archiveName = request.SuggestedName;
             this.FindControl<TextBlock>("SourceText")!.Text = _archiveName;
 
             var root = BuildItem(request.Tree, isRoot: true);
-            tree.ItemsSource = new[] { root };
-            tree.SelectedItem = root;
+            _tree.ItemsSource = new[] { root };
+            _tree.SelectedItem = root;
         }
 
-        tree.SelectionChanged += (_, _) => RebuildRows(tree);
-        RebuildRows(tree);
+        _tree.SelectionChanged += (_, e) => { if (!DropOverlapping(e)) RebuildRows(); };
+        RebuildRows();
 
         this.FindControl<Button>("CancelBtn")!.Click += (_, _) => Close();
         this.FindControl<Button>("InstallBtn")!.Click += (_, _) =>
@@ -64,6 +68,12 @@ public partial class InstallLayoutDialog : Window
             Close();
         };
     }
+
+    /// <summary>The folders offered for the user to point at.</summary>
+    internal TreeView FolderTreeView => _tree;
+
+    /// <summary>The folders that would become mods if Install were pressed now.</summary>
+    internal IReadOnlyList<string> SelectedRootPaths => _rows.Select(r => r.Path).ToList();
 
     /// <summary>The dialog's answer, or null when it was cancelled or closed.</summary>
     public static async Task<InstallLayoutChoice?> AskAsync(Window owner, InstallLayoutRequest request)
@@ -74,13 +84,47 @@ public partial class InstallLayoutDialog : Window
     }
 
     /// <summary>
+    /// A folder and a folder inside it cannot both be mod roots: everything under the inner one would
+    /// install twice, once on its own and once as part of the outer one. The folder just clicked wins
+    /// and the overlapping selection is dropped — clicking inside the archive replaces "the archive as
+    /// it came" instead of the click doing nothing.
+    /// </summary>
+    /// <returns>True when it changed the selection, which raises this event again.</returns>
+    private bool DropOverlapping(SelectionChangedEventArgs e)
+    {
+        if (_pruning || _tree.SelectedItems == null) return false;
+
+        var added = e.AddedItems.OfType<TreeViewItem>().Select(i => i.Tag).OfType<ArchiveNode>().ToList();
+        if (added.Count == 0) return false;
+
+        var overlapping = _tree.SelectedItems.OfType<TreeViewItem>()
+            .Where(i => i.Tag is ArchiveNode node && added.Any(a => a.Path != node.Path && Overlaps(a.Path, node.Path)))
+            .ToList();
+
+        if (overlapping.Count == 0) return false;
+
+        _pruning = true;
+        try { foreach (var item in overlapping) _tree.SelectedItems.Remove(item); }
+        finally { _pruning = false; }
+
+        RebuildRows();
+        return true;
+    }
+
+    /// <summary>True when one of these folders holds the other. An empty path is the archive itself.</summary>
+    private static bool Overlaps(string a, string b) =>
+        a.Length == 0 || b.Length == 0 ||
+        a.StartsWith(b + '\\', StringComparison.OrdinalIgnoreCase) ||
+        b.StartsWith(a + '\\', StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
     /// One row per selected folder, keeping the name and mount point already typed into a row that
     /// is still selected — retyping a name because a second folder was clicked is the dialog fighting
     /// the user.
     /// </summary>
-    private void RebuildRows(TreeView tree)
+    private void RebuildRows()
     {
-        var selected = (tree.SelectedItems ?? new List<object>())
+        var selected = (_tree.SelectedItems ?? new List<object>())
             .OfType<TreeViewItem>()
             .Select(i => i.Tag)
             .OfType<ArchiveNode>()

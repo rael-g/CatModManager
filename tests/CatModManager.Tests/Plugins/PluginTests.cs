@@ -59,6 +59,7 @@ public class PluginTests
         public event Action<IModInfo, string>? ModInstalled { add { } remove { } }
         public void SetInstallFolderHint(string p) { }
         public void SetActiveDownloadCheck(Func<bool> c) { }
+        public void SetModNameSuggester(Func<string, string?> s) { }
         public void RequestInstallMod(string p) { }
         public void RequestInstallMod(string p, FomodPreset? pr) { }
     }

@@ -13,11 +13,16 @@ namespace CatModManager.Core.Models;
 /// <param name="Tree">The folders inside it, for the user to point at.</param>
 /// <param name="MountPoints">Every mount point this game offers.</param>
 /// <param name="DefaultMountPointId">Preselected. Null means the game's first mount point.</param>
+/// <param name="SuggestedName">
+/// What to call the mod before the user types over it. A file name is what is left when nobody knows
+/// better, and a Nexus download's file name carries the ids the site needs and the user does not.
+/// </param>
 public sealed record InstallLayoutRequest(
     string SourcePath,
     ArchiveNode Tree,
     IReadOnlyList<MountPointDef> MountPoints,
-    string? DefaultMountPointId);
+    string? DefaultMountPointId,
+    string SuggestedName);
 
 /// <summary>
 /// One mod the archive turns out to contain.

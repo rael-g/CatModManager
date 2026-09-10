@@ -58,5 +58,14 @@ public interface IModManagerState
     /// Used by CMM to warn the user before switching profiles mid-download.
     /// </summary>
     void SetActiveDownloadCheck(Func<bool> check);
+
+    /// <summary>
+    /// Registers a name for archives the plugin knows about, asked before the install dialog opens
+    /// and given the archive's path. Returning null leaves the file name standing.
+    ///
+    /// It is a suggestion: the user sees it in the dialog and can type over it, and what they type
+    /// is what the mod is called.
+    /// </summary>
+    void SetModNameSuggester(Func<string, string?> suggest);
 }
 
