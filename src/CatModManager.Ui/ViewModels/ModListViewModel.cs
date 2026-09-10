@@ -154,6 +154,7 @@ public partial class ModListViewModel : ObservableObject
         if (_updateSuppressCount == 0)
         {
             UpdatePriorities();
+            UpdateCategories();
             RebuildDisplayedMods();
         }
     }
@@ -237,10 +238,27 @@ public partial class ModListViewModel : ObservableObject
         OnPropertyChanged(nameof(DisplayedMods));
     }
 
+    /// <summary>
+    /// Rebuilds the category filter from the mods currently in the list: "All", then every category
+    /// in use, sorted. A category nobody uses anymore goes away, and if it was the one selected the
+    /// filter falls back to "All" rather than leaving the list showing nothing.
+    /// </summary>
     public void UpdateCategories()
     {
-        foreach (var cat in AllMods.Select(m => m.Category).Distinct())
-            if (!Categories.Contains(cat)) Categories.Add(cat);
+        var wanted = AllMods.Select(m => m.Category)
+                            .Where(c => !string.IsNullOrWhiteSpace(c))
+                            .Distinct(StringComparer.OrdinalIgnoreCase)
+                            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
+                            .Prepend("All")
+                            .ToList();
+
+        if (Categories.SequenceEqual(wanted, StringComparer.Ordinal)) return;
+
+        string selected = SelectedCategory;
+        Categories.Clear();
+        foreach (var cat in wanted) Categories.Add(cat);
+
+        SelectedCategory = Categories.Contains(selected) ? selected : "All";
     }
 
     public void UpdatePriorities()
@@ -361,7 +379,11 @@ public partial class ModListViewModel : ObservableObject
         
         SyncActiveMods?.Invoke();
         AutoSave?.Invoke();
-        if (_updateSuppressCount == 0) RebuildDisplayedMods();
+        if (_updateSuppressCount == 0)
+        {
+            UpdateCategories();
+            RebuildDisplayedMods();
+        }
     }
 
     private void OnModPropertyChanged(object? sender, PropertyChangedEventArgs e)
