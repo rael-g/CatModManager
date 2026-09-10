@@ -20,12 +20,28 @@ public sealed record InstallLayoutRequest(
     string? DefaultMountPointId);
 
 /// <summary>
+/// One mod the archive turns out to contain.
+/// </summary>
+/// <param name="Path">
+/// Archive-relative path of the folder to treat as this mod's root, backslash-separated. Empty is
+/// the archive itself — the common case, where the mod was packed correctly and Enter accepts.
+/// </param>
+/// <param name="Name">What the mod is called in the list.</param>
+/// <param name="MountPointId">Null means the game's default mount point.</param>
+public sealed record InstallRoot(string Path, string Name, string? MountPointId = null);
+
+/// <summary>
 /// The user's answer. Null instead of one of these means they cancelled, and cancelling installs
 /// nothing rather than installing a guess.
+///
+/// A list because <b>one root is one mod, and two roots are two mods</b>. That single rule is what
+/// answers the archive holding separate things — the ENB with <c>Main/</c> and <c>Optional/</c>, the
+/// mod shipping SKSE alongside itself. Each root gets its own row, its own priority, and its own
+/// mount point, so turning the optional half off is a checkbox rather than deleting files.
 /// </summary>
-/// <param name="RootPath">
-/// Archive-relative path of the folder to treat as the mod root, backslash-separated. Empty is the
-/// archive itself — the common case, where the mod was packed correctly and Enter accepts.
-/// </param>
-/// <param name="MountPointId">Null means the game's default mount point.</param>
-public sealed record InstallLayoutChoice(string RootPath, string? MountPointId);
+public sealed record InstallLayoutChoice(IReadOnlyList<InstallRoot> Roots)
+{
+    /// <summary>The ordinary answer: this whole archive is one mod.</summary>
+    public InstallLayoutChoice(string rootPath, string name, string? mountPointId = null)
+        : this([new InstallRoot(rootPath, name, mountPointId)]) { }
+}

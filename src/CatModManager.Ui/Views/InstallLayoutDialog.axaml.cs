@@ -1,9 +1,11 @@
-using System.IO;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using CatModManager.Core.Models;
+using CatModManager.Ui.ViewModels;
 
 namespace CatModManager.Ui.Views;
 
@@ -15,10 +17,16 @@ namespace CatModManager.Ui.Views;
 /// is wrong. Asking needs only the archive's own contents, so no part of CMM has to know anything
 /// about any game: the user says what a mod is.
 ///
-/// The mod packed correctly is one keypress, because the archive itself starts selected.
+/// The mod packed correctly is one keypress, because the archive itself starts selected. Selecting a
+/// second folder is how an archive holding two separate things becomes two mods.
 /// </summary>
 public partial class InstallLayoutDialog : Window
 {
+    private readonly ObservableCollection<InstallRootRow> _rows = new();
+    private readonly IReadOnlyList<MountPointDef> _mountPoints = [];
+    private readonly MountPointDef? _defaultMountPoint;
+    private readonly string _archiveName = "Mod";
+
     private InstallLayoutChoice? _choice;
 
     public InstallLayoutDialog() : this(null) { }
@@ -27,30 +35,32 @@ public partial class InstallLayoutDialog : Window
     {
         InitializeComponent();
 
-        var tree      = this.FindControl<TreeView>("FolderTree")!;
-        var mountBox  = this.FindControl<ComboBox>("MountPointBox")!;
-        var sourceText = this.FindControl<TextBlock>("SourceText")!;
+        var tree     = this.FindControl<TreeView>("FolderTree")!;
+        var rootRows = this.FindControl<ItemsControl>("RootRows")!;
+
+        rootRows.ItemsSource = _rows;
 
         if (request != null)
         {
-            sourceText.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(request.SourcePath));
+            _mountPoints = request.MountPoints;
+            _defaultMountPoint = request.MountPoints.FirstOrDefault(mp => mp.Id == request.DefaultMountPointId)
+                              ?? request.MountPoints.FirstOrDefault();
+
+            _archiveName = ModInstallationCoordinator.DeriveModName(request.SourcePath);
+            this.FindControl<TextBlock>("SourceText")!.Text = _archiveName;
 
             var root = BuildItem(request.Tree, isRoot: true);
             tree.ItemsSource = new[] { root };
             tree.SelectedItem = root;
-
-            mountBox.ItemsSource = request.MountPoints;
-            mountBox.DisplayMemberBinding = new Avalonia.Data.Binding(nameof(MountPointDef.Name));
-            mountBox.SelectedItem =
-                request.MountPoints.FirstOrDefault(mp => mp.Id == request.DefaultMountPointId)
-                ?? request.MountPoints.FirstOrDefault();
         }
+
+        tree.SelectionChanged += (_, _) => RebuildRows(tree);
+        RebuildRows(tree);
 
         this.FindControl<Button>("CancelBtn")!.Click += (_, _) => Close();
         this.FindControl<Button>("InstallBtn")!.Click += (_, _) =>
         {
-            var node = (tree.SelectedItem as TreeViewItem)?.Tag as ArchiveNode;
-            _choice = new InstallLayoutChoice(node?.Path ?? "", (mountBox.SelectedItem as MountPointDef)?.Id);
+            if (_rows.Count > 0) _choice = new InstallLayoutChoice(_rows.Select(r => r.ToRoot()).ToList());
             Close();
         };
     }
@@ -62,6 +72,40 @@ public partial class InstallLayoutDialog : Window
         await dialog.ShowDialog(owner);
         return dialog._choice;
     }
+
+    /// <summary>
+    /// One row per selected folder, keeping the name and mount point already typed into a row that
+    /// is still selected — retyping a name because a second folder was clicked is the dialog fighting
+    /// the user.
+    /// </summary>
+    private void RebuildRows(TreeView tree)
+    {
+        var selected = (tree.SelectedItems ?? new List<object>())
+            .OfType<TreeViewItem>()
+            .Select(i => i.Tag)
+            .OfType<ArchiveNode>()
+            .ToList();
+
+        var kept = _rows.ToDictionary(r => r.Path, r => r);
+        _rows.Clear();
+
+        foreach (var node in selected)
+        {
+            if (kept.TryGetValue(node.Path, out var existing)) { _rows.Add(existing); continue; }
+
+            _rows.Add(new InstallRootRow(node.Path, NameFor(node, selected.Count),
+                                         _mountPoints, _defaultMountPoint));
+        }
+    }
+
+    /// <summary>
+    /// One mod carries the archive's name. Two cannot both carry it, so each takes the folder it came
+    /// from — "MyENB" and "MyENB — Optional" rather than two rows spelled the same.
+    /// </summary>
+    private string NameFor(ArchiveNode node, int selectionCount) =>
+        selectionCount <= 1 || node.Name.Length == 0
+            ? _archiveName
+            : $"{_archiveName} — {node.Name}";
 
     /// <summary>
     /// Only the first level is expanded. A deep archive expanded whole is a wall of folders, and the

@@ -116,7 +116,6 @@ public partial class ModInstallationCoordinator : ObservableObject
     public async Task InstallModAtMountPointAsync(string sourcePath, string? mountPointId)
     {
         var config = _gameConfigProvider();
-        var modList = _modListProvider();
 
         if (string.IsNullOrEmpty(config.ModsFolderPath))
         {
@@ -124,28 +123,45 @@ public partial class ModInstallationCoordinator : ObservableObject
             return;
         }
 
-        string targetBaseDir = config.ModsFolderPath;
-
-        // Asked before the row exists, so cancelling leaves the list exactly as it was.
         var chosenInstaller = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(sourcePath));
 
-        Dictionary<string, string>? layoutMapping = null;
-        if (chosenInstaller == null && AskInstallLayout != null)
+        // A FOMOD wizard already asks both questions, so asking again is the user answering twice.
+        if (chosenInstaller != null || AskInstallLayout == null)
         {
-            var entries = Entries(sourcePath);
-            var answer = await AskInstallLayout(new InstallLayoutRequest(
-                sourcePath, ArchiveNode.Build(entries), config.EffectiveMountPoints, mountPointId));
-
-            if (answer == null) { StatusMessage = "Install cancelled."; return; }
-
-            mountPointId  = answer.MountPointId;
-            layoutMapping = ArchiveNode.MappingForRoot(answer.RootPath, entries);
+            await InstallOneAsync(sourcePath, DeriveModName(sourcePath), null, mountPointId, chosenInstaller);
+            return;
         }
+
+        // Asked before any row exists, so cancelling leaves the list exactly as it was.
+        var entries = Entries(sourcePath);
+        var answer  = await AskInstallLayout(new InstallLayoutRequest(
+            sourcePath, ArchiveNode.Build(entries), config.EffectiveMountPoints, mountPointId));
+
+        if (answer == null || answer.Roots.Count == 0) { StatusMessage = "Install cancelled."; return; }
+
+        foreach (var root in answer.Roots)
+            await InstallOneAsync(sourcePath, root.Name,
+                                  ArchiveNode.MappingForRoot(root.Path, entries), root.MountPointId, null);
+    }
+
+    /// <summary>
+    /// Installs one mod: the row, the extraction, and the list afterwards. One call is one row, so an
+    /// archive the user split into two roots comes through here twice.
+    /// </summary>
+    private async Task InstallOneAsync(
+        string sourcePath,
+        string baseName,
+        Dictionary<string, string>? layoutMapping,
+        string? mountPointId,
+        IModInstaller? chosenInstaller)
+    {
+        var config  = _gameConfigProvider();
+        var modList = _modListProvider();
+        string targetBaseDir = config.ModsFolderPath!;
 
         var mountPoint = config.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == mountPointId)
                          ?? config.EffectiveMountPoints.FirstOrDefault();
 
-        string baseName = DeriveModName(sourcePath);
         var existingMod = modList.AllMods.FirstOrDefault(m => 
             string.Equals(Path.GetFileName(m.ModRootPath), baseName, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(m.Name, baseName, StringComparison.OrdinalIgnoreCase));

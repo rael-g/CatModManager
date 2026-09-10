@@ -28,7 +28,7 @@ public class InstallLayoutDialogTests
     public async Task PointingAtTheWrapperInstallsWhatIsInsideIt()
     {
         await using var world = new InstallWorld();
-        world.Answer = _ => new InstallLayoutChoice("WrappedMod", null);
+        world.Answer = _ => new InstallLayoutChoice("WrappedMod", "WrappedMod");
 
         await world.InstallAsync();
 
@@ -41,7 +41,7 @@ public class InstallLayoutDialogTests
     public async Task AcceptingTheArchiveAsItCameInstallsItVerbatim()
     {
         await using var world = new InstallWorld();
-        world.Answer = _ => new InstallLayoutChoice("", null);
+        world.Answer = _ => new InstallLayoutChoice("", "WrappedMod");
 
         await world.InstallAsync();
 
@@ -65,7 +65,7 @@ public class InstallLayoutDialogTests
     public async Task TheMountPointChosenInTheDialogIsTheOneTheModGets()
     {
         await using var world = new InstallWorld();
-        world.Answer = _ => new InstallLayoutChoice("WrappedMod", "root");
+        world.Answer = _ => new InstallLayoutChoice("WrappedMod", "WrappedMod", "root");
 
         await world.InstallAsync();
 
@@ -79,7 +79,7 @@ public class InstallLayoutDialogTests
         await using var world = new InstallWorld();
 
         InstallLayoutRequest? seen = null;
-        world.Answer = r => { seen = r; return new InstallLayoutChoice("", null); };
+        world.Answer = r => { seen = r; return new InstallLayoutChoice("", "WrappedMod"); };
 
         await world.InstallAsync("root");
 
@@ -99,11 +99,49 @@ public class InstallLayoutDialogTests
         world.Host.RegisterModInstaller(new ClaimsEverything());
 
         bool asked = false;
-        world.Answer = _ => { asked = true; return new InstallLayoutChoice("", null); };
+        world.Answer = _ => { asked = true; return new InstallLayoutChoice("", "WrappedMod"); };
 
         await world.InstallAsync();
 
         Assert.False(asked);
+    }
+
+    /// <summary>
+    /// The ENB with Main/ and Optional/, and the mod that ships SKSE alongside itself: one archive,
+    /// two things, and the user says so by picking two roots.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task TwoRootsBecomeTwoMods()
+    {
+        await using var world = new InstallWorld(@"Main\enbseries.ini", @"Optional\extra.ini");
+        world.Answer = _ => new InstallLayoutChoice(
+        [
+            new InstallRoot("Main",     "MyENB",            "data"),
+            new InstallRoot("Optional", "MyENB — Optional", "root"),
+        ]);
+
+        await world.InstallAsync();
+
+        Assert.Equal(2, world.ModList.AllMods.Count);
+        Assert.True(File.Exists(Path.Combine(world.ModsFolder, "MyENB", "enbseries.ini")));
+        Assert.True(File.Exists(Path.Combine(world.ModsFolder, "MyENB — Optional", "extra.ini")));
+    }
+
+    /// <summary>Each half is its own row, so turning the optional one off is a checkbox.</summary>
+    [AvaloniaFact]
+    public async Task EachRootKeepsItsOwnMountPoint()
+    {
+        await using var world = new InstallWorld(@"Main\enbseries.ini", @"Optional\extra.ini");
+        world.Answer = _ => new InstallLayoutChoice(
+        [
+            new InstallRoot("Main",     "MyENB",            "data"),
+            new InstallRoot("Optional", "MyENB — Optional", "root"),
+        ]);
+
+        await world.InstallAsync();
+
+        Assert.Equal("data", world.ModList.AllMods.Single(m => m.Name == "MyENB").MountPointId);
+        Assert.Equal("root", world.ModList.AllMods.Single(m => m.Name == "MyENB — Optional").MountPointId);
     }
 
     private sealed class ClaimsEverything : IModInstaller
@@ -128,14 +166,24 @@ public class InstallLayoutDialogTests
         private readonly string _archivePath;
         private readonly ModInstallationCoordinator _installer;
 
-        public InstallWorld()
+        /// <param name="entries">
+        /// Archive-relative paths to put in the zip. The default is the wrapped mod: an archive whose
+        /// single top-level folder repeats the mod's own name.
+        /// </param>
+        public InstallWorld(params string[] entries)
         {
             ModsFolder = Path.Combine(Path.GetTempPath(), "cmm-layout-" + Path.GetRandomFileName());
             Directory.CreateDirectory(ModsFolder);
 
-            string staging = Path.Combine(ModsFolder, "staging", "WrappedMod", "Data");
-            Directory.CreateDirectory(staging);
-            File.WriteAllText(Path.Combine(staging, "thing.esp"), "esp");
+            if (entries.Length == 0) entries = [@"WrappedMod\Data\thing.esp"];
+
+            string staging = Path.Combine(ModsFolder, "staging");
+            foreach (string entry in entries)
+            {
+                string full = Path.Combine(staging, entry.Replace('\\', Path.DirectorySeparatorChar));
+                Directory.CreateDirectory(Path.GetDirectoryName(full)!);
+                File.WriteAllText(full, "x");
+            }
 
             _archivePath = Path.Combine(ModsFolder, "WrappedMod.zip");
             ZipFile.CreateFromDirectory(Path.Combine(ModsFolder, "staging"), _archivePath);
