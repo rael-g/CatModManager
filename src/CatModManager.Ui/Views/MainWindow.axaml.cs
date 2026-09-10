@@ -12,6 +12,7 @@ using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
 using CatModManager.Ui.ViewModels;
 using System;
+using System.Collections.Generic;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
@@ -225,20 +226,28 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Marks a tab as belonging to a plugin. The static tabs are declared in XAML and the plugin
+    /// ones are appended here; telling them apart by a count means every tab added to the XAML has
+    /// to remember to bump it, and forgetting makes a static tab get deleted as if it were a plugin.
+    /// </summary>
+    private const string PluginTabTag = "plugin-inspector-tab";
+
+    private static List<TabItem> PluginTabsOf(TabControl tc) =>
+        tc.Items.OfType<TabItem>().Where(t => (t.Tag as string) == PluginTabTag).ToList();
+
     private void RebuildPluginTabs(MainWindowViewModel vm)
     {
         var tc = this.FindControl<TabControl>("InspectorTabControl");
         if (tc == null) return;
 
-        // Remove all plugin tabs (0=INFO, 1=FILES, 2=TOOLS are static — keep them)
-        const int StaticTabCount = 3;
-        while (tc.Items.Count > StaticTabCount)
-            tc.Items.RemoveAt(tc.Items.Count - 1);
+        foreach (var stale in PluginTabsOf(tc)) tc.Items.Remove(stale);
 
         foreach (var tab in vm.PluginInspectorTabs)
         {
             tc.Items.Add(new TabItem
             {
+                Tag     = PluginTabTag,
                 Header  = tab.TabLabel,
                 Content = tab.CreateView(vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null)
             });
@@ -250,7 +259,7 @@ public partial class MainWindow : Window
         var tc = this.FindControl<TabControl>("InspectorTabControl");
         if (tc == null) return;
 
-        var pluginTabItems = tc.Items.OfType<TabItem>().Skip(3).ToList();
+        var pluginTabItems = PluginTabsOf(tc);
         var pluginTabs     = vm.PluginInspectorTabs.ToList();
         IModInfo? modInfo  = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
 

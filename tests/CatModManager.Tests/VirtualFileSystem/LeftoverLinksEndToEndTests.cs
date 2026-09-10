@@ -124,6 +124,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
     private class SilentLog : ILogService
     {
         public event Action<string>? OnLog;
+        public string? LogFilePath => null;
         public void Log(string m) => OnLog?.Invoke(m);
         public void LogError(string m, Exception? e) => OnLog?.Invoke(m);
     }

@@ -22,6 +22,8 @@ public class LogService : ILogService
 
     public event Action<string>? OnLog;
 
+    public string? LogFilePath => _logFilePath;
+
     /// <param name="logFilePath">
     /// Where to append. Defaults to <c>&lt;LocalAppData&gt;/catmodmanager/logs/cmm.log</c>. Pass an
     /// empty string to disable file logging — tests do this so they don't write to the user's real

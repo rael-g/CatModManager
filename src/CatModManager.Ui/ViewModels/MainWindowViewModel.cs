@@ -517,21 +517,33 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState.CurrentProfileName = ProfileManager.CurrentProfileName;
     }
 
+    /// <summary>How many lines the LOG tab keeps. A single mount logs one line per mod.</summary>
+    private const int LogBufferLines = 2000;
+
     private void AddLog(string msg)
     {
-        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
+        if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
         {
-            Logs.Insert(0, msg);
-            if (Logs.Count > 100) Logs.RemoveAt(100);
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => AddLog(msg));
+            return;
         }
-        else
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => {
-                Logs.Insert(0, msg);
-                if (Logs.Count > 100) Logs.RemoveAt(100);
-            });
-        }
+
+        Logs.Insert(0, msg);
+        if (Logs.Count > LogBufferLines) Logs.RemoveAt(LogBufferLines);
     }
+
+    /// <summary>Whether there is a file on disk behind the LOG tab to open.</summary>
+    public bool HasLogFile => !string.IsNullOrEmpty(_logService.LogFilePath);
+
+    /// <summary>
+    /// Opens the folder holding the log file. The folder rather than the file itself: the previous
+    /// session's rotated copy sits next to it, and that is usually the one being asked for.
+    /// </summary>
+    [RelayCommand]
+    private async Task OpenLogFolder() => await _processService.OpenFolderAsync(_logService.LogFilePath ?? "");
+
+    [RelayCommand]
+    private void ClearLog() => Logs.Clear();
 
     public async Task Shutdown()
     {
