@@ -13,17 +13,17 @@ public static class FileSystemFactory
     /// refuses FUSE mounts anyway, and a Windows game library on NTFS played through Proton is the
     /// common Linux setup.
     ///
-    /// <paramref name="targetPath"/> and <paramref name="log"/> are unused, and kept so a driver
-    /// that does need them can be slotted in without touching the callers.
+    /// <paramref name="targetPath"/> is unused, and kept so a driver that does need it can be
+    /// slotted in without touching the callers.
     /// </summary>
     /// <param name="targetPath">Where mods will be deployed. Unused by the hard link driver.</param>
-    /// <param name="log">Unused by the hard link driver.</param>
+    /// <param name="log">Where the driver reports what it decided not to touch.</param>
     public static IFileSystemDriver CreateDriver(
         IHardlinkStateStore stateStore, string? targetPath = null, Action<string>? log = null)
     {
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ||
             RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-            return new HardlinkDriver(stateStore);
+            return new HardlinkDriver(stateStore, log);
 
         throw new PlatformNotSupportedException("No file system driver available for this platform.");
     }
@@ -36,8 +36,9 @@ public static class FileSystemFactory
     /// revert all of it. A driver whose Unmount() returns early when it never mounted anything
     /// would make recovery a silent no-op.
     /// </summary>
-    public static IFileSystemDriver CreateCrashRecoveryDriver(IHardlinkStateStore stateStore) =>
-        new HardlinkDriver(stateStore);
+    public static IFileSystemDriver CreateCrashRecoveryDriver(
+        IHardlinkStateStore stateStore, Action<string>? log = null) =>
+        new HardlinkDriver(stateStore, log);
 
     /// <summary>
     /// The filesystem type backing <paramref name="path"/>, found by walking up to the nearest

@@ -21,13 +21,14 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
-            INSERT INTO hardlink_entries (mount_point, rel_path, dest_path, backup_path)
-            VALUES (@mp, @rel, @dest, @back)
+            INSERT INTO hardlink_entries (mount_point, rel_path, dest_path, backup_path, identity)
+            VALUES (@mp, @rel, @dest, @back, @id)
             """;
         var mp   = cmd.Parameters.Add("@mp",   SqliteType.Text);
         var rel  = cmd.Parameters.Add("@rel",  SqliteType.Text);
         var dest = cmd.Parameters.Add("@dest", SqliteType.Text);
         var back = cmd.Parameters.Add("@back", SqliteType.Text);
+        var id   = cmd.Parameters.Add("@id",   SqliteType.Text);
         mp.Value = mountPoint;
         cmd.Prepare();
 
@@ -36,6 +37,7 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
             rel.Value  = e.RelPath;
             dest.Value = e.DestPath;
             back.Value = (object?)e.BackupPath ?? DBNull.Value;
+            id.Value   = (object?)e.Identity   ?? DBNull.Value;
             cmd.ExecuteNonQuery();
         }
         tx.Commit();
@@ -50,19 +52,20 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
             using var cmd  = conn.CreateCommand();
             if (mountPoint != null)
             {
-                cmd.CommandText = "SELECT rel_path, dest_path, backup_path FROM hardlink_entries WHERE mount_point = @mp";
+                cmd.CommandText = "SELECT rel_path, dest_path, backup_path, identity FROM hardlink_entries WHERE mount_point = @mp";
                 cmd.Parameters.AddWithValue("@mp", mountPoint);
             }
             else
             {
-                cmd.CommandText = "SELECT rel_path, dest_path, backup_path FROM hardlink_entries";
+                cmd.CommandText = "SELECT rel_path, dest_path, backup_path, identity FROM hardlink_entries";
             }
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
                 result.Add(new HardlinkStateEntry(
                     reader.GetString(0),
                     reader.GetString(1),
-                    reader.IsDBNull(2) ? null : reader.GetString(2)));
+                    reader.IsDBNull(2) ? null : reader.GetString(2),
+                    reader.IsDBNull(3) ? null : reader.GetString(3)));
         }
         catch { }
         return result;

@@ -40,15 +40,17 @@ namespace CatModManager.VirtualFileSystem;
 public class HardlinkDriver : IFileSystemDriver
 {
     private readonly IHardlinkStateStore _store;
+    private readonly Action<string>?     _log;
 
     private string? _mountPoint;
     private bool    _isMounted;
 
     public bool IsMounted => _isMounted;
 
-    public HardlinkDriver(IHardlinkStateStore store)
+    public HardlinkDriver(IHardlinkStateStore store, Action<string>? log = null)
     {
         _store = store;
+        _log   = log;
     }
 
     // ── IFileSystemDriver ────────────────────────────────────────────────────
@@ -147,6 +149,12 @@ public class HardlinkDriver : IFileSystemDriver
         {
             try
             {
+                if (WasReplaced(e))
+                {
+                    LeaveInPlace(e);
+                    continue;
+                }
+
                 // Delete straight out: File.Delete is silent about a file that is already gone, and
                 // probing first doubles the syscalls for every entry. It is not silent about a
                 // missing parent directory, which is equally "already gone" here.
@@ -213,6 +221,40 @@ public class HardlinkDriver : IFileSystemDriver
             $"first: '{failed[0].DestPath}'");
     }
 
+    /// <summary>
+    /// Whether something other than the link this driver deployed is now sitting at the destination:
+    /// a platform update, an integrity check, a patcher, or a tool that wrote a temporary file and
+    /// renamed it over the mod's.
+    ///
+    /// An unknown identity — on either side — answers false. A recorded identity is the only
+    /// evidence that would justify departing from the normal revert, and its absence is not evidence
+    /// of anything.
+    /// </summary>
+    private bool WasReplaced(HardlinkStateEntry e)
+    {
+        if (e.Identity == null) return false;
+
+        var now = Identify(e.DestPath);
+        return now != null && now != e.Identity;
+    }
+
+    /// <summary>
+    /// Steps away from a destination this driver no longer owns. The file that took the link's place
+    /// is already at the path it belongs at, so the whole disposition is to not touch it — and to
+    /// drop the backup, which is the superseded version of a file somebody has since replaced.
+    /// </summary>
+    private void LeaveInPlace(HardlinkStateEntry e)
+    {
+        bool restored = e.BackupPath != null && File.Exists(e.BackupPath);
+        if (restored)
+            try { File.Delete(e.BackupPath!); } catch { }
+
+        _log?.Invoke(restored
+            ? $"[VFS] '{e.RelPath}' was rewritten by something outside CMM during this session — " +
+              $"keeping it and dropping the backup of the older version."
+            : $"[VFS] '{e.RelPath}' is no longer the file CMM deployed — leaving it in the game folder.");
+    }
+
     public void Dispose() => Unmount();
 
     // ── Link walk ────────────────────────────────────────────────────────────
@@ -267,7 +309,7 @@ public class HardlinkDriver : IFileSystemDriver
                 // it so unmount removes it, and leave the link exactly where it is.
                 if (driver.IsSameFile(destPath, physPath))
                 {
-                    entries.Add(new HardlinkStateEntry(rel, destPath, null));
+                    entries.Add(new HardlinkStateEntry(rel, destPath, null, driver.Identify(destPath)));
                     continue;
                 }
 
@@ -322,6 +364,10 @@ public class HardlinkDriver : IFileSystemDriver
             entries.Add(new HardlinkStateEntry(rel, destPath, backupPath));
 
             driver.DeployFile(physPath, destPath, rel);
+
+            // Identity only exists once the file does, and the entry has to be on the list before
+            // then. Amending it is what keeps both true.
+            entries[^1] = entries[^1] with { Identity = driver.Identify(destPath) };
         }
     }
 
@@ -395,43 +441,20 @@ public class HardlinkDriver : IFileSystemDriver
         : StringComparer.Ordinal;
 
     /// <summary>
-    /// Whether the two paths name one and the same file on disk — that is, whether one is already
-    /// a hard link to the other.
+    /// Which file <paramref name="path"/> currently names, or null when that cannot be told.
     ///
-    /// Windows compares the volume serial and the file index. Elsewhere this returns false and the
-    /// caller falls back to treating the destination as an unrelated file: slower and noisier,
-    /// never wrong. Answering it on Linux needs st_ino/st_dev, which .NET does not expose.
-    ///
-    /// Virtual so that the adoption rule built on top of it can be tested without a filesystem that
-    /// can answer the question — the rule is the same everywhere, only the answer is platform work.
+    /// Virtual so the rules built on top of it — adoption at mount, the replacement guard at
+    /// unmount — can be tested without a filesystem that answers the question. The rules are the
+    /// same everywhere; only the answer is platform work.
     /// </summary>
-    internal virtual bool IsSameFile(string a, string b)
-    {
-        if (!OperatingSystem.IsWindows()) return false;
+    internal virtual string? Identify(string path) => FileIdentity.Of(path);
 
-        try
-        {
-            return TryGetId(a, out var idA) && TryGetId(b, out var idB) && idA == idB;
-        }
-        catch { return false; }
-
-        static bool TryGetId(string path, out (uint Volume, ulong Index) id)
-        {
-            id = default;
-
-            // FILE_READ_ATTRIBUTES only, and sharing everything: identifying a file must never be
-            // the thing that locks it out from under whatever else is reading it.
-            using var handle = CreateFileW(
-                path, FileReadAttributes, FileShareAll, IntPtr.Zero,
-                OpenExisting, FileFlagBackupSemantics, IntPtr.Zero);
-
-            if (handle.IsInvalid) return false;
-            if (!GetFileInformationByHandle(handle, out var info)) return false;
-
-            id = (info.VolumeSerialNumber, ((ulong)info.FileIndexHigh << 32) | info.FileIndexLow);
-            return true;
-        }
-    }
+    /// <summary>
+    /// Whether the two paths name one and the same file on disk — that is, whether one is already
+    /// a hard link to the other. Two unknowns are not a match.
+    /// </summary>
+    internal virtual bool IsSameFile(string a, string b) =>
+        Identify(a) is { } idA && Identify(b) is { } idB && idA == idB;
 
     /// <summary>
     /// Extra detail for a move that failed for no visible reason.
@@ -526,40 +549,6 @@ public class HardlinkDriver : IFileSystemDriver
         string lpFileName,
         string lpExistingFileName,
         IntPtr lpSecurityAttributes);
-
-    private const uint FileReadAttributes     = 0x0080;
-    private const uint FileShareAll           = 0x0001 | 0x0002 | 0x0004; // read | write | delete
-    private const uint OpenExisting           = 3;
-    private const uint FileFlagBackupSemantics = 0x02000000;
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(
-        string lpFileName,
-        uint dwDesiredAccess,
-        uint dwShareMode,
-        IntPtr lpSecurityAttributes,
-        uint dwCreationDisposition,
-        uint dwFlagsAndAttributes,
-        IntPtr hTemplateFile);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct ByHandleFileInformation
-    {
-        public uint FileAttributes;
-        public System.Runtime.InteropServices.ComTypes.FILETIME CreationTime;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastAccessTime;
-        public System.Runtime.InteropServices.ComTypes.FILETIME LastWriteTime;
-        public uint VolumeSerialNumber;
-        public uint FileSizeHigh;
-        public uint FileSizeLow;
-        public uint NumberOfLinks;
-        public uint FileIndexHigh;
-        public uint FileIndexLow;
-    }
-
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetFileInformationByHandle(
-        Microsoft.Win32.SafeHandles.SafeFileHandle hFile, out ByHandleFileInformation lpFileInformation);
 
     /// <summary>POSIX hard link. Note the argument order is (existing, new) — the
     /// opposite of CreateHardLinkW.</summary>

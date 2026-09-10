@@ -72,7 +72,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         // Clean up any stale links from a previous crash. Must be the crash-recovery driver:
         // it is the one that persists what was deployed and can revert it.
         var crashRecovery = new CatVirtualFileSystem(
-            _resolver, FileSystemFactory.CreateCrashRecoveryDriver(_stateStore));
+            _resolver, FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log));
         try { crashRecovery.Unmount(); } catch { }
 
         _stateService.RecoverStaleMounts();

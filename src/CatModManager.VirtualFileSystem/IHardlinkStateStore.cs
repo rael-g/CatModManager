@@ -17,4 +17,8 @@ public interface IHardlinkStateStore
     void Clear(string? mountPoint);
 }
 
-public record HardlinkStateEntry(string RelPath, string DestPath, string? BackupPath);
+/// <param name="Identity">
+/// Which file was actually deployed, per <see cref="FileIdentity"/>. Null when it could not be
+/// determined, or when the row predates the column — unmount then falls back to trusting the path.
+/// </param>
+public record HardlinkStateEntry(string RelPath, string DestPath, string? BackupPath, string? Identity = null);
