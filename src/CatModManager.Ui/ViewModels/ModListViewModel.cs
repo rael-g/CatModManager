@@ -53,12 +53,12 @@ public partial class ModListViewModel : ObservableObject
     [ObservableProperty] private ModSortColumn _sortColumn = ModSortColumn.Priority;
 
     /// <summary>
-    /// Ascending by default, which for Priority puts the lowest first — so the winner of a file
-    /// conflict sits at the bottom. That is the layering order MO2 uses and the same direction
-    /// plugins load in; having files and plugins disagree on screen is a reliable way to make
-    /// someone edit the wrong end of the list.
+    /// Descending by default, which for Priority puts the highest first — the winner of a file
+    /// conflict on top, and a freshly installed mod on the first row instead of past the end of the
+    /// scroll. Direction is presentation only: the mount reads <see cref="Mod.Priority"/>, never the
+    /// order of the rows.
     /// </summary>
-    [ObservableProperty] private bool _sortAscending = true;
+    [ObservableProperty] private bool _sortAscending = false;
 
     private (ModSortColumn Column, bool Ascending)? _sortBeforeReorder;
 
@@ -68,9 +68,12 @@ public partial class ModListViewModel : ObservableObject
         {
             // Dragging only means something while the screen shows the priority order itself.
             // Sorted by name, a drop position maps to no particular priority at all.
+            //
+            // The direction is left alone: both reorder paths move a row relative to the row it
+            // passes, so they read the same either way, and flipping the list out from under the
+            // pointer is how a drag lands on the wrong end.
             _sortBeforeReorder = (SortColumn, SortAscending);
-            SortColumn    = ModSortColumn.Priority;
-            SortAscending = true;
+            SortColumn = ModSortColumn.Priority;
         }
         else if (_sortBeforeReorder is { } previous)
         {
@@ -109,7 +112,7 @@ public partial class ModListViewModel : ObservableObject
         if (IsReorderEnabled) return;
 
         if (SortColumn == column) SortAscending = !SortAscending;
-        else { SortColumn = column; SortAscending = true; }
+        else { SortColumn = column; SortAscending = column != ModSortColumn.Priority; }
     }
 
     public string PrioritySortIndicator => IndicatorFor(ModSortColumn.Priority);
@@ -327,9 +330,9 @@ public partial class ModListViewModel : ObservableObject
     /// Moves the selection <paramref name="displayOffset"/> rows as drawn on screen.
     ///
     /// Deliberately expressed in displayed positions rather than AllMods indices. AllMods is stored
-    /// highest-priority-first, so under an ascending sort it is the reverse of what the user sees,
-    /// and "up" in AllMods terms would visibly move the row *down*. Translating through the row the
-    /// user is actually moving past keeps the two directions from ever disagreeing.
+    /// highest-priority-first, and the rows may be drawn in either direction, so "up" in AllMods
+    /// terms is not reliably up on screen. Translating through the row the user is actually moving
+    /// past keeps the two from ever disagreeing, whichever way the list reads.
     /// </summary>
     private void MoveSelectionOnScreen(int displayOffset)
     {

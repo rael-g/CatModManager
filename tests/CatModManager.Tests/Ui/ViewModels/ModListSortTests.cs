@@ -23,14 +23,18 @@ public class ModListSortTests
         return vm;
     }
 
+    /// <summary>
+    /// The list opens on the load order with the highest priority first, which is where a mod just
+    /// installed lands — the first row, rather than one scroll past the bottom.
+    /// </summary>
     [Fact]
-    public void DefaultsToPriorityAscending()
+    public void DefaultsToPriorityHighestFirst()
     {
         var vm = Build();
 
         Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
-        Assert.True(vm.SortAscending);
-        Assert.Equal(vm.DisplayedMods.OrderBy(m => m.Priority), vm.DisplayedMods);
+        Assert.False(vm.SortAscending);
+        Assert.Equal(vm.DisplayedMods.OrderByDescending(m => m.Priority), vm.DisplayedMods);
     }
 
     [Fact]
@@ -39,10 +43,10 @@ public class ModListSortTests
         var vm = Build();
 
         vm.SortByCommand.Execute(ModSortColumn.Priority);
-        Assert.False(vm.SortAscending);
+        Assert.True(vm.SortAscending);
 
         vm.SortByCommand.Execute(ModSortColumn.Priority);
-        Assert.True(vm.SortAscending);
+        Assert.False(vm.SortAscending);
     }
 
     [Fact]
@@ -83,7 +87,7 @@ public class ModListSortTests
     }
 
     [Fact]
-    public void ReorderMode_ForcesPriorityAscending_AndIgnoresHeaderClicks()
+    public void ReorderMode_ForcesThePriorityColumn_AndIgnoresHeaderClicks()
     {
         var vm = Build();
         vm.SortByCommand.Execute(ModSortColumn.Name);
@@ -91,11 +95,30 @@ public class ModListSortTests
         vm.IsReorderEnabled = true;
 
         Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
-        Assert.True(vm.SortAscending);
 
         // A drop position means nothing under a name sort, so the headers stop responding.
         vm.SortByCommand.Execute(ModSortColumn.Category);
         Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
+    }
+
+    /// <summary>
+    /// Entering reorder mode must not turn the list upside down. Both directions express a drop
+    /// equally well, and flipping the rows out from under the pointer is how a drag lands on the
+    /// wrong end of the list.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReorderMode_KeepsTheDirectionYouWereReading(bool ascending)
+    {
+        var vm = Build();
+        vm.SortAscending = ascending;
+        var before = vm.DisplayedMods.ToList();
+
+        vm.IsReorderEnabled = true;
+
+        Assert.Equal(ascending, vm.SortAscending);
+        Assert.Equal(before, vm.DisplayedMods);
     }
 
     [Fact]

@@ -43,7 +43,7 @@ public class ModListRebuildNoOpTests
         var vm = WithMods(5);
         var before = vm.DisplayedMods.ToList();
 
-        vm.SortAscending = false;
+        vm.SortAscending = !vm.SortAscending;
 
         Assert.Equal(before.AsEnumerable().Reverse(), vm.DisplayedMods);
     }
