@@ -30,8 +30,12 @@ public class MountOptions
     public long GameId { get; set; }
 
     /// <summary>
-    /// Where captured files go. Empty leaves capture unavailable, and a file decided that way stays
-    /// in the game folder rather than being moved somewhere nobody named.
+    /// The mod library captured files are kept in, as a mod of their own per mount point. Empty
+    /// leaves capture unavailable, and a file decided that way stays in the game folder rather than
+    /// being moved somewhere nobody named.
     /// </summary>
     public string OverwriteFolderPath { get; set; } = "";
+
+    /// <summary>Names the overwrite mod, which is one per profile as well as per mount point.</summary>
+    public string ProfileName { get; set; } = "";
 }

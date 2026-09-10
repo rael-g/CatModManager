@@ -129,9 +129,8 @@ public partial class MainWindowViewModel : ObservableObject
         Vfs       = new VfsLifecycleCoordinator(vfsOrchestrator, logService, () => GameConfig, () => ModList, SyncActiveModsToState,
             fileDecisions,
             () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : 0,
-            // Under the profile until the overwrite becomes a mod of its own: a folder in the mods
-            // library would be scanned as one, and it is not one yet.
-            () => Path.Combine(pathService.GetProfilePath(ProfileManager.CurrentProfileName ?? "Untitled"), "overwrite"));
+            () => GameConfig.ModsFolderPath ?? "",
+            () => ProfileManager.CurrentProfileName ?? "Default");
         // Finishing an install has to persist, same as any other edit to the list. Left to a later
         // action to save, a freshly installed mod lives only in memory and is gone on the next
         // start, still sitting in the mods folder with nothing referring to it.

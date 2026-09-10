@@ -35,6 +35,13 @@ public class DispositionApplier : IDispositionApplier
 
             switch (decisions.For(file.RelPath))
             {
+                case FileDisposition.Capture when captureRoot.Length == 0:
+                    // Nowhere to capture to. Leaving the file in the game folder is the honest
+                    // outcome; moving it somewhere nobody named is not.
+                    _log.Log($"[VFS] '{file.RelPath}' is recorded as Capture, but no overwrite folder " +
+                             $"is configured. Leaving it in the game folder.");
+                    break;
+
                 case FileDisposition.Capture:
                     if (Capture(source, Path.Combine(captureRoot, file.RelPath)))
                     {

@@ -48,6 +48,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private long   _gameId;
     private string _overwriteRoot = "";
 
+    /// <summary>Where captures out of each mounted target are kept, by resolved target path.</summary>
+    private readonly Dictionary<string, string> _captureRoots = new();
+
     public IReadOnlyList<MountAftermath> PendingReview { get; private set; } = [];
 
     /// <summary>
@@ -123,7 +126,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         {
             var outcome = await _dispositions.ApplyAsync(
                 _gameId, mount.MountPoint,
-                Path.Combine(_overwriteRoot, SafeFolderName(mount.MountPoint)),
+                _captureRoots.TryGetValue(mount.MountPoint, out var root) ? root : "",
                 mount.Appeared);
 
             if (outcome.Undecided.Count > 0)
@@ -133,16 +136,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         return pending;
     }
 
-    /// <summary>
-    /// A folder name that stands for a mount point. Two mount points can hold the same relative
-    /// path, so what is captured out of them cannot share a folder.
-    /// </summary>
-    private static string SafeFolderName(string mountPoint)
-    {
-        var name = mountPoint.Trim(Path.DirectorySeparatorChar, '/');
-        foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
-        return name.Replace('/', '_').Replace('\\', '_');
-    }
 
     public void RecoverStaleMounts()
     {
@@ -197,6 +190,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             _overwriteRoot      = options.OverwriteFolderPath;
 
             lock (_aftermath) _aftermath.Clear();
+            _captureRoots.Clear();
             PendingReview = [];
 
             var mountPoints = options.MountPoints;
@@ -244,6 +238,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 var map = await Task.Run(() => vfs.BuildFileMap(targetPath, modsForMp, workingFolders));
 
                 planned.Add((mp, targetPath, vfs, map, modsForMp.Count));
+
+                // Recorded here because this is where a mount point id and the folder it resolved to
+                // are both in hand. What appears in that folder comes back knowing where it belongs.
+                if (_overwriteRoot.Length > 0)
+                    _captureRoots[targetPath] =
+                        OverwriteFolder.PathFor(_overwriteRoot, options.ProfileName, mp.Id);
             }
 
             // Off the calling thread like the map building above, and for the same reason: settling

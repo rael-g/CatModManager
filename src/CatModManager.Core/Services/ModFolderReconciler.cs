@@ -33,7 +33,15 @@ public static class ModFolderReconciler
 
         // Off by default, which is what makes the highest priority safe to hand out: the mod sits
         // where the user can reach it and contributes no file until it is turned on.
-        foreach (var mod in added) mod.IsEnabled = false;
+        //
+        // The overwrite folder is the exception, and it is not really one: its contents are files
+        // the user asked to keep in the game folder, and a captured file that does not come back is
+        // a file they lost. It also already knows where it deploys.
+        foreach (var mod in added)
+        {
+            mod.IsEnabled = mod.IsOverwrite;
+            mod.MountPointId ??= OverwriteFolder.MountPointIdOf(mod.Name);
+        }
 
         var removedSet = new HashSet<Mod>(removed);
 

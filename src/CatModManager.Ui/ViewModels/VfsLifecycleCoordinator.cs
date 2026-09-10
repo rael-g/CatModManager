@@ -22,6 +22,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     private readonly IFileDecisionMemory? _decisions;
     private readonly Func<long>?          _currentGameId;
     private readonly Func<string>?        _overwriteRoot;
+    private readonly Func<string>?        _profileName;
 
     /// <summary>
     /// Shows the user what the session left in the game folder and records what they answer. Wired by
@@ -51,7 +52,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         Action syncSessionState,
         IFileDecisionMemory? decisions = null,
         Func<long>? currentGameId = null,
-        Func<string>? overwriteRoot = null)
+        Func<string>? overwriteRoot = null,
+        Func<string>? profileName = null)
     {
         _vfsOrchestrator = vfsOrchestrator;
         _logService = logService;
@@ -61,6 +63,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         _decisions = decisions;
         _currentGameId = currentGameId;
         _overwriteRoot = overwriteRoot;
+        _profileName = profileName;
     }
 
     partial void OnIsVfsMountedChanged(bool value)
@@ -112,6 +115,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
                 WorkingFolders = new List<string> { config.ModsFolderPath ?? "", config.DownloadsFolderPath ?? "" },
                 GameId              = _currentGameId?.Invoke() ?? 0,
                 OverwriteFolderPath = _overwriteRoot?.Invoke() ?? "",
+                ProfileName         = _profileName?.Invoke() ?? "",
             });
             
             if (res.IsSuccess)
