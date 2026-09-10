@@ -1,29 +1,35 @@
-// Cat Mod Manager — Coverage Runner
-// Usage:  dotnet script scripts/RunCoverage.cs
-//         (run from repo root or scripts/ folder)
+// Cat Mod Manager — coverage report.
 //
-// Prerequisites: reportgenerator global tool
-//   dotnet tool install -g dotnet-reportgenerator-globaltool
+//     dotnet run scripts/RunCoverage.cs
+//
+// reportgenerator comes from the tool manifest and is restored below, so nothing has to be
+// installed by hand.
 
 using System.Diagnostics;
 
-string rootDir  = FindRoot();
-string tempDir  = Path.Combine(Path.GetTempPath(), "CMM_Coverage");
-string resultsDir = Path.Combine(tempDir, "results");
-string reportDir  = Path.Combine(tempDir, "report");
+string root = FindRoot();
+string temp = Path.Combine(Path.GetTempPath(), "CMM_Coverage");
+string resultsDir = Path.Combine(temp, "results");
+string reportDir = Path.Combine(temp, "report");
+
+const string Assemblies =
+    "+CatModManager.Core;+CatModManager.Ui;+CatModManager.VirtualFileSystem;+CatModManager.PluginSdk;+CmmPlugin.*";
 
 try
 {
-    Console.WriteLine(new string('=', 65));
-    Console.WriteLine(" Cat Mod Manager - Coverage");
-    Console.WriteLine(new string('=', 65));
-
-    if (Directory.Exists(tempDir)) Directory.Delete(tempDir, true);
+    if (Directory.Exists(temp)) Directory.Delete(temp, true);
     Directory.CreateDirectory(resultsDir);
 
-    // 1. Rodar testes com coverlet
-    Console.WriteLine("\n[1/2] Running tests...");
-    Run("dotnet", $"test CatModManager.slnx --collect:\"XPlat Code Coverage\" --results-directory \"{resultsDir}\" --nologo -v quiet", rootDir);
+    Console.WriteLine("[1/3] Restoring tools...");
+    Run("dotnet", "tool restore", root);
+
+    Console.WriteLine("[2/3] Running tests...");
+
+    // A red suite still produces coverage, and the numbers are still worth reading — but the report
+    // scrolls the failure off the screen, so say it again at the end.
+    bool green = Run("dotnet",
+        $"test CatModManager.slnx --collect:\"XPlat Code Coverage\" --results-directory \"{resultsDir}\" --nologo -v quiet",
+        root, throwOnFailure: false);
 
     string? xml = Directory
         .GetFiles(resultsDir, "coverage.cobertura.xml", SearchOption.AllDirectories)
@@ -31,22 +37,26 @@ try
 
     if (xml is null)
     {
-        Console.Error.WriteLine("ERROR: No coverage file generated.");
+        Console.Error.WriteLine("ERROR: the test run produced no coverage file.");
         return 1;
     }
 
-    // 2. Gerar resumo de texto
-    Console.WriteLine("[2/2] Generating report...");
+    Console.WriteLine("[3/3] Generating report...");
     Directory.CreateDirectory(reportDir);
-    Run("reportgenerator", $"-reports:\"{xml}\" -targetdir:\"{reportDir}\" -reporttypes:\"TextSummary;HtmlSummary\" -assemblyfilters:\"+CatModManager.Core;+CatModManager.Ui;+CatModManager.VirtualFileSystem;+CatModManager.PluginSdk;+CmmPlugin.*\" -filefilters:\"-tests/**\"", rootDir);
+    Run("dotnet",
+        $"reportgenerator -reports:\"{xml}\" -targetdir:\"{reportDir}\" " +
+        $"-reporttypes:\"TextSummary;Html\" -assemblyfilters:\"{Assemblies}\" -filefilters:\"-*/tests/*\"",
+        root);
 
-    // 3. Exibir no terminal
     string summary = Path.Combine(reportDir, "Summary.txt");
-    if (File.Exists(summary))
+    if (File.Exists(summary)) Console.Write(File.ReadAllText(summary));
+
+    Console.WriteLine($"\nBrowsable report: {Path.Combine(reportDir, "index.html")}");
+
+    if (!green)
     {
-        Console.WriteLine("\n" + new string('─', 65));
-        Console.Write(File.ReadAllText(summary));
-        Console.WriteLine(new string('─', 65));
+        Console.Error.WriteLine("\nWARNING: the suite is red. Coverage above counts lines a failing test walked.");
+        return 1;
     }
 }
 catch (Exception ex)
@@ -57,19 +67,15 @@ catch (Exception ex)
 
 return 0;
 
-static void Run(string exe, string args, string workDir)
+static bool Run(string exe, string args, string workDir, bool throwOnFailure = true)
 {
-    var psi = new ProcessStartInfo(exe, args)
-    {
-        WorkingDirectory = workDir,
-        UseShellExecute  = false,
-    };
+    var psi = new ProcessStartInfo(exe, args) { WorkingDirectory = workDir, UseShellExecute = false };
 
-    using var p = Process.Start(psi) ?? throw new Exception($"Failed to start: {exe}");
+    using var p = Process.Start(psi) ?? throw new Exception($"failed to start: {exe}");
     p.WaitForExit();
 
-    if (p.ExitCode != 0)
-        throw new Exception($"'{exe}' exited with code {p.ExitCode}");
+    if (p.ExitCode != 0 && throwOnFailure) throw new Exception($"'{exe} {args}' exited with code {p.ExitCode}");
+    return p.ExitCode == 0;
 }
 
 static string FindRoot()
@@ -77,9 +83,8 @@ static string FindRoot()
     var dir = new DirectoryInfo(Directory.GetCurrentDirectory());
     while (dir is not null)
     {
-        if (File.Exists(Path.Combine(dir.FullName, "CatModManager.slnx")))
-            return dir.FullName;
+        if (File.Exists(Path.Combine(dir.FullName, "CatModManager.slnx"))) return dir.FullName;
         dir = dir.Parent!;
     }
-    return Directory.GetCurrentDirectory();
+    throw new Exception("CatModManager.slnx not found above the current directory.");
 }

@@ -255,7 +255,16 @@ this repository.
 ```bash
 dotnet test CatModManager.slnx
 dotnet test CatModManager.slnx --filter "FullyQualifiedName~SimpleConflictResolverTests"
+dotnet test CatModManager.slnx --filter "Category!=integration&Category!=platform"
 ```
+
+Tests that reach a disk or a database are marked `[Integration]`, and the ones
+that only run on one operating system are `platform` — filtering both out leaves
+the logic, which runs in a few seconds.
+
+For coverage, `dotnet run scripts/RunCoverage.cs` prints a summary and writes a
+browsable report. It restores `reportgenerator` from the tool manifest, so there
+is nothing to install first.
 
 ---
 
