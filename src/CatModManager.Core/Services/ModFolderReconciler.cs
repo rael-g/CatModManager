@@ -27,22 +27,19 @@ public static class ModFolderReconciler
         // install in progress and orphan its cancel button.
         var removed = existing.Where(m => !m.IsInstalling && !onDisk.Contains(Key(m.ModRootPath))).ToList();
 
-        // Appended, so a newly discovered mod lands at the lowest priority and loses every conflict.
-        // Guessing it should win would silently change what the game loads.
         var added = scanned.Where(m => !known.Contains(Key(m.ModRootPath)))
                            .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                            .ToList();
 
-        var removedSet = new HashSet<Mod>(removed);
-        var kept = existing.Where(m => !removedSet.Contains(m)).ToList();
+        // Off by default, which is what makes the highest priority safe to hand out: the mod sits
+        // where the user can reach it and contributes no file until it is turned on.
+        foreach (var mod in added) mod.IsEnabled = false;
 
-        foreach (var mod in added)
-        {
-            // Off by default: an unannounced mod turning itself on is the kind of surprise that
-            // breaks a working load order.
-            mod.IsEnabled = false;
-            kept.Add(mod);
-        }
+        var removedSet = new HashSet<Mod>(removed);
+
+        // Highest priority first, same as a mod installed through the app. A mod that was just
+        // found is the one about to be worked on, and the far end of the list is where it is lost.
+        var kept = added.Concat(existing.Where(m => !removedSet.Contains(m))).ToList();
 
         return new ModReconcileResult(kept, added, removed);
     }

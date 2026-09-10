@@ -36,7 +36,7 @@ public class ModFolderReconcilerTests
     }
 
     [Fact]
-    public void AModOnDiskButNotInTheProfileIsAppendedDisabled()
+    public void AModOnDiskButNotInTheProfileComesInFirstAndDisabled()
     {
         var existing = new List<Mod> { At("Alpha"), At("Beta") };
 
@@ -44,10 +44,10 @@ public class ModFolderReconcilerTests
 
         var added = Assert.Single(result.Added);
         Assert.Equal("Gamma", added.Name);
-        Assert.False(added.IsEnabled);
 
-        // Last means lowest priority, so it cannot take over a file from a mod already installed.
-        Assert.Equal(["Alpha", "Beta", "Gamma"], result.Mods.Select(m => m.Name));
+        // Disabled is what pays for the front row: it takes over no file until the user says so.
+        Assert.False(added.IsEnabled);
+        Assert.Equal(["Gamma", "Alpha", "Beta"], result.Mods.Select(m => m.Name));
     }
 
     [Fact]
