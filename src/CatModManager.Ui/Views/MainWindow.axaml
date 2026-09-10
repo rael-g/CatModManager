@@ -343,6 +343,21 @@
                                     <TextBlock Text="REORDER" FontSize="10" FontWeight="Bold" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </ToggleButton>
+
+                            <Separator Width="1" Background="{DynamicResource BorderColor}" Margin="8,8"/>
+
+                            <!-- Acts on the rows on screen, so it sits next to the search and the
+                                 category filter that decide which those are. -->
+                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                <Button Classes="sort-header" Command="{Binding ModList.EnableAllDisplayedCommand}"
+                                        ToolTip.Tip="Enable every mod currently listed">
+                                    <TextBlock Text="ENABLE ALL" FontSize="10" FontWeight="Bold"/>
+                                </Button>
+                                <Button Classes="sort-header" Command="{Binding ModList.DisableAllDisplayedCommand}"
+                                        ToolTip.Tip="Disable every mod currently listed">
+                                    <TextBlock Text="DISABLE ALL" FontSize="10" FontWeight="Bold"/>
+                                </Button>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </Border>

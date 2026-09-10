@@ -113,6 +113,8 @@ public class PluginsTabControl : UserControl
         var btnRefresh = CmmControls.Button("↺ Refresh", () => _vm.Refresh());
         var btnSave = CmmControls.Button("💾 Save", () => _vm.Save(), CmmButtonKind.Primary);
         var btnSort = CmmControls.Button("ESM first", () => _vm.SortMastersFirst());
+        var btnEnableAll = CmmControls.Button("Enable all", () => _vm.EnableAll());
+        var btnDisableAll = CmmControls.Button("Disable all", () => _vm.DisableAll());
         var btnUp = CmmControls.Button("▲", () =>
         {
             if (listBox.SelectedItem is EspEntry e) _vm.MoveUp(e);
@@ -131,6 +133,8 @@ public class PluginsTabControl : UserControl
         bar.Children.Add(btnRefresh);
         bar.Children.Add(btnSave);
         bar.Children.Add(btnSort);
+        bar.Children.Add(btnEnableAll);
+        bar.Children.Add(btnDisableAll);
         bar.Children.Add(btnUp);
         bar.Children.Add(btnDown);
 

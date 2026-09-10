@@ -363,6 +363,28 @@ public partial class ModListViewModel : ObservableObject
         MoveMod(AllMods.IndexOf(SelectedMod), AllMods.IndexOf(DisplayedMods[to]));
     }
 
+    /// <summary>
+    /// Turns on or off every mod the list is currently showing.
+    ///
+    /// Bound to the displayed rows, not to <c>AllMods</c>: with a category or a search active, "all"
+    /// means what the user can see. Reaching the hidden rows too would be a way to disable a mod
+    /// without ever having laid eyes on it.
+    /// </summary>
+    [RelayCommand] private void EnableAllDisplayed()  => SetAllDisplayedEnabled(true);
+    [RelayCommand] private void DisableAllDisplayed() => SetAllDisplayedEnabled(false);
+
+    private void SetAllDisplayedEnabled(bool enabled)
+    {
+        var affected = DisplayedMods.Where(m => m.IsEnabled != enabled).ToList();
+        if (affected.Count == 0) return;
+
+        using (SuppressAutoSave?.Invoke() ?? NullDisposable.Instance)
+        using (SuppressUpdates())
+            foreach (var mod in affected) mod.IsEnabled = enabled;
+
+        AutoSave?.Invoke();
+    }
+
     [RelayCommand] private void MoveUp()   => MoveSelectionOnScreen(-1);
     [RelayCommand] private void MoveDown() => MoveSelectionOnScreen(+1);
 

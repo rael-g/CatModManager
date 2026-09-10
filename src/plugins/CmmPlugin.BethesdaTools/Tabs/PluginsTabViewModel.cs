@@ -106,6 +106,19 @@ public partial class PluginsTabViewModel : ObservableObject
         _loadOrder.RecalculateOrder();
     }
 
+    /// <summary>
+    /// Turns every listed plugin on or off. The list has no filter, so "all" is the load order in
+    /// full — including the masters, which the game will not start without.
+    /// </summary>
+    [RelayCommand] public void EnableAll()  => SetAllEnabled(true);
+    [RelayCommand] public void DisableAll() => SetAllEnabled(false);
+
+    private void SetAllEnabled(bool enabled)
+    {
+        foreach (var entry in Entries) entry.IsEnabled = enabled;
+        Status = $"{Entries.Count(e => e.IsEnabled)} of {Entries.Count} plugins enabled. Save to apply.";
+    }
+
     [RelayCommand]
     public void SortMastersFirst()
     {
