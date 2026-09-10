@@ -119,7 +119,7 @@ public class XamlStructureTests
 
         // Search TextBox
         var searchTextBox = doc.Descendants(av + "TextBox")
-            .FirstOrDefault(t => t.Attribute("Watermark")?.Value == "Search mods...");
+            .FirstOrDefault(t => t.Attribute("PlaceholderText")?.Value == "Search mods...");
         Assert.NotNull(searchTextBox);
         Assert.True(HasEnterBinding(searchTextBox), "Search TextBox should have Enter key binding.");
 

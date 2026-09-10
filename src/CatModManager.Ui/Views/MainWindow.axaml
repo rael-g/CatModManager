@@ -321,7 +321,7 @@
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <!-- Search -->
                             <TextBlock Text="⌕" VerticalAlignment="Center" Foreground="{DynamicResource AccentColor}" FontSize="16" Margin="16,0,0,0"/>
-                            <TextBox Width="200" Watermark="Search mods..." Text="{Binding ModList.SearchText}" Classes="command-bar-input">
+                            <TextBox Width="200" PlaceholderText="Search mods..." Text="{Binding ModList.SearchText}" Classes="command-bar-input">
                                 <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ClearFocusCommand}"/></TextBox.KeyBindings>
                             </TextBox>
 
@@ -703,7 +703,7 @@
                                                      Text="{Binding Tools.SelectedTool.ExecutablePath, Mode=TwoWay}"
                                                      LostFocus="ToolField_Changed"
                                                      FontFamily="Consolas" FontSize="11"
-                                                     Watermark="/path/to/tool.exe   —   or a bare command, e.g.  steam"/>
+                                                     PlaceholderText="/path/to/tool.exe   —   or a bare command, e.g.  steam"/>
                                             <Button Grid.Column="1" Click="BrowseTool_Click" Content="…"
                                                     Padding="8,4" Margin="4,0,0,0"
                                                     ToolTip.Tip="Browse for an executable"
@@ -715,7 +715,7 @@
                                         <TextBox Text="{Binding Tools.SelectedTool.Arguments, Mode=TwoWay}"
                                                  LostFocus="ToolField_Changed"
                                                  FontFamily="Consolas" FontSize="11"
-                                                 Watermark="steam://rungameid/…   to reach a non-Steam shortcut's Proton prefix"/>
+                                                 PlaceholderText="steam://rungameid/…   to reach a non-Steam shortcut's Proton prefix"/>
 
                                         <CheckBox IsChecked="{Binding Tools.SelectedTool.IsGlobal, Mode=TwoWay}"
                                                   Click="ToolField_Changed"

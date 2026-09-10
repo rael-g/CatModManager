@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace CatModManager.Tests.Support;
@@ -12,7 +13,13 @@ namespace CatModManager.Tests.Support;
 /// </summary>
 public sealed class WindowsFactAttribute : FactAttribute
 {
-    public WindowsFactAttribute(string because)
+    // The file and line are what makes a skipped test clickable in the runner. v3 asks a derived
+    // attribute for them, and fills both in for free.
+    public WindowsFactAttribute(
+        string because,
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (!OperatingSystem.IsWindows()) Skip = $"Windows only: {because}";
     }
@@ -24,7 +31,11 @@ public sealed class WindowsFactAttribute : FactAttribute
 /// </summary>
 public sealed class UnixFactAttribute : FactAttribute
 {
-    public UnixFactAttribute(string because)
+    public UnixFactAttribute(
+        string because,
+        [CallerFilePath] string? sourceFilePath = null,
+        [CallerLineNumber] int sourceLineNumber = -1)
+        : base(sourceFilePath, sourceLineNumber)
     {
         if (OperatingSystem.IsWindows()) Skip = $"Unix only: {because}";
     }

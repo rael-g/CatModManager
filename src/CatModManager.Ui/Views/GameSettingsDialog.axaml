@@ -16,7 +16,7 @@
 
         <StackPanel Grid.Row="0" Spacing="2" Margin="0,0,0,12">
             <TextBlock Text="GAME NAME" FontSize="9" Foreground="{DynamicResource TextSubtle}"/>
-            <TextBox Name="GameNameBox" Watermark="e.g. Skyrim (modded)"
+            <TextBox Name="GameNameBox" PlaceholderText="e.g. Skyrim (modded)"
                      Text="{Binding GameManager.CurrentGame.DisplayName, Mode=OneWay}"
                      ToolTip.Tip="Only a label — nothing else refers to it"/>
         </StackPanel>
@@ -49,7 +49,7 @@
                                ToolTip.Tip="Choosing this fills in the three folders below"/>
                     <Grid ColumnDefinitions="*, Auto">
                         <TextBox Grid.Column="0" Text="{Binding GameConfig.GameExecutablePath}"
-                                 Classes="path-field" Watermark="…/game.exe"/>
+                                 Classes="path-field" PlaceholderText="…/game.exe"/>
                         <Button Grid.Column="1" Click="SelectGame_Click" Content="..." Classes="small-icon"/>
                     </Grid>
                 </StackPanel>
@@ -90,7 +90,7 @@
                 <StackPanel Spacing="2">
                     <TextBlock Text="LAUNCH ARGUMENTS" FontSize="9" Foreground="{DynamicResource TextSubtle}"
                                ToolTip.Tip="Added to the launch line. How this installation is started."/>
-                    <TextBox Text="{Binding GameConfig.LaunchArguments}" Watermark="-windowed…"
+                    <TextBox Text="{Binding GameConfig.LaunchArguments}" PlaceholderText="-windowed…"
                              Classes="path-field"/>
                 </StackPanel>
 

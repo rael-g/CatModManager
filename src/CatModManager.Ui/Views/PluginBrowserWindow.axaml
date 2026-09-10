@@ -33,7 +33,7 @@
                                        Margin="0,0,10,0"/>
                             <TextBox Grid.Column="1"
                                      Text="{Binding SearchText}"
-                                     Watermark="Search plugins by name…"
+                                     PlaceholderText="Search plugins by name…"
                                      Classes="command-bar-input"
                                      VerticalAlignment="Center">
                                 <TextBox.KeyBindings>

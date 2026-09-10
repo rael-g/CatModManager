@@ -374,7 +374,7 @@ public class NexusDownloadsTabControl : UserControl
         // Popup content
         var keyBox = new TextBox
         {
-            Watermark       = "Paste your Nexus API key here",
+            PlaceholderText       = "Paste your Nexus API key here",
             Width           = 300,
             FontSize        = 11,
             Background      = CmmPalette.Brushes.AppBackground,

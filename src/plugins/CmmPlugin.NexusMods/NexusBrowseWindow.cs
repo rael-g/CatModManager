@@ -103,7 +103,7 @@ public class NexusBrowseWindow : Window
 
         _searchBox = new TextBox
         {
-            Watermark         = "Search mods…",
+            PlaceholderText         = "Search mods…",
             FontSize          = 13,
             Padding           = new Thickness(8, 6),
             Background        = CmmPalette.Brushes.AppBackground,
@@ -561,7 +561,7 @@ public class NexusBrowseWindow : Window
         var box = new TextBox
         {
             Text            = _gameDomain,
-            Watermark       = "Game name…",
+            PlaceholderText       = "Game name…",
             FontSize        = 13,
             Padding         = new Thickness(8, 6),
             Background      = CmmPalette.Brushes.AppBackground,

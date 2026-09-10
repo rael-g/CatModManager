@@ -29,7 +29,7 @@ public class SaveManagerTabControl : UserControl
 
         _labelBox = new TextBox
         {
-            Watermark = "Name this save (e.g. before the ending)",
+            PlaceholderText = "Name this save (e.g. before the ending)",
             FontSize  = 12
         };
 

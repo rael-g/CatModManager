@@ -25,6 +25,17 @@ public partial class MainWindow : Window
     private Mod?  _dragCandidate;
 
     /// <summary>
+    /// The press that may become a drag. Kept because the drag starts on a later move — a press is
+    /// not a drag until the pointer has travelled — and DoDragDropAsync wants the press itself.
+    /// </summary>
+    private PointerPressedEventArgs? _dragPressedArgs;
+
+    /// <summary>The dragged row, carried in process: it never leaves the app, so it needs no
+    /// serialisation and no other application can read it.</summary>
+    private static readonly DataFormat<Mod> ModItemFormat =
+        DataFormat.CreateInProcessFormat<Mod>("ModItem");
+
+    /// <summary>
     /// How far the pointer must travel before a press becomes a drag. Without a threshold every
     /// click on a row would begin a drag and selection would stop working.
     /// </summary>
@@ -96,7 +107,7 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        vm.RequestClearFocus += () => this.FocusManager?.ClearFocus();
+        vm.RequestClearFocus += () => this.FocusManager?.Focus(null);
 
         GitHubUpdateChecker.UpdateAvailable += (tag, url) =>
             _ = new UpdateDialog(tag, url).ShowDialog(this);
@@ -278,7 +289,10 @@ public partial class MainWindow : Window
         // Only remember what could be dragged. Starting the drag here would swallow the click and
         // make rows unselectable.
         if (item is ListBoxItem listBoxItem && listBoxItem.Content is Mod mod)
-            _dragCandidate = mod;
+        {
+            _dragCandidate   = mod;
+            _dragPressedArgs = e;
+        }
     }
 
     private void OnPointerMoved(object? sender, PointerEventArgs e)
@@ -298,9 +312,10 @@ public partial class MainWindow : Window
             return;
 
         _dragCandidate = null;
+        if (_dragPressedArgs is not { } pressed) return;
 
-        var data = new DataObject();
-        data.Set("ModItem", mod);
+        var data = new DataTransfer();
+        data.Add(DataTransferItem.Create(ModItemFormat, mod));
 
         if (DataContext is MainWindowViewModel vm)
         {
@@ -308,9 +323,9 @@ public partial class MainWindow : Window
             _dragAnimator.Begin(listBox, vm.ModList, mod, current.Y);
         }
 
-        // DoDragDrop blocks until the drop completes, so the end of the drag — however it ends,
-        // including a cancel or a drop outside the list — is right here.
-        _ = DragDrop.DoDragDrop(e, data, DragDropEffects.Move)
+        // The task completes when the drag does — however it ends, including a cancel or a drop
+        // outside the list — so this is the one place that has to clean up after it.
+        _ = DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Move)
                     .ContinueWith(_ => Dispatcher.UIThread.Post(EndDrag));
     }
 
@@ -322,11 +337,15 @@ public partial class MainWindow : Window
         if (DataContext is MainWindowViewModel vm) vm.ModList.EndDragReorder();
     }
 
-    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e) => _dragCandidate = null;
+    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        _dragCandidate   = null;
+        _dragPressedArgs = null;
+    }
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        if (!ReorderArmed || !e.Data.Contains("ModItem"))
+        if (!ReorderArmed || !e.DataTransfer.Contains(ModItemFormat))
         {
             e.DragEffects = DragDropEffects.None;
             return;

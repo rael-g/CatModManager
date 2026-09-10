@@ -110,13 +110,19 @@ public class ExtractorAgainstRealArchivesTests : IDisposable
     public async Task ProgressEndsAtOneHundred(string which)
     {
         double last = -1;
-        var progress = new Progress<double>(p => last = p);
 
-        await Make(which).ExtractAsync(BuildZip(), Path.Combine(_dir, "out2"), progress);
+        // Not Progress<double>: that one posts to the ambient synchronization context, so the last
+        // report lands whenever the runner gets around to it and the assertion becomes a race.
+        await Make(which).ExtractAsync(BuildZip(), Path.Combine(_dir, "out2"), new Recorder(p => last = p));
 
-        // Progress<T> posts asynchronously; give the callback a chance to land.
-        for (int i = 0; i < 50 && last < 100; i++) await Task.Delay(10);
         Assert.Equal(100, last);
+    }
+
+    /// <summary>Reports on the thread that calls it, so what the extractor reported is what the
+    /// test sees, without waiting.</summary>
+    private sealed class Recorder(Action<double> onReport) : IProgress<double>
+    {
+        public void Report(double value) => onReport(value);
     }
 
     private static string Read(Stream s)

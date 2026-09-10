@@ -12,7 +12,7 @@
         <TextBlock Name="HeaderText" FontSize="14" FontWeight="SemiBold" Margin="0,0,0,12"/>
 
         <TextBlock Text="Name" FontSize="10" Foreground="{DynamicResource TextSubtle}"/>
-        <TextBox Name="NameBox" Watermark="e.g. PAK Mods" Margin="0,0,0,8"/>
+        <TextBox Name="NameBox" PlaceholderText="e.g. PAK Mods" Margin="0,0,0,8"/>
 
         <TextBlock Text="Path" FontSize="10" Foreground="{DynamicResource TextSubtle}"/>
         <TextBox Name="PathBox" IsReadOnly="True" Margin="0,0,0,4"/>
