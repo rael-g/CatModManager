@@ -34,9 +34,9 @@ public class BethesdaLaunchHook : IGameLaunchHook
 
         // Loose files are ignored by Starfield/FO4 without this, so do it before anything else —
         // a correct load order is useless if the engine never reads the mounted Data folder.
-        _looseFiles.Apply(game, _paths.GetMyGamesPath(game, exePath, _state.DataFolderPath, _state.SteamAppId));
+        _looseFiles.Apply(game, _paths.GetMyGamesPath(game, exePath, _state.DataFolderPath, _state.SteamAppId, _state.WinePrefixPath));
 
-        string? pluginsTextPath = _paths.GetPluginsTextPath(game, exePath, _state.DataFolderPath, _state.SteamAppId);
+        string? pluginsTextPath = _paths.GetPluginsTextPath(game, exePath, _state.DataFolderPath, _state.SteamAppId, _state.WinePrefixPath);
         if (pluginsTextPath == null)
         {
             _log.LogError(

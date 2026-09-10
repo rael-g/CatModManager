@@ -94,6 +94,18 @@
                              Classes="path-field"/>
                 </StackPanel>
 
+                <StackPanel Spacing="2">
+                    <TextBlock Text="WINE PREFIX" FontSize="9" Foreground="{DynamicResource TextSubtle}"
+                               ToolTip.Tip="Leave empty to use the detected prefix. Set, it is the only one used."/>
+                    <Grid ColumnDefinitions="*, Auto">
+                        <TextBox Grid.Column="0" Text="{Binding GameConfig.WinePrefixPath}"
+                                 PlaceholderText="detected" Classes="path-field"/>
+                        <Button Grid.Column="1" Click="SelectWinePrefix_Click" Content="..." Classes="small-icon"/>
+                    </Grid>
+                    <TextBlock Text="{Binding GameConfig.WinePrefixUserDirectoryInUse}" FontSize="9"
+                               Foreground="{DynamicResource TextSubtle}" TextWrapping="Wrap"/>
+                </StackPanel>
+
                 <!-- MOUNT POINTS -->
                 <Grid ColumnDefinitions="*, Auto" Margin="0,6,0,0">
                     <TextBlock Grid.Column="0" Text="MOUNT POINTS" FontSize="9" FontWeight="Bold"

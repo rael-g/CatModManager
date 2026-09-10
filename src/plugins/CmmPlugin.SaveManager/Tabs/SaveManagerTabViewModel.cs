@@ -99,7 +99,8 @@ public partial class SaveManagerTabViewModel : ObservableObject
         }
 
         if (folder == null && CurrentGame != null)
-            folder = _detector.ResolveSaveFolder(CurrentGame, _state.DataFolderPath, _state.GameExecutablePath);
+            folder = _detector.ResolveSaveFolder(CurrentGame, _state.DataFolderPath, _state.GameExecutablePath,
+                                                 _state.SteamAppId, _state.WinePrefixPath);
 
         SaveFolder = folder;
         OnPropertyChanged(nameof(CanUseSlots));

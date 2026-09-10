@@ -35,9 +35,9 @@ public class GamePathResolver
     /// The configured install folder. Used as the anchor for finding the Steam library, because the
     /// configured executable may be a launcher or a bare command that is nowhere near the game.
     /// </param>
-    public string? GetPluginsTextPath(BethesdaGame game, string? gameExecutablePath, string? gameFolder = null, int steamAppId = 0)
+    public string? GetPluginsTextPath(BethesdaGame game, string? gameExecutablePath, string? gameFolder = null, int steamAppId = 0, string? winePrefixPath = null)
     {
-        string? localAppData = GetLocalAppDataRoot(gameExecutablePath, gameFolder, game.LocalAppDataFolder, steamAppId);
+        string? localAppData = GetLocalAppDataRoot(gameExecutablePath, gameFolder, game.LocalAppDataFolder, steamAppId, winePrefixPath);
         if (localAppData == null) return null;
 
         string gameDir = ResolveChildDirectory(localAppData, game.LocalAppDataFolder);
@@ -60,29 +60,29 @@ public class GamePathResolver
     }
 
     /// <summary>Full path to the "My Games/&lt;Game&gt;" folder holding the .ini files, or null.</summary>
-    public string? GetMyGamesPath(BethesdaGame game, string? gameExecutablePath, string? gameFolder = null, int steamAppId = 0)
+    public string? GetMyGamesPath(BethesdaGame game, string? gameExecutablePath, string? gameFolder = null, int steamAppId = 0, string? winePrefixPath = null)
     {
-        string? myGames = GetDocumentsRoot(gameExecutablePath, gameFolder, game.GameFolder, steamAppId);
+        string? myGames = GetDocumentsRoot(gameExecutablePath, gameFolder, game.GameFolder, steamAppId, winePrefixPath);
         return myGames == null ? null : ResolveChildDirectory(myGames, game.GameFolder);
     }
 
     // ── Roots ────────────────────────────────────────────────────────────────
 
-    private string? GetLocalAppDataRoot(string? gameExecutablePath, string? installFolder, string gameFolder, int steamAppId)
+    private string? GetLocalAppDataRoot(string? gameExecutablePath, string? installFolder, string gameFolder, int steamAppId, string? winePrefixPath)
     {
         if (OperatingSystem.IsWindows())
             return Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
 
-        return SelectRoot(gameExecutablePath, installFolder, gameFolder, steamAppId, userDir =>
+        return SelectRoot(gameExecutablePath, installFolder, gameFolder, steamAppId, winePrefixPath, userDir =>
             ResolveChildDirectory(ResolveChildDirectory(userDir, "AppData"), "Local"));
     }
 
-    private string? GetDocumentsRoot(string? gameExecutablePath, string? installFolder, string gameFolder, int steamAppId)
+    private string? GetDocumentsRoot(string? gameExecutablePath, string? installFolder, string gameFolder, int steamAppId, string? winePrefixPath)
     {
         if (OperatingSystem.IsWindows())
             return Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
 
-        return SelectRoot(gameExecutablePath, installFolder, gameFolder, steamAppId, userDir =>
+        return SelectRoot(gameExecutablePath, installFolder, gameFolder, steamAppId, winePrefixPath, userDir =>
             ResolveChildDirectory(ResolveChildDirectory(userDir, "Documents"), "My Games"));
     }
 
@@ -93,11 +93,11 @@ public class GamePathResolver
     /// The order of the candidates is what makes the fallback safe — see
     /// <see cref="EnumerateCandidatePrefixes"/>.
     /// </summary>
-    private string? SelectRoot(string? gameExecutablePath, string? installFolder, string gameFolder, int steamAppId, Func<string, string> toRoot)
+    private string? SelectRoot(string? gameExecutablePath, string? installFolder, string gameFolder, int steamAppId, string? winePrefixPath, Func<string, string> toRoot)
     {
         string? fallback = null;
 
-        foreach (string userDir in _prefixes.EnumerateUserDirectories(installFolder, gameExecutablePath, steamAppId))
+        foreach (string userDir in _prefixes.EnumerateUserDirectories(installFolder, gameExecutablePath, steamAppId, winePrefixPath))
         {
             string root = toRoot(userDir);
             if (_fileService.DirectoryExists(ResolveChildDirectory(root, gameFolder)))
@@ -110,10 +110,12 @@ public class GamePathResolver
         }
 
         if (fallback == null)
-            _log.LogError(
-                "[BethesdaTools] Could not locate a Wine/Proton prefix for this game — its config " +
-                "files cannot be read or written. Run the game once through Steam/Proton first, " +
-                "or set WINEPREFIX.", null);
+            _log.LogError(string.IsNullOrWhiteSpace(winePrefixPath)
+                ? "[BethesdaTools] Could not locate a Wine/Proton prefix for this game — its config " +
+                  "files cannot be read or written. Run the game once through Steam/Proton first, " +
+                  "or set the Wine prefix in the game's settings."
+                : $"[BethesdaTools] The Wine prefix set for this game holds no drive_c/users: {winePrefixPath}",
+                null);
 
         return fallback;
     }

@@ -163,7 +163,8 @@ public class SaveDetector
     /// expanded against the host environment: on Linux those variables do not exist, and the saves
     /// live inside the Wine prefix regardless.
     /// </summary>
-    public string? ResolveSaveFolder(SaveGameDef def, string? gameFolder = null, string? executablePath = null)
-        => _userFolders.Resolve(def.SaveFolderPattern, gameFolder, executablePath);
+    public string? ResolveSaveFolder(SaveGameDef def, string? gameFolder = null, string? executablePath = null,
+                                     int steamAppId = 0, string? winePrefixPath = null)
+        => _userFolders.Resolve(def.SaveFolderPattern, gameFolder, executablePath, steamAppId, winePrefixPath);
 }
 

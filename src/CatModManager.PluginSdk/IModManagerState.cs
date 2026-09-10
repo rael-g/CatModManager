@@ -20,6 +20,13 @@ public interface IModManagerState
     /// on the disk and guess.
     /// </summary>
     int                     SteamAppId          { get; }
+
+    /// <summary>
+    /// The Wine/Proton prefix the user named for the active game, or null when they named none and
+    /// detection decides. Set, it is the only prefix — see <see cref="WinePrefixes"/>.
+    /// </summary>
+    string?                 WinePrefixPath      { get; }
+
     /// <summary>Nexus Mods game domain (e.g. "skyrimspecialedition"). Used by the NexusMods plugin for Browse.</summary>
     string?                 NexusDomain         { get; }
     string?                 CurrentProfileName  { get; }

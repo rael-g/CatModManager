@@ -31,7 +31,8 @@ public class SaveManagerLaunchHook : IGameLaunchHook
         // this hook are separate objects with no notification between them.
         if (!_settings.For(def.GameId).BackupBeforeLaunch) return;
 
-        string? saveFolder = _detector.ResolveSaveFolder(def, _state.DataFolderPath, ctx.ExecutablePath ?? _state.GameExecutablePath);
+        string? saveFolder = _detector.ResolveSaveFolder(def, _state.DataFolderPath, ctx.ExecutablePath ?? _state.GameExecutablePath,
+                                                        _state.SteamAppId, _state.WinePrefixPath);
         if (saveFolder == null)
         {
             _log.Log($"[SaveManager] Save folder not found for {def.DisplayName} — skipping backup.");

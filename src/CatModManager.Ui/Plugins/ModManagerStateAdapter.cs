@@ -22,6 +22,7 @@ public class ModManagerStateAdapter : IModManagerState
     public string? GameId              => _state.GameId;
     public string? NexusDomain         => _state.NexusDomain;
     public int     SteamAppId          => _state.SteamAppId;
+    public string? WinePrefixPath      => _state.WinePrefixPath;
     public string? CurrentProfileName  => _state.CurrentProfileName;
 
     public event Action<string>? ProfileChanged { add => _state.ProfileChanged += value; remove => _state.ProfileChanged -= value; }

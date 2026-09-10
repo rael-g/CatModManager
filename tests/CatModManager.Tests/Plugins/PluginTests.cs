@@ -52,6 +52,7 @@ public class PluginTests
         public string? GameExecutablePath { get; set; }
         public string? NexusDomain => "";
         public int SteamAppId => 0;
+        public string? WinePrefixPath => null;
         public string? CurrentProfileName => "";
         public IReadOnlyList<IModInfo> ActiveMods => new List<IModInfo>();
         public event Action<string>? ProfileChanged { add { } remove { } }

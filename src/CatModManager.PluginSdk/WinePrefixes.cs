@@ -34,9 +34,14 @@ public class WinePrefixes
     /// the fallback is whichever happens to be enumerated first — which on a first run means writing
     /// into another game's prefix.
     /// </param>
-    public IEnumerable<string> EnumerateUserDirectories(string? gameFolder, string? executablePath, int steamAppId = 0)
+    /// <param name="manualPrefix">
+    /// The prefix the user named for this game. Beats every detected candidate, and beats
+    /// <c>WINEPREFIX</c> too, which is process-wide and cannot answer two games at once.
+    /// </param>
+    public IEnumerable<string> EnumerateUserDirectories(
+        string? gameFolder, string? executablePath, int steamAppId = 0, string? manualPrefix = null)
     {
-        foreach (string prefix in EnumerateCandidatePrefixes(gameFolder, executablePath, steamAppId))
+        foreach (string prefix in EnumerateCandidatePrefixes(gameFolder, executablePath, steamAppId, manualPrefix))
         {
             string? userDir = GetUserDirectory(prefix);
             if (userDir != null) yield return userDir;
@@ -75,9 +80,19 @@ public class WinePrefixes
     ///
     /// The AppId entry comes before the sweep rather than merely being in it, because callers fall
     /// back to the first candidate.
+    ///
+    /// A prefix the user named is the only candidate. Detection running underneath it would mean a
+    /// wrong answer silently landing somewhere else instead of failing where it was given.
     /// </summary>
-    private IEnumerable<string> EnumerateCandidatePrefixes(string? gameFolder, string? executablePath, int steamAppId)
+    private IEnumerable<string> EnumerateCandidatePrefixes(
+        string? gameFolder, string? executablePath, int steamAppId, string? manualPrefix)
     {
+        if (!string.IsNullOrWhiteSpace(manualPrefix))
+        {
+            yield return manualPrefix;
+            yield break;
+        }
+
         string? compatData = Environment.GetEnvironmentVariable("STEAM_COMPAT_DATA_PATH");
         if (!string.IsNullOrEmpty(compatData)) yield return Path.Combine(compatData, "pfx");
 

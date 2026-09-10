@@ -15,7 +15,7 @@ public class SqliteGameService : IGameService
 
     private const string Columns =
         "id, display_name, base_data_path, mods_folder_path, downloads_folder_path, " +
-        "game_executable_path, game_support_id, launch_arguments";
+        "game_executable_path, game_support_id, launch_arguments, wine_prefix_path";
 
     public Task<IReadOnlyList<Game>> ListGamesAsync() => Task.Run(() =>
     {
@@ -64,8 +64,8 @@ public class SqliteGameService : IGameService
             Db.Execute(conn, null, """
                 INSERT INTO games (display_name, base_data_path, mods_folder_path,
                                    downloads_folder_path, game_executable_path, game_support_id,
-                                   launch_arguments)
-                VALUES (@name, @base, @mods, @downloads, @exe, @support, @args)
+                                   launch_arguments, wine_prefix_path)
+                VALUES (@name, @base, @mods, @downloads, @exe, @support, @args, @prefix)
                 """, Parameters(game));
 
             game.Id = Db.ScalarLong(conn, null, "SELECT last_insert_rowid()");
@@ -75,7 +75,8 @@ public class SqliteGameService : IGameService
             Db.Execute(conn, null, """
                 UPDATE games SET display_name = @name, base_data_path = @base, mods_folder_path = @mods,
                                  downloads_folder_path = @downloads, game_executable_path = @exe,
-                                 game_support_id = @support, launch_arguments = @args
+                                 game_support_id = @support, launch_arguments = @args,
+                                 wine_prefix_path = @prefix
                 WHERE id = @id
                 """, Parameters(game, ("@id", game.Id)));
         }
@@ -118,6 +119,7 @@ public class SqliteGameService : IGameService
             ("@exe",       game.GameExecutablePath  ?? ""),
             ("@support",   game.GameSupportId       ?? "generic"),
             ("@args",      game.LaunchArguments     ?? ""),
+            ("@prefix",    game.WinePrefixPath      ?? ""),
         };
 
         if (extra.Length == 0) return own;
@@ -241,5 +243,6 @@ public class SqliteGameService : IGameService
         GameExecutablePath  = reader.GetString(5),
         GameSupportId       = reader.GetString(6),
         LaunchArguments     = reader.GetString(7),
+        WinePrefixPath      = reader.GetString(8),
     };
 }

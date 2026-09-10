@@ -203,6 +203,20 @@ public partial class GameSettingsDialog : Window
         vm.GameConfig.ModsFolderPath = folders[0].Path.LocalPath;
     }
 
+    private async void SelectWinePrefix_Click(object sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+
+        var folders = await GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
+        {
+            Title = "Select Wine Prefix (the folder holding drive_c)",
+            AllowMultiple = false,
+            SuggestedStartLocation = await StartFolderAsync(vm.GameConfig.WinePrefixPath, vm.GameConfig.BaseFolderPath)
+        });
+        if (folders.Count >= 1)
+            vm.GameConfig.WinePrefixPath = folders[0].Path.LocalPath;
+    }
+
     private async void SelectDownloadsFolder_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;

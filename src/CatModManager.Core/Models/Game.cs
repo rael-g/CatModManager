@@ -27,6 +27,14 @@ public class Game
     public string GameExecutablePath  { get; set; } = "";
 
     /// <summary>
+    /// The Wine/Proton prefix this installation runs in, when the user names it. Empty means the
+    /// detected one is used. Set, it wins over every detected candidate, including
+    /// <c>WINEPREFIX</c> — that variable is process-wide, and two games in different prefixes have
+    /// no answer without a field per game.
+    /// </summary>
+    public string WinePrefixPath { get; set; } = "";
+
+    /// <summary>
     /// The game definition in use, or "generic". Optional by design: picking the executable is the
     /// whole of what CMM needs, and a game mode only adds the mount points a particular game wants.
     /// </summary>

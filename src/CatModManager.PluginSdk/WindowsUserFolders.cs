@@ -38,7 +38,7 @@ public class WindowsUserFolders
     /// that FromSoftware and others create is addressed.
     /// </summary>
     /// <param name="gameFolder">The game's install folder — the anchor for finding the Wine prefix.</param>
-    public string? Resolve(string? windowsPath, string? gameFolder, string? executablePath = null, int steamAppId = 0)
+    public string? Resolve(string? windowsPath, string? gameFolder, string? executablePath = null, int steamAppId = 0, string? winePrefixPath = null)
     {
         if (string.IsNullOrWhiteSpace(windowsPath)) return null;
 
@@ -46,7 +46,7 @@ public class WindowsUserFolders
                               || windowsPath.EndsWith("/*", StringComparison.Ordinal);
         if (wantsNumericChild) windowsPath = windowsPath[..^2];
 
-        string? resolved = ResolveFolder(windowsPath, gameFolder, executablePath, steamAppId);
+        string? resolved = ResolveFolder(windowsPath, gameFolder, executablePath, steamAppId, winePrefixPath);
         if (resolved == null) return null;
 
         if (!wantsNumericChild) return resolved;
@@ -58,7 +58,7 @@ public class WindowsUserFolders
             ?? (children.Count == 1 ? children[0] : null);
     }
 
-    private string? ResolveFolder(string windowsPath, string? gameFolder, string? executablePath, int steamAppId)
+    private string? ResolveFolder(string windowsPath, string? gameFolder, string? executablePath, int steamAppId, string? winePrefixPath)
     {
         var (variable, rest) = SplitLeadingVariable(windowsPath);
 
@@ -75,7 +75,7 @@ public class WindowsUserFolders
         }
 
         string? best = null;
-        foreach (string userDir in _prefixes.EnumerateUserDirectories(gameFolder, executablePath, steamAppId))
+        foreach (string userDir in _prefixes.EnumerateUserDirectories(gameFolder, executablePath, steamAppId, winePrefixPath))
         {
             string? root = MapVariable(variable, userDir);
             if (root == null) continue;

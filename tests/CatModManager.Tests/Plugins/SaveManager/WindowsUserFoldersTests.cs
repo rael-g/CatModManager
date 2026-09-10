@@ -150,6 +150,58 @@ public class WindowsUserFoldersTests : IDisposable
         Assert.Null(Resolver().Resolve(null, _gameFolder));
     }
 
+    /// <summary>
+    /// The case detection cannot reach at all: a prefix with no steamapps above it — GOG, Heroic,
+    /// Lutris, or one made by hand. Without the field there is nothing to find.
+    /// </summary>
+    [Fact]
+    public void ANamedPrefixIsUsedWhereDetectionFindsNothing()
+    {
+        string prefix   = Path.Combine(_root, "heroic", "Prefixes", "Starfield", "pfx");
+        string expected = Path.Combine(prefix, "drive_c", "users", "steamuser",
+                                       "Documents", "My Games", "Starfield", "Saves");
+        Directory.CreateDirectory(expected);
+
+        var actual = Resolver().Resolve(@"%USERPROFILE%\Documents\My Games\Starfield\Saves",
+                                        _gameFolder, winePrefixPath: prefix);
+
+        Assert.Equal(expected, actual);
+    }
+
+    /// <summary>The user's answer wins: detection is not consulted, not even as a fallback.</summary>
+    [Fact]
+    public void ANamedPrefixWinsOverTheDetectedOne()
+    {
+        string detected = Path.Combine(Prefix("1716740"), "Documents", "My Games", "Starfield", "Saves");
+        Directory.CreateDirectory(detected);
+
+        string named    = Path.Combine(_root, "handmade", "pfx");
+        string expected = Path.Combine(named, "drive_c", "users", "steamuser",
+                                       "Documents", "My Games", "Starfield", "Saves");
+        Directory.CreateDirectory(expected);
+
+        var actual = Resolver().Resolve(@"%USERPROFILE%\Documents\My Games\Starfield\Saves",
+                                        _gameFolder, steamAppId: 1716740, winePrefixPath: named);
+
+        Assert.Equal(expected, actual);
+    }
+
+    /// <summary>
+    /// A wrong answer fails where it was given. Falling back to a detected prefix would write the
+    /// saves somewhere the user never named and cannot see.
+    /// </summary>
+    [Fact]
+    public void ANamedPrefixThatIsWrongDoesNotFallBackToDetection()
+    {
+        Directory.CreateDirectory(Path.Combine(Prefix("1716740"), "Documents", "My Games", "Starfield", "Saves"));
+
+        var actual = Resolver().Resolve(@"%USERPROFILE%\Documents\My Games\Starfield\Saves",
+                                        _gameFolder, steamAppId: 1716740,
+                                        winePrefixPath: Path.Combine(_root, "not-a-prefix"));
+
+        Assert.Null(actual);
+    }
+
     public void Dispose()
     {
         try { if (Directory.Exists(_root)) Directory.Delete(_root, true); } catch { }

@@ -522,6 +522,7 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState.DataFolderPath = GameConfig.BaseFolderPath;
         _sessionState.DownloadsFolderPath = GameConfig.DownloadsFolderPath;
         _sessionState.GameExecutablePath = GameConfig.GameExecutablePath;
+        _sessionState.WinePrefixPath = GameConfig.WinePrefixPath;
         _sessionState.CurrentProfileName = ProfileManager.CurrentProfileName;
     }
 

@@ -58,6 +58,7 @@ public partial class ProfileCoordinator : ObservableObject
         game.DownloadsFolderPath = config.DownloadsFolderPath ?? "";
         game.GameSupportId       = config.ActiveGameSupport?.GameId ?? "generic";
         game.LaunchArguments     = config.LaunchArguments     ?? "";
+        game.WinePrefixPath      = config.WinePrefixPath      ?? "";
         game.UserMountPoints     = config.UserMountPoints.ToList();
         game.ExternalTools       = _toolsProvider().GetTools();
     }
@@ -78,6 +79,7 @@ public partial class ProfileCoordinator : ObservableObject
             config.DownloadsFolderPath = game?.DownloadsFolderPath ?? "";
 
             config.LaunchArguments     = game?.LaunchArguments     ?? "";
+            config.WinePrefixPath      = game?.WinePrefixPath      ?? "";
 
             var support = config.AvailableGameSupports.FirstOrDefault(
                 g => g.GameId == (game?.GameSupportId ?? "generic"));

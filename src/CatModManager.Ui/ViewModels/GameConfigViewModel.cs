@@ -9,6 +9,7 @@ using CommunityToolkit.Mvvm.Input;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Ui.ViewModels;
 
@@ -30,6 +31,9 @@ public partial class GameConfigViewModel : ViewModelBase
     [ObservableProperty] private string? _gameExecutablePath;
     [ObservableProperty] private string? _launchArguments;
     [ObservableProperty] private string? _downloadsFolderPath;
+
+    /// <summary>Empty means the Wine/Proton prefix is detected. See <see cref="Game.WinePrefixPath"/>.</summary>
+    [ObservableProperty] private string? _winePrefixPath;
     [ObservableProperty] private IGameSupport _activeGameSupport;
 
     private int _detectionSuppressCount;
@@ -149,6 +153,17 @@ public partial class GameConfigViewModel : ViewModelBase
         return new SavingSuppressor(this);
     }
 
+    /// <summary>
+    /// The <c>drive_c/users/&lt;user&gt;</c> directory the game's config and saves are actually read
+    /// from, or null when none was found. Named or detected — the point is that the user can see it
+    /// without reading the log.
+    /// </summary>
+    public string? WinePrefixUserDirectoryInUse =>
+        new WinePrefixes(new PhysicalFileService())
+            .EnumerateUserDirectories(BaseFolderPath, GameExecutablePath,
+                                      ActiveGameSupport?.SteamAppId ?? 0, WinePrefixPath)
+            .FirstOrDefault();
+
     private void Save()
     {
         if (_savingSuppressCount > 0) return;
@@ -169,13 +184,14 @@ public partial class GameConfigViewModel : ViewModelBase
         string? GameExecutablePath,
         string? LaunchArguments,
         string? DownloadsFolderPath,
+        string? WinePrefixPath,
         IGameSupport ActiveGameSupport,
         IReadOnlyList<MountPointDef> UserMountPoints);
 
     /// <summary>Records the current values so an abandoned edit can be undone.</summary>
     public Snapshot TakeSnapshot() => new(
         ModsFolderPath, BaseFolderPath, GameExecutablePath, LaunchArguments, DownloadsFolderPath,
-        ActiveGameSupport,
+        WinePrefixPath, ActiveGameSupport,
         UserMountPoints.Select(mp => new MountPointDef
         {
             Id = mp.Id, Name = mp.Name, Path = mp.Path, IsGameDefined = mp.IsGameDefined
@@ -192,6 +208,7 @@ public partial class GameConfigViewModel : ViewModelBase
         GameExecutablePath  = snapshot.GameExecutablePath;
         LaunchArguments     = snapshot.LaunchArguments;
         DownloadsFolderPath = snapshot.DownloadsFolderPath;
+        WinePrefixPath      = snapshot.WinePrefixPath;
         ActiveGameSupport   = snapshot.ActiveGameSupport;
 
         UserMountPoints.Clear();
@@ -202,11 +219,12 @@ public partial class GameConfigViewModel : ViewModelBase
     private void EndSuppress()     => _detectionSuppressCount = Math.Max(0, _detectionSuppressCount - 1);
     private void EndSaveSuppress() => _savingSuppressCount    = Math.Max(0, _savingSuppressCount - 1);
 
-    partial void OnGameExecutablePathChanged(string? value) { Save(); DetectSupport(value); }
+    partial void OnGameExecutablePathChanged(string? value) { Save(); DetectSupport(value); OnPropertyChanged(nameof(WinePrefixUserDirectoryInUse)); }
     partial void OnModsFolderPathChanged(string? value)     => Save();
     partial void OnDownloadsFolderPathChanged(string? value) => Save();
-    partial void OnBaseFolderPathChanged(string? value)     { Save(); OnPropertyChanged(nameof(ResolvedGameDefinedMountPoints)); }
+    partial void OnBaseFolderPathChanged(string? value)     { Save(); OnPropertyChanged(nameof(ResolvedGameDefinedMountPoints)); OnPropertyChanged(nameof(WinePrefixUserDirectoryInUse)); }
     partial void OnLaunchArgumentsChanged(string? value)    => Save();
+    partial void OnWinePrefixPathChanged(string? value)     { Save(); OnPropertyChanged(nameof(WinePrefixUserDirectoryInUse)); }
     partial void OnActiveGameSupportChanged(IGameSupport value) { Save(); OnPropertyChanged(nameof(EffectiveMountPoints)); OnPropertyChanged(nameof(GameDefinedMountPoints)); OnPropertyChanged(nameof(ResolvedGameDefinedMountPoints)); }
 
     [RelayCommand]
