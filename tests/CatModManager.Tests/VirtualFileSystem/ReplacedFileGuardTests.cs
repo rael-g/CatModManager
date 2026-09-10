@@ -45,13 +45,13 @@ public class ReplacedFileGuardTests : IDisposable
         var a = Path.Combine(_root, "a.bin");
         File.WriteAllText(a, "x");
 
-        var before = FileIdentity.Of(a);
+        var before = FileFacts.Identity(a);
         Assert.NotNull(before);
 
         File.Delete(a);
         File.WriteAllText(a, "x");
 
-        Assert.NotEqual(before, FileIdentity.Of(a));
+        Assert.NotEqual(before, FileFacts.Identity(a));
     }
 
     /// <summary>
@@ -151,6 +151,38 @@ public class ReplacedFileGuardTests : IDisposable
         Assert.False(File.Exists(BackupOf(dest)));
     }
 
+    /// <summary>
+    /// The other half of leaving things alone: saying so. A file the session left in the game folder
+    /// is reported once the links are gone, and it is still there afterwards — the survey is a
+    /// survey, and what to do with any of it is a question nobody has been asked yet.
+    /// </summary>
+    [Fact]
+    public void WhatTheSessionLeftBehindIsReportedAndLeftWhereItIs()
+    {
+        var driver = Mounted("mod.esp");
+
+        var log = Path.Combine(_gameDir, "d3d11.log");
+        File.WriteAllText(log, "chatter");
+
+        driver.Unmount();
+
+        Assert.True(File.Exists(log), "The survey took the file it was surveying.");
+        Assert.Contains(_log, m => m.Contains("1 file(s) appeared"));
+        Assert.Contains(_log, m => m.Contains("Nothing was moved or deleted"));
+    }
+
+    /// <summary>
+    /// The links CMM itself deployed appeared during the session too. Reporting them would bury the
+    /// handful of files worth reading about under the whole load order.
+    /// </summary>
+    [Fact]
+    public void TheDeployedLinksAreNotReportedAsHavingAppeared()
+    {
+        Mounted("mod.esp").Unmount();
+
+        Assert.DoesNotContain(_log, m => m.Contains("appeared"));
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     /// <summary>
@@ -208,7 +240,11 @@ public class ReplacedFileGuardTests : IDisposable
         private readonly List<HardlinkStateEntry> _entries = new();
         public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) => _entries.AddRange(entries);
         public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => _entries.ToList();
-        public void Clear(string? mountPoint) => _entries.Clear();
+        public void Clear(string? mountPoint) { _entries.Clear(); _starts.Clear(); }
+
+        private readonly Dictionary<string, DateTime> _starts = new(StringComparer.Ordinal);
+        public void BeginMount(string mountPoint, DateTime startedAtUtc) => _starts[mountPoint] = startedAtUtc;
+        public DateTime? MountStart(string mountPoint) => _starts.TryGetValue(mountPoint, out var t) ? t : null;
     }
 
     /// <summary>A flat set of files in the mount root.</summary>

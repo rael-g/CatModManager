@@ -4,17 +4,21 @@ using System.Runtime.InteropServices;
 namespace CatModManager.VirtualFileSystem;
 
 /// <summary>
-/// Which file on disk a name currently points at: the device and inode on Linux, the volume serial
-/// and file index on Windows. Two names sharing an identity are two names for one file; a name whose
-/// identity changed since it was recorded is holding a different file than it used to.
+/// The two things the deployment driver needs to know about a file and .NET does not expose: which
+/// file a name currently points at, and when that file last became what it is.
 ///
-/// Null means "cannot tell" — the file is gone, the platform has no answer, or the call failed.
-/// A caller must never read null as "different", because the actions taken on "different" are
-/// destructive.
+/// Every answer is nullable, and null means "cannot tell" — the file is gone, the platform has no
+/// answer, or the call failed. A caller must never read null as a positive answer, because the
+/// actions taken on a positive answer are destructive.
 /// </summary>
-public static class FileIdentity
+public static class FileFacts
 {
-    public static string? Of(string path)
+    /// <summary>
+    /// The device and inode on Linux, the volume serial and file index on Windows. Two names sharing
+    /// an identity are two names for one file; a name whose identity changed since it was recorded
+    /// is holding a different file than it used to.
+    /// </summary>
+    public static string? Identity(string path)
     {
         try
         {
@@ -24,6 +28,56 @@ public static class FileIdentity
         catch { }
 
         return null;
+    }
+
+    /// <summary>
+    /// When the file arrived at this name: the inode change time on Linux, the creation time on
+    /// Windows.
+    ///
+    /// Not the write time, which a program is free to set to anything and which archive extraction
+    /// routinely backdates. Linux has no creation time to ask for, but ctime cannot be set from
+    /// userspace at all, which is the stronger guarantee of the two.
+    /// </summary>
+    public static DateTime? ChangedAtUtc(string path)
+    {
+        try
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var t = System.IO.File.GetCreationTimeUtc(path);
+                return t.Year > 1601 ? t : null;
+            }
+
+            if (OperatingSystem.IsLinux() && statx(AtFdCwd, path, 0, StatxCtime, out var s) == 0)
+                return DateTimeOffset.FromUnixTimeSeconds(s.CtimeSeconds).UtcDateTime
+                       .AddTicks(s.CtimeNanoseconds / 100);
+        }
+        catch { }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Now, as the filesystem under <paramref name="directory"/> would stamp it.
+    ///
+    /// Not <see cref="DateTime.UtcNow"/>: Linux stamps inodes from a coarse clock that trails the
+    /// one .NET reads by up to a tick, so a file created moments after UtcNow was sampled carries an
+    /// earlier timestamp and reads as older than the instant it came after. Asking the filesystem
+    /// what time it thinks it is takes the question away.
+    ///
+    /// Falls back to UtcNow when nothing can be written there, which is the same guess as before
+    /// and wrong by the same millisecond.
+    /// </summary>
+    public static DateTime ClockOf(string directory)
+    {
+        var probe = System.IO.Path.Combine(directory, $".cmm-{Guid.NewGuid():N}");
+        try
+        {
+            using (System.IO.File.Create(probe)) { }
+            return ChangedAtUtc(probe) ?? DateTime.UtcNow;
+        }
+        catch { return DateTime.UtcNow; }
+        finally { try { System.IO.File.Delete(probe); } catch { } }
     }
 
     // ── Linux ────────────────────────────────────────────────────────────────
@@ -39,17 +93,20 @@ public static class FileIdentity
         return $"unix:{s.DevMajor}:{s.DevMinor}:{s.Ino}";
     }
 
-    private const int  AtFdCwd   = -100;
-    private const uint StatxIno  = 0x00000100;
+    private const int  AtFdCwd    = -100;
+    private const uint StatxIno   = 0x00000100;
+    private const uint StatxCtime = 0x00000080;
 
     /// <summary>
-    /// The three fields of <c>struct statx</c> that identify a file, at their kernel-defined offsets.
-    /// The struct is 256 bytes and the kernel writes all of it.
+    /// The fields of <c>struct statx</c> this code reads, at their kernel-defined offsets. The
+    /// struct is 256 bytes and the kernel writes all of it.
     /// </summary>
     [StructLayout(LayoutKind.Explicit, Size = 256)]
     private struct Statx
     {
         [FieldOffset(32)]  public ulong Ino;
+        [FieldOffset(96)]  public long  CtimeSeconds;
+        [FieldOffset(104)] public uint  CtimeNanoseconds;
         [FieldOffset(136)] public uint  DevMajor;
         [FieldOffset(140)] public uint  DevMinor;
     }

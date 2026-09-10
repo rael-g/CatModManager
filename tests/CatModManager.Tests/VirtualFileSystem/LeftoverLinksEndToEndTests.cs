@@ -120,6 +120,8 @@ public class LeftoverLinksEndToEndTests : IDisposable
         public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) => _entries.AddRange(entries);
         public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => _entries;
         public void Clear(string? mountPoint) => _entries.Clear();
+        public void BeginMount(string mountPoint, DateTime startedAtUtc) { }
+        public DateTime? MountStart(string mountPoint) => null;
     }
 
     private class SilentLog : ILogService

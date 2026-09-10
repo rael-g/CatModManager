@@ -224,6 +224,8 @@ public class VfsOrchestrationServiceTests
         public void Save(string mp, IReadOnlyList<CatModManager.VirtualFileSystem.HardlinkStateEntry> e) { }
         public IReadOnlyList<CatModManager.VirtualFileSystem.HardlinkStateEntry> Load(string? mp) => Array.Empty<CatModManager.VirtualFileSystem.HardlinkStateEntry>();
         public void Clear(string? mp) { }
+        public void BeginMount(string mp, DateTime startedAtUtc) { }
+        public DateTime? MountStart(string mp) => null;
     }
 
     private class MockConflictResolver : IConflictResolver

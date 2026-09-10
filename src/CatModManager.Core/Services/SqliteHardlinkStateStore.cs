@@ -79,15 +79,55 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
             using var cmd  = conn.CreateCommand();
             if (mountPoint != null)
             {
-                cmd.CommandText = "DELETE FROM hardlink_entries WHERE mount_point = @mp";
+                cmd.CommandText = """
+                    DELETE FROM hardlink_entries WHERE mount_point = @mp;
+                    DELETE FROM mounts           WHERE mount_point = @mp;
+                    """;
                 cmd.Parameters.AddWithValue("@mp", mountPoint);
             }
             else
             {
-                cmd.CommandText = "DELETE FROM hardlink_entries";
+                cmd.CommandText = """
+                    DELETE FROM hardlink_entries;
+                    DELETE FROM mounts;
+                    """;
             }
             cmd.ExecuteNonQuery();
         }
         catch { }
+    }
+
+    public void BeginMount(string mountPoint, DateTime startedAtUtc)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = """
+                INSERT INTO mounts (mount_point, started_at) VALUES (@mp, @at)
+                ON CONFLICT(mount_point) DO UPDATE SET started_at = @at
+                """;
+            cmd.Parameters.AddWithValue("@mp", mountPoint);
+            cmd.Parameters.AddWithValue("@at", startedAtUtc.ToString("O"));
+            cmd.ExecuteNonQuery();
+        }
+        catch { }
+    }
+
+    public DateTime? MountStart(string mountPoint)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = "SELECT started_at FROM mounts WHERE mount_point = @mp";
+            cmd.Parameters.AddWithValue("@mp", mountPoint);
+
+            return cmd.ExecuteScalar() is string s
+                && DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.RoundtripKind, out var at)
+                ? at
+                : null;
+        }
+        catch { return null; }
     }
 }

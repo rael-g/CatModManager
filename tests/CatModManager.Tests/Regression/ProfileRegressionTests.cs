@@ -240,5 +240,7 @@ public class ProfileRegressionTests : IDisposable
         public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) { }
         public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => Array.Empty<HardlinkStateEntry>();
         public void Clear(string? mountPoint) { }
+        public void BeginMount(string mountPoint, DateTime startedAtUtc) { }
+        public DateTime? MountStart(string mountPoint) => null;
     }
 }

@@ -62,6 +62,10 @@ public class HardlinkDriver : IFileSystemDriver
         _mountPoint = mountPoint;
         var entries = new List<HardlinkStateEntry>();
 
+        // Before the first link, not after the last: a file deployed early in a long mount would
+        // otherwise look older than the mount that deployed it.
+        _store.BeginMount(mountPoint, FileFacts.ClockOf(mountPoint));
+
         // Everything from here to Save() is the window where the game folder is modified but
         // nothing is recorded anywhere. Any escape from it without undoing the work leaves the
         // user's real game files renamed to dot-backups that no future unmount and no crash
@@ -190,6 +194,10 @@ public class HardlinkDriver : IFileSystemDriver
             }
         }
 
+        // Before the empty-directory sweep below, which would take away the folder a report is
+        // about, and only once the links are gone so what is left is what is not ours.
+        if (failed.Count == 0) ReportWhatAppeared(entries);
+
         // Remove empty directories that were created for mod files, deepest first
         foreach (var dir in dirsToCheck.OrderByDescending(d => d.Length))
         {
@@ -259,6 +267,47 @@ public class HardlinkDriver : IFileSystemDriver
             ? $"[VFS] '{e.RelPath}' was rewritten by something outside CMM during this session — " +
               $"keeping it and dropping the backup of the older version."
             : $"[VFS] '{e.RelPath}' is no longer the file CMM deployed — leaving it in the game folder.");
+    }
+
+    /// <summary>
+    /// Says what the session left behind in the mount point. Says only — the disposition of any of
+    /// it is the user's, and there is no screen to ask on yet.
+    ///
+    /// Skipped in crash recovery, where the entries span every mount point and none of them names
+    /// a folder to scan.
+    /// </summary>
+    private void ReportWhatAppeared(IReadOnlyList<HardlinkStateEntry> entries)
+    {
+        if (_log == null || _mountPoint == null) return;
+
+        var since = _store.MountStart(_mountPoint);
+        if (since == null) return;
+
+        var ours = new HashSet<string>(PathComparer);
+        foreach (var e in entries)
+        {
+            ours.Add(e.DestPath);
+            if (e.BackupPath != null) ours.Add(e.BackupPath);
+        }
+
+        List<AppearedFile> found;
+        try { found = MountScan.Since(_mountPoint, since.Value, ours); }
+        catch (Exception ex)
+        {
+            _log($"[VFS] Could not survey '{_mountPoint}' after unmounting: {ex.Message}");
+            return;
+        }
+
+        if (found.Count == 0) return;
+
+        long total = 0;
+        foreach (var f in found) total += f.Size;
+
+        _log($"[VFS] {found.Count} file(s) appeared in '{_mountPoint}' during this session " +
+             $"({MountScan.Bytes(total)}). Nothing was moved or deleted.");
+
+        foreach (var line in MountScan.Summarize(found))
+            _log($"[VFS]   {line}");
     }
 
     public void Dispose() => Unmount();
@@ -453,7 +502,7 @@ public class HardlinkDriver : IFileSystemDriver
     /// unmount — can be tested without a filesystem that answers the question. The rules are the
     /// same everywhere; only the answer is platform work.
     /// </summary>
-    internal virtual string? Identify(string path) => FileIdentity.Of(path);
+    internal virtual string? Identify(string path) => FileFacts.Identity(path);
 
     /// <summary>
     /// Whether the two paths name one and the same file on disk — that is, whether one is already

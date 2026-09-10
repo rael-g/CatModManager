@@ -204,6 +204,8 @@ public class RemountOverLeftoverLinksTests : IDisposable
         public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) => _entries.AddRange(entries);
         public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => _entries.ToList();
         public void Clear(string? mountPoint) => _entries.Clear();
+        public void BeginMount(string mountPoint, DateTime startedAtUtc) { }
+        public DateTime? MountStart(string mountPoint) => null;
     }
 
     /// <summary>A flat set of files in the mount root, in a fixed order.</summary>

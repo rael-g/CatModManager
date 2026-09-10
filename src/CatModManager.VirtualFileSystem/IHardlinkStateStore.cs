@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace CatModManager.VirtualFileSystem;
@@ -15,10 +16,20 @@ public interface IHardlinkStateStore
 
     /// <param name="mountPoint">null = delete all entries.</param>
     void Clear(string? mountPoint);
+
+    /// <summary>
+    /// Records when a mount began. Persisted rather than held in memory because the session that
+    /// needs to know is not always the session that started it — a crash ends the mount without
+    /// ending it properly, and the next launch is what has to make sense of the game folder.
+    /// </summary>
+    void BeginMount(string mountPoint, DateTime startedAtUtc);
+
+    /// <summary>When the mount at <paramref name="mountPoint"/> began, or null if nothing recorded it.</summary>
+    DateTime? MountStart(string mountPoint);
 }
 
 /// <param name="Identity">
-/// Which file was actually deployed, per <see cref="FileIdentity"/>. Null when it could not be
+/// Which file was actually deployed, per <see cref="FileFacts.Identity"/>. Null when it could not be
 /// determined, or when the row predates the column — unmount then falls back to trusting the path.
 /// </param>
 public record HardlinkStateEntry(string RelPath, string DestPath, string? BackupPath, string? Identity = null);
