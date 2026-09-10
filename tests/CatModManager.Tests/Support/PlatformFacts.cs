@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Xunit;
+using Xunit.v3;
 
 namespace CatModManager.Tests.Support;
 
@@ -11,8 +13,10 @@ namespace CatModManager.Tests.Support;
 /// asserting nothing, so the run reports it as green and skipped-zero — the suite claims coverage
 /// it does not have. This makes the runner say "skipped" out loud.
 /// </summary>
-public sealed class WindowsFactAttribute : FactAttribute
+public sealed class WindowsFactAttribute : FactAttribute, ITraitAttribute
 {
+    public IReadOnlyCollection<KeyValuePair<string, string>> GetTraits() => TestCategories.Platform;
+
     // The file and line are what makes a skipped test clickable in the runner. v3 asks a derived
     // attribute for them, and fills both in for free.
     public WindowsFactAttribute(
@@ -29,8 +33,10 @@ public sealed class WindowsFactAttribute : FactAttribute
 /// A test that only means anything away from Windows. Same reasoning as
 /// <see cref="WindowsFactAttribute"/>.
 /// </summary>
-public sealed class UnixFactAttribute : FactAttribute
+public sealed class UnixFactAttribute : FactAttribute, ITraitAttribute
 {
+    public IReadOnlyCollection<KeyValuePair<string, string>> GetTraits() => TestCategories.Platform;
+
     public UnixFactAttribute(
         string because,
         [CallerFilePath] string? sourceFilePath = null,
