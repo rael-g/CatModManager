@@ -129,7 +129,55 @@ public class ReplacedFileGuardTests : IDisposable
         Assert.False(File.Exists(dest), "An in-place edit was mistaken for a replacement.");
     }
 
+    /// <summary>
+    /// The same guard on the other path that reverts links. A mount that fails partway undoes what
+    /// it deployed, and it is undoing it in the game folder just as the filesystem is misbehaving —
+    /// the last place to be deleting a file on the strength of its name alone.
+    /// </summary>
+    [Fact]
+    public void RollbackAfterAFailedMountAlsoLeavesAReplacedFileAlone()
+    {
+        var dest = Path.Combine(_gameDir, "a.esp");
+        File.WriteAllText(dest, "ORIGINAL");
+
+        foreach (var n in new[] { "a.esp", "b.esp" }) File.WriteAllText(Path.Combine(_modDir, n), "mod: " + n);
+        var fs = new FlatFs(new() { ["a.esp"] = Path.Combine(_modDir, "a.esp"), ["b.esp"] = Path.Combine(_modDir, "b.esp") });
+
+        var driver = new ReplacingThenFailingDriver(_store, dest, "UPDATED BY THE PLATFORM");
+
+        Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
+
+        Assert.Equal("UPDATED BY THE PLATFORM", File.ReadAllText(dest));
+        Assert.False(File.Exists(BackupOf(dest)));
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Deploys the first file for real, then — standing in for the platform picking that moment to
+    /// write — replaces it from outside and fails the mount, so rollback meets a destination that
+    /// is no longer the link it deployed.
+    /// </summary>
+    private class ReplacingThenFailingDriver : HardlinkDriver
+    {
+        private readonly string _replace;
+        private readonly string _content;
+        private int _calls;
+
+        public ReplacingThenFailingDriver(IHardlinkStateStore store, string replace, string content) : base(store)
+            => (_replace, _content) = (replace, content);
+
+        internal override void DeployFile(string sourcePath, string destPath, string relPath)
+        {
+            if (++_calls == 2)
+            {
+                ReplaceFromOutside(_replace, _content);
+                throw new IOException("errno 5");
+            }
+
+            base.DeployFile(sourcePath, destPath, relPath);
+        }
+    }
 
     /// <summary>A driver with the named mod files deployed into the game folder, for real.</summary>
     private HardlinkDriver Mounted(params string[] names)

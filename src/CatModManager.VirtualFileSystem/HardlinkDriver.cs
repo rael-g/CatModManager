@@ -112,6 +112,12 @@ public class HardlinkDriver : IFileSystemDriver
             var e = entries[i];
             try
             {
+                if (WasReplaced(e))
+                {
+                    LeaveInPlace(e);
+                    continue;
+                }
+
                 RemoveDeployed(e.DestPath);
                 if (e.BackupPath != null && File.Exists(e.BackupPath))
                 {
