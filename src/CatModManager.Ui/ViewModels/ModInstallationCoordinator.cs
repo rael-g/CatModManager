@@ -225,19 +225,18 @@ public partial class ModInstallationCoordinator : ObservableObject
             await _concurrentInstalls.WaitAsync(cts.Token);
             holdsInstallSlot = true;
 
-            var chosen = chosenInstaller;
             var stages = _uiExtensionHost?.PostInstallStages ?? (IReadOnlyList<IPostInstallStage>)Array.Empty<IPostInstallStage>();
 
             Task<string> installTask;
-            if (chosen != null || stages.Count > 0 || layoutMapping != null)
+            if (chosenInstaller != null || stages.Count > 0 || layoutMapping != null)
             {
-                var ctx = new SimpleInstallContext(config.ModsFolderPath, new LogServiceAdapter(_logService),
-                    chosen != null ? _sessionState.ConsumePendingPreset() : null);
+                var ctx = new SimpleInstallContext(targetBaseDir, new LogServiceAdapter(_logService),
+                    chosenInstaller != null ? _sessionState.ConsumePendingPreset() : null);
 
                 Dictionary<string, string> mapping;
-                if (chosen != null)
+                if (chosenInstaller != null)
                 {
-                    var installResult = await chosen.InstallAsync(sourcePath, ctx);
+                    var installResult = await chosenInstaller.InstallAsync(sourcePath, ctx);
                     if (installResult == null || !installResult.IsSuccess)
                     {
                         // An installer that reports a reason failed; one that reports none was dismissed,
