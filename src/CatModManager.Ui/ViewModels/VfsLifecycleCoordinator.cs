@@ -19,6 +19,17 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     private readonly Func<ModListViewModel>   _modListProvider;
     private readonly Action                   _syncSessionState;
 
+    private readonly IFileDecisionMemory? _decisions;
+    private readonly Func<long>?          _currentGameId;
+    private readonly Func<string>?        _overwriteRoot;
+
+    /// <summary>
+    /// Shows the user what the session left in the game folder and records what they answer. Wired by
+    /// the window, because a mount ended by closing the app has nowhere to show it — and what is left
+    /// unanswered is left alone, so there is nothing lost by not asking.
+    /// </summary>
+    public Func<OverwriteReviewRequest, Task>? ReviewAppearedFiles { get; set; }
+
     [ObservableProperty] private bool _isVfsMounted;
     [ObservableProperty] private string _statusMessage = "Ready";
 
@@ -37,13 +48,19 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         ILogService logService,
         Func<GameConfigViewModel> gameConfigProvider,
         Func<ModListViewModel> modListProvider,
-        Action syncSessionState)
+        Action syncSessionState,
+        IFileDecisionMemory? decisions = null,
+        Func<long>? currentGameId = null,
+        Func<string>? overwriteRoot = null)
     {
         _vfsOrchestrator = vfsOrchestrator;
         _logService = logService;
         _gameConfigProvider = gameConfigProvider;
         _modListProvider = modListProvider;
         _syncSessionState = syncSessionState;
+        _decisions = decisions;
+        _currentGameId = currentGameId;
+        _overwriteRoot = overwriteRoot;
     }
 
     partial void OnIsVfsMountedChanged(bool value)
@@ -72,6 +89,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             {
                 IsVfsMounted = false;
                 StatusMessage = "Unmounted successfully.";
+                await ReviewWhatAppearedAsync();
             }
             return res;
         }
@@ -91,7 +109,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
                 GameFolderPath = config.BaseFolderPath,
                 ActiveMods     = modList.AllMods.Where(m => m.IsEnabled && m.IsUsable).ToList(),
                 MountPoints    = config.EffectiveMountPoints.ToList(),
-                WorkingFolders = new List<string> { config.ModsFolderPath ?? "", config.DownloadsFolderPath ?? "" }
+                WorkingFolders = new List<string> { config.ModsFolderPath ?? "", config.DownloadsFolderPath ?? "" },
+                GameId              = _currentGameId?.Invoke() ?? 0,
+                OverwriteFolderPath = _overwriteRoot?.Invoke() ?? "",
             });
             
             if (res.IsSuccess)
@@ -101,5 +121,24 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             }
             return res;
         }
+    }
+
+    /// <summary>
+    /// Asks about what the session left and nobody had ruled on, then applies the answers. Silent
+    /// when there is nothing left to ask, which is what a settled setup looks like.
+    /// </summary>
+    private async Task ReviewWhatAppearedAsync()
+    {
+        var pending = _vfsOrchestrator.PendingReview;
+        if (pending.Count == 0 || ReviewAppearedFiles == null || _decisions == null) return;
+
+        long gameId = _currentGameId?.Invoke() ?? 0;
+        if (gameId == 0) return;
+
+        foreach (var mount in pending)
+            await ReviewAppearedFiles(new OverwriteReviewRequest(
+                mount.Appeared, mount.MountPoint, gameId, _decisions, mount.RewrittenGameFiles));
+
+        await _vfsOrchestrator.ApplyPendingAsync();
     }
 }

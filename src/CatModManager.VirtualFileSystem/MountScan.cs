@@ -8,6 +8,14 @@ namespace CatModManager.VirtualFileSystem;
 /// <param name="RelPath">Where it is, relative to the mount point.</param>
 public sealed record AppearedFile(string RelPath, long Size);
 
+/// <summary>What one mount point looked like once the session's links were taken out of it.</summary>
+/// <param name="RewrittenGameFiles">
+/// Files of the game that something outside CMM replaced during the session. Evidence of a platform
+/// update, and the only thing that earns a warning about one.
+/// </param>
+public sealed record MountAftermath(
+    string MountPoint, IReadOnlyList<AppearedFile> Appeared, int RewrittenGameFiles);
+
 /// <summary>
 /// What turned up in the mount point while the mods were deployed there — the caches, logs, backups
 /// and dumps that mods and their tools leave in the game folder and nobody removes.

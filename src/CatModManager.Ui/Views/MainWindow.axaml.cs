@@ -144,6 +144,8 @@ public partial class MainWindow : Window
 
         vm.Installer.AskInstallLayout = request => InstallLayoutDialog.AskAsync(this, request);
 
+        vm.Vfs.ReviewAppearedFiles = request => OverwriteReviewDialog.ShowAsync(this, request);
+
         vm.GameManager.ConfirmDelete = async (game, profileCount) =>
         {
             var dialog = new ConfirmDialog(

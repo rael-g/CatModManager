@@ -144,6 +144,10 @@ public class UnmountAfterPlayingTests : IDisposable
     {
         public bool IsMounted { get; private set; }
         public List<bool> Mounted { get; } = new();
+
+        public IReadOnlyList<MountAftermath> PendingReview => [];
+        public Task ApplyPendingAsync() => Task.CompletedTask;
+
         public int UnmountCount { get; set; }
 
         public Task<OperationResult> MountAsync(MountOptions options)

@@ -168,7 +168,7 @@ public class ReplacedFileGuardTests : IDisposable
 
         Assert.True(File.Exists(log), "The survey took the file it was surveying.");
         Assert.Contains(_log, m => m.Contains("1 file(s) appeared"));
-        Assert.Contains(_log, m => m.Contains("Nothing was moved or deleted"));
+        Assert.Contains(_log, m => m.Contains("1 file(s), 7 B"));
     }
 
     /// <summary>

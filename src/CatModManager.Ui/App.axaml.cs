@@ -116,12 +116,20 @@ public partial class App : Application
         services.AddSingleton<IConflictResolver, SimpleConflictResolver>();
         services.AddSingleton<IHardlinkStateStore>(sp => new SqliteHardlinkStateStore(sp.GetRequiredService<AppDatabase>()));
 
+        services.AddSingleton<IFileDecisionMemory>(sp =>
+            new SqliteFileDecisionMemory(sp.GetRequiredService<AppDatabase>()));
+        services.AddSingleton<IDispositionApplier>(sp => new DispositionApplier(
+            sp.GetRequiredService<IFileDecisionMemory>(),
+            sp.GetRequiredService<ILogService>()));
+
         services.AddSingleton<IVfsOrchestrationService>(sp => new VfsOrchestrationService(
             sp.GetRequiredService<IConflictResolver>(),
             sp.GetRequiredService<IHardlinkStateStore>(),
             sp.GetRequiredService<IVfsStateService>(),
             sp.GetRequiredService<ILogService>(),
-            sp.GetRequiredService<UiExtensionHost>().VfsHooks));
+            sp.GetRequiredService<UiExtensionHost>().VfsHooks,
+            driverFactory: null,
+            dispositions: sp.GetRequiredService<IDispositionApplier>()));
         services.AddSingleton<IGameLaunchService>(sp => new GameLaunchService(
             sp.GetRequiredService<IProcessService>(),
             sp.GetRequiredService<ILogService>(),

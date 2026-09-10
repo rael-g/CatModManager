@@ -42,15 +42,26 @@ public class HardlinkDriver : IFileSystemDriver
     private readonly IHardlinkStateStore _store;
     private readonly Action<string>?     _log;
 
+    private readonly Action<MountAftermath>? _onAppeared;
+
+    private int _rewrittenGameFiles;
+
     private string? _mountPoint;
     private bool    _isMounted;
 
     public bool IsMounted => _isMounted;
 
-    public HardlinkDriver(IHardlinkStateStore store, Action<string>? log = null)
+    /// <param name="onAppeared">
+    /// Handed what the session left in the mount point, once the links are gone. The driver does not
+    /// act on any of it — what becomes of a file somebody else put there is not a filesystem
+    /// question.
+    /// </param>
+    public HardlinkDriver(IHardlinkStateStore store, Action<string>? log = null,
+                          Action<MountAftermath>? onAppeared = null)
     {
-        _store = store;
-        _log   = log;
+        _store      = store;
+        _log        = log;
+        _onAppeared = onAppeared;
     }
 
     // ── IFileSystemDriver ────────────────────────────────────────────────────
@@ -261,7 +272,12 @@ public class HardlinkDriver : IFileSystemDriver
     {
         bool restored = e.BackupPath != null && File.Exists(e.BackupPath);
         if (restored)
+        {
+            // A file of the game, replaced from outside while a mod was standing in for it. That is
+            // what a platform update looks like from here, and the only evidence for saying so.
+            _rewrittenGameFiles++;
             try { File.Delete(e.BackupPath!); } catch { }
+        }
 
         _log?.Invoke(restored
             ? $"[VFS] '{e.RelPath}' was rewritten by something outside CMM during this session — " +
@@ -270,15 +286,15 @@ public class HardlinkDriver : IFileSystemDriver
     }
 
     /// <summary>
-    /// Says what the session left behind in the mount point. Says only — the disposition of any of
-    /// it is the user's, and there is no screen to ask on yet.
+    /// Says what the session left behind in the mount point, and hands it on. Says and hands on only
+    /// — what becomes of any of it is decided well above this driver.
     ///
     /// Skipped in crash recovery, where the entries span every mount point and none of them names
     /// a folder to scan.
     /// </summary>
     private void ReportWhatAppeared(IReadOnlyList<HardlinkStateEntry> entries)
     {
-        if (_log == null || _mountPoint == null) return;
+        if (_mountPoint == null) return;
 
         var since = _store.MountStart(_mountPoint);
         if (since == null) return;
@@ -294,7 +310,7 @@ public class HardlinkDriver : IFileSystemDriver
         try { found = MountScan.Since(_mountPoint, since.Value, ours); }
         catch (Exception ex)
         {
-            _log($"[VFS] Could not survey '{_mountPoint}' after unmounting: {ex.Message}");
+            _log?.Invoke($"[VFS] Could not survey '{_mountPoint}' after unmounting: {ex.Message}");
             return;
         }
 
@@ -303,11 +319,13 @@ public class HardlinkDriver : IFileSystemDriver
         long total = 0;
         foreach (var f in found) total += f.Size;
 
-        _log($"[VFS] {found.Count} file(s) appeared in '{_mountPoint}' during this session " +
-             $"({MountScan.Bytes(total)}). Nothing was moved or deleted.");
+        _log?.Invoke($"[VFS] {found.Count} file(s) appeared in '{_mountPoint}' during this session " +
+                     $"({MountScan.Bytes(total)}).");
 
         foreach (var line in MountScan.Summarize(found))
-            _log($"[VFS]   {line}");
+            _log?.Invoke($"[VFS]   {line}");
+
+        _onAppeared?.Invoke(new MountAftermath(_mountPoint, found, _rewrittenGameFiles));
     }
 
     public void Dispose() => Unmount();

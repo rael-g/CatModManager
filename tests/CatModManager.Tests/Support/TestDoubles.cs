@@ -104,6 +104,10 @@ public class MockVfsStateService : IVfsStateService
 public class MockVfsOrchestrationService : IVfsOrchestrationService
 {
     public bool IsMounted { get; private set; }
+
+    public IReadOnlyList<MountAftermath> PendingReview => [];
+    public Task ApplyPendingAsync() => Task.CompletedTask;
+
     public void SetMounted(bool value) => IsMounted = value;
 
     public Task<OperationResult> MountAsync(MountOptions options)

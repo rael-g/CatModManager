@@ -22,4 +22,16 @@ public class MountOptions
     /// the whole mod library as if it were the game's own files.
     /// </summary>
     public List<string> WorkingFolders { get; set; } = new();
+
+    /// <summary>
+    /// The installation being mounted, so that what the session leaves in the game folder can be
+    /// matched against what the user already decided about it. Zero disables that entirely.
+    /// </summary>
+    public long GameId { get; set; }
+
+    /// <summary>
+    /// Where captured files go. Empty leaves capture unavailable, and a file decided that way stays
+    /// in the game folder rather than being moved somewhere nobody named.
+    /// </summary>
+    public string OverwriteFolderPath { get; set; } = "";
 }

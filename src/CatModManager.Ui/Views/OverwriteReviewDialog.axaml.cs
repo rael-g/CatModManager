@@ -9,18 +9,6 @@ using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Ui.Views;
 
-/// <param name="Appeared">What the session left in the game folder and nobody has ruled on.</param>
-/// <param name="RewrittenGameFiles">
-/// How many files of the game something outside CMM rewrote during the session. Drives the warning,
-/// which is shown only on evidence.
-/// </param>
-public record OverwriteReviewRequest(
-    IReadOnlyList<AppearedFile> Appeared,
-    string                      MountPoint,
-    long                        GameId,
-    IFileDecisionMemory         Memory,
-    int                         RewrittenGameFiles = 0);
-
 /// <summary>
 /// Asks what is to become of what turned up in the game folder while the game was running.
 ///

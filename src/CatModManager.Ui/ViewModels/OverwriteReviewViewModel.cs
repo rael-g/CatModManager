@@ -1,9 +1,22 @@
 using System.Collections.Generic;
 using System.Linq;
 using CatModManager.Core.Models;
+using CatModManager.Core.Services;
 using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Ui.ViewModels;
+
+/// <param name="Appeared">What the session left in the game folder and nobody has ruled on.</param>
+/// <param name="RewrittenGameFiles">
+/// How many files of the game something outside CMM rewrote during the session. Drives the warning,
+/// which is shown only on evidence.
+/// </param>
+public record OverwriteReviewRequest(
+    IReadOnlyList<AppearedFile> Appeared,
+    string                      MountPoint,
+    long                        GameId,
+    IFileDecisionMemory         Memory,
+    int                         RewrittenGameFiles = 0);
 
 /// <summary>
 /// The review of what the session left in the game folder: one tree, three dispositions per row, and

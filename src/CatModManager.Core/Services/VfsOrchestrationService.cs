@@ -33,9 +33,22 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// </summary>
     private readonly Func<string?, IFileSystemDriver> _driverFactory;
 
+    private readonly IDispositionApplier? _dispositions;
+
     // Active VFS instances — one per mount point.
     private readonly List<CatVirtualFileSystem> _mounted = new();
     private string?  _lastGameFolderPath;
+
+    /// <summary>
+    /// What each mount point looked like once its links came out, collected as the drivers report it
+    /// and drained by the unmount that asked for it.
+    /// </summary>
+    private readonly List<MountAftermath> _aftermath = new();
+
+    private long   _gameId;
+    private string _overwriteRoot = "";
+
+    public IReadOnlyList<MountAftermath> PendingReview { get; private set; } = [];
 
     /// <summary>
     /// Serialises every mount and unmount, across all callers.
@@ -56,15 +69,79 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         IVfsStateService                 stateService,
         ILogService                      logService,
         IReadOnlyList<IVfsLifecycleHook>? vfsHooks = null,
-        Func<string?, IFileSystemDriver>? driverFactory = null)
+        Func<string?, IFileSystemDriver>? driverFactory = null,
+        IDispositionApplier? dispositions = null)
     {
         _resolver        = resolver;
         _stateStore      = stateStore;
         _stateService    = stateService;
         _logService      = logService;
         _vfsHooks        = vfsHooks ?? [];
+        _dispositions    = dispositions;
         _driverFactory   = driverFactory
-            ?? (target => FileSystemFactory.CreateDriver(stateStore, target, logService.Log));
+            ?? (target => FileSystemFactory.CreateDriver(stateStore, target, logService.Log, Collect));
+    }
+
+    private void Collect(MountAftermath aftermath)
+    {
+        lock (_aftermath) _aftermath.Add(aftermath);
+    }
+
+    /// <summary>
+    /// Carries out what the user decided in an earlier session, and leaves the rest for whoever can
+    /// ask. Running here rather than in the window means a session ended by closing the app is
+    /// tidied the same way as one ended by pressing Unmount.
+    ///
+    /// A game nobody named — a mount driven by something other than the window — decides nothing:
+    /// the answers are the game's, and without one there is nothing to consult.
+    /// </summary>
+    private async Task ApplyDecisionsAsync()
+    {
+        List<MountAftermath> collected;
+        lock (_aftermath)
+        {
+            collected = [.. _aftermath];
+            _aftermath.Clear();
+        }
+
+        PendingReview = await ApplyToAsync(collected);
+    }
+
+    /// <summary>
+    /// Runs the memory over what is still pending, which is what turns answers just given in the
+    /// review into files moved and deleted. What still has no answer stays pending.
+    /// </summary>
+    public async Task ApplyPendingAsync() => PendingReview = await ApplyToAsync(PendingReview);
+
+    private async Task<IReadOnlyList<MountAftermath>> ApplyToAsync(IReadOnlyList<MountAftermath> mounts)
+    {
+        if (_dispositions == null || _gameId == 0) return mounts;
+
+        var pending = new List<MountAftermath>();
+
+        foreach (var mount in mounts)
+        {
+            var outcome = await _dispositions.ApplyAsync(
+                _gameId, mount.MountPoint,
+                Path.Combine(_overwriteRoot, SafeFolderName(mount.MountPoint)),
+                mount.Appeared);
+
+            if (outcome.Undecided.Count > 0)
+                pending.Add(mount with { Appeared = outcome.Undecided });
+        }
+
+        return pending;
+    }
+
+    /// <summary>
+    /// A folder name that stands for a mount point. Two mount points can hold the same relative
+    /// path, so what is captured out of them cannot share a folder.
+    /// </summary>
+    private static string SafeFolderName(string mountPoint)
+    {
+        var name = mountPoint.Trim(Path.DirectorySeparatorChar, '/');
+        foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
+        return name.Replace('/', '_').Replace('\\', '_');
     }
 
     public void RecoverStaleMounts()
@@ -116,6 +193,11 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         try
         {
             _lastGameFolderPath = options.GameFolderPath;
+            _gameId             = options.GameId;
+            _overwriteRoot      = options.OverwriteFolderPath;
+
+            lock (_aftermath) _aftermath.Clear();
+            PendingReview = [];
 
             var mountPoints = options.MountPoints;
             if (mountPoints.Count == 0)
@@ -213,6 +295,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             await UnmountAllAsync();
             _lastGameFolderPath = null;
             _logService.Log("Unmounted.");
+
+            await ApplyDecisionsAsync();
 
             foreach (var hook in _vfsHooks)
                 await hook.OnAfterUnmountAsync(mountedPath ?? string.Empty);
