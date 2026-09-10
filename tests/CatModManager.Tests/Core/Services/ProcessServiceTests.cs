@@ -44,6 +44,29 @@ public class ProcessServiceTests
     }
 
     /// <summary>
+    /// Starting a process is a syscall, and this method had no await before it — so it ran on
+    /// whichever thread called it, which for the Launch button and for every external tool is the
+    /// one drawing the window. The freeze was short and it was there on every launch.
+    /// </summary>
+    [Fact]
+    public async Task StartProcessAsync_DoesNotSpawnOnTheCallingThread()
+    {
+        int callingThread = Environment.CurrentManagedThreadId;
+        int spawnedOn = 0;
+
+        _mockRunner.Start(Arg.Any<ProcessStartInfo>()).Returns(_ =>
+        {
+            spawnedOn = Environment.CurrentManagedThreadId;
+            return new Process();
+        });
+        var service = new ProcessService(_logService, _mockRunner);
+
+        await service.StartProcessAsync("test.exe", "", false, false);
+
+        Assert.NotEqual(callingThread, spawnedOn);
+    }
+
+    /// <summary>
     /// A launcher that outlives the game used to hang the whole call, because StartProcessAsync
     /// waited for it before looking for the game — and `distrobox-enter -n steam -- steam
     /// -applaunch` *is* the Steam session. The Launch button stayed disabled for the rest of the

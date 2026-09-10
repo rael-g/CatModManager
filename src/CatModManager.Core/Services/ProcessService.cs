@@ -44,7 +44,10 @@ public class ProcessService : IProcessService
                 Verb = runAsAdmin ? "runas" : ""
             };
 
-            var started = _runner.Start(info);
+            // Off the calling thread: this method has no await before it, so starting a process ran
+            // wherever it was called from — and spawning one is a real syscall, slower still when
+            // the target lives on a slow disk or behind Wine.
+            var started = await Task.Run(() => _runner.Start(info));
             if (started == null) return new ProcessRunResult(false, false);
 
             // An external tool is handed over and left alone. Waiting for it held the caller for as

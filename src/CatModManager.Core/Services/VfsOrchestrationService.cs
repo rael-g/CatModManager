@@ -164,8 +164,14 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 planned.Add((mp, targetPath, vfs, map, modsForMp.Count));
             }
 
-            SettleCase(planned, options.GameFolderPath);
-            SettleOverlaps(planned, options.ActiveMods);
+            // Off the calling thread like the map building above, and for the same reason: settling
+            // the case walks the whole game folder from disk, and settling the overlaps sorts every
+            // key of every map. Left here, both ran wherever MountAsync was awaited from.
+            await Task.Run(() =>
+            {
+                SettleCase(planned, options.GameFolderPath);
+                SettleOverlaps(planned, options.ActiveMods);
+            });
 
             foreach (var p in planned)
             {
