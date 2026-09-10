@@ -647,7 +647,7 @@ public class NexusDownloadsTabControl : UserControl
             Foreground = WhiteBrush
         };
 
-        // Retry button — only visible on failed non-active entries
+        // Retry button — a settled entry the user can start again: failed, or cancelled by hand.
         var retryBtn = new Button
         {
             Content         = "↺ Retry",
@@ -656,7 +656,7 @@ public class NexusDownloadsTabControl : UserControl
             Foreground      = WhiteBrush,
             BorderThickness = new Thickness(0),
             FontSize        = 10,
-            IsVisible       = entry.HasFailed && !entry.IsActive,
+            IsVisible       = entry.CanRestart,
             Margin          = new Thickness(0, 4, 0, 0)
         };
         retryBtn.Click += (_, _) =>
@@ -739,8 +739,9 @@ public class NexusDownloadsTabControl : UserControl
                         fileNameText.Text = entry.FileName;
                         break;
                     case nameof(DownloadEntry.HasFailed):
+                    case nameof(DownloadEntry.IsCancelled):
                         statusText.Foreground = GetStatusBrush(entry);
-                        retryBtn.IsVisible = entry.HasFailed && !entry.IsActive;
+                        retryBtn.IsVisible = entry.CanRestart;
                         break;
                 }
             }

@@ -214,6 +214,11 @@ public class NexusDownloadService
     {
         if (entry.IsActive) return;
 
+        // Before anything is queued, and not inside the Post below: the download task reads this
+        // token as soon as it starts, and a cancelled source hands it a token that is already
+        // signalled — the new attempt would die before sending a byte.
+        entry.ResetCancellation();
+
         // Reuse the entry object rather than building a fresh one: the nxm key/expires and the
         // collection's FOMOD preset live on it, and a retry that drops the key is rejected by
         // Nexus as "premium required" — which is why retrying a collection mod always failed.
@@ -221,9 +226,10 @@ public class NexusDownloadService
         Dispatcher.UIThread.Post(() =>
         {
             Downloads.Remove(entry);
-            entry.Progress  = 0;
-            entry.HasFailed = false;
-            entry.Status    = "Queued";
+            entry.Progress    = 0;
+            entry.HasFailed   = false;
+            entry.IsCancelled = false;
+            entry.Status      = "Queued";
             Downloads.Add(entry);
         });
 

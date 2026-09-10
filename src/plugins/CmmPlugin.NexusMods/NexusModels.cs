@@ -202,6 +202,16 @@ public partial class DownloadEntry : ObservableObject
     private bool _hasFailed;
 
     /// <summary>
+    /// Stopped by the user rather than by an error. Kept apart from <see cref="HasFailed"/> because
+    /// the two read differently to the user, and both can be started again.
+    /// </summary>
+    [ObservableProperty]
+    private bool _isCancelled;
+
+    /// <summary>Settled in a state the user can start again from.</summary>
+    public bool CanRestart => (HasFailed || IsCancelled) && !IsActive;
+
+    /// <summary>
     /// Queued or actively transferring — i.e. not yet settled. There is a real gap between the two:
     /// an entry sits at "Queued" while it waits on the concurrency semaphore, with IsActive still
     /// false, and during that window it must still count as in flight.
@@ -237,7 +247,20 @@ public partial class DownloadEntry : ObservableObject
     /// </summary>
     public string? OwnerProfile { get; set; }
 
-    public CancellationTokenSource Cts { get; } = new();
+    /// <summary>
+    /// Cancellation for the attempt currently running. Call <see cref="ResetCancellation"/> before
+    /// starting another one: a source that has been cancelled stays cancelled, and reusing it makes
+    /// the next attempt die before it sends a byte.
+    /// </summary>
+    public CancellationTokenSource Cts { get; private set; } = new();
+
+    /// <summary>Gives the entry a fresh token so it can run again after being cancelled.</summary>
+    public void ResetCancellation()
+    {
+        var spent = Cts;
+        Cts = new CancellationTokenSource();
+        spent.Dispose();
+    }
 
     /// <summary>When non-null, the FOMOD installer will auto-apply these choices without showing the wizard.</summary>
     public CatModManager.PluginSdk.FomodPreset? FomodPreset { get; set; }

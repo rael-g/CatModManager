@@ -18,38 +18,42 @@ public static class DownloadEntryExtensions
     public static void Begin(this DownloadEntry entry, string status) =>
         Dispatcher.UIThread.Post(() =>
         {
-            entry.IsActive  = true;
-            entry.HasFailed = false;
-            entry.Status    = status;
+            entry.IsActive    = true;
+            entry.HasFailed   = false;
+            entry.IsCancelled = false;
+            entry.Status      = status;
         });
 
     /// <summary>Marks the entry as failed. <paramref name="reason"/> is shown verbatim.</summary>
     public static void Fail(this DownloadEntry entry, string reason) =>
         Dispatcher.UIThread.Post(() =>
         {
-            entry.HasFailed = true;
-            entry.IsActive  = false;
-            entry.Status    = reason;
+            entry.HasFailed   = true;
+            entry.IsCancelled = false;
+            entry.IsActive    = false;
+            entry.Status      = reason;
         });
 
     /// <summary>
-    /// Marks the entry as cancelled. Unlike <see cref="Fail"/> this does not set HasFailed —
-    /// a cancelled download is not offered a Retry button.
+    /// Marks the entry as stopped by the user. Unlike <see cref="Fail"/> this leaves HasFailed
+    /// alone — nothing broke — but the entry can still be started again.
     /// </summary>
     public static void MarkCancelled(this DownloadEntry entry) =>
         Dispatcher.UIThread.Post(() =>
         {
-            entry.IsActive = false;
-            entry.Status   = "Cancelled";
+            entry.IsActive    = false;
+            entry.IsCancelled = true;
+            entry.Status      = "Cancelled";
         });
 
     /// <summary>Marks the entry as finished and records where the file landed.</summary>
     public static void Complete(this DownloadEntry entry, string localPath) =>
         Dispatcher.UIThread.Post(() =>
         {
-            entry.LocalPath = localPath;
-            entry.Progress  = 100;
-            entry.IsActive  = false;
-            entry.Status    = "Done";
+            entry.LocalPath   = localPath;
+            entry.Progress    = 100;
+            entry.IsActive    = false;
+            entry.IsCancelled = false;
+            entry.Status      = "Done";
         });
 }

@@ -82,8 +82,7 @@ public class NexusCollectionQueue
             _paused   = false;
         }
 
-        // Fail rather than MarkCancelled: these entries keep HasFailed so the list offers a Retry.
-        foreach (var entry in toCancel) entry.Fail("Cancelled");
+        foreach (var entry in toCancel) entry.MarkCancelled();
         NotifyCount();
     }
 

@@ -43,4 +43,35 @@ public class DownloadEntryStateTests
         Assert.False(new DownloadEntry { Status = "Failed: boom", HasFailed = true }.IsInFlight);
         Assert.False(new DownloadEntry { Status = "Cancelled" }.IsInFlight);
     }
+
+    [Fact]
+    public void ACancelledEntryCanBeStartedAgain()
+    {
+        // Cancelled is not failed — nothing broke — but the user stopped it on purpose and wants it
+        // back. Hanging Retry off HasFailed alone leaves the row with no way forward.
+        var entry = new DownloadEntry { Status = "Cancelled", IsCancelled = true, IsActive = false };
+
+        Assert.True(entry.CanRestart);
+        Assert.False(entry.HasFailed);
+    }
+
+    [Fact]
+    public void ARunningOrFinishedEntryOffersNoRestart()
+    {
+        Assert.False(new DownloadEntry { Status = "Downloading", IsActive = true }.CanRestart);
+        Assert.False(new DownloadEntry { Status = "Done" }.CanRestart);
+    }
+
+    [Fact]
+    public void ResettingCancellationHandsOutALiveToken()
+    {
+        // The bug this guards: Cts was created once and never replaced, so a cancelled entry kept a
+        // signalled token forever and every retry died before sending a byte.
+        var entry = new DownloadEntry();
+        entry.Cts.Cancel();
+
+        entry.ResetCancellation();
+
+        Assert.False(entry.Cts.IsCancellationRequested);
+    }
 }

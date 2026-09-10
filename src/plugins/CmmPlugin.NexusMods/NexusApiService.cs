@@ -227,11 +227,16 @@ public class NexusApiService
 
             return true;
         }
+        catch (OperationCanceledException)
+        {
+            // Thrown on, not folded into "false": the caller tells cancelled apart from failed only
+            // by this, and a cancel reported as an error reads as a download that broke.
+            try { if (System.IO.File.Exists(tempPath)) System.IO.File.Delete(tempPath); } catch { }
+            throw;
+        }
         catch (Exception ex)
         {
-            if (ex is not OperationCanceledException)
-                Console.Error.WriteLine($"[NexusApiService] DownloadToFileAsync error: {ex.Message}");
-            
+            Console.Error.WriteLine($"[NexusApiService] DownloadToFileAsync error: {ex.Message}");
             try { if (System.IO.File.Exists(tempPath)) System.IO.File.Delete(tempPath); } catch { }
             return false;
         }
