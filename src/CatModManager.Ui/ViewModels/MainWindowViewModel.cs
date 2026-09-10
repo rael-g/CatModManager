@@ -125,10 +125,9 @@ public partial class MainWindowViewModel : ObservableObject
         // 2. Initialize Coordinators
         Profiles  = new ProfileCoordinator(profileService, configService, logService, sessionState, () => GameConfig, () => ModList, () => Tools, RefreshModMountPointDisplayNames, SyncActiveModsToState);
         Vfs       = new VfsLifecycleCoordinator(vfsOrchestrator, logService, () => GameConfig, () => ModList, SyncActiveModsToState);
-        // Finishing an install has to persist, same as any other edit to the list. This callback was
-        // empty, so a freshly installed mod lived only in memory: it worked until the app closed and
-        // was gone on the next start, still sitting in the mods folder with nothing referring to it.
-        // It survived only by accident, when some later action — toggling it, reordering — saved.
+        // Finishing an install has to persist, same as any other edit to the list. Left to a later
+        // action to save, a freshly installed mod lives only in memory and is gone on the next
+        // start, still sitting in the mods folder with nothing referring to it.
         Installer = new ModInstallationCoordinator(modManagementService, modScanner, fileService, logService, sessionState, uiExtensionHost, () => GameConfig, () => ModList,
             (mod, source) => { SyncActiveModsToState(); ProfileManager.AutoSave(); });
 
@@ -139,6 +138,15 @@ public partial class MainWindowViewModel : ObservableObject
         // by value here, and every other name is passed through untouched.
         AdoptStatus(Vfs,       () => Vfs.StatusMessage);
         AdoptStatus(Installer, () => Installer.StatusMessage);
+
+        ModList.ApplySavedSort(ParseSortColumn(_configService.Current.ModSortColumn),
+                               _configService.Current.ModSortAscending);
+        ModList.SortPreferenceChanged = (column, ascending) =>
+        {
+            _configService.Current.ModSortColumn    = column.ToString();
+            _configService.Current.ModSortAscending = ascending;
+            _configService.Save();
+        };
         
         GameManager = new GameManagerViewModel(gameService, profileService, logService);
         GameManager.IsVfsMounted = () => Vfs.IsVfsMounted;
@@ -543,6 +551,13 @@ public partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand]
     private void ClearLog() => Logs.Clear();
+
+    /// <summary>
+    /// The stored column name, or Priority when it is not one this version knows — a config written
+    /// by another version, or by hand, is not a reason to fail to start.
+    /// </summary>
+    private static ModSortColumn ParseSortColumn(string? stored) =>
+        Enum.TryParse<ModSortColumn>(stored, ignoreCase: true, out var column) ? column : ModSortColumn.Priority;
 
     public async Task Shutdown()
     {

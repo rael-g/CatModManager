@@ -22,16 +22,16 @@ public class ModListReorderTests
     }
 
     [Fact]
-    public void ReorderMode_ShowsTheWinnerFirst()
+    public void ReorderMode_ShowsTheWinnerLast()
     {
         var vm = WithMods("A", "B", "C");
 
         vm.IsReorderEnabled = true;
 
-        // AllMods is stored highest-priority-first and the rows read the same way, so the top row is
-        // the one that overwrites the others.
-        Assert.Equal(new[] { "A", "B", "C" }, vm.DisplayedMods.Select(m => m.Name));
-        Assert.Equal(vm.DisplayedMods.Max(m => m.Priority), vm.DisplayedMods.First().Priority);
+        // AllMods is stored highest-priority-first and the rows read the other way round, so the
+        // bottom row is the one that overwrites the others.
+        Assert.Equal(new[] { "C", "B", "A" }, vm.DisplayedMods.Select(m => m.Name));
+        Assert.Equal(vm.DisplayedMods.Max(m => m.Priority), vm.DisplayedMods.Last().Priority);
     }
 
     [Fact]
@@ -97,16 +97,17 @@ public class ModListReorderTests
     [Fact]
     public void MovingARow_ChangesWhoWins()
     {
-        // The point of reordering at all: the mod dragged to the top must overwrite the rest.
+        // The point of reordering at all: the mod dragged to the winning end must overwrite the
+        // rest — which under the default direction is the bottom row, not the top.
         var vm = WithMods("A", "B", "C");
         vm.IsReorderEnabled = true;
 
-        var bottom = vm.DisplayedMods.Last();
-        vm.SelectedMod = bottom;
-        vm.MoveUpCommand.Execute(null);
-        vm.MoveUpCommand.Execute(null);
+        var top = vm.DisplayedMods.First();
+        vm.SelectedMod = top;
+        vm.MoveDownCommand.Execute(null);
+        vm.MoveDownCommand.Execute(null);
 
-        Assert.Same(bottom, vm.DisplayedMods.First());
-        Assert.Equal(vm.AllMods.Max(m => m.Priority), bottom.Priority);
+        Assert.Same(top, vm.DisplayedMods.Last());
+        Assert.Equal(vm.AllMods.Max(m => m.Priority), top.Priority);
     }
 }

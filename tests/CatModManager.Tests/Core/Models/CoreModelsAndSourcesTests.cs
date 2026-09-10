@@ -44,6 +44,26 @@ public class CoreModelsAndSourcesTests : IDisposable
         Assert.Equal("Test", config2.Current.LastProfileName);
     }
 
+    /// <summary>
+    /// The sort preference survives the process, which is the whole point of storing it. Descending
+    /// is asserted rather than ascending because ascending is also the default — a value that was
+    /// never written back would pass either way.
+    /// </summary>
+    [Fact]
+    public void ConfigService_RemembersTheModSortPreference()
+    {
+        var paths = new Support.MockCatPathService(_tempDir);
+
+        var configService = new ConfigService(new AppDatabase(paths));
+        configService.Current.ModSortColumn    = "Category";
+        configService.Current.ModSortAscending = false;
+        configService.Save();
+
+        var reopened = new ConfigService(new AppDatabase(paths));
+        Assert.Equal("Category", reopened.Current.ModSortColumn);
+        Assert.False(reopened.Current.ModSortAscending);
+    }
+
     [Fact]
     public void Mod_Model_Property_Changes()
     {

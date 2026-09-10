@@ -53,12 +53,29 @@ public partial class ModListViewModel : ObservableObject
     [ObservableProperty] private ModSortColumn _sortColumn = ModSortColumn.Priority;
 
     /// <summary>
-    /// Descending by default, which for Priority puts the highest first — the winner of a file
-    /// conflict on top, and a freshly installed mod on the first row instead of past the end of the
-    /// scroll. Direction is presentation only: the mount reads <see cref="Mod.Priority"/>, never the
-    /// order of the rows.
+    /// Ascending by default, which for Priority puts the lowest first — the load order the way MO2
+    /// and Vortex show it. Direction is presentation only: the mount reads
+    /// <see cref="Mod.Priority"/>, never the order of the rows.
     /// </summary>
-    [ObservableProperty] private bool _sortAscending = false;
+    [ObservableProperty] private bool _sortAscending = true;
+
+    /// <summary>
+    /// Raised when the user picks an ordering, so it can be remembered for the next start. Not
+    /// raised by the swap around reordering, which is the mode's doing and not a preference.
+    /// </summary>
+    public Action<ModSortColumn, bool>? SortPreferenceChanged { get; set; }
+
+    /// <summary>
+    /// Restores a remembered ordering, without reporting it back as a fresh choice.
+    /// Ignored while reordering is armed, which owns the ordering for as long as it is on.
+    /// </summary>
+    public void ApplySavedSort(ModSortColumn column, bool ascending)
+    {
+        if (IsReorderEnabled) return;
+
+        SortColumn    = column;
+        SortAscending = ascending;
+    }
 
     private (ModSortColumn Column, bool Ascending)? _sortBeforeReorder;
 
@@ -112,7 +129,9 @@ public partial class ModListViewModel : ObservableObject
         if (IsReorderEnabled) return;
 
         if (SortColumn == column) SortAscending = !SortAscending;
-        else { SortColumn = column; SortAscending = column != ModSortColumn.Priority; }
+        else { SortColumn = column; SortAscending = true; }
+
+        SortPreferenceChanged?.Invoke(SortColumn, SortAscending);
     }
 
     public string PrioritySortIndicator => IndicatorFor(ModSortColumn.Priority);

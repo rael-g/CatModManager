@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using CatModManager.Core.Models;
 using CatModManager.Ui.ViewModels;
@@ -24,17 +25,17 @@ public class ModListSortTests
     }
 
     /// <summary>
-    /// The list opens on the load order with the highest priority first, which is where a mod just
-    /// installed lands — the first row, rather than one scroll past the bottom.
+    /// The list opens on the load order with the lowest priority first, which is how MO2 and Vortex
+    /// present it. Only the opening state: a remembered choice replaces it before anything is shown.
     /// </summary>
     [Fact]
-    public void DefaultsToPriorityHighestFirst()
+    public void DefaultsToPriorityLowestFirst()
     {
         var vm = Build();
 
         Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
-        Assert.False(vm.SortAscending);
-        Assert.Equal(vm.DisplayedMods.OrderByDescending(m => m.Priority), vm.DisplayedMods);
+        Assert.True(vm.SortAscending);
+        Assert.Equal(vm.DisplayedMods.OrderBy(m => m.Priority), vm.DisplayedMods);
     }
 
     [Fact]
@@ -43,17 +44,17 @@ public class ModListSortTests
         var vm = Build();
 
         vm.SortByCommand.Execute(ModSortColumn.Priority);
-        Assert.True(vm.SortAscending);
+        Assert.False(vm.SortAscending);
 
         vm.SortByCommand.Execute(ModSortColumn.Priority);
-        Assert.False(vm.SortAscending);
+        Assert.True(vm.SortAscending);
     }
 
     [Fact]
     public void ClickingANewColumnStartsAscending()
     {
         var vm = Build();
-        vm.SortByCommand.Execute(ModSortColumn.Priority);   // now descending
+        vm.SortByCommand.Execute(ModSortColumn.Priority);   // flipped to descending
 
         vm.SortByCommand.Execute(ModSortColumn.Name);
 
@@ -148,5 +149,72 @@ public class ModListSortTests
 
         vm.SortByCommand.Execute(ModSortColumn.Name);
         Assert.Equal("▼", vm.NameSortIndicator);
+    }
+
+    // ── Remembering the choice ────────────────────────────────────────────────
+
+    /// <summary>
+    /// Every ordering the user picks is reported, including the flip of a column already active —
+    /// direction is half the choice, and remembering the column alone brings back the wrong list.
+    /// </summary>
+    [Fact]
+    public void PickingAnOrderingReportsIt()
+    {
+        var vm = Build();
+        var seen = new List<(ModSortColumn Column, bool Ascending)>();
+        vm.SortPreferenceChanged = (c, a) => seen.Add((c, a));
+
+        vm.SortByCommand.Execute(ModSortColumn.Name);
+        vm.SortByCommand.Execute(ModSortColumn.Name);
+
+        Assert.Equal([(ModSortColumn.Name, true), (ModSortColumn.Name, false)], seen);
+    }
+
+    /// <summary>
+    /// Arming and disarming reorder moves the sort twice on its own. Reporting either move would
+    /// overwrite the user's stored choice with one they never made.
+    /// </summary>
+    [Fact]
+    public void ReorderModeReportsNothing()
+    {
+        var vm = Build();
+        vm.SortByCommand.Execute(ModSortColumn.Name);
+
+        int reports = 0;
+        vm.SortPreferenceChanged = (_, _) => reports++;
+
+        vm.IsReorderEnabled = true;
+        vm.IsReorderEnabled = false;
+
+        Assert.Equal(0, reports);
+    }
+
+    /// <summary>
+    /// Restoring is not a choice either: it must not be written straight back out, and it must not
+    /// disturb a reorder already under way.
+    /// </summary>
+    [Fact]
+    public void ApplySavedSortRestoresWithoutReporting()
+    {
+        var vm = Build();
+        int reports = 0;
+        vm.SortPreferenceChanged = (_, _) => reports++;
+
+        vm.ApplySavedSort(ModSortColumn.Category, ascending: false);
+
+        Assert.Equal(ModSortColumn.Category, vm.SortColumn);
+        Assert.False(vm.SortAscending);
+        Assert.Equal(0, reports);
+    }
+
+    [Fact]
+    public void ApplySavedSortIsIgnoredWhileReordering()
+    {
+        var vm = Build();
+        vm.IsReorderEnabled = true;
+
+        vm.ApplySavedSort(ModSortColumn.Name, ascending: false);
+
+        Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
     }
 }

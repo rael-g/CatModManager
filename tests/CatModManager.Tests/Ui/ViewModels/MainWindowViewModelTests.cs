@@ -202,8 +202,8 @@ public class MainWindowViewModelTests : IDisposable
         // Asserted by priority rather than by naming the rows: naming them would pass on insertion
         // order alone and say nothing about the sort.
         var displayed = vm.ModList.DisplayedMods.ToList();
-        Assert.Equal(displayed.OrderByDescending(m => m.Priority), displayed);
-        Assert.Equal(displayed.Max(m => m.Priority), displayed.First().Priority);
+        Assert.Equal(displayed.OrderBy(m => m.Priority), displayed);
+        Assert.Equal(displayed.Min(m => m.Priority), displayed.First().Priority);
     }
 
     public void Dispose()

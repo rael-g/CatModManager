@@ -180,8 +180,8 @@ public class ModListDragReorderTests
         vm.EndDragReorder();
 
         // Dropped onto D's slot, which is the end of AllMods and therefore the lowest priority. The
-        // rows read highest first, so A lands at the bottom — exactly where the pointer left it.
+        // rows read lowest first, so A lands on the top row — exactly where the pointer left it.
         Assert.Equal(vm.AllMods.Min(m => m.Priority), a.Priority);
-        Assert.Same(a, vm.DisplayedMods.Last());
+        Assert.Same(a, vm.DisplayedMods.First());
     }
 }

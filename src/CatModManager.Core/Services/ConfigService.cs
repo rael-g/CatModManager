@@ -33,6 +33,8 @@ public class ConfigService : IConfigService
                     case "LastGameId":      config.LastGameId      = ReadLong(reader); break;
                     case "LastProfileId":   config.LastProfileId   = ReadLong(reader); break;
                     case "Theme":           config.Theme           = reader.GetString(1); break;
+                    case "ModSortColumn":    config.ModSortColumn    = reader.GetString(1); break;
+                    case "ModSortAscending": config.ModSortAscending = ReadBool(reader, config.ModSortAscending); break;
                 }
             }
             _current = config;
@@ -50,6 +52,14 @@ public class ConfigService : IConfigService
     /// </summary>
     private static long ReadLong(Microsoft.Data.Sqlite.SqliteDataReader reader)
         => long.TryParse(reader.GetString(1), out var value) ? value : 0;
+
+    /// <summary>
+    /// The flag stored under this key, or <paramref name="fallback"/> when it is not one of the two
+    /// values this writes. Same reasoning as <see cref="ReadLong"/>: a bad value is not a reason to
+    /// fail to start.
+    /// </summary>
+    private static bool ReadBool(SqliteDataReader reader, bool fallback)
+        => reader.GetString(1) switch { "1" => true, "0" => false, _ => fallback };
 
     public void Save()
     {
@@ -70,6 +80,8 @@ public class ConfigService : IConfigService
             Upsert("LastGameId",      _current.LastGameId.ToString());
             Upsert("LastProfileId",   _current.LastProfileId.ToString());
             Upsert("Theme",           _current.Theme           ?? "Dark");
+            Upsert("ModSortColumn",    _current.ModSortColumn   ?? "Priority");
+            Upsert("ModSortAscending", _current.ModSortAscending ? "1" : "0");
         }
         catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"ConfigService.Save error: {ex}"); }
     }

@@ -15,4 +15,18 @@ public class AppConfig
     public string LastProfileName { get; set; } = string.Empty;
 
     public string Theme { get; set; } = "Dark";
+
+    /// <summary>
+    /// How the mod list was last ordered, so the choice survives closing the app.
+    ///
+    /// The column is a string because the values belong to the UI, and an unknown one falls back to
+    /// the default rather than failing to start.
+    /// </summary>
+    public string ModSortColumn { get; set; } = "Priority";
+
+    /// <summary>
+    /// Ascending puts the lowest priority on top, which is the load order as MO2 and Vortex show it.
+    /// Direction is presentation only: the mount reads the priority, never the order of the rows.
+    /// </summary>
+    public bool ModSortAscending { get; set; } = true;
 }
