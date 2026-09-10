@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -15,6 +16,7 @@ namespace CatModManager.Tests.Core.Services;
 /// into it while it runs. Offering ours as installable hands the user a mod the installer is about
 /// to delete underneath them.
 /// </summary>
+[Integration]
 public class ScannerListsOnlyTheUsersFilesTests : IDisposable
 {
     private readonly string _dir;

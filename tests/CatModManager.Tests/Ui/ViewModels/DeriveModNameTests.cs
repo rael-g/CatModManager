@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System.IO;
 using CatModManager.Ui.ViewModels;
 using Xunit;
@@ -8,6 +9,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 /// Where a mod's name comes from. Adding one from a folder produced a blank name, because the
 /// folder picker hands back a trailing separator and the file-oriented helper returns empty for it.
 /// </summary>
+[Integration]
 public class DeriveModNameTests
 {
     [Fact]

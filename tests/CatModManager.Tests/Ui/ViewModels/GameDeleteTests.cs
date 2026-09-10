@@ -14,6 +14,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 /// user does not ask for it, what happens when they do, and the one case where the answer is "no"
 /// even though they said yes.
 /// </summary>
+[Integration]
 public class GameDeleteTests : IDisposable
 {
     private readonly string _root = Path.Combine(

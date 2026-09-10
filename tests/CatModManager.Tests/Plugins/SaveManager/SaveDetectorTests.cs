@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.Linq;
@@ -9,6 +10,7 @@ using CmmPlugin.SaveManager.Models;
 
 namespace CatModManager.Tests.Plugins.SaveManager;
 
+[Integration]
 public class SaveDetectorTests : IDisposable
 {
     private readonly string _tempDir;

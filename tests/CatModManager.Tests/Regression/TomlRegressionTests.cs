@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -13,6 +14,7 @@ namespace CatModManager.Tests.Regression;
 /// <summary>
 /// Regression tests for TOML serialization/deserialization bugs.
 /// </summary>
+[Integration]
 public class TomlRegressionTests : IDisposable
 {
     private readonly string _tempDir;

@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -5,8 +6,6 @@ using Xunit;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
-using CatModManager.Tests.Support;
-
 namespace CatModManager.Tests.Core.Services;
 
 /// <summary>
@@ -18,6 +17,7 @@ namespace CatModManager.Tests.Core.Services;
 /// swallowed it: Starfield's own 4 GB .ba2 archives silently took the rest of that directory's scan
 /// down with them.
 /// </summary>
+[Integration]
 public class ResolverDoesNotReadContentsTests : IDisposable
 {
     private readonly string _tempDir =

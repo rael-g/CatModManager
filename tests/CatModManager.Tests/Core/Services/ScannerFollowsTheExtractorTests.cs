@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -17,6 +18,7 @@ namespace CatModManager.Tests.Core.Services;
 /// extractor twice over: swapping the extractor for one that reads a different set left the two out
 /// of step, and a mod whose name lies about its contents was judged by the name.
 /// </summary>
+[Integration]
 public class ScannerFollowsTheExtractorTests : IDisposable
 {
     private readonly string _dir;

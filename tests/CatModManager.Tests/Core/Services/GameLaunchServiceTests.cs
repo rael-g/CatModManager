@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,8 +8,6 @@ using NSubstitute;
 using CatModManager.Core.Services;
 using CatModManager.Core.Models;
 using CatModManager.PluginSdk;
-using CatModManager.Tests.Support;
-
 namespace CatModManager.Tests.Core.Services;
 
 public class GameLaunchServiceTests

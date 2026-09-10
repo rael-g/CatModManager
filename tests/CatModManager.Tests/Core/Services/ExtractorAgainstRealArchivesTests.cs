@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -15,6 +16,7 @@ namespace CatModManager.Tests.Core.Services;
 /// the real reader against a real archive. A zip is not solid and a 7z is, and the two take different
 /// paths inside the extractor — a break on one of them is invisible to a mock.
 /// </summary>
+[Integration]
 public class ExtractorAgainstRealArchivesTests : IDisposable
 {
     private readonly string _dir;

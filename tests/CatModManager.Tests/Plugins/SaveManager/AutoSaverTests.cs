@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.Linq;
@@ -9,6 +10,7 @@ using CmmPlugin.SaveManager.Services;
 
 namespace CatModManager.Tests.Plugins.SaveManager;
 
+[Integration]
 public class AutoSaverTests : IDisposable
 {
     private readonly string            _tempDir;

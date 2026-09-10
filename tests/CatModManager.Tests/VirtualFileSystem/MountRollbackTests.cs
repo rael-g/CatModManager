@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -16,6 +17,7 @@ namespace CatModManager.Tests.VirtualFileSystem;
 /// out of the way with nothing — not unmount, not crash recovery on the next launch — able to find
 /// them again. The game looks intact except for the files that silently are not there.
 /// </summary>
+[Integration]
 public class MountRollbackTests : IDisposable
 {
     private readonly string _root    = Path.Combine(Path.GetTempPath(), "CMM_RB_" + Guid.NewGuid().ToString("N"));

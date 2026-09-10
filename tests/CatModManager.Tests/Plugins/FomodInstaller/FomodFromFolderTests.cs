@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.Linq;
@@ -11,6 +12,7 @@ namespace CatModManager.Tests.Plugins.FomodInstaller;
 /// A mod extracted by hand is still a FOMOD, and reading it goes through the same parser the
 /// archive path uses.
 /// </summary>
+[Integration]
 public class FomodFromFolderTests : IDisposable
 {
     private readonly string _modFolder;

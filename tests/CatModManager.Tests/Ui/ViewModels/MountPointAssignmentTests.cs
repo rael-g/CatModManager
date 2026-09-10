@@ -20,6 +20,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 ///
 /// The rule used to live in MainWindow's click handler, where no test could reach it.
 /// </summary>
+[Integration]
 public class MountPointAssignmentTests : IDisposable
 {
     private readonly string             _tempDir;

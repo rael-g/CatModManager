@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using Xunit;
@@ -10,6 +11,7 @@ namespace CatModManager.Tests.Core.Services;
 /// Which mod a file belongs to, and at what priority — the answer that decides who wins when two
 /// mount points claim the same destination.
 /// </summary>
+[Integration]
 public class ModPriorityIndexTests : IDisposable
 {
     private readonly string _root;

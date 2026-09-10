@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.Threading;
@@ -11,6 +12,7 @@ namespace CatModManager.Tests.Core.Services;
 /// killed — a crash, an OOM kill, a close mid-extraction. What is left is a half-extracted mod
 /// worth hundreds of megabytes, hidden in the mods folder behind a leading dot.
 /// </summary>
+[Integration]
 public class TempWorkspaceCleanupTests : IDisposable
 {
     private readonly string _baseDir;

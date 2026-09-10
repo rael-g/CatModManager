@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.Linq;
@@ -13,6 +14,7 @@ namespace CatModManager.Tests.Core.Services;
 /// Combination of Unit and light Integration tests for Core services.
 /// Uses NSubstitute for aggressive isolation where possible.
 /// </summary>
+[Integration]
 public class CoreServicesTests : IDisposable
 {
     private readonly string _tempDir;

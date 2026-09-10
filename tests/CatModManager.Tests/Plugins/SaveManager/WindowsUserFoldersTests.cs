@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using CatModManager.PluginSdk;
@@ -15,6 +16,7 @@ namespace CatModManager.Tests.Plugins.SaveManager;
 /// writes inside its Wine prefix. Expanding it against the host environment gave back the literal
 /// string, so the Save Manager reported "save folder not found" for every game on Linux, always.
 /// </summary>
+[Integration]
 public class WindowsUserFoldersTests : IDisposable
 {
     private readonly string _root =

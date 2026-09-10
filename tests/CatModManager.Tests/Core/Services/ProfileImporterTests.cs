@@ -14,6 +14,7 @@ namespace CatModManager.Tests.Core.Services;
 /// The one-shot carry-over of the .toml profiles an existing installation already has. Every user
 /// upgrading runs this exactly once, and there is no second chance if it drops a profile.
 /// </summary>
+[Integration]
 public class ProfileImporterTests : IDisposable
 {
     private readonly string               _dir;

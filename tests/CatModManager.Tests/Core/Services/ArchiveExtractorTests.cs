@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -8,6 +9,7 @@ using CatModManager.Core.Services;
 
 namespace CatModManager.Tests.Core.Services;
 
+[Integration]
 public class ArchiveExtractorTests : IDisposable
 {
     private readonly string _tempDir;

@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
@@ -5,10 +6,9 @@ using CatModManager.Core.Services.GameDiscovery;
 using CatModManager.Core.Vfs;
 using CatModManager.VirtualFileSystem;
 using CatModManager.PluginSdk;
-using CatModManager.Tests.Support;
-
 namespace CatModManager.Tests.Regression;
 
+[Integration]
 public class ProfileRegressionTests : IDisposable
 {
     private readonly string _tempDir;

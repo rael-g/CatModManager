@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -7,6 +8,7 @@ using CatModManager.Core.Services;
 
 namespace CatModManager.Tests.Core.Models;
 
+[Integration]
 public class CoreModelsAndSourcesTests : IDisposable
 {
     private readonly string _tempDir;

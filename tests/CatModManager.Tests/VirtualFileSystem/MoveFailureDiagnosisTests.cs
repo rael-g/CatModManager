@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.Linq;
@@ -15,6 +16,7 @@ namespace CatModManager.Tests.VirtualFileSystem;
 /// move to test whether the failure was stable, which meant writing to the game folder from inside
 /// an error path.
 /// </summary>
+[Integration]
 public class MoveFailureDiagnosisTests : IDisposable
 {
     private readonly string _dir =

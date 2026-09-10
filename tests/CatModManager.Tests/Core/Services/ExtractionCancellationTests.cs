@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -16,6 +17,7 @@ namespace CatModManager.Tests.Core.Services;
 /// entries completing promptly — worth pinning, since it is the difference between a button that
 /// works and one that appears not to.
 /// </summary>
+[Integration]
 public class ExtractionCancellationTests : IDisposable
 {
     private readonly string _tempDir;

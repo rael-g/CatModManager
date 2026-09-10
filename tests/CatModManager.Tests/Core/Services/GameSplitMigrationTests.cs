@@ -18,6 +18,7 @@ namespace CatModManager.Tests.Core.Services;
 /// asserts what comes out the other side. The fixture mirrors the developer's real data, two
 /// profiles sharing a game plus a parked one, because those are the shapes that actually exist.
 /// </summary>
+[Integration]
 public class GameSplitMigrationTests : IDisposable
 {
     private readonly string _dir;

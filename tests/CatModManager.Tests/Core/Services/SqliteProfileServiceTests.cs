@@ -13,6 +13,7 @@ namespace CatModManager.Tests.Core.Services;
 /// <summary>
 /// Profiles in cmm.db, in place of the per-profile TOML file.
 /// </summary>
+[Integration]
 public class SqliteProfileServiceTests : IDisposable
 {
     private readonly string               _dir;

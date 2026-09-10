@@ -15,6 +15,7 @@ namespace CatModManager.Tests.Core.Services;
 /// sites is what failed the first time — a new test that news up a service is all it takes to
 /// reopen the hole, and nothing in a review reliably catches that.
 /// </summary>
+[Integration]
 public class TestsStayOutOfTheRealDataDirectory
 {
     /// <summary>The location a normal installation uses, computed without the override.</summary>

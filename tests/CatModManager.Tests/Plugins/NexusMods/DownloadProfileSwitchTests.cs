@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using CatModManager.PluginSdk;
@@ -14,6 +15,7 @@ namespace CatModManager.Tests.Plugins.NexusMods;
 /// open by then, or to none at all. These pin the seam between the visible list and the two
 /// profiles' stored rows.
 /// </summary>
+[Integration]
 public class DownloadProfileSwitchTests : IDisposable
 {
     private readonly string _dir;

@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -13,6 +14,7 @@ namespace CatModManager.Tests.Core.Services;
 /// The mod and download folders default to living inside the game folder, which puts them in the
 /// path of the base folder scan.
 /// </summary>
+[Integration]
 public class MountSkipsWorkingFoldersTests : IDisposable
 {
     private readonly string _tempDir;

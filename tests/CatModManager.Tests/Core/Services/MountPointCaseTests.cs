@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -14,6 +15,7 @@ namespace CatModManager.Tests.Core.Services;
 /// Mount points resolve their mods independently, so nothing inside one of them can see how the
 /// other spells a shared directory. These pin the pass that reconciles them.
 /// </summary>
+[Integration]
 public class MountPointCaseTests : IDisposable
 {
     private readonly string _gameFolder;

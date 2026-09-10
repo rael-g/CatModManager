@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using CatModManager.PluginSdk;
@@ -14,6 +15,7 @@ namespace CatModManager.Tests.Plugins.SaveManager;
 /// free lookup, and stayed clickable even with nothing to discard. This pins the state that decides
 /// whether it is armed at all.
 /// </summary>
+[Integration]
 public class ForgetSaveFolderTests : IDisposable
 {
     private readonly string                  _dir;

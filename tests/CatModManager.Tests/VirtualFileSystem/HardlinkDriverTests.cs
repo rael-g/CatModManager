@@ -9,6 +9,7 @@ using CatModManager.Core.Services;
 
 namespace CatModManager.Tests.VirtualFileSystem;
 
+[Integration]
 public class HardlinkDriverTests : IDisposable
 {
     private readonly string              _root;

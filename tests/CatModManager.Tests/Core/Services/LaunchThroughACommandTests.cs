@@ -16,6 +16,7 @@ namespace CatModManager.Tests.Core.Services;
 /// platform — "steam -applaunch &lt;appid&gt;" — so the executable field may hold a bare command name
 /// resolved through PATH, and the process that starts is the platform, not the game.
 /// </summary>
+[Integration]
 public class LaunchThroughACommandTests
 {
     private static IGameSupport Support() => new GenericGameSupport();

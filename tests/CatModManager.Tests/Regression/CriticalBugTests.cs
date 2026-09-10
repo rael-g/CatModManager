@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,6 +12,7 @@ using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Tests.Regression;
 
+[Integration]
 public class CriticalBugTests : IDisposable
 {
     private readonly string _tempDir;

@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using CatModManager.Core.Services;
@@ -10,6 +11,7 @@ namespace CatModManager.Tests.Core.Services;
 /// whatever the user had managed to read off the status bar — and mount failures never even reached
 /// the log, because they were returned as a result and not reported.
 /// </summary>
+[Integration]
 public class PersistentLogTests : IDisposable
 {
     private readonly string _dir =

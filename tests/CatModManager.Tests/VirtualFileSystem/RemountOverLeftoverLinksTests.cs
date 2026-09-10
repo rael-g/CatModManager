@@ -21,6 +21,7 @@ namespace CatModManager.Tests.VirtualFileSystem;
 /// The fix is identity: a destination that is already a hard link to the very file being deployed
 /// is this driver's own work, not the player's, and is adopted rather than backed up.
 /// </summary>
+[Integration]
 public class RemountOverLeftoverLinksTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "CMM_Leftover_" + Guid.NewGuid().ToString("N"));

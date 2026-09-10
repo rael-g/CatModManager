@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,6 +11,7 @@ using CatModManager.PluginSdk;
 
 namespace CatModManager.Tests.Core.Vfs;
 
+[Integration]
 public class OmniVirtualFileSystemTests : IDisposable
 {
     private readonly string _tempDir;

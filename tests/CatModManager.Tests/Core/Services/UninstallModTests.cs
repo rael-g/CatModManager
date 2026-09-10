@@ -17,6 +17,7 @@ namespace CatModManager.Tests.Core.Services;
 /// dropped from a list and wrong for one whose files are gone. The row survived, and the next load
 /// handed it back to the profile it had just been deleted from.
 /// </summary>
+[Integration]
 public class UninstallModTests : IDisposable
 {
     private readonly string               _dir;

@@ -13,6 +13,7 @@ namespace CatModManager.Tests.Core.Services;
 /// <summary>
 /// Games as rows of their own, which is what the game-first window is built on.
 /// </summary>
+[Integration]
 public class SqliteGameServiceTests : IDisposable
 {
     private readonly string               _dir;

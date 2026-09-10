@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -5,10 +6,9 @@ using System.Threading.Tasks;
 using Xunit;
 using NSubstitute;
 using CatModManager.Core.Services;
-using CatModManager.Tests.Support;
-
 namespace CatModManager.Tests.Core.Services;
 
+[Integration]
 public class ProcessServiceTests
 {
     private readonly ILogService _logService;

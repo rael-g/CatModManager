@@ -8,6 +8,7 @@ using CatModManager.PluginSdk;
 
 namespace CatModManager.Tests.Support;
 
+[Integration]
 public class CoverageInfrastructureTest : IDisposable
 {
     private readonly string _tempDir;

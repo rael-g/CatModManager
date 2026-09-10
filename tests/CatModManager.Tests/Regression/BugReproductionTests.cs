@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,10 +13,9 @@ using CatModManager.Ui.ViewModels;
 using CatModManager.Core.Vfs;
 using CatModManager.VirtualFileSystem;
 using CatModManager.PluginSdk;
-using CatModManager.Tests.Support;
-
 namespace CatModManager.Tests.Regression;
 
+[Integration]
 public class BugReproductionTests : IDisposable
 {
     private readonly string _tempDir;

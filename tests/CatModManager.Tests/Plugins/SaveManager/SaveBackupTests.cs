@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -10,6 +11,7 @@ using CmmPlugin.SaveManager.Services;
 
 namespace CatModManager.Tests.Plugins.SaveManager;
 
+[Integration]
 public class SaveBackupTests : IDisposable
 {
     private readonly string _tempDir;

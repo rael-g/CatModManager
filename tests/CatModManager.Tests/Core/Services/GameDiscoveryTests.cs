@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -11,6 +12,7 @@ using CatModManager.Core.Services;
 
 namespace CatModManager.Tests.Core.Services;
 
+[Integration]
 public class GameDiscoveryTests : IDisposable
 {
     private readonly string _tempDir;

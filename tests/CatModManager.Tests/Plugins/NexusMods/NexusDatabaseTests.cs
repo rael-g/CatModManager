@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using Xunit;
@@ -5,6 +6,7 @@ using CmmPlugin.NexusMods;
 
 namespace CatModManager.Tests.Plugins.NexusMods;
 
+[Integration]
 public class NexusDatabaseTests : IDisposable
 {
     private readonly string _tempDir;

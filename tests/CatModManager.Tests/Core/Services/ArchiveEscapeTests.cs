@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -16,6 +17,7 @@ namespace CatModManager.Tests.Core.Services;
 /// These assertions are deliberately about behaviour rather than about any one library version:
 /// the guarantee has to survive the next dependency bump, and the next advisory.
 /// </summary>
+[Integration]
 public class ArchiveEscapeTests : IDisposable
 {
     private readonly string _root;

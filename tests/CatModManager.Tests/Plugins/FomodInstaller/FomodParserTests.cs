@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -12,6 +13,7 @@ using CmmPlugin.FomodInstaller.Parser;
 
 namespace CatModManager.Tests.Plugins.FomodInstaller;
 
+[Integration]
 public class FomodParserTests : IDisposable
 {
     private readonly string _tempDir;

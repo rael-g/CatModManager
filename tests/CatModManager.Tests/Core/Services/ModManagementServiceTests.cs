@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -8,10 +9,9 @@ using Xunit;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
 using CatModManager.Core.Models;
-using CatModManager.Tests.Support;
-
 namespace CatModManager.Tests.Core.Services;
 
+[Integration]
 public class ModManagementServiceTests : IDisposable
 {
     private readonly string _tempDir;

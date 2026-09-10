@@ -15,6 +15,7 @@ namespace CatModManager.Tests.Core.Services;
 /// moves and deletes directories. Pointed at the real state, a test run would have performed
 /// recovery on a real, currently-mounted game folder, outside any sandbox.
 /// </summary>
+[Integration]
 public class VfsStateServiceTests : IDisposable
 {
     private readonly string          _tempDir;

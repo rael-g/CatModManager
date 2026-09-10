@@ -20,6 +20,7 @@ namespace CatModManager.Tests.VirtualFileSystem;
 /// SimpleConflictResolver, which also scans the game folder itself — and that scan is what decides
 /// whether the leftover is even seen as a mod file.
 /// </summary>
+[Integration]
 public class LeftoverLinksEndToEndTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "CMM_E2E_" + Guid.NewGuid().ToString("N"));

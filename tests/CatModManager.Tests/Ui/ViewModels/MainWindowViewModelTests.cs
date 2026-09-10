@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
@@ -12,10 +13,9 @@ using CatModManager.Core.Services.GameDiscovery;
 using CatModManager.Core.Vfs;
 using CatModManager.VirtualFileSystem;
 using CatModManager.PluginSdk;
-using CatModManager.Tests.Support;
-
 namespace CatModManager.Tests.Ui.ViewModels;
 
+[Integration]
 public class MainWindowViewModelTests : IDisposable
 {
     private readonly string _tempDir;

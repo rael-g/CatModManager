@@ -13,6 +13,7 @@ namespace CatModManager.Tests.Core.Services;
 /// decides whether that switch was safe is the one nobody can test by installing fresh: a database
 /// that already has every table and has never heard of a migrations ledger.
 /// </summary>
+[Integration]
 public class AppDatabaseMigrationTests : IDisposable
 {
     private readonly string _dir;

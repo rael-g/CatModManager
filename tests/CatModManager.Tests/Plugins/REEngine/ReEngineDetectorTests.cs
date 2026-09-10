@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using CmmPlugin.REEngine.Services;
@@ -12,6 +13,7 @@ namespace CatModManager.Tests.Plugins.REEngine;
 /// a script, a launcher, a bare command with no directory — has an executable path that matches
 /// nothing, and every feature of the plugin is gated on this answer.
 /// </summary>
+[Integration]
 public class ReEngineDetectorTests : IDisposable
 {
     private readonly string _gameDir = Path.Combine(Path.GetTempPath(), "CMM_REEngine_" + Guid.NewGuid().ToString("N"));

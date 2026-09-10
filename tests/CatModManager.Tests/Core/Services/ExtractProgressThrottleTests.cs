@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.IO.Compression;
@@ -18,6 +19,7 @@ namespace CatModManager.Tests.Core.Services;
 /// fills it, so the queue grows without bound: the window stops responding first and memory climbs
 /// until the process is killed. The download path already throttles this way.
 /// </summary>
+[Integration]
 public class ExtractProgressThrottleTests
 {
     private const int EntryCount = 5000;

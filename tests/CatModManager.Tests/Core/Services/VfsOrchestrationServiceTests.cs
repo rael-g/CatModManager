@@ -1,3 +1,4 @@
+using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.Collections.Generic;
@@ -7,10 +8,9 @@ using Xunit;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
-using CatModManager.Tests.Support;
-
 namespace CatModManager.Tests.Core.Services;
 
+[Integration]
 public class VfsOrchestrationServiceTests
 {
     private readonly MockLogService _logService = new();
