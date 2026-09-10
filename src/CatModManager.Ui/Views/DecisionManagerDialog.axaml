@@ -1,0 +1,49 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CatModManager.Ui.ViewModels"
+        x:Class="CatModManager.Ui.Views.DecisionManagerDialog"
+        Title="Remembered decisions"
+        Width="560" Height="460"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackground}"
+        Foreground="{DynamicResource TextPrimary}">
+    <Grid RowDefinitions="Auto, *, Auto" Margin="20" RowSpacing="10">
+
+        <StackPanel Grid.Row="0" Spacing="2">
+            <TextBlock Text="What CMM does on its own with files that appear in the game folder."
+                       FontSize="12" TextWrapping="Wrap"/>
+            <TextBlock Name="EmptyText" Text="Nothing has been decided yet." FontSize="11"
+                       IsVisible="False" Foreground="{DynamicResource TextMuted}"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1">
+            <ScrollViewer>
+                <ItemsControl Name="Rows" Margin="8">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DecisionRow">
+                            <Grid ColumnDefinitions="*, 120, Auto" ColumnSpacing="8" Margin="0,0,0,6">
+                                <TextBlock Grid.Column="0" Text="{Binding Scope}" FontSize="12"
+                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding Dispositions}"
+                                          SelectedItem="{Binding Disposition}"
+                                          FontSize="12" HorizontalAlignment="Stretch"/>
+                                <Button Grid.Column="2" Content="Forget" FontSize="12" Padding="10,4"
+                                        Background="Transparent" BorderThickness="1"
+                                        BorderBrush="{DynamicResource BorderColor}"
+                                        Click="OnForget"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+        </Border>
+
+        <Grid Grid.Row="2" ColumnDefinitions="*, Auto">
+            <TextBlock Grid.Column="0" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextSubtle}"
+                       Text="Forgetting a rule does not bring back what it deleted. It stops it from deciding again."/>
+            <Button Grid.Column="1" Name="CloseBtn" Content="Close" Padding="20,6" IsDefault="True"
+                    Background="{DynamicResource AccentColor}" Foreground="White" FontWeight="SemiBold"/>
+        </Grid>
+    </Grid>
+</Window>

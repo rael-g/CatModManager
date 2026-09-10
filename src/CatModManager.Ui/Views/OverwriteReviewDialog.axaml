@@ -1,0 +1,83 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CatModManager.Ui.ViewModels"
+        x:Class="CatModManager.Ui.Views.OverwriteReviewDialog"
+        Title="Appeared in the game folder"
+        Width="680" Height="620"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackground}"
+        Foreground="{DynamicResource TextPrimary}">
+    <Grid RowDefinitions="Auto, Auto, Auto, Auto, *, Auto, Auto" Margin="20" RowSpacing="10">
+
+        <TextBlock Grid.Row="0" Name="SummaryText" FontSize="13" FontWeight="SemiBold"
+                   TextWrapping="Wrap"/>
+
+        <Border Grid.Row="1" Name="RewriteWarning" IsVisible="False"
+                BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"
+                CornerRadius="4" Padding="10,8">
+            <TextBlock Name="RewriteWarningText" FontSize="11" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextPrimary}"/>
+        </Border>
+
+        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="8">
+            <Button Name="CaptureAllBtn" Content="Capture all" Padding="12,4" FontSize="12"
+                    Background="Transparent" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"/>
+            <Button Name="IgnoreAllBtn"  Content="Ignore all"  Padding="12,4" FontSize="12"
+                    Background="Transparent" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"/>
+            <Button Name="DiscardAllBtn" Content="Discard all" Padding="12,4" FontSize="12"
+                    Background="Transparent" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"/>
+        </StackPanel>
+
+        <Grid Grid.Row="3" ColumnDefinitions="*, 70, 70, 70" Margin="0,0,16,0">
+            <TextBlock Grid.Column="1" Text="Capture"  FontSize="11" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource TextMuted}"/>
+            <TextBlock Grid.Column="2" Text="Ignore"   FontSize="11" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource TextMuted}"/>
+            <TextBlock Grid.Column="3" Text="Discard"  FontSize="11" HorizontalAlignment="Center"
+                       Foreground="{DynamicResource TextMuted}"/>
+        </Grid>
+
+        <Border Grid.Row="4" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1">
+            <TreeView Name="FileTree" Background="Transparent" BorderThickness="0">
+                <TreeView.ItemTemplate>
+                    <TreeDataTemplate x:DataType="vm:AppearedFileNode" ItemsSource="{Binding Children}">
+                        <Grid ColumnDefinitions="*, 70, 70, 70" MinHeight="24">
+                            <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8"
+                                        VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontSize="12"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Details}" FontSize="11"
+                                           Foreground="{DynamicResource TextSubtle}"/>
+                            </StackPanel>
+                            <RadioButton Grid.Column="1" IsChecked="{Binding IsCapture, Mode=TwoWay}"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <RadioButton Grid.Column="2" IsChecked="{Binding IsIgnore, Mode=TwoWay}"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <RadioButton Grid.Column="3" IsChecked="{Binding IsDiscard, Mode=TwoWay}"
+                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Grid>
+                    </TreeDataTemplate>
+                </TreeView.ItemTemplate>
+            </TreeView>
+        </Border>
+
+        <StackPanel Grid.Row="5" Spacing="2">
+            <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
+                       Text="Capture — a useful file a mod brought. It moves to the profile's overwrite folder and comes back here on the next mount."/>
+            <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
+                       Text="Ignore — it did not come from a mod. It stays where it is and is treated as a file of the game."/>
+            <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
+                       Text="Discard — a useless file a mod brought. It is deleted."/>
+            <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSubtle}"
+                       Text="The answer is remembered per path. Rows left blank are left alone and asked about again."/>
+        </StackPanel>
+
+        <Grid Grid.Row="6" ColumnDefinitions="Auto, *, Auto">
+            <Button Grid.Column="0" Name="ManageBtn" Content="Manage decisions..." Padding="12,6"
+                    FontSize="12" Background="Transparent"
+                    BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"/>
+            <Button Grid.Column="2" Name="OkBtn" Content="OK" Padding="20,6" IsDefault="True"
+                    Background="{DynamicResource AccentColor}" Foreground="White" FontWeight="SemiBold"/>
+        </Grid>
+    </Grid>
+</Window>
