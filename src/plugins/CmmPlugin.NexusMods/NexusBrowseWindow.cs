@@ -840,20 +840,36 @@ public class NexusBrowseWindow : Window
         btn.IsEnabled = false;
         btn.Content   = "…";
 
-        var url = await _api.GetCollectionDownloadUrlAsync(col.DownloadLink);
-        if (url == null)
+        try
         {
-            btn.Content   = "Failed";
-            btn.IsEnabled = true;
-            SetStatus("Collection download failed — check your API key.");
-            return;
+            var url = await _api.GetCollectionDownloadUrlAsync(col.DownloadLink);
+            if (url == null)
+            {
+                SetStatus("Collection download failed — check your API key.");
+                return;
+            }
+
+            var folder = _getDownloadsFolder?.Invoke() ?? System.IO.Path.GetTempPath();
+            _downloadService!.QueueCollectionDownload(col.Name, col.Slug, col.Revision, url, folder);
+
+            SetStatus($"Queued collection: {col.Name} — see the Downloads tab.");
         }
+        finally
+        {
+            Restore(btn, "⬇ Download");
+        }
+    }
 
-        var folder = _getDownloadsFolder?.Invoke() ?? System.IO.Path.GetTempPath();
-        _downloadService!.QueueCollectionDownload(col.Name, col.Slug, col.Revision, url, folder);
-
-        btn.Content = "✓ Queued";
-        SetStatus($"Queued collection: {col.Name}");
+    /// <summary>
+    /// Gives a button back after the call it was waiting on. Nothing here follows a download once it
+    /// is queued, so a button left saying "Queued" would keep saying it whatever became of the
+    /// download — including the Premium refusal, which drops the entry entirely. The Downloads tab is
+    /// what tracks a download; this button only starts one.
+    /// </summary>
+    private static void Restore(Button btn, string label)
+    {
+        btn.Content   = label;
+        btn.IsEnabled = true;
     }
 
     // ── Direct download ───────────────────────────────────────────────────────
@@ -863,42 +879,57 @@ public class NexusBrowseWindow : Window
         btn.IsEnabled = false;
         btn.Content   = "…";
 
-        var files = await _api.GetFilesAsync(mod.GameDomain, mod.ModId);
-        var main  = files.Files
-            .Where(f => string.Equals(f.CategoryName, "MAIN", StringComparison.OrdinalIgnoreCase))
-            .OrderByDescending(f => f.SizeKb)
-            .FirstOrDefault()
-            ?? files.Files.OrderByDescending(f => f.SizeKb).FirstOrDefault();
-
-        if (main == null)
+        try
         {
-            btn.Content   = "No files";
-            return;
+            var files = await _api.GetFilesAsync(mod.GameDomain, mod.ModId);
+            var main  = files.Files
+                .Where(f => string.Equals(f.CategoryName, "MAIN", StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(f => f.SizeKb)
+                .FirstOrDefault()
+                ?? files.Files.OrderByDescending(f => f.SizeKb).FirstOrDefault();
+
+            if (main == null)
+            {
+                SetStatus($"{mod.Name} has no downloadable files.");
+                return;
+            }
+
+            var folder = _getDownloadsFolder?.Invoke() ?? System.IO.Path.GetTempPath();
+            _downloadService!.QueueDownloadDirect(
+                mod.GameDomain, mod.ModId, main.FileId,
+                mod.Name, folder, mod.Version, mod.CategoryName);
+
+            SetStatus($"Queued: {mod.Name} — see the Downloads tab.");
         }
-
-        var folder = _getDownloadsFolder?.Invoke() ?? System.IO.Path.GetTempPath();
-        _downloadService!.QueueDownloadDirect(
-            mod.GameDomain, mod.ModId, main.FileId,
-            mod.Name, folder, mod.Version, mod.CategoryName);
-
-        btn.Content = "✓ Queued";
-        SetStatus($"Queued: {mod.Name}");
+        finally
+        {
+            Restore(btn, "⬇ Download");
+        }
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
-    private static Button MakeBtn(string label, IBrush bg) => new Button
+    private static Button MakeBtn(string label, IBrush bg)
     {
-        Content         = label,
-        Padding         = new Thickness(10, 5),
-        FontSize        = 11,
-        Background      = bg,
-        Foreground      = WhiteBrush,
-        BorderThickness = new Thickness(0),
-        CornerRadius    = new CornerRadius(4),
-        VerticalAlignment = VerticalAlignment.Center,
-        Cursor          = new Cursor(StandardCursorType.Hand),
-    };
+        var btn = new Button
+        {
+            Content         = label,
+            Padding         = new Thickness(10, 5),
+            FontSize        = 11,
+            Background      = bg,
+            Foreground      = WhiteBrush,
+            BorderThickness = new Thickness(0),
+            CornerRadius    = new CornerRadius(4),
+            VerticalAlignment = VerticalAlignment.Center,
+            Cursor          = new Cursor(StandardCursorType.Hand),
+        };
+
+        // The buttons sit inside cards that open the mod page when tapped, and a tap on a button
+        // reaches the card too — so Download opened a browser tab nobody asked for.
+        btn.Tapped += (_, e) => e.Handled = true;
+
+        return btn;
+    }
 
     private static Control StatChip(string icon, string value, IBrush color)
     {
