@@ -54,6 +54,7 @@ public class BugReproductionTests : IDisposable
             mockProfileService, 
             new Support.FakeGameService(),
             mockModManagementService, 
+            new LibArchiveExtractor(),
             mockProcessService,
             new VfsOrchestrationService(
                 new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
@@ -168,6 +169,7 @@ public class BugReproductionTests : IDisposable
             mockProfileService, 
             new Support.FakeGameService(),
             mockModManagementService, 
+            new LibArchiveExtractor(),
             mockProcessService,
             new VfsOrchestrationService(
                 new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),

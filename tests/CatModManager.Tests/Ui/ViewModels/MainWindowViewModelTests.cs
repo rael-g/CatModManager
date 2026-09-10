@@ -62,6 +62,7 @@ public class MainWindowViewModelTests : IDisposable
             _mockProfileService, 
             new Support.FakeGameService(),
             _mockModManagementService, 
+            new LibArchiveExtractor(),
             _mockProcessService,
             _mockVfsService,
             new GameLaunchService(_mockProcessService, _logService),

@@ -43,6 +43,7 @@ public class InstallPersistsTests
             var installer = new ModInstallationCoordinator(
                 new StubModManagement(installed),
                 new StubScanner(),
+                new LibArchiveExtractor(),
                 new PhysicalFileService(),
                 new MockLogService(),
                 new AppSessionState(),

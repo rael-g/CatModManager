@@ -17,6 +17,7 @@ public partial class ModInstallationCoordinator : ObservableObject
 {
     private readonly IModManagementService _modManagementService;
     private readonly IModScanner           _modScanner;
+    private readonly IArchiveExtractor     _extractor;
     private readonly IFileService          _fileService;
     private readonly ILogService           _logService;
     private readonly AppSessionState       _sessionState;
@@ -52,6 +53,7 @@ public partial class ModInstallationCoordinator : ObservableObject
     public ModInstallationCoordinator(
         IModManagementService modManagementService,
         IModScanner modScanner,
+        IArchiveExtractor extractor,
         IFileService fileService,
         ILogService logService,
         AppSessionState sessionState,
@@ -62,6 +64,7 @@ public partial class ModInstallationCoordinator : ObservableObject
     {
         _modManagementService = modManagementService;
         _modScanner = modScanner;
+        _extractor = extractor;
         _fileService = fileService;
         _logService = logService;
         _sessionState = sessionState;
@@ -69,6 +72,19 @@ public partial class ModInstallationCoordinator : ObservableObject
         _gameConfigProvider = gameConfigProvider;
         _modListProvider = modListProvider;
         _onModInstalled = onModInstalled;
+    }
+
+    /// <summary>The archive's top-level names mapped onto themselves: what a verbatim extract would
+    /// produce, expressed as a mapping so a post-install stage has something to rewrite.</summary>
+    private Dictionary<string, string> IdentityMapping(string sourcePath)
+    {
+        var names = _fileService.DirectoryExists(sourcePath)
+            ? Directory.EnumerateFileSystemEntries(sourcePath).Select(Path.GetFileName)
+            : _extractor.GetFileList(sourcePath).Select(e => e.Replace('/', '\\').Split('\\')[0]);
+
+        return names.Where(n => !string.IsNullOrEmpty(n))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToDictionary(n => n!, n => n!, StringComparer.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -173,30 +189,46 @@ public partial class ModInstallationCoordinator : ObservableObject
             holdsInstallSlot = true;
 
             var chosen = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(sourcePath));
+            var stages = _uiExtensionHost?.PostInstallStages ?? (IReadOnlyList<IPostInstallStage>)Array.Empty<IPostInstallStage>();
 
             Task<string> installTask;
-            if (chosen != null)
+            if (chosen != null || stages.Count > 0)
             {
-                var ctx = new SimpleInstallContext(config.ModsFolderPath, new LogServiceAdapter(_logService), _sessionState.ConsumePendingPreset());
-                var installResult = await chosen.InstallAsync(sourcePath, ctx);
-                if (installResult == null || !installResult.IsSuccess)
+                var ctx = new SimpleInstallContext(config.ModsFolderPath, new LogServiceAdapter(_logService),
+                    chosen != null ? _sessionState.ConsumePendingPreset() : null);
+
+                Dictionary<string, string> mapping;
+                if (chosen != null)
                 {
-                    // An installer that reports a reason failed; one that reports none was dismissed,
-                    // and a wizard the user closed should not leave a red row behind.
-                    if (!string.IsNullOrWhiteSpace(installResult?.ErrorMessage))
+                    var installResult = await chosen.InstallAsync(sourcePath, ctx);
+                    if (installResult == null || !installResult.IsSuccess)
                     {
-                        await FailAsync(targetMod, new InvalidOperationException(installResult!.ErrorMessage!), "Installer reported a failure");
+                        // An installer that reports a reason failed; one that reports none was dismissed,
+                        // and a wizard the user closed should not leave a red row behind.
+                        if (!string.IsNullOrWhiteSpace(installResult?.ErrorMessage))
+                        {
+                            await FailAsync(targetMod, new InvalidOperationException(installResult!.ErrorMessage!), "Installer reported a failure");
+                            return;
+                        }
+
+                        if (!isUpdate) modList.AllMods.Remove(targetMod);
+                        targetMod.IsInstalling = false;
+                        modList.RebuildDisplayedMods();
+                        StatusMessage = "Install cancelled.";
                         return;
                     }
-
-                    if (!isUpdate) modList.AllMods.Remove(targetMod);
-                    targetMod.IsInstalling = false;
-                    modList.RebuildDisplayedMods();
-                    StatusMessage = "Install cancelled.";
-                    return;
+                    mapping = installResult.FileMapping;
                 }
+                else
+                {
+                    mapping = IdentityMapping(sourcePath);
+                }
+
+                foreach (var stage in stages)
+                    mapping = await stage.TransformAsync(sourcePath, mapping, ctx);
+
                 installTask = _modManagementService.InstallModFromMappingAsync(
-                    sourcePath, baseName, targetBaseDir, installResult.FileMapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token);
+                    sourcePath, baseName, targetBaseDir, mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token);
             }
             else
             {

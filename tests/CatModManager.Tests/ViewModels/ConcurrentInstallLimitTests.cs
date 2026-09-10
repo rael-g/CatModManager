@@ -37,7 +37,7 @@ public class ConcurrentInstallLimitTests
 
             var management = new BlockingModManagement(modsFolder);
             var installer = new ModInstallationCoordinator(
-                management, new StubScanner(), new PhysicalFileService(), new MockLogService(),
+                management, new StubScanner(), new LibArchiveExtractor(), new PhysicalFileService(), new MockLogService(),
                 new AppSessionState(), null, () => gameConfig, () => new ModListViewModel(),
                 (_, _) => { });
 

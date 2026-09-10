@@ -43,7 +43,7 @@ public class UnmountAfterPlayingTests : IDisposable
 
         return new MainWindowViewModel(
             new StubScanner(), new Support.FakeProfileService(), new Support.FakeGameService(),
-            new StubManagement(), new StubProcesses(),
+            new StubManagement(), new LibArchiveExtractor(), new StubProcesses(),
             _vfs, _launcher, new StubFiles(), paths, new MockLogService(),
             new StubConfig(), new StubSupports(),
             new GameDiscoveryService(new StubSupports(), Enumerable.Empty<IGameScanner>()),

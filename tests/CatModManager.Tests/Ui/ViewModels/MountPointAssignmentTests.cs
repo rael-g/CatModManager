@@ -44,6 +44,7 @@ public class MountPointAssignmentTests : IDisposable
             new FakeProfileService(),
             new FakeGameService(),
             new MockModManagementService(),
+            new LibArchiveExtractor(),
             processes,
             new MockVfsOrchestrationService(),
             new GameLaunchService(processes, log),

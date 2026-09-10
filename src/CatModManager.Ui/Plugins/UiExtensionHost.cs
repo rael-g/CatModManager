@@ -16,12 +16,14 @@ public class UiExtensionHost : IPluginRegistrar
 
     // Internal lists queried by the host (game launch, VFS hooks, etc.).
     private readonly List<IModInstaller>      _modInstallers  = new();
+    private readonly List<IPostInstallStage>  _postInstallStages = new();
     private readonly List<IVfsLifecycleHook>  _vfsHooks       = new();
     private readonly List<IGameLaunchHook>    _launchHooks    = new();
     private readonly List<ISidebarAction>     _sidebarActions = new();
     private readonly List<IModContextAction>  _modContextActions = new();
 
     public IReadOnlyList<IModInstaller>      ModInstallers      => _modInstallers;
+    public IReadOnlyList<IPostInstallStage>  PostInstallStages  => _postInstallStages;
     public IReadOnlyList<IVfsLifecycleHook>  VfsHooks           => _vfsHooks;
     public IReadOnlyList<IGameLaunchHook>    LaunchHooks        => _launchHooks;
     public IReadOnlyList<ISidebarAction>     SidebarActions     => _sidebarActions;
@@ -30,6 +32,7 @@ public class UiExtensionHost : IPluginRegistrar
     // IPluginRegistrar
     public void RegisterInspectorTab(IInspectorTab tab)         => InspectorTabs.Add(tab);
     public void RegisterModInstaller(IModInstaller installer)    => _modInstallers.Add(installer);
+    public void RegisterPostInstallStage(IPostInstallStage stage) => _postInstallStages.Add(stage);
     public void RegisterVfsLifecycleHook(IVfsLifecycleHook hook) => _vfsHooks.Add(hook);
     public void RegisterGameLaunchHook(IGameLaunchHook hook)     => _launchHooks.Add(hook);
     public void RegisterModContextAction(IModContextAction action) => _modContextActions.Add(action);

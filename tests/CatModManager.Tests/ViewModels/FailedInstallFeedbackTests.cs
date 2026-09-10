@@ -112,6 +112,7 @@ public class FailedInstallFeedbackTests
         var installer = new ModInstallationCoordinator(
             management,
             new StubScanner(),
+            new LibArchiveExtractor(),
             new PhysicalFileService(),
             new MockLogService(),
             new AppSessionState(),

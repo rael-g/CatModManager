@@ -86,6 +86,7 @@ public partial class MainWindowViewModel : ObservableObject
         IProfileService          profileService,
         IGameService             gameService,
         IModManagementService    modManagementService,
+        IArchiveExtractor        archiveExtractor,
         IProcessService          processService,
         IVfsOrchestrationService vfsOrchestrator,
         IGameLaunchService       gameLauncher,
@@ -128,7 +129,7 @@ public partial class MainWindowViewModel : ObservableObject
         // Finishing an install has to persist, same as any other edit to the list. Left to a later
         // action to save, a freshly installed mod lives only in memory and is gone on the next
         // start, still sitting in the mods folder with nothing referring to it.
-        Installer = new ModInstallationCoordinator(modManagementService, modScanner, fileService, logService, sessionState, uiExtensionHost, () => GameConfig, () => ModList,
+        Installer = new ModInstallationCoordinator(modManagementService, modScanner, archiveExtractor, fileService, logService, sessionState, uiExtensionHost, () => GameConfig, () => ModList,
             (mod, source) => { SyncActiveModsToState(); ProfileManager.AutoSave(); });
 
         // 3. Wire Events & Callbacks
