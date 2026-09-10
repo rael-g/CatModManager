@@ -86,6 +86,7 @@ GEMINI.md
 .claude/
 
 # Planning notes — backlog, feature design docs, anything still being decided.
+# Note that docs/design-principles.md sits outside this and IS tracked.
 # Deliberately unversioned: these are working notes, not documentation of the code.
 docs/plans/
 
