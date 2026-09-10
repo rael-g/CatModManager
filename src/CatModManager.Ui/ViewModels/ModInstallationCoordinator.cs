@@ -74,17 +74,21 @@ public partial class ModInstallationCoordinator : ObservableObject
         _onModInstalled = onModInstalled;
     }
 
-    /// <summary>The archive's top-level names mapped onto themselves: what a verbatim extract would
-    /// produce, expressed as a mapping so a post-install stage has something to rewrite.</summary>
-    private Dictionary<string, string> IdentityMapping(string sourcePath)
-    {
-        var names = _fileService.DirectoryExists(sourcePath)
-            ? Directory.EnumerateFileSystemEntries(sourcePath).Select(Path.GetFileName)
-            : _extractor.GetFileList(sourcePath).Select(e => e.Replace('/', '\\').Split('\\')[0]);
+    /// <summary>
+    /// Asks the user which folder is the mod root and where it mounts. Null leaves the archive
+    /// installed as it came, which is what every test that does not care about the dialog wants.
+    /// </summary>
+    public Func<InstallLayoutRequest, Task<InstallLayoutChoice?>>? AskInstallLayout { get; set; }
 
-        return names.Where(n => !string.IsNullOrEmpty(n))
-                    .Distinct(StringComparer.OrdinalIgnoreCase)
-                    .ToDictionary(n => n!, n => n!, StringComparer.OrdinalIgnoreCase);
+    /// <summary>Every file inside the source, relative to it and backslash-separated.</summary>
+    private IReadOnlyList<string> Entries(string sourcePath)
+    {
+        if (!_fileService.DirectoryExists(sourcePath))
+            return _extractor.GetFileList(sourcePath).ToList();
+
+        return Directory.EnumerateFiles(sourcePath, "*", SearchOption.AllDirectories)
+                        .Select(f => Path.GetRelativePath(sourcePath, f).Replace('/', '\\'))
+                        .ToList();
     }
 
     /// <summary>
@@ -121,9 +125,26 @@ public partial class ModInstallationCoordinator : ObservableObject
         }
 
         string targetBaseDir = config.ModsFolderPath;
-        var mountPoint = config.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == mountPointId) 
+
+        // Asked before the row exists, so cancelling leaves the list exactly as it was.
+        var chosenInstaller = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(sourcePath));
+
+        Dictionary<string, string>? layoutMapping = null;
+        if (chosenInstaller == null && AskInstallLayout != null)
+        {
+            var entries = Entries(sourcePath);
+            var answer = await AskInstallLayout(new InstallLayoutRequest(
+                sourcePath, ArchiveNode.Build(entries), config.EffectiveMountPoints, mountPointId));
+
+            if (answer == null) { StatusMessage = "Install cancelled."; return; }
+
+            mountPointId  = answer.MountPointId;
+            layoutMapping = ArchiveNode.MappingForRoot(answer.RootPath, entries);
+        }
+
+        var mountPoint = config.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == mountPointId)
                          ?? config.EffectiveMountPoints.FirstOrDefault();
-        
+
         string baseName = DeriveModName(sourcePath);
         var existingMod = modList.AllMods.FirstOrDefault(m => 
             string.Equals(Path.GetFileName(m.ModRootPath), baseName, StringComparison.OrdinalIgnoreCase) ||
@@ -188,11 +209,11 @@ public partial class ModInstallationCoordinator : ObservableObject
             await _concurrentInstalls.WaitAsync(cts.Token);
             holdsInstallSlot = true;
 
-            var chosen = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(sourcePath));
+            var chosen = chosenInstaller;
             var stages = _uiExtensionHost?.PostInstallStages ?? (IReadOnlyList<IPostInstallStage>)Array.Empty<IPostInstallStage>();
 
             Task<string> installTask;
-            if (chosen != null || stages.Count > 0)
+            if (chosen != null || stages.Count > 0 || layoutMapping != null)
             {
                 var ctx = new SimpleInstallContext(config.ModsFolderPath, new LogServiceAdapter(_logService),
                     chosen != null ? _sessionState.ConsumePendingPreset() : null);
@@ -221,7 +242,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                 }
                 else
                 {
-                    mapping = IdentityMapping(sourcePath);
+                    mapping = layoutMapping ?? ArchiveNode.MappingForRoot("", Entries(sourcePath));
                 }
 
                 foreach (var stage in stages)

@@ -68,6 +68,10 @@ public class ModManagementService : IModManagementService
         }
     }
 
+    /// <summary>An archive-relative path spelled the way this filesystem spells one.</summary>
+    private static string Native(string path) =>
+        path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
+
     public async Task<string> InstallModFromMappingAsync(
         string archivePath,
         string modName,
@@ -94,8 +98,11 @@ public class ModManagementService : IModManagementService
             _fileService.CreateDirectory(targetPath);
             foreach (var mapping in fileMapping)
             {
-                string sourceInTemp = Path.Combine(sourceRoot, mapping.Key);
-                string destInTarget = Path.Combine(targetPath, mapping.Value);
+                // Mapping paths are archive paths, and archives separate with '\'. On Linux that is a
+                // legal character in a file name, so combining one unchanged looks for an entry
+                // literally called "MyMod\Data" — which exists nowhere, and skips silently.
+                string sourceInTemp = Path.Combine(sourceRoot, Native(mapping.Key));
+                string destInTarget = Path.Combine(targetPath, Native(mapping.Value));
 
                 if (File.Exists(sourceInTemp))
                 {
