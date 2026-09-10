@@ -10,10 +10,8 @@ namespace CatModManager.Tests.Support;
 /// <summary>
 /// Profiles in a dictionary, keyed the way the real service keys them: by id.
 ///
-/// One class instead of the four near-identical stubs that used to live inside the test files that
-/// needed one — every interface change meant editing four copies, which is how they had drifted:
-/// two returned null from Load unconditionally, one wrote empty files to disk to satisfy a
-/// File.Exists the ViewModel no longer does.
+/// One class rather than a stub per test file: copies drift, and a fake that answers Load with
+/// null unconditionally passes tests the real service would fail.
 /// </summary>
 public sealed class FakeProfileService : IProfileService
 {

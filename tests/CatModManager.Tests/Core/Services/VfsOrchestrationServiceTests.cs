@@ -31,9 +31,8 @@ public class VfsOrchestrationServiceTests
     }
 
     /// <summary>
-    /// A game folder that is valid on whatever OS the suite runs on. These tests used to hardcode
-    /// "C:\Game", which on Linux is a relative path to a directory that does not exist — so the
-    /// real driver failed to mount and every assertion about IsMounted failed with it.
+    /// A game folder that is valid on whatever OS the suite runs on. A hardcoded "C:\Game" is a
+    /// relative path to nothing on Linux, and the real driver then fails to mount.
     /// </summary>
     private static string GameFolder => Path.Combine(Path.GetTempPath(), "CMM_VfsOrchestration");
 
@@ -98,9 +97,9 @@ public class VfsOrchestrationServiceTests
     /// <summary>
     /// Mount points overlap by design: a "Game Root" with Path "" contains a "Data" with Path
     /// "Data", so a mod nesting its files under its own Data/ folder lands on exactly the same
-    /// physical file as a mod on the Data mount point that does not. They used to be deployed by
-    /// independent drivers, and the second one set the first one's hard link aside as if it were
-    /// the game's original file — which is how a mod file ended up restored into the game folder,
+    /// physical file as a mod on the Data mount point that does not. Deployed by independent
+    /// drivers, the second sets the first one's hard link aside as if it were the game's original
+    /// file — which is how a mod file ends up restored into the game folder,
     /// permanently, on unmount.
     /// </summary>
     [Fact]

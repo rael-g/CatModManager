@@ -13,10 +13,8 @@ namespace CatModManager.Tests.Support;
 
 // The doubles every view-model test needs, in one place.
 //
-// Each of these used to be a private nested class, re-declared in four or five test files. They had
-// already drifted — one file's path service was the *real* one, which is how a test run came to
-// write into the user's own database — and every interface change meant fixing the same class four
-// times. A new test could not reach any of them at all, which is what finally forced this move.
+// Public and shared rather than nested per file: copies drift, and a path service that is
+// accidentally the real one writes a test run into the user's own database.
 //
 // They are deliberately dumb: no behaviour beyond what an interface demands. A double that starts
 // making decisions becomes a second implementation to keep correct.

@@ -13,9 +13,9 @@ namespace CatModManager.Tests.VirtualFileSystem;
 ///
 /// This is the sharp edge of the whole driver. Deploying a mod renames the real game file to a
 /// hidden dot-backup, and the record of that rename is written to the state store only after the
-/// entire walk succeeds. So a failure mid-walk used to leave the user's actual game files renamed
-/// out of the way with nothing — not unmount, not crash recovery on the next launch — able to find
-/// them again. The game looks intact except for the files that silently are not there.
+/// entire walk succeeds. A failure mid-walk that does not roll back leaves the user's actual game
+/// files renamed out of the way with nothing — not unmount, not crash recovery on the next launch —
+/// able to find them again. The game looks intact except for the files that silently are not there.
 /// </summary>
 [Integration]
 public class MountRollbackTests : IDisposable
@@ -60,7 +60,7 @@ public class MountRollbackTests : IDisposable
     /// <summary>
     /// The failure that motivated this: several files swapped, then one throws. Everything already
     /// swapped has to come back, and the exception is not <c>UnauthorizedAccessException</c> — which
-    /// is the only one the driver used to roll back on.
+    /// is the obvious one to roll back on, and not the only one that must.
     /// </summary>
     [Fact]
     public void AFailedDeployRestoresEveryFileAlreadySwapped()
@@ -75,8 +75,8 @@ public class MountRollbackTests : IDisposable
 
     /// <summary>
     /// The narrowest window in the driver: the game file has been renamed aside and the link has not
-    /// been made yet. The entry used to be appended only after a successful deploy, so a failure
-    /// here produced a backup that was in no list and therefore restorable by nothing.
+    /// been made yet. Appending the entry only after a successful deploy leaves a backup that is in
+    /// no list, and so restorable by nothing.
     /// </summary>
     [Fact]
     public void AFailureBetweenTheBackupAndTheLinkDoesNotStrandTheGameFile()
@@ -104,8 +104,8 @@ public class MountRollbackTests : IDisposable
     }
 
     /// <summary>
-    /// A store that fails for some other reason is just as fatal to the mount, and used to escape
-    /// without rolling back anything at all.
+    /// A store that fails for some other reason is just as fatal to the mount, and must not escape
+    /// without rolling back.
     /// </summary>
     [Fact]
     public void AStateStoreFailingForAnyOtherReasonAlsoRollsBack()

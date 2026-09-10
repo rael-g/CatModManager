@@ -22,9 +22,9 @@ public class LaunchThroughACommandTests
     private static IGameSupport Support() => new GenericGameSupport();
 
     /// <summary>
-    /// The waiting used to derive the game folder from the executable path. "steam" has no folder,
-    /// so Path.GetFullPath turned it into the working directory and the watch spent its full 30
-    /// seconds there finding nothing — the post-exit hooks fired while the game was still starting.
+    /// The folder to watch cannot be derived from the executable path: "steam" has no folder, and
+    /// Path.GetFullPath turns it into the working directory. The watch then spends its full window
+    /// there finding nothing, and the post-exit hooks fire while the game is still starting.
     /// </summary>
     [Fact]
     public async Task ABareCommandNameDoesNotSendTheWaitToTheWorkingDirectory()

@@ -211,10 +211,9 @@ public class HardlinkDriverTests : IDisposable
     }
 
     /// <summary>
-    /// Unmount used to swallow every per-file failure and then clear the state store regardless, so
-    /// a file it could not remove stayed in the game folder while the only record that it belonged
-    /// to CMM was deleted — an orphan hard link nothing would ever clean up. This is how a dozen of
-    /// them ended up in a real Fallout 4 install.
+    /// Unmount must not clear the state store for a file it failed to remove: the file stays in the
+    /// game folder and the only record that it belongs to CMM is gone with it — an orphan hard link
+    /// nothing will ever clean up.
     /// </summary>
     [UnixFact("read-only directory permissions do not stop a delete on Windows")]
     public void Unmount_WhenAFileCannotBeReverted_Throws_AndKeepsItInState()

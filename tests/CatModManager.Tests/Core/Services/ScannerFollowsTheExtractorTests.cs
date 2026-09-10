@@ -14,9 +14,9 @@ using Xunit;
 namespace CatModManager.Tests.Core.Services;
 
 /// <summary>
-/// The scanner used to hold its own list of installable extensions. That made it disagree with the
-/// extractor twice over: swapping the extractor for one that reads a different set left the two out
-/// of step, and a mod whose name lies about its contents was judged by the name.
+/// The scanner must not hold its own list of installable extensions, or it disagrees with the
+/// extractor twice over: swapping in one that reads a different set leaves the two out of step, and
+/// a mod whose name lies about its contents is judged by the name.
 /// </summary>
 [Integration]
 public class ScannerFollowsTheExtractorTests : IDisposable

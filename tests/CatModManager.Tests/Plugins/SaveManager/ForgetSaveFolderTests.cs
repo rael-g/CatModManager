@@ -11,9 +11,8 @@ namespace CatModManager.Tests.Plugins.SaveManager;
 
 /// <summary>
 /// "Forget my folder" is the only button on the saves tab that throws a setting away — a folder the
-/// user may have hunted down inside a Wine prefix. It used to be called "Auto-detect", read like a
-/// free lookup, and stayed clickable even with nothing to discard. This pins the state that decides
-/// whether it is armed at all.
+/// user may have hunted down inside a Wine prefix. Its name has to say that, and it must not be
+/// clickable with nothing to discard. This pins the state that decides whether it is armed.
 /// </summary>
 [Integration]
 public class ForgetSaveFolderTests : IDisposable

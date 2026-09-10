@@ -5,9 +5,9 @@ namespace CatModManager.Tests.Plugins.NexusMods;
 
 /// <summary>
 /// Whether an entry counts as "in flight" decides whether a fresh nxm:// for the same mod+file is
-/// dropped as a duplicate or allowed to start. The guard used to ask "has it not failed?", which a
-/// finished download answers the same way as a running one — so re-downloading anything already in
-/// the list silently did nothing until the row was cleared by hand.
+/// dropped as a duplicate or allowed to start. A guard asking "has it not failed?" is answered the
+/// same way by a finished download as by a running one, which silently blocks re-downloading
+/// anything already in the list.
 /// </summary>
 public class DownloadEntryStateTests
 {

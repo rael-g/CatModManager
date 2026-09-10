@@ -48,11 +48,9 @@ public class MountPointMatchingTests
     [Fact]
     public void UnknownMountPointId_MatchesNothing_NotEvenTheDefault()
     {
-        // Regression: the installer used to store the literal string "Default" when it had no mount
-        // point to assign. No game defines an id called "Default" (KOTOR uses "override",
-        // Skyrim/Starfield use "data"/"root"), so the mod matched no mount point at all and was
-        // silently never mounted. The installer now stores null instead — this test documents why
-        // that mattered by showing an unknown id really does fall through everything.
+        // "No mount point assigned" has to be null, never a placeholder id. No game defines one
+        // called "Default" (KOTOR uses "override", Skyrim/Starfield use "data"/"root"), and an
+        // unknown id matches nothing at all — the mod is then silently never mounted.
         var mod = ModWith("Default");
 
         Assert.False(VfsOrchestrationService.MountPointMatches(mod, Data, Data));

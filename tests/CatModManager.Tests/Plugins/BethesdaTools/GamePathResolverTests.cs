@@ -120,8 +120,8 @@ public class GamePathResolverTests
     public void AFirstRunWritesIntoTheGamesOwnPrefix_NotTheFirstOneOnDisk()
     {
         // Nothing has been written yet, so no prefix holds the game's folder and the resolver has to
-        // fall back. Another game's prefix sorts ahead of Starfield's, and used to win that fallback
-        // — Plugins.txt went to a prefix Starfield never reads.
+        // fall back — and another game's prefix sorts ahead of Starfield's, so picking the first on
+        // disk writes Plugins.txt into a prefix Starfield never reads.
         _tree.AddDirectory("/home/u/.steam/steam/steamapps/compatdata/489830/pfx/drive_c/users/steamuser");
         _tree.AddDirectory($"{Prefix}/drive_c/users/steamuser");
 

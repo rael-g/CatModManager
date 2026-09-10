@@ -89,8 +89,8 @@ public class FomodFlagTests
     }
 
     /// <summary>
-    /// conditionalFileInstalls carries its own dependencies. They used to be discarded and every
-    /// pattern treated as required, so a mod shipped all of its mutually exclusive branches at once.
+    /// conditionalFileInstalls carries its own dependencies. Discard them and every pattern is
+    /// required, so a mod ships all of its mutually exclusive branches at once.
     /// </summary>
     [Fact]
     public void ConditionalInstalls_ObeyTheirDependencies()

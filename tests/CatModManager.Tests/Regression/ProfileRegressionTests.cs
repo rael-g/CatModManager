@@ -32,11 +32,9 @@ public class ProfileRegressionTests : IDisposable
         Directory.CreateDirectory(_tempDir);
         _pathService = new MockCatPathService(Path.Combine(_tempDir, "AppData"));
         
-        // Embora sejam reais, o pathService isola o cmm.db nesta tempDir única por teste
         var db = new AppDatabase(_pathService);
-        // O serviço real, não um dublê: estes testes são sobre criar, renomear e apagar perfis, e
-        // um dublê de perfil só provaria que o dublê concorda consigo mesmo. Foi assim que o bug do
-        // CopyDirectory passou despercebido.
+        // Real services, not doubles: these tests are about what SQLite does with a profile, and
+        // the path service keeps cmm.db inside this test's own temp directory.
         _profileService = new SqliteProfileService(db);
         _gameService    = new SqliteGameService(db);
         _configService = new ConfigService(db);
@@ -46,7 +44,8 @@ public class ProfileRegressionTests : IDisposable
 
     public void Dispose()
     {
-        // Forçar GC para tentar liberar handles de arquivo do SQLite antes de deletar a pasta
+        // SQLite holds the file open until its handles are finalized, and Windows will not delete
+        // the directory while they are.
         GC.Collect();
         GC.WaitForPendingFinalizers();
         
@@ -154,8 +153,8 @@ public class ProfileRegressionTests : IDisposable
         Assert.Contains(vm.ProfileManager.AvailableProfiles,     p => p.Name == newName);
         Assert.DoesNotContain(vm.ProfileManager.AvailableProfiles, p => p.Name == originalName);
 
-        // And in storage, not just in the list: the rename used to be "save under the new name,
-        // then delete the old", which left both behind whenever the delete failed.
+        // And in storage, not just in the list: a rename done as "save under the new name, then
+        // delete the old" leaves both behind whenever the delete fails.
         var stored = await StoredNames();
         Assert.Contains(newName, stored);
         Assert.DoesNotContain(originalName, stored);
@@ -190,9 +189,9 @@ public class ProfileRegressionTests : IDisposable
 
         vm.ProfileManager.ConfirmDelete = _ => Task.FromResult(true);
 
-        // The regression this guards: DeleteProfile used to block the calling thread waiting on the
-        // confirmation dialog, so awaiting the command never returned. A timeout, not an await, is
-        // what makes that failure show up as a failed test instead of a hung run.
+        // DeleteProfile must not block the calling thread on the confirmation dialog, or awaiting
+        // the command never returns. A timeout, not an await, is what turns that into a failed test
+        // instead of a hung run.
         var delete = vm.ProfileManager.DeleteProfileCommand.ExecuteAsync(null);
         var finished = await Task.WhenAny(delete, Task.Delay(5000));
         Assert.True(finished == delete, "DeleteProfile deadlocked.");

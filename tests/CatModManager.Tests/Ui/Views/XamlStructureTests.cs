@@ -123,9 +123,6 @@ public class XamlStructureTests
         Assert.NotNull(searchTextBox);
         Assert.True(HasEnterBinding(searchTextBox), "Search TextBox should have Enter key binding.");
 
-        // The rename box and the launch arguments box used to be checked here too. Renaming a
-        // profile is a dialog now, and the launch line moved into the game settings window — this
-        // file only reads MainWindow.axaml.
     }
 
     [Fact]

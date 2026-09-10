@@ -31,16 +31,15 @@ public class CriticalBugTests : IDisposable
     public void SimpleConflictResolver_MUST_Scan_Root_Even_With_Forbidden_Name()
     {
         var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
-        // Raiz com o nome proibido ".CMM_base"
+        // The root itself carries the reserved suffix, which the scanner also uses to skip backups.
         string backupDir = Path.Combine(_tempDir, "Game.CMM_base"); 
         Directory.CreateDirectory(backupDir);
         File.WriteAllText(Path.Combine(backupDir, "test.txt"), "data");
 
-        // ACT: Escanear essa pasta. Não deve retornar vazio.
         var result = resolver.ResolveConflicts(new List<Mod>(), backupDir, null, null);
 
         // ASSERT
-        Assert.True(result.ContainsKey("test.txt"), "O scanner falhou em mapear arquivos da raiz porque o nome da pasta raiz contém 'CMM_base'.");
+        Assert.True(result.ContainsKey("test.txt"), "The scanner skipped the root because its own name contains 'CMM_base'.");
     }
 
     [Fact]
@@ -59,12 +58,10 @@ public class CriticalBugTests : IDisposable
         
         state.RegisterMount(original, backup);
 
-        // ACT: Cleanup de encerramento
         await orchestrator.ShutdownCleanupAsync();
 
-        // ASSERT: Deve ter restaurado
-        Assert.True(Directory.Exists(original), "A pasta original não foi restaurada no ShutdownCleanup!");
-        Assert.False(Directory.Exists(backup), "O backup ainda existe após o ShutdownCleanup!");
+        Assert.True(Directory.Exists(original), "ShutdownCleanup did not restore the original folder.");
+        Assert.False(Directory.Exists(backup), "ShutdownCleanup left the backup folder behind.");
     }
 
     private class MockPathService : ICatPathService {

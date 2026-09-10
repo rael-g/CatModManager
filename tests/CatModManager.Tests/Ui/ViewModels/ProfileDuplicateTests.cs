@@ -12,7 +12,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 /// <summary>
 /// Duplicating is the answer to a gap the other two commands leave open on purpose: New Profile
 /// starts blank, and a mod installed later reaches every profile unticked. Neither is wrong, but
-/// together they mean varying a working setup used to be a few hundred clicks.
+/// together they leave varying a working setup as a few hundred clicks.
 /// </summary>
 public class ProfileDuplicateTests
 {

@@ -43,9 +43,9 @@ public class GameConfigEditSessionTests
     }
 
     /// <summary>
-    /// The reason the suppression exists at all: filling the panel in is a dozen assignments, and
-    /// each one used to write the whole thing back — including the fields not assigned yet. That is
-    /// how a real launch line was overwritten with an empty one.
+    /// The reason the suppression exists at all: filling the panel in is a dozen assignments, and a
+    /// setter that saves writes the whole thing back — including the fields not assigned yet, which
+    /// overwrites a real launch line with an empty one.
     /// </summary>
     [Fact]
     public void NothingIsWrittenWhileTheSessionIsOpen()

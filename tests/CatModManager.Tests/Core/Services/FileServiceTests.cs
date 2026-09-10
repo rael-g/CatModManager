@@ -81,10 +81,9 @@ public class FileServiceTests : IDisposable
     }
 
     /// <summary>
-    /// The copy used to rebase paths with string.Replace, which loses the separator when the source
-    /// carries a trailing one — every entry landed as a sibling of the destination, named
-    /// "dst_trailingSFSE", instead of inside it. A folder picker always supplies that trailing
-    /// separator, so this was the normal case, not an edge one.
+    /// A folder picker always supplies a trailing separator, so this is the normal case. Rebasing
+    /// with string.Replace loses that separator and lands every entry as a sibling of the
+    /// destination — "dst_trailingSFSE" — instead of inside it.
     /// </summary>
     [Fact]
     public void CopyDirectory_CopiesIntoTheDestination_WhenTheSourceEndsWithASeparator()

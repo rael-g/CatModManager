@@ -56,8 +56,7 @@ public class PlatformScannerTests
     [UnixFact("looks for the Steam root in the known Linux locations")]
     public void SteamScanner_ScansLinuxSteamRoots_WithoutRegistry()
     {
-        // Regression: Scan() used to bail out with an empty list on any non-Windows OS, so Linux
-        // users never got auto-detection even though .acf parsing is entirely platform-agnostic.
+        // .acf parsing is platform-agnostic, so Scan() must not gate itself on Windows.
 
         var fileService = Substitute.For<IFileService>();
         var registry = Substitute.For<IRegistryService>();

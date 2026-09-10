@@ -10,10 +10,9 @@ namespace CatModManager.Tests.Plugins.NexusMods;
 
 /// <summary>
 /// A download outlives the profile it was started under. The transfer runs on its own task holding
-/// its entry, so switching profile never stopped it — but the row used to disappear from the list
-/// the moment the profile changed, and the completion was then written to whichever profile was
-/// open by then, or to none at all. These pin the seam between the visible list and the two
-/// profiles' stored rows.
+/// its entry, so switching profile does not stop it. The row has to survive the switch too, or a
+/// file still being written looks abandoned and its completion is filed under whichever profile is
+/// open by then. These pin the seam between the visible list and the two profiles' stored rows.
 /// </summary>
 [Integration]
 public class DownloadProfileSwitchTests : IDisposable

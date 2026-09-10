@@ -8,10 +8,9 @@ using Xunit;
 namespace CatModManager.Tests.Core.Services;
 
 /// <summary>
-/// The schema used to be recreated on every startup with CREATE TABLE IF NOT EXISTS, which could
-/// never alter an existing table. It is now applied by Lilmihe, once per script, and the case that
-/// decides whether that switch was safe is the one nobody can test by installing fresh: a database
-/// that already has every table and has never heard of a migrations ledger.
+/// Lilmihe applies each script once. The case that decides whether that is safe is the one nobody
+/// can reach by installing fresh: a database that already has every table and has never heard of a
+/// migrations ledger.
 /// </summary>
 [Integration]
 public class AppDatabaseMigrationTests : IDisposable

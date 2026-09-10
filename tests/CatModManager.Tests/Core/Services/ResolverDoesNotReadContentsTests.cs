@@ -11,11 +11,9 @@ namespace CatModManager.Tests.Core.Services;
 /// <summary>
 /// Resolving a mount must map files, not load them.
 ///
-/// It used to read every single one into memory as it went, which made mounting cost a full read of
-/// the whole mod list — a minute and gigabytes of RAM for a 2 GB Starfield setup. Worse, a file over
-/// the 2 GB File.ReadAllBytes ceiling threw, and the catch around the directory enumeration
-/// swallowed it: Starfield's own 4 GB .ba2 archives silently took the rest of that directory's scan
-/// down with them.
+/// Reading each one as it goes makes mounting cost a full read of the whole mod list, and anything
+/// over the 2 GB File.ReadAllBytes ceiling throws — Starfield's own .ba2 archives are 4 GB. The
+/// catch around the directory enumeration then swallows that and drops the rest of the scan.
 /// </summary>
 [Integration]
 public class ResolverDoesNotReadContentsTests : IDisposable

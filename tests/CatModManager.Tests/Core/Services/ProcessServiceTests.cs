@@ -67,10 +67,9 @@ public class ProcessServiceTests
     }
 
     /// <summary>
-    /// A launcher that outlives the game used to hang the whole call, because StartProcessAsync
-    /// waited for it before looking for the game — and `distrobox-enter -n steam -- steam
-    /// -applaunch` *is* the Steam session. The Launch button stayed disabled for the rest of the
-    /// session. It must come back on the watch window alone.
+    /// A launcher can outlive the game: `distrobox-enter -n steam -- steam -applaunch` *is* the
+    /// Steam session. Waiting on it before looking for the game hangs the call for the rest of the
+    /// session, so the call must come back on the watch window alone.
     /// </summary>
     [Fact]
     public async Task StartProcessAsync_Returns_EvenWhenTheLauncherNeverExits()
@@ -91,8 +90,8 @@ public class ProcessServiceTests
     }
 
     /// <summary>
-    /// An external tool is handed over, not waited on. The call used to block until the user closed
-    /// the tool, so the Tools tab showed "Launching BodySlide…" for as long as BodySlide was open.
+    /// An external tool is handed over, not waited on: blocking until the user closes it leaves the
+    /// Tools tab reading "Launching BodySlide…" for as long as BodySlide is open.
     /// </summary>
     [Fact]
     public async Task StartProcessAsync_ForATool_ReturnsWithoutWaitingForItToClose()

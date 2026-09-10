@@ -151,8 +151,8 @@ public class SaveBackupTests : IDisposable
     }
 
     /// <summary>
-    /// The failure that used to cost the saves outright: the old code emptied the folder and only
-    /// then extracted, so a bad archive left nothing behind. Loading must be all or nothing.
+    /// Loading must be all or nothing. Emptying the folder and only then extracting costs the saves
+    /// outright whenever the archive turns out to be bad.
     /// </summary>
     [Fact]
     public async Task Load_FromACorruptSlot_LeavesTheLiveSavesUntouched()

@@ -41,7 +41,7 @@ public class SimpleConflictResolverTests : IDisposable
         var result = resolver.ResolveConflicts(mods, baseDir);
 
         Assert.True(result.ContainsKey("file.txt"));
-        // O PhysicalFileSource não guarda o conteúdo, mas o path deve ser do mod
+        // The source carries a path, not bytes, so the mod it came from is what there is to assert.
         var source = result["file.txt"] as PhysicalFileSource;
         Assert.Contains("Mod1", source!.FilePath);
     }

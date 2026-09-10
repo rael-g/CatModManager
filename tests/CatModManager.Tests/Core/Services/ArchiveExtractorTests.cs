@@ -52,9 +52,8 @@ public class ArchiveExtractorTests : IDisposable
     [Fact]
     public void GetFileList_OmitsDirectoryEntries()
     {
-        // Many archives carry explicit entries for the folders themselves. ExtractAsync has always
-        // skipped them, but GetFileList used to hand them back alongside real files — and callers
-        // treat every entry as a file to route. In BethesdaModInstaller that produced a mapping of
+        // Many archives carry explicit entries for the folders themselves, and callers treat every
+        // entry GetFileList returns as a file to route. In BethesdaModInstaller that produced a mapping of
         // "Data" → "Data", which the mapping installer resolved with CopyDirectory, copying the
         // whole subtree verbatim *in addition* to the per-file routing. A mod shipping
         // Data/SFSE/Plugins/x.dll ended up installed twice: once at SFSE/Plugins and once at

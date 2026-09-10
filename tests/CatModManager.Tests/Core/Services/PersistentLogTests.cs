@@ -7,9 +7,8 @@ using Xunit;
 namespace CatModManager.Tests.Core.Services;
 
 /// <summary>
-/// The log has to survive the process. A power cut during a mount used to leave nothing behind but
-/// whatever the user had managed to read off the status bar — and mount failures never even reached
-/// the log, because they were returned as a result and not reported.
+/// The log has to survive the process: after a power cut during a mount, the status bar is gone
+/// and the file is all there is. A failure that is only returned as a result never reaches it.
 /// </summary>
 [Integration]
 public class PersistentLogTests : IDisposable

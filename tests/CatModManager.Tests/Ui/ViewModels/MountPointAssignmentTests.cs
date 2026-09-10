@@ -18,7 +18,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 /// — installed, listed as enabled, and silently absent from the game folder. That is not a
 /// hypothetical; it is the "Default" literal bug, and it shipped once already.
 ///
-/// The rule used to live in MainWindow's click handler, where no test could reach it.
+/// The rule belongs where a test can reach it, not in MainWindow's click handler.
 /// </summary>
 [Integration]
 public class MountPointAssignmentTests : IDisposable

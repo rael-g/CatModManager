@@ -16,9 +16,9 @@ using Xunit;
 namespace CatModManager.Tests.ViewModels;
 
 /// <summary>
-/// Extractions must not all run at once. Three downloads finishing together used to start three
-/// extractions together, each holding a decompression dictionary that can run to hundreds of
-/// megabytes, with nothing bounding how many more could pile on behind them.
+/// Extractions must not all run at once: three downloads finishing together start three of them,
+/// each holding a decompression dictionary that can run to hundreds of megabytes, with nothing
+/// bounding how many more pile on behind.
 /// </summary>
 public class ConcurrentInstallLimitTests
 {

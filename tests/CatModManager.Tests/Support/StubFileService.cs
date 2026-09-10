@@ -6,8 +6,7 @@ namespace CatModManager.Tests.Support;
 /// <summary>
 /// Base for the hand-written IFileService fakes used across the test suite. Every member is a
 /// harmless no-op by default so each test only overrides the handful of operations it actually
-/// exercises. Previously four separate test classes each spelled out the full interface, which meant
-/// adding a single member to IFileService broke all four for no reason.
+/// exercises, and adding a member to IFileService does not break every test that fakes it.
 /// </summary>
 public abstract class StubFileService : IFileService
 {

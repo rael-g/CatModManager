@@ -189,9 +189,9 @@ public class SqliteProfileServiceTests : IDisposable
     }
 
     /// <summary>
-    /// Rename used to be "save under the new name, then delete the old file" — two steps, and the
-    /// profile is duplicated or lost if only one of them lands. It is one update now, because the
-    /// child rows point at the id and never saw the name.
+    /// Rename is one update, because the child rows point at the id and never saw the name. Done as
+    /// "save under the new name, then delete the old", the profile is duplicated or lost whenever
+    /// only one of the two steps lands.
     /// </summary>
     [Fact]
     public async Task RenamingCarriesTheModsAndLeavesNothingBehind()
@@ -209,8 +209,8 @@ public class SqliteProfileServiceTests : IDisposable
     // ── Game / profile split ──────────────────────────────────────────────────
 
     /// <summary>
-    /// The whole point of the split. A mod installed while one profile was open used to be invisible
-    /// to the other, which is what made switching profiles look like it had thrown the mods away.
+    /// The whole point of the split: a mod installed while one profile is open belongs to the game,
+    /// so the other profile can see it. Otherwise switching profiles looks like it threw them away.
     /// </summary>
     [Fact]
     public async Task AModInstalledUnderOneProfileShowsUpInTheOtherProfileOfTheSameGame()

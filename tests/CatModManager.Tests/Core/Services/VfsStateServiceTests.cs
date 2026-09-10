@@ -9,11 +9,9 @@ namespace CatModManager.Tests.Core.Services;
 /// <summary>
 /// Safe Swap bookkeeping: which folders were moved aside, and putting them back after a crash.
 ///
-/// This suite used to build its services on the real <see cref="CatPathService"/>, so it read and
-/// wrote the developer's own database. Two consequences. Every run left a row behind — a hundred
-/// accumulated. Worse, <see cref="VfsStateService.RecoverStaleMounts"/> acts on what it loads: it
-/// moves and deletes directories. Pointed at the real state, a test run would have performed
-/// recovery on a real, currently-mounted game folder, outside any sandbox.
+/// Never built on the real <see cref="CatPathService"/>. <see cref="VfsStateService.RecoverStaleMounts"/>
+/// acts on what it loads by moving and deleting directories, so pointed at the developer's own
+/// database a run performs recovery on a real, currently-mounted game folder.
 /// </summary>
 [Integration]
 public class VfsStateServiceTests : IDisposable
@@ -82,9 +80,8 @@ public class VfsStateServiceTests : IDisposable
     }
 
     /// <summary>
-    /// The third case, which used to have no branch at all: no backup left to restore from. Nothing
-    /// ran, the entry never reached the recovered list, and it stayed in the database forever — this
-    /// is how a hundred dead rows piled up in a real user's database.
+    /// The third case: no backup left to restore from. Without a branch of its own the entry never
+    /// reaches the recovered list, and stays in the database forever.
     /// </summary>
     [Fact]
     public void AnEntryWithNothingLeftToRestoreIsDropped()
@@ -130,9 +127,8 @@ public class VfsStateServiceTests : IDisposable
 
     /// <summary>
     /// This class writes its database where it says it does. The suite-wide version of this guard
-    /// lives in <see cref="TestsStayOutOfTheRealDataDirectory"/>; the one that used to be here
-    /// compared against <c>new CatPathService()</c>, which now resolves to the sandbox too and made
-    /// the assertion vacuous.
+    /// lives in <see cref="TestsStayOutOfTheRealDataDirectory"/>. Comparing against
+    /// <c>new CatPathService()</c> proves nothing here: it resolves to the sandbox as well.
     /// </summary>
     [Fact]
     public void TheSuiteWritesOnlyInsideItsOwnSandbox()
