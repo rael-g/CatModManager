@@ -139,10 +139,9 @@ public partial class GameConfigViewModel : ViewModelBase
     /// <summary>
     /// Stops the field setters from saving while the panel is being filled in from a game.
     ///
-    /// Filling it in is a dozen assignments, and each one used to write the whole panel back to the
-    /// game — including the fields that had not been assigned yet. Loading a game with a launch line
-    /// therefore saved an empty launch line over it before ever reaching that field. Caught on the
-    /// developer's own Skyrim, whose "-applaunch 489830" was gone after one start.
+    /// Filling it in is a dozen assignments, and a setter that saves writes the whole panel back —
+    /// including the fields not assigned yet. Without this, loading a game saves an empty launch
+    /// line over the real one before the assignment for that field is even reached.
     /// </summary>
     public IDisposable SuppressSaving()
     {

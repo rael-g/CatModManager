@@ -56,9 +56,8 @@ public class LogService : ILogService
     {
         try
         {
-            // Through CatPathService, not by spelling the location out again: this used to compute
-            // <LocalAppData>/catmodmanager itself, so it kept writing to the real log no matter
-            // where the rest of the application had been pointed.
+            // Through CatPathService, not by spelling the location out again: a second copy of the
+            // rule keeps writing to the real log wherever the rest of the application is pointed.
             return Path.Combine(CatPathService.ResolveDataHome(), "logs", "cmm.log");
         }
         catch { return ""; }

@@ -141,8 +141,8 @@ sealed class Program
     /// <summary>
     /// Startup diagnostics for the nxm:// hand-off, written before DI (and therefore ILogService)
     /// exists. Goes to a file because a process launched by xdg-open has nowhere to print: its
-    /// stdout is the desktop session's, which nobody reads. Every failure here used to be
-    /// swallowed, which is why "clicking download opens a second CMM" stayed unexplained.
+    /// stdout is the desktop session's, which nobody reads. Anything swallowed here leaves a
+    /// hand-off failure with no trace at all.
     /// </summary>
     private static readonly string IpcLogPath =
         Path.Combine(Path.GetTempPath(), "cmm-ipc.log");

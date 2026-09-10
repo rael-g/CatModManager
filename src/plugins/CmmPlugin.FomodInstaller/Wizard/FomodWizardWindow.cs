@@ -34,11 +34,9 @@ public class FomodWizardWindow : Window
     /// Preview images, already in memory by the time the window is built, and decoded to Bitmaps
     /// only when a row asks for one.
     ///
-    /// Each row used to read its own image straight from the archive, inside the synchronous
-    /// Render(). In a solid .7z every such read decodes the whole stream from the start, so Cridow's
-    /// skin set — 335 MB compressed, 1 GB unpacked, 16 previews — spent about ten seconds per
-    /// picture, all of it on the UI thread. FomodParser.Read now collects them in the same pass that
-    /// reads the config, which costs no more than reading the config alone.
+    /// Reading a preview from the archive on demand is not an option: in a solid .7z every read
+    /// decodes the whole stream from the start, and the rows are rendered synchronously on the UI
+    /// thread. FomodParser.Read collects them in the pass that reads the config, for no extra cost.
     /// </summary>
     private readonly System.Collections.Generic.IReadOnlyDictionary<string, byte[]> _previewBytes;
     private readonly System.Collections.Generic.Dictionary<string, Bitmap?> _decoded = new(StringComparer.OrdinalIgnoreCase);

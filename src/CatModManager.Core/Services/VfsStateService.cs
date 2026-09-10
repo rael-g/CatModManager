@@ -94,13 +94,8 @@ public class VfsStateService : IVfsStateService
             }
             else if (!Directory.Exists(backup) && IsVolumePresent(original))
             {
-                // Sem backup não há o que restaurar, e a linha continuaria aqui para sempre — foi
-                // assim que 102 linhas mortas se acumularam no banco de um usuário.
-                //
-                // O `IsVolumePresent` é o que separa "a pasta sumiu" de "o disco não está montado".
-                // Uma linha de active_mounts é estado de execução e pode ser apagada, mas apagá-la
-                // com o volume offline joga fora a única anotação de que aquela troca precisa ser
-                // desfeita quando o disco voltar. Na dúvida a linha fica: ela é inerte.
+                // The volume check is not redundant: dropping the record while the disk is offline
+                // throws away the only note that the swap still has to be undone once it is back.
                 _logService.Log($"Dropping stale mount record, nothing to restore: {original}");
                 recovered.Add(original);
             }
@@ -111,9 +106,11 @@ public class VfsStateService : IVfsStateService
     }
 
     /// <summary>
-    /// Se a pasta-mãe do alvo existe, o sistema de arquivos está lá e a ausência do alvo é real.
-    /// Se nem ela existe, pode ser um HD externo desmontado ou um Flatpak que não subiu — casos em
-    /// que caminhos válidos somem temporariamente e apagar seria perder a informação.
+    /// Whether the filesystem holding <paramref name="path"/> is reachable, told apart from the
+    /// path itself being gone by looking at the parent directory.
+    ///
+    /// False does not mean the path is invalid: an unmounted external drive and a Flatpak that has
+    /// not started yet both make valid paths disappear for a while.
     /// </summary>
     private static bool IsVolumePresent(string path)
     {

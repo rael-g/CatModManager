@@ -53,8 +53,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
 
     /// <summary>
     /// Set by the View: asks for the new name, given the current one, and returns null if the user
-    /// backed out. Renaming used to read a text box in the sidebar; that box is gone, and a menu
-    /// entry has nowhere to type.
+    /// backed out. Renaming is reached from a menu entry, which has nowhere to type.
     /// </summary>
     public Func<string, Task<string?>>? RequestRename;
 

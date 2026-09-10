@@ -140,10 +140,8 @@ public class NexusBrowseWindow : Window
 
         // Which game is being browsed, and the way back to that choice.
         //
-        // The picker used to appear only when CMM had no domain at all, so the first pick was final:
-        // a misclick left the browser permanently pointed at the wrong game, with no way to say so.
-        // The answer to "which game is this" is a guess the user makes from a list of names, and a
-        // guess has to be revisable.
+        // Always reachable, not only while the domain is unknown: the answer to "which game is
+        // this" is a guess the user makes from a list of names, and a guess has to be revisable.
         _gameBtn = new Button
         {
             Padding         = new Thickness(8, 3),
@@ -518,10 +516,9 @@ public class NexusBrowseWindow : Window
     /// <summary>
     /// Asks which Nexus game this is, when CMM has no answer of its own.
     ///
-    /// This used to be a dead end reading "game not found", which was true and useless: a game
-    /// added by pointing at an executable has no game definition, so it has no Nexus domain, and
-    /// nothing in the interface let the user supply one. The answer is remembered against the CMM
-    /// game, so the question is asked once.
+    /// A game added by pointing at an executable has no definition and so no Nexus domain, which
+    /// leaves asking as the only way to get one. The answer is remembered against the CMM game, so
+    /// the question is asked once.
     /// </summary>
     /// <param name="unknown">
     /// True when CMM had no domain and the browser cannot go on without an answer; false when the

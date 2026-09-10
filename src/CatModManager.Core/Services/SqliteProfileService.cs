@@ -48,9 +48,8 @@ public class SqliteProfileService : IProfileService
     });
 
     /// <summary>
-    /// One statement, because the id is what the child rows point at. When the name was the key this
-    /// took four, plus deferred constraints to survive the moment in between — and a rename that
-    /// failed halfway left a profile whose mods belonged to a name that no longer existed.
+    /// One statement, because the child rows point at the id and not at the name. Nothing has to be
+    /// updated alongside it, so there is no half-renamed state to survive.
     /// </summary>
     public Task RenameProfileAsync(long profileId, string newName) => Task.Run(() =>
     {
@@ -255,10 +254,9 @@ public class SqliteProfileService : IProfileService
     /// The list the user sees: this profile's own entries, in order, followed by anything installed
     /// for the game that this profile has never had an opinion about.
     ///
-    /// That tail is the point of the split. A mod installed while profile A was open used to be
-    /// invisible to profile B, which is why switching profiles looked like it had thrown the mods
-    /// away. Now it shows up in B — unticked, because enabling a mod in a profile the user was not
-    /// looking at is a change to how their game runs that they never asked for.
+    /// That tail is the point of the split: a mod installed while another profile was open belongs
+    /// to the game, so it appears here — unticked, because enabling a mod in a profile the user was
+    /// not looking at changes how their game runs without them asking.
     /// </summary>
     private static void LoadMods(SqliteConnection conn, Profile profile)
     {

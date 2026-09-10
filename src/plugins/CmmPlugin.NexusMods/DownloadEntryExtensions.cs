@@ -5,8 +5,8 @@ namespace CmmPlugin.NexusMods;
 /// <summary>
 /// State transitions for a <see cref="DownloadEntry"/>. Every one of these marshals to the UI
 /// thread, because the download pipeline runs on background tasks and the entry is bound to the
-/// downloads list. Previously each call site spelled out its own Dispatcher.Post with the same
-/// three-property assignment, which is how a few of them ended up forgetting to clear IsActive.
+/// downloads list. Here rather than at each call site so that a transition cannot half-happen —
+/// leaving IsActive set on an entry that already ended, for instance.
 /// </summary>
 public static class DownloadEntryExtensions
 {

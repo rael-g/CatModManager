@@ -5,7 +5,7 @@ using System.IO;
 namespace CatModManager.VirtualFileSystem;
 
 /// <summary>
-/// Informações básicas de um nó (arquivo ou pasta).
+/// Metadata of a node, file or directory alike.
 /// </summary>
 public record FileSystemNodeInfo
 {
@@ -17,13 +17,20 @@ public record FileSystemNodeInfo
 }
 
 /// <summary>
-/// Interface genérica para implementação da lógica de um sistema de arquivos.
+/// A read-only view of a filesystem, whatever backs it.
+/// Paths are relative to the root of that view and use forward slashes.
 /// </summary>
 public interface IFileSystem
 {
+    /// <summary>Metadata of <paramref name="path"/>, or null if nothing lives there.</summary>
     FileSystemNodeInfo? GetInfo(string path);
+
+    /// <summary>Names of the immediate children of a directory, empty if the path is not one.</summary>
     IEnumerable<string> ReadDirectory(string path);
+
+    /// <summary>Opens a file for reading, or returns null if the path is absent or a directory.</summary>
     Stream? OpenFile(string path);
+
     /// <summary>
     /// Returns the absolute physical path of the file on disk, or null if the file
     /// is backed by an archive or another non-physical source.
@@ -33,12 +40,24 @@ public interface IFileSystem
 }
 
 /// <summary>
-/// Interface para o driver de montagem do sistema de arquivos.
+/// Publishes an <see cref="IFileSystem"/> at a real directory, and takes it back down.
+/// Disposing an instance that is still mounted unmounts it.
 /// </summary>
 public interface IFileSystemDriver : IDisposable
 {
+    /// <summary>
+    /// Makes <paramref name="fileSystem"/> visible at <paramref name="mountPoint"/>.
+    /// A no-op if this driver already holds a mount.
+    /// </summary>
     void Mount(string mountPoint, IFileSystem fileSystem);
+
+    /// <summary>
+    /// Restores the mount point to what it held before <see cref="Mount"/>. Safe to call without a
+    /// live mount: an implementation may use it to clean up what an earlier session left behind.
+    /// </summary>
     void Unmount();
+
+    /// <summary>Whether a mount is currently published.</summary>
     bool IsMounted { get; }
 }
 

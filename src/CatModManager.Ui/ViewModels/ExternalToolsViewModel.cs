@@ -122,10 +122,8 @@ public partial class ExternalToolsViewModel : ViewModelBase
         StatusMessage = $"Launching {tool.Name}…";
         _logService.Log($"[Tools] Launching: {tool.ExecutablePath} {tool.Arguments}");
 
-        // The result used to be discarded and the status blanked unconditionally, so a tool with a
-        // stale path — moved, uninstalled, on an unmounted drive — produced a flash of "Launching…"
-        // and then nothing at all. Indistinguishable from a tool that opened fine on another
-        // workspace, which is the one case where seeing nothing is correct.
+        // A tool with a stale path — moved, uninstalled, on an unmounted drive — has to be told
+        // apart from one that opened fine on another workspace, and both look like nothing here.
         var launch = await _processService.StartProcessAsync(tool.ExecutablePath, tool.Arguments, waitForChildren: false);
 
         if (launch.Started)

@@ -31,11 +31,9 @@ public class AppDatabase
     /// <summary>
     /// Brings the database up to date, and throws if it cannot.
     ///
-    /// This used to be a block of CREATE TABLE IF NOT EXISTS run on every startup. That creates new
-    /// tables but never alters existing ones, so there was no way to add a column to an installation
-    /// that had already run — the schema was frozen at whatever the first release shipped. Lilmihe
-    /// applies the scripts in Migrations/ once each and records a checksum, which is what makes
-    /// changing the schema possible at all.
+    /// Lilmihe applies each script in Migrations/ once and records its checksum, so editing a
+    /// script that already ran is an error rather than a silent no-op. Schema changes go in a new
+    /// script, never into an existing one.
     ///
     /// Failing loudly is the point: every service here assumes its tables exist, and carrying on
     /// with a half-migrated database turns one clear error at startup into a scattering of unrelated

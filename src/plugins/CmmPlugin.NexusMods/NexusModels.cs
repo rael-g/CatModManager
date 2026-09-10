@@ -231,7 +231,7 @@ public partial class DownloadEntry : ObservableObject
     /// <summary>
     /// The short-lived download token from the originating nxm:// link, if any. Kept on the entry
     /// so Retry can re-send it — retrying without it makes Nexus refuse free-user downloads with
-    /// "premium required", which is why retrying a collection mod used to always fail.
+    /// "premium required".
     /// </summary>
     public string? NxmKey { get; set; }
 

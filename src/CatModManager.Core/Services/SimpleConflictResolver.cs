@@ -246,8 +246,8 @@ public class SimpleConflictResolver : IConflictResolver
 
                     if (!string.IsNullOrEmpty(targetKey))
                     {
-                        // Per entry, so one unreadable file costs one file — the whole scan used to
-                        // stop at the first one, because the catch below wraps the enumeration.
+                        // Per entry, so one unreadable file costs one file. The catch below wraps
+                        // the enumeration, and would end the whole scan at the first bad one.
                         try { map[targetKey] = new PhysicalFileSource(entry, (FileInfo)info); }
                         catch (Exception ex)
                         {

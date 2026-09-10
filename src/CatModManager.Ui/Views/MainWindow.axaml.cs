@@ -123,10 +123,9 @@ public partial class MainWindow : Window
             return await dialog.ShowDialog<bool>(this);
         };
 
-        // ConfirmProfileChange is deliberately left unset. It used to warn that switching profile
-        // would interrupt downloads in progress, which was never true: a transfer runs on its own
-        // task holding its entry, and carries on regardless. The entries now stay visible until
-        // they finish, so there is nothing to warn about and nothing to decide.
+        // ConfirmProfileChange is deliberately left unset: switching profile does not interrupt a
+        // download. A transfer runs on its own task holding its entry, which stays visible until it
+        // finishes, so there is nothing to warn about.
 
         vm.ProfileManager.RequestRename = async currentName =>
             await TextInputDialog.ShowAsync(this, $"Rename profile \"{currentName}\"", currentName);
@@ -547,7 +546,7 @@ public partial class MainWindow : Window
     ///
     /// A tool is not always a file: on Linux one usually has to be started through something else —
     /// "steam" with a rungameid argument, or a wine invocation. A picker can only name a file, which
-    /// is why arguments and "mount first" used to be reachable only by hand-editing the profile.
+    /// cannot express that, and it is also where arguments and "mount first" are set.
     /// </summary>
     private void AddTool_Click(object sender, RoutedEventArgs e)
     {

@@ -368,8 +368,8 @@ public class NexusApiService
     /// Full-text mod search via v2 GraphQL. No API key required.
     ///
     /// The op is <c>WILDCARD</c> because the schema accepts only EQUALS, NOT_EQUALS and WILDCARD
-    /// for <c>name</c> — <c>MATCHES</c> used to be sent here and the server rejected the whole
-    /// query, so every search came back empty with the reason visible only on stderr. WILDCARD
+    /// for <c>name</c>, and rejects the whole query on anything else — <c>MATCHES</c> included,
+    /// which fails as an empty result with the reason only on stderr. WILDCARD
     /// already matches on parts of words and on each word separately, so "unofficial patch" finds
     /// "Unofficial Skyrim Special Edition Patch"; no surrounding asterisks are needed.
     /// </summary>

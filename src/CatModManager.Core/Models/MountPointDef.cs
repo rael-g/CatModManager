@@ -30,10 +30,10 @@ public class MountPointDef
     public string ResolveAbsolute(string? gameFolder) => Resolve(Path, gameFolder);
 
     /// <summary>
-    /// Turns a mount-point path into an absolute one. The rules live here, next to the doc comment
-    /// that states them, because they used to be reimplemented at five call sites that disagreed
-    /// about the edge cases — whether environment variables were expanded, and what an empty path or
-    /// an unset game folder meant.
+    /// Turns a mount-point path into an absolute one, following the three rules documented above.
+    ///
+    /// The single place that decides them: an empty path, an unset game folder and an unexpanded
+    /// environment variable are all edge cases a caller is likely to get wrong on its own.
     /// </summary>
     public static string Resolve(string? path, string? gameFolder)
     {

@@ -35,9 +35,9 @@ public class CatVirtualFileSystem : IVirtualFileSystem, IFileSystem
     /// <summary>
     /// Resolves the mods into the map of what this mount point would deploy, without touching the
     /// filesystem. Split out from <see cref="Mount"/> so the orchestrator can hold every mount
-    /// point's map at once and settle the overlaps between them before anything is linked: two
-    /// mount points resolving to the same file used to deploy over each other, each keeping its own
-    /// backup, which overwrote the game's original with the other one's mod file.
+    /// point's map at once and settle the overlaps between them before anything is linked. Two
+    /// mount points resolving to the same file would otherwise each deploy and each keep its own
+    /// backup, and the second backup would capture the first one's mod file as the original.
     /// </summary>
     public Dictionary<string, IFileSource> BuildFileMap(
         string gameFolderPath, List<Mod> activeMods, IReadOnlyCollection<string>? excludedPaths)

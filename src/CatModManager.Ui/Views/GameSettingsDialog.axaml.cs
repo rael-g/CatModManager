@@ -15,20 +15,15 @@ namespace CatModManager.Ui.Views;
 /// Everything that describes one installation: where it is, which game mode applies, how it is
 /// launched, and the folders mods can be mounted into.
 ///
-/// This used to be the left panel of the main window, alongside the mod list. It is a dialog now
-/// because it is not something anyone looks at while working — it is filled in once when the game
-/// is added, and revisited rarely. The window's own sidebar is for the things that are used all the
-/// time: which game, which profile, add a mod, mount, launch.
+/// A dialog rather than part of the window: it is filled in once when the game is added and
+/// revisited rarely, while the sidebar is for what is used all the time — which game, which
+/// profile, add a mod, mount, launch.
 ///
 /// It is an editing session over the open game: saving is held off for as long as the dialog is up,
 /// and the values are committed by Save or put back by Cancel.
 ///
-/// It used to write each field as it changed, inheriting that from the panel. The cost showed up
-/// twice as lost data — a launch line overwritten while the panel filled itself in, and a rename
-/// that reshuffled the game list on every keystroke — and each was patched where it hurt, so the
-/// name and the mods folder had already grown their own deferral and their own rollback. One commit
-/// point replaces those, and the two suppression counters that existed to keep the live edit from
-/// firing at the wrong moment.
+/// One commit point for every field. A setter that writes as it is typed costs a Cancel that can
+/// undo nothing, and each field then needs its own deferral and its own rollback.
 /// </summary>
 public partial class GameSettingsDialog : Window
 {
@@ -203,8 +198,8 @@ public partial class GameSettingsDialog : Window
         });
         if (folders.Count < 1) return;
 
-        // Just the field. The scan, its confirmation and its rollback used to live here — a Cancel
-        // hand-built for one field, which is what a real one now does for all of them.
+        // Just the field: the scan, its confirmation and its rollback belong to the dialog's Save
+        // and Cancel, not to one picker.
         vm.GameConfig.ModsFolderPath = folders[0].Path.LocalPath;
     }
 

@@ -39,8 +39,8 @@ public partial class ExternalTool : ObservableObject
 /// <summary>
 /// One arrangement of a game's mods: which are on, in what order, and where each is mounted.
 ///
-/// The paths that used to live here are on <see cref="Game"/> now. What is left is only what can
-/// differ between two profiles of the same installation.
+/// Holds only what can differ between two profiles of the same installation — the paths of the
+/// installation itself are on <see cref="Game"/>.
 /// </summary>
 public class Profile
 {

@@ -51,9 +51,9 @@ public class FomodModInstaller : IModInstaller
         try
         {
             // Off the calling thread on purpose. Reading anything out of a solid archive decodes
-            // the whole stream, which for a 335 MB skin set is 25 seconds; this used to run inline,
-            // and since an async method runs synchronously up to its first await, those 25 seconds
-            // were spent frozen on the UI thread before the wizard could even appear.
+            // the whole stream, which for a large skin set is tens of seconds — and an async method
+            // runs synchronously up to its first await, so inline means frozen on the UI thread
+            // before the wizard can even appear.
             package = await Task.Run(() => FomodParser.Read(archivePath, extractor));
         }
         catch (Exception ex)

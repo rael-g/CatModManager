@@ -17,9 +17,9 @@ namespace CatModManager.Core.Services;
 /// </param>
 /// <param name="Exited">
 /// Completes when the started process does, or null when there is nothing to wait on. The call
-/// itself no longer waits — a tool is handed over and the caller freed — so this is how a caller
-/// that does care about the tool closing, in order to undo a mount it made for it, finds out
-/// without blocking on it.
+/// The call itself does not wait — a tool is handed over and the caller freed — so this is how a
+/// caller that does care about the tool closing, in order to undo a mount it made for it, finds
+/// out without blocking on it.
 /// </param>
 public readonly record struct ProcessRunResult(bool Started, bool GameObserved, Task? Exited = null)
 {

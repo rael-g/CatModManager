@@ -151,7 +151,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         // Switching game is: show its configuration, then open its profiles. In that order — the
         // profile's mod list is read against the game's inventory, and applying it over the previous
-        // game's paths is what used to make the list look empty.
+        // game's paths leaves the list looking empty.
         GameManager.GameActivated += async game =>
         {
             Profiles.ApplyLoadedGame(game);
@@ -248,8 +248,6 @@ public partial class MainWindowViewModel : ObservableObject
 
             if (!result.IsSuccess)
             {
-                // The result used to be discarded, so a launch that never happened still reported
-                // "Game running."
                 StatusMessage = $"Launch failed: {result.ErrorMessage}";
                 return;
             }

@@ -161,9 +161,8 @@ public class HardlinkDriver : IFileSystemDriver
             }
             catch
             {
-                // Remembered, not swallowed. This used to be a bare `catch {}` followed by an
-                // unconditional Clear() below, so a file the game still had open left a hard link
-                // in the game folder *and* erased the only record that the link was ours.
+                // Remembered, not swallowed: a file the game still holds open must keep its record,
+                // or the link stays in the game folder with nothing saying it is ours.
                 failed.Add(e);
                 continue;
             }
@@ -484,9 +483,8 @@ public class HardlinkDriver : IFileSystemDriver
             var dir = Path.GetDirectoryName(source)!;
             sb.Append("  dest dir:   '").Append(dir).Append("' exists: ").AppendLine(Directory.Exists(dir).ToString());
 
-            // Every entry sharing the stem, dot-prefixed ones included. The pattern used to be
-            // "<stem>*", which silently skips exactly the backup names this code creates — so the
-            // one entry worth seeing was the one that could never show up.
+            // Every entry sharing the stem, dot-prefixed ones included. A "<stem>*" pattern skips
+            // exactly the backup names this code creates, which are the ones worth seeing here.
             var stem = Path.GetFileNameWithoutExtension(source);
             var kin = Directory.EnumerateFileSystemEntries(dir)
                                .Select(Path.GetFileName)

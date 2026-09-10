@@ -186,9 +186,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         }
         catch (Exception ex)
         {
-            // Logged, not just returned. The failure used to reach the status bar and nowhere else,
-            // so the one message that explained why a mount failed was gone the moment the app
-            // closed — and the stack trace, which says *where* it failed, was never recorded at all.
+            // Logged as well as returned: the status bar loses the message when the app closes, and
+            // never carries the stack trace that says where the mount failed.
             _logService.LogError("Mount failed", ex);
 
             _lastGameFolderPath = null;

@@ -7,9 +7,8 @@ namespace CatModManager.Core.Services;
 /// <summary>
 /// Stores the installations the user manages.
 ///
-/// Separate from <see cref="IProfileService"/> because the game stopped being a side effect of
-/// saving a profile. It used to be written by whichever profile happened to be open, which is how a
-/// game could be created twice, or edited by a profile the user was not looking at.
+/// Separate from <see cref="IProfileService"/>: an installation is not a side effect of saving a
+/// profile, and writing it through one lets a profile the user is not looking at edit it.
 /// </summary>
 public interface IGameService
 {

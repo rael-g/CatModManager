@@ -165,9 +165,9 @@ public class SaveManagerTabControl : UserControl
     /// easy. Rather than a modal — which a plugin control has no window to parent — the button
     /// changes to "Sure?" and only acts on the second click, reverting if the user moves away.
     ///
-    /// The mechanism now comes from <see cref="CmmControls.ConfirmButton"/>. The copy that used to
-    /// live here could be defeated by a double click: the second click of the gesture answered the
-    /// question the first one had just posed, before it was on screen to read.
+    /// The mechanism comes from <see cref="CmmControls.ConfirmButton"/>, which handles the trap a
+    /// hand-rolled one falls into: a double click whose second half answers the question the first
+    /// half posed, before it is on screen to read.
     /// </summary>
     private Panel BuildSlotActions(SaveSlot slot)
     {

@@ -10,14 +10,11 @@ using Nett;
 namespace CatModManager.Core.Services;
 
 /// <summary>
-/// Reads and writes the old per-profile TOML files.
+/// Reads and writes the per-profile TOML files.
 ///
-/// It no longer implements <see cref="IProfileService"/>: profiles live in cmm.db now, and this is
-/// kept for one job only — <see cref="ProfileImporter"/> reading the files an existing installation
-/// already has. It goes when the import does, along with <c>ICatPathService.GetProfilePath</c>.
-///
-/// The save path survives purely so the round-trip tests can still write a file to read back.
-/// Nothing in the application calls it.
+/// Not an <see cref="IProfileService"/>: profiles live in cmm.db, and the only caller is
+/// <see cref="ProfileImporter"/>, reading the files an existing installation already has. Saving
+/// exists so a round-trip can be tested; the application never writes one.
 /// </summary>
 public class TomlProfileService
 {

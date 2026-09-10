@@ -159,10 +159,9 @@ public class SaveDetector
     /// <summary>
     /// The game's save folder on disk, or null when it cannot be located.
     ///
-    /// Every definition writes this as a Windows path (<c>%APPDATA%\RE2</c>). That used to be
-    /// expanded against the host environment, which on Linux resolves to nothing at all — the
-    /// variables do not exist there and the saves live inside the Wine prefix regardless. So the
-    /// whole plugin reported "save folder not found" for every game on Linux.
+    /// Every definition writes this as a Windows path (<c>%APPDATA%\RE2</c>), and it must not be
+    /// expanded against the host environment: on Linux those variables do not exist, and the saves
+    /// live inside the Wine prefix regardless.
     /// </summary>
     public string? ResolveSaveFolder(SaveGameDef def, string? gameFolder = null, string? executablePath = null)
         => _userFolders.Resolve(def.SaveFolderPattern, gameFolder, executablePath);

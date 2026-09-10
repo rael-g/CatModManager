@@ -15,14 +15,10 @@ public class PhysicalFileService : IFileService
     /// Copies a directory tree, rebasing each entry with path arithmetic rather than string
     /// arithmetic.
     ///
-    /// This used to be <c>path.Replace(source, destination)</c>, which silently drops the separator
-    /// whenever <c>source</c> carries a trailing one — and a folder picker always hands one over.
-    /// Copying "/home/u/Downloads/FasterMining/" into ".../cmm/mods (4)" then wrote
-    /// ".../cmm/mods (4)SFSE" as a *sibling* of the destination instead of a child, scattering the
-    /// whole source tree across the mods root as prefixed junk.
-    ///
-    /// Substring replacement was wrong for a second reason too: a source name that reappears deeper
-    /// in the tree ("Data/Data/x") would be rewritten there as well.
+    /// <paramref name="source"/> may carry a trailing separator — a folder picker always hands one
+    /// over — and it is safe here. Substring replacement is not: it drops that separator, writing
+    /// the tree as a sibling of the destination rather than into it, and rewrites the source name
+    /// again wherever it reappears deeper down ("Data/Data/x").
     /// </summary>
     public void CopyDirectory(string source, string destination)
     {

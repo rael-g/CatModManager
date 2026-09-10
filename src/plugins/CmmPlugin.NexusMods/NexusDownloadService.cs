@@ -28,11 +28,9 @@ public class NexusDownloadService
     private readonly NexusCollectionResolver _resolver;
     private readonly NexusCollectionQueue _collection;
 
-    // There used to be a SemaphoreSlim(3) here, "to avoid flooding the Nexus API". Nothing measured
-    // said three, and the cost was concrete: a 4 MB patch sat behind three multi-gigabyte archives
-    // and could not start until one of them finished. Removed until the API says otherwise — the
-    // symptom to watch for is HTTP 429, and the fix then is a limit derived from what Nexus actually
-    // publishes, not another guess.
+    // Transfers are deliberately unthrottled: a guessed limit puts a 4 MB patch behind three
+    // multi-gigabyte archives for nothing. The symptom that would justify one is HTTP 429, and the
+    // limit then comes from what Nexus publishes.
 
     public ObservableCollection<DownloadEntry> Downloads { get; } = new();
 
@@ -78,11 +76,10 @@ public class NexusDownloadService
     /// <summary>
     /// Swaps the visible list to another profile's, keeping transfers that are still running.
     ///
-    /// Switching profile never actually stopped a download — the transfer runs on its own task and
-    /// holds the entry directly — but the row used to vanish from the list the moment the profile
-    /// changed, so a file that was still being written appeared to have been dropped, and its
-    /// completion was written to the wrong profile's list or to none at all. The entries now ride
-    /// along until they settle, and each one is saved against the profile it was started under.
+    /// A transfer runs on its own task and holds its entry, so switching profile does not stop it.
+    /// The entry therefore rides along until it settles, and is saved against the profile it was
+    /// started under — dropping it from the list instead would make a file still being written look
+    /// abandoned, and file its completion under the wrong profile or none.
     /// </summary>
     public void LoadDownloads(string profileName)
     {
@@ -139,12 +136,9 @@ public class NexusDownloadService
         else
         {
             // Guard against duplicate NXM arrivals for the same mod+file (e.g. after Premium
-            // redirect). Only a transfer still in flight may block a new one. This used to test
-            // !HasFailed, which a *completed* entry also satisfies — and permanently, since nothing
-            // ever clears it. So asking for a mod already in the list did nothing whatsoever, with
-            // no log and no message, and stayed that way until the row was cleared by hand. That is
-            // the state you land in after deleting a mod: its archive is gone, the row remains, and
-            // the download refuses to start.
+            // redirect). Only a transfer still in flight may block a new one: a *completed* entry
+            // must not, or a mod whose archive has since been deleted can never be downloaded again
+            // while its row is on the list.
             var existing = Downloads.FirstOrDefault(d => d.ModId == link.ModId && d.FileId == link.FileId);
             if (existing != null)
             {
@@ -263,8 +257,8 @@ public class NexusDownloadService
 
     /// <summary>
     /// Resolves a mod's metadata and download link, then transfers it. This is the single path
-    /// shared by the nxm:// and direct entry points, which used to be near-identical 90-line copies
-    /// that had already drifted apart in how they filled in version and category.
+    /// shared by the nxm:// and direct entry points, so that the two cannot disagree about how
+    /// version and category are filled in.
     /// </summary>
     private void StartModDownload(
         DownloadEntry entry, string downloadsFolder, bool adoptApiModName, Action? onFinished = null)
@@ -372,10 +366,9 @@ public class NexusDownloadService
     /// The name to save a download under, following Nexus's own convention:
     /// <c>Mod Name-modId-version-fileId.ext</c>.
     ///
-    /// The name used to be taken straight from the CDN URL, but for some files Nexus serves an
-    /// opaque path — a bare UUID. That name reaches far further than the downloads folder: the
-    /// installed mod's folder is named after the archive, so the mods folder ended up holding
-    /// entries like "150cdeff-9d30-4a7f-95c3-22918ef8d281" that identify nothing to anyone.
+    /// Built rather than taken from the CDN URL, which for some files is an opaque UUID. The name
+    /// reaches further than the downloads folder — the installed mod's folder is named after the
+    /// archive — so an opaque one identifies nothing to anyone.
     ///
     /// modId and fileId are part of the name rather than decoration: two files of one mod can share
     /// a version (variants), so the name alone is not unique, and re-downloading the *same* file

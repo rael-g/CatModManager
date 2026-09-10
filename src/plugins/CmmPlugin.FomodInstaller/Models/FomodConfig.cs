@@ -16,9 +16,8 @@ public class FomodModuleConfig
 
     /// <summary>
     /// Files from <c>conditionalFileInstalls</c>, each with the condition that governs it. These
-    /// used to be poured straight into <see cref="RequiredInstallFiles"/> with their conditions
-    /// discarded, so every branch of a mod installed at once — "The Eyes Of Beauty" shipped both
-    /// the Standalone textures and the Looking Stranger meshes no matter what was chosen.
+    /// are kept apart from <see cref="RequiredInstallFiles"/> precisely because of that condition:
+    /// merged in without it, every branch of the mod installs at once.
     /// </summary>
     public List<FomodConditionalInstall> ConditionalInstalls { get; set; } = new();
 }

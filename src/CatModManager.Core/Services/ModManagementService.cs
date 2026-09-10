@@ -148,10 +148,9 @@ public class ModManagementService : IModManagementService
 
     private string GetUniquePath(string baseDir, string name)
     {
-        // Path.Combine(baseDir, "") is baseDir. A blank name therefore used to mean "install on top
-        // of the mods root itself", which no caller ever wants: the root always exists, so the
-        // dedupe suffix kicked in and produced sibling folders named "mods (1)", "mods (2)"… next
-        // to the real one. Better a mod called "Mod" than a second mods root.
+        // Path.Combine(baseDir, "") is baseDir, so a blank name means the mods root itself — and
+        // since the root always exists, the dedupe suffix below would answer with a sibling
+        // "mods (1)". Better a mod called "Mod" than a second mods root.
         if (string.IsNullOrWhiteSpace(name)) name = "Mod";
 
         string path = Path.Combine(baseDir, name);

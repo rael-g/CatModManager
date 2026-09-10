@@ -9,21 +9,12 @@ public static class FileSystemFactory
     /// <summary>
     /// Picks how mods get deployed to <paramref name="targetPath"/>. Hard links, everywhere.
     ///
-    /// Linux used to prefer a FUSE overlay, because it leaves the game folder untouched. That
-    /// driver is retired: it only ever worked on one platform, so it doubled the polish, testing
-    /// and maintenance for the minority of users — and, worse, it was not merely a parallel path.
-    /// A FUSE mount left behind by a killed process stays registered but disconnected, and then
-    /// every access under it raises ENOTCONN. That took down the hard link fallback with it: the
-    /// overlay failed because something was already mounted there, and WalkAndLink then died
-    /// walking into the dead mount. The experimental driver was breaking the stable one.
+    /// One driver on every platform, which is what keeps the promise the same everywhere. NTFS
+    /// refuses FUSE mounts anyway, and a Windows game library on NTFS played through Proton is the
+    /// common Linux setup.
     ///
-    /// Hard links carry the same promise on all three platforms and were already the real driver
-    /// here anyway — NTFS refuses FUSE mounts, and a Windows game library on NTFS played through
-    /// Proton is the common Linux setup. The FUSE implementation stays in the repository history;
-    /// it is simply no longer built or shipped.
-    ///
-    /// The signature keeps <paramref name="targetPath"/> and <paramref name="log"/> so callers do
-    /// not have to change, and so a future driver that does need them can be slotted back in.
+    /// <paramref name="targetPath"/> and <paramref name="log"/> are unused, and kept so a driver
+    /// that does need them can be slotted in without touching the callers.
     /// </summary>
     /// <param name="targetPath">Where mods will be deployed. Unused by the hard link driver.</param>
     /// <param name="log">Unused by the hard link driver.</param>
@@ -38,14 +29,12 @@ public static class FileSystemFactory
     }
 
     /// <summary>
-    /// Driver used to clean up after a crash, on every platform.
+    /// The driver that cleans up after a crash, on every platform.
     ///
-    /// This must be the hard link driver: it is the only one holding persistent state (the deployed
-    /// links and their backups, in IHardlinkStateStore), and a fresh instance with no in-memory
-    /// state loads and reverts all of it. Returning a FuseDriver here — which is what choosing by
-    /// platform used to do on Linux — made crash recovery a silent no-op, because its Unmount()
-    /// returns immediately when it never mounted anything. Orphaned FUSE mounts are a separate
-    /// concern, handled by IVfsStateService against /proc/mounts.
+    /// It must be one that holds persistent state — the deployed links and their backups, in
+    /// IHardlinkStateStore — so that a fresh instance with nothing in memory can still load and
+    /// revert all of it. A driver whose Unmount() returns early when it never mounted anything
+    /// would make recovery a silent no-op.
     /// </summary>
     public static IFileSystemDriver CreateCrashRecoveryDriver(IHardlinkStateStore stateStore) =>
         new HardlinkDriver(stateStore);

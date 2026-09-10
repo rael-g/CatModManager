@@ -39,10 +39,9 @@ public enum GameAddMethod
 /// <summary>
 /// The list of installations and which one is open.
 ///
-/// CMM used to be profile-first: you made a profile and told it which game it was for. Every other
-/// manager works the other way round — you pick the game, that gives you a profile to start from,
-/// and further profiles are arrangements of that same game. This view model is the game half of
-/// that, and is deliberately shaped like <see cref="ProfileManagerViewModel"/>: a list, a current
+/// The game comes first, as in every other manager: you pick the game, that gives you a profile to
+/// start from, and further profiles are arrangements of that same game. This view model is the game
+/// half of that, and is deliberately shaped like <see cref="ProfileManagerViewModel"/>: a list, a current
 /// item, and callbacks the window fills in for anything that needs a dialog.
 /// </summary>
 public partial class GameManagerViewModel : ViewModelBase
@@ -76,9 +75,8 @@ public partial class GameManagerViewModel : ViewModelBase
     /// Set by the view: runs the dialog for the requested way of adding a game and returns it
     /// unsaved, or null if the user backed out.
     ///
-    /// Which dialog is the caller's choice now. It used to be a chain — scan the stores, and if the
-    /// user closed that, fall back to the file picker — so backing out of the scan silently became
-    /// a request to pick an executable, and there was no way to ask for the picker directly.
+    /// Which dialog to run is the caller's choice, not a chain: closing the store scan means the
+    /// user backed out, never that they asked for the file picker instead.
     /// </summary>
     public Func<GameAddMethod, Task<Game?>>? RequestNewGame;
 
