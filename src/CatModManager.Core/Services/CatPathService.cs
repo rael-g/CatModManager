@@ -26,9 +26,8 @@ public class CatPathService : ICatPathService
     ///
     /// It is static because two of them exist: <c>LogService</c>, which is constructed before there
     /// is a path service to inject, and anything else tempted to spell the location out again. Each
-    /// place that recomputed it was a place the environment override would not reach — which is how
-    /// the test suite ended up writing to the developer's real log while carefully avoiding their
-    /// real database.
+    /// place that recomputes it is a place the environment override does not reach, and so a place
+    /// that writes to the real data home no matter where the rest of the app is pointed.
     /// </summary>
     public static string ResolveDataHome()
     {

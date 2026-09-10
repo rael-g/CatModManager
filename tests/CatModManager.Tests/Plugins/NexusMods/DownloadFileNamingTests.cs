@@ -5,8 +5,8 @@ namespace CatModManager.Tests.Plugins.NexusMods;
 
 /// <summary>
 /// The saved archive's name becomes the installed mod's folder name, so an unreadable download name
-/// leaves an unidentifiable mods folder behind. Nexus serves an opaque UUID path for some files,
-/// which is how folders named "150cdeff-9d30-4a7f-95c3-22918ef8d281" got there.
+/// leaves an unidentifiable mods folder behind — and for some files Nexus serves an opaque UUID
+/// path, which taken as the name gives a folder called "150cdeff-9d30-4a7f-95c3-22918ef8d281".
 /// </summary>
 public class DownloadFileNamingTests
 {

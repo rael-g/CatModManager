@@ -8,10 +8,9 @@ using Xunit;
 namespace CatModManager.Tests.Plugins.SaveManager;
 
 /// <summary>
-/// Deleting a save crashed the app. Removing the row made the virtualizing panel recycle its
-/// container, clearing a container runs the item template again with nothing in it, and the template
-/// built a row for that null. The file had already been deleted by then, so the crash arrived after
-/// a delete that had actually worked.
+/// Deleting a save must not crash the app. Removing the row makes the virtualizing panel recycle
+/// its container, clearing a container runs the item template again with nothing in it, and a
+/// template that builds a row for that null takes the app down — after the delete has succeeded.
 /// </summary>
 public class SaveListRowTemplateTests
 {

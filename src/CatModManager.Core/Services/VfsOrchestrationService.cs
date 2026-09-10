@@ -43,8 +43,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// Without it, an unmount still restoring backups and a mount starting concurrently race on the
     /// same paths: the mount checks <c>File.Exists(dest)</c>, sees nothing, and by the time it calls
     /// <c>link()</c> the unmount has moved the original back into place — EEXIST, mid-mount, with a
-    /// half-deployed tree. The command attribute on the UI button was never enough, because mount
-    /// and unmount are also reached by launching the game and by running an external tool.
+    /// half-deployed tree. The command attribute on the UI button cannot cover this: mount and
+    /// unmount are also reached by launching the game and by running an external tool.
     /// </summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
 

@@ -131,9 +131,9 @@ public partial class ModInstallationCoordinator : ObservableObject
                 IsInstalling = true,
                 InstallProgress = 0,
                 // null means "use the default mount point" everywhere else (MountPointMatches,
-                // the picker, the display name lookup). Writing a literal "Default" here instead
-                // made the mod match no mount point at all on any game whose ids differ — KOTOR
-                // ("override"), Skyrim/Starfield ("data"/"root") — so it silently never mounted.
+                // the picker, the display name lookup). A literal "Default" is an id no game
+                // defines — KOTOR uses "override", Skyrim/Starfield "data"/"root" — so it would
+                // match no mount point at all and the mod would silently never mount.
                 MountPointId = mountPoint?.Id,
                 Category = "Uncategorized"
             };
@@ -166,10 +166,9 @@ public partial class ModInstallationCoordinator : ObservableObject
             string installedPath = string.Empty;
 
             // Extraction is the expensive part — CPU, disk, and a decompression dictionary that can
-            // run to hundreds of megabytes per archive. Nothing bounded this before: finishing three
-            // downloads at once started three extractions at once, on top of whatever was already
-            // running. The row is already in the list by now, so waiting here reads as queued rather
-            // than as the app having ignored the request.
+            // run to hundreds of megabytes per archive. Unbounded, three downloads finishing at
+            // once start three extractions at once on top of whatever is already running. The row is
+            // already in the list by now, so waiting here reads as queued rather than as ignored.
             await _concurrentInstalls.WaitAsync(cts.Token);
             holdsInstallSlot = true;
 

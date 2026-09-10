@@ -15,8 +15,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 ///
 /// "Use the default" is stored as null, never as the default's own id: the mount only treats null
 /// that way, so a mod carrying a concrete id that resolves to nothing matches no mount point at all
-/// — installed, listed as enabled, and silently absent from the game folder. That is not a
-/// hypothetical; it is the "Default" literal bug, and it shipped once already.
+/// — installed, listed as enabled, and silently absent from the game folder.
 ///
 /// The rule belongs where a test can reach it, not in MainWindow's click handler.
 /// </summary>

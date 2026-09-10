@@ -53,11 +53,10 @@ public class ArchiveExtractorTests : IDisposable
     public void GetFileList_OmitsDirectoryEntries()
     {
         // Many archives carry explicit entries for the folders themselves, and callers treat every
-        // entry GetFileList returns as a file to route. In BethesdaModInstaller that produced a mapping of
-        // "Data" → "Data", which the mapping installer resolved with CopyDirectory, copying the
-        // whole subtree verbatim *in addition* to the per-file routing. A mod shipping
-        // Data/SFSE/Plugins/x.dll ended up installed twice: once at SFSE/Plugins and once at
-        // Data/SFSE/Plugins.
+        // entry GetFileList returns as a file to route. Handed back, a directory entry becomes a
+        // mapping of "Data" → "Data", which a mapping installer resolves with CopyDirectory —
+        // copying the whole subtree verbatim *in addition* to the per-file routing, so a mod
+        // shipping Data/SFSE/Plugins/x.dll installs twice.
         string zipWithDirs = Path.Combine(_tempDir, "withdirs.zip");
         using (var fs = new FileStream(zipWithDirs, FileMode.Create))
         using (var zip = new ZipArchive(fs, ZipArchiveMode.Create))

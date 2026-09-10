@@ -94,9 +94,9 @@ public class SaveManagerTabControl : UserControl
     /// Wraps a row builder in the one rule the list has to obey: no item, no row.
     ///
     /// Removing a slot makes the virtualizing panel recycle its container, and clearing a container
-    /// runs the template once more with nothing in it. Deleting a save built a row for that null,
-    /// dereferenced it, and took the app down — after the file had already been deleted, so it
-    /// looked like deleting a save was what crashed.
+    /// runs the template once more with nothing in it. A row built for that null dereferences it
+    /// and takes the app down — after the file is already deleted, so it looks like the delete
+    /// itself crashed.
     ///
     /// Separate from the builder so the rule can be tested without standing up the whole tab.
     /// </summary>

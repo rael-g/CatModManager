@@ -11,10 +11,10 @@ namespace CatModManager.Tests.Plugins.NexusMods;
 
 /// <summary>
 /// The downloads tab rebuilds every card whenever the collection changes or any entry flips between
-/// active and finished. Each card subscribed to its entry's PropertyChanged and nothing ever
-/// unsubscribed, so handlers piled up: one dead one per rebuild per entry, each pinning the
-/// discarded card's whole visual tree and still running on every progress tick. A batch of large
-/// downloads therefore made the UI thread slower with every rebuild while memory only grew.
+/// active and finished. A card that subscribes to its entry's PropertyChanged and never
+/// unsubscribes leaves one dead handler per rebuild per entry, each pinning the discarded card's
+/// whole visual tree and still running on every progress tick — so a batch of large downloads makes
+/// the UI thread slower with every rebuild while memory only grows.
 /// </summary>
 public class DownloadCardSubscriptionTests : IDisposable
 {
