@@ -48,6 +48,22 @@ public class OverwriteIsManagedTests
     }
 
     /// <summary>
+    /// The Files tab shows what was kept. What was discarded left no file to show, so the tab has to
+    /// lead to the rules — otherwise an empty list reads as "nothing is being deleted".
+    /// </summary>
+    [Fact]
+    public void TheFilesTabPointsAtTheRulesOnlyForTheOverwrite()
+    {
+        var inspector = new ModInspectorViewModel(new Support.MockLogService());
+
+        inspector.OnModChanged(Overwrite());
+        Assert.True(inspector.IsOverwriteSelected);
+
+        inspector.OnModChanged(new Mod("SkyUI", "/mods/SkyUI", 0));
+        Assert.False(inspector.IsOverwriteSelected);
+    }
+
+    /// <summary>
     /// Two mods found at once are listed alphabetically, and the bracket in the name would put the
     /// overwrite second. Which one leads is not a matter of spelling.
     /// </summary>

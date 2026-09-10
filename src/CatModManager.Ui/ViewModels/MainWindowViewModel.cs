@@ -81,6 +81,13 @@ public partial class MainWindowViewModel : ObservableObject
         };
     }
 
+    /// <summary>What the user decided about files that appear in the game folder. Null when nothing
+    /// registered a memory, which leaves the screens that read it closed.</summary>
+    public IFileDecisionMemory? FileDecisions { get; }
+
+    /// <summary>The installation on screen, or zero when none is.</summary>
+    public long CurrentGameId => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : 0;
+
     public MainWindowViewModel(
         IModScanner              modScanner,
         IProfileService          profileService,
@@ -116,6 +123,7 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState         = sessionState;
         _pluginLoader         = pluginLoader;
         _uiExtensionHost      = uiExtensionHost;
+        FileDecisions         = fileDecisions;
         PluginBrowser         = pluginBrowserVm;
 
         // 1. Initialize Sub-ViewModels
@@ -128,7 +136,7 @@ public partial class MainWindowViewModel : ObservableObject
         Profiles  = new ProfileCoordinator(profileService, configService, logService, sessionState, () => GameConfig, () => ModList, () => Tools, RefreshModMountPointDisplayNames, SyncActiveModsToState);
         Vfs       = new VfsLifecycleCoordinator(vfsOrchestrator, logService, () => GameConfig, () => ModList, SyncActiveModsToState,
             fileDecisions,
-            () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : 0,
+            () => CurrentGameId,
             () => GameConfig.ModsFolderPath ?? "",
             () => ProfileManager.CurrentProfileName ?? "Default");
         // Finishing an install has to persist, same as any other edit to the list. Left to a later

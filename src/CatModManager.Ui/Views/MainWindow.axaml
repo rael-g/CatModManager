@@ -630,7 +630,7 @@
 
                     <!-- FILES tab -->
                     <TabItem Header="FILES">
-                        <Grid RowDefinitions="Auto, *">
+                        <Grid RowDefinitions="Auto, *, Auto">
                             <Border Grid.Row="0" Background="{DynamicResource ContentBg}" Padding="8" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,0,1">
                                 <Grid ColumnDefinitions="Auto, *">
                                     <Button Grid.Column="0" Command="{Binding Inspector.NavigateUpCommand}" Background="Transparent" Width="32" Height="32" Padding="0">
@@ -661,6 +661,18 @@
                                     </Style>
                                 </ListBox.Styles>
                             </ListBox>
+                            <Border Grid.Row="2" IsVisible="{Binding Inspector.IsOverwriteSelected}"
+                                    Background="{DynamicResource ContentBg}" Padding="8"
+                                    BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0">
+                                <StackPanel Spacing="6">
+                                    <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
+                                               Text="CMM captured these out of the game folder. What was discarded is not here — it was deleted, and only the rule behind it remains."/>
+                                    <Button Content="Manage decisions..." FontSize="12" Padding="12,4"
+                                            HorizontalAlignment="Left" Background="Transparent"
+                                            BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"
+                                            Command="{Binding Inspector.ManageRecordedDecisionsCommand}"/>
+                                </StackPanel>
+                            </Border>
                         </Grid>
                     </TabItem>
 

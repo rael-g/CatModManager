@@ -146,6 +146,10 @@ public partial class MainWindow : Window
 
         vm.Vfs.ReviewAppearedFiles = request => OverwriteReviewDialog.ShowAsync(this, request);
 
+        vm.Inspector.ManageDecisions = () => vm.FileDecisions is { } memory && vm.CurrentGameId > 0
+            ? DecisionManagerDialog.ShowAsync(this, vm.CurrentGameId, memory)
+            : Task.CompletedTask;
+
         vm.GameManager.ConfirmDelete = async (game, profileCount) =>
         {
             var dialog = new ConfirmDialog(

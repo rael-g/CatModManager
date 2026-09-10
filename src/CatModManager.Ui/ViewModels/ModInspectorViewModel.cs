@@ -2,6 +2,7 @@ using System;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CatModManager.Core.Models;
@@ -20,6 +21,21 @@ public partial class ModInspectorViewModel : ViewModelBase
     [ObservableProperty] private string _currentFolderPath = "";
     [ObservableProperty] private ObservableCollection<ModFileItem> _files = new();
 
+    /// <summary>
+    /// Whether the mod on screen is the one CMM captures into. The Files tab shows what it kept; what
+    /// was discarded left no file to show, so the rules behind both live one click away.
+    /// </summary>
+    [ObservableProperty] private bool _isOverwriteSelected;
+
+    /// <summary>Opens the recorded decisions. Wired by the window.</summary>
+    public Func<Task>? ManageDecisions { get; set; }
+
+    [RelayCommand]
+    private async Task ManageRecordedDecisions()
+    {
+        if (ManageDecisions != null) await ManageDecisions();
+    }
+
     private Mod? _currentMod;
 
     public ModInspectorViewModel(ILogService logService) => _logService = logService;
@@ -28,6 +44,7 @@ public partial class ModInspectorViewModel : ViewModelBase
     public void OnModChanged(Mod? mod)
     {
         _currentMod      = mod;
+        IsOverwriteSelected = mod?.IsOverwrite ?? false;
         CurrentFolderPath = "";
         Files.Clear();
         if (mod != null) LoadFiles(mod, "");
