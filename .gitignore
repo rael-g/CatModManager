@@ -85,7 +85,7 @@ CLAUDE.md
 GEMINI.md
 .claude/
 
-# Planning notes — kanban, feature design docs, anything still being decided.
+# Planning notes — backlog, feature design docs, anything still being decided.
 # Deliberately unversioned: these are working notes, not documentation of the code.
 docs/plans/
 
