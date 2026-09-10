@@ -51,6 +51,7 @@ public class PluginTests
         public string? DownloadsFolderPath => "";
         public string? GameExecutablePath { get; set; }
         public string? NexusDomain => "";
+        public int SteamAppId => 0;
         public string? CurrentProfileName => "";
         public IReadOnlyList<IModInfo> ActiveMods => new List<IModInfo>();
         public event Action<string>? ProfileChanged { add { } remove { } }

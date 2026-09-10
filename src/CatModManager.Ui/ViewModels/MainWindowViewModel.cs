@@ -509,6 +509,7 @@ public partial class MainWindowViewModel : ObservableObject
         var active = ModList.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).OrderBy(m => m.Priority).ToList();
         _sessionState.ActiveMods = active;
         _sessionState.NexusDomain = GameConfig.ActiveGameSupport?.NexusDomain;
+        _sessionState.SteamAppId = GameConfig.ActiveGameSupport?.SteamAppId ?? 0;
         _sessionState.GameId = GameConfig.ActiveGameSupport?.GameId;
         _sessionState.ModsFolderPath = GameConfig.ModsFolderPath;
         _sessionState.DataFolderPath = GameConfig.BaseFolderPath;

@@ -26,6 +26,7 @@ public class GamePathResolverTests
 
     private const string ExePath =
         "/home/u/.steam/steam/steamapps/common/Starfield/Starfield.exe";
+    private const int SteamAppId = 1716740;
     private const string Prefix =
         "/home/u/.steam/steam/steamapps/compatdata/1716740/pfx";
 
@@ -113,6 +114,31 @@ public class GamePathResolverTests
         var result = _resolver.GetPluginsTextPath(Starfield, ExePath);
 
         Assert.Equal($"{Prefix}/drive_c/users/raelg/AppData/Local/Starfield/Plugins.txt", result);
+    }
+
+    [Fact]
+    public void AFirstRunWritesIntoTheGamesOwnPrefix_NotTheFirstOneOnDisk()
+    {
+        // Nothing has been written yet, so no prefix holds the game's folder and the resolver has to
+        // fall back. Another game's prefix sorts ahead of Starfield's, and used to win that fallback
+        // — Plugins.txt went to a prefix Starfield never reads.
+        _tree.AddDirectory("/home/u/.steam/steam/steamapps/compatdata/489830/pfx/drive_c/users/steamuser");
+        _tree.AddDirectory($"{Prefix}/drive_c/users/steamuser");
+
+        var result = _resolver.GetPluginsTextPath(Starfield, ExePath, null, SteamAppId);
+
+        Assert.Equal($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt", result);
+    }
+
+    [Fact]
+    public void AGameWithNoSteamAppIdStillFindsThePrefixHoldingItsFiles()
+    {
+        _tree.AddFile($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt");
+        _tree.AddDirectory("/home/u/.steam/steam/steamapps/compatdata/489830/pfx/drive_c/users/steamuser");
+
+        var result = _resolver.GetPluginsTextPath(Starfield, ExePath, null, steamAppId: 0);
+
+        Assert.Equal($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt", result);
     }
 
     /// <summary>Minimal in-memory filesystem; only the members GamePathResolver touches do anything.</summary>

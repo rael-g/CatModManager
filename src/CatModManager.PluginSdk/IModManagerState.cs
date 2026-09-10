@@ -12,6 +12,14 @@ public interface IModManagerState
     string?                 DownloadsFolderPath { get; }
     string?                 GameExecutablePath  { get; }
     string?                 GameId              { get; }
+
+    /// <summary>
+    /// Steam application id of the active game, or 0 when it has none — a manually added game, or
+    /// one installed outside Steam. Non-zero, it names the Proton prefix directly
+    /// (<c>steamapps/compatdata/&lt;id&gt;/pfx</c>) instead of leaving a plugin to probe every prefix
+    /// on the disk and guess.
+    /// </summary>
+    int                     SteamAppId          { get; }
     /// <summary>Nexus Mods game domain (e.g. "skyrimspecialedition"). Used by the NexusMods plugin for Browse.</summary>
     string?                 NexusDomain         { get; }
     string?                 CurrentProfileName  { get; }

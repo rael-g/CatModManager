@@ -55,7 +55,7 @@ public partial class PluginsTabViewModel : ObservableObject
             return;
         }
 
-        _pluginsTextPath = _paths.GetPluginsTextPath(game, _state.GameExecutablePath, _state.DataFolderPath);
+        _pluginsTextPath = _paths.GetPluginsTextPath(game, _state.GameExecutablePath, _state.DataFolderPath, _state.SteamAppId);
         if (_pluginsTextPath == null)
         {
             CanEdit = false;

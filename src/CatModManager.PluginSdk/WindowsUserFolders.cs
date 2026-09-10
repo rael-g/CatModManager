@@ -22,11 +22,13 @@ public class WindowsUserFolders
 {
     private readonly IFileService  _fileService;
     private readonly IPluginLogger _log;
+    private readonly WinePrefixes  _prefixes;
 
     public WindowsUserFolders(IFileService fileService, IPluginLogger log)
     {
         _fileService = fileService;
         _log         = log;
+        _prefixes    = new WinePrefixes(fileService);
     }
 
     /// <summary>
@@ -36,7 +38,7 @@ public class WindowsUserFolders
     /// that FromSoftware and others create is addressed.
     /// </summary>
     /// <param name="gameFolder">The game's install folder — the anchor for finding the Wine prefix.</param>
-    public string? Resolve(string? windowsPath, string? gameFolder, string? executablePath = null)
+    public string? Resolve(string? windowsPath, string? gameFolder, string? executablePath = null, int steamAppId = 0)
     {
         if (string.IsNullOrWhiteSpace(windowsPath)) return null;
 
@@ -44,7 +46,7 @@ public class WindowsUserFolders
                               || windowsPath.EndsWith("/*", StringComparison.Ordinal);
         if (wantsNumericChild) windowsPath = windowsPath[..^2];
 
-        string? resolved = ResolveFolder(windowsPath, gameFolder, executablePath);
+        string? resolved = ResolveFolder(windowsPath, gameFolder, executablePath, steamAppId);
         if (resolved == null) return null;
 
         if (!wantsNumericChild) return resolved;
@@ -56,7 +58,7 @@ public class WindowsUserFolders
             ?? (children.Count == 1 ? children[0] : null);
     }
 
-    private string? ResolveFolder(string windowsPath, string? gameFolder, string? executablePath)
+    private string? ResolveFolder(string windowsPath, string? gameFolder, string? executablePath, int steamAppId)
     {
         var (variable, rest) = SplitLeadingVariable(windowsPath);
 
@@ -73,7 +75,7 @@ public class WindowsUserFolders
         }
 
         string? best = null;
-        foreach (string userDir in EnumerateWinePrefixUserDirs(gameFolder, executablePath))
+        foreach (string userDir in _prefixes.EnumerateUserDirectories(gameFolder, executablePath, steamAppId))
         {
             string? root = MapVariable(variable, userDir);
             if (root == null) continue;
@@ -113,85 +115,6 @@ public class WindowsUserFolders
         _              => null,
     };
 
-    /// <summary>
-    /// Wine prefixes hold Windows-authored paths on a case-sensitive filesystem, so casing is
-    /// inconsistent ("AppData" vs "appdata", "Saves" vs "saves"). Match what is actually there,
-    /// and otherwise keep the requested name so the caller can still see what was looked for.
-    /// </summary>
-    private string DescendCaseInsensitively(string root, IReadOnlyList<string> segments)
-    {
-        string current = root;
-        foreach (string segment in segments)
-        {
-            string direct = Path.Combine(current, segment);
-            if (_fileService.DirectoryExists(direct)) { current = direct; continue; }
-
-            string? match = _fileService.GetDirectories(current)
-                .FirstOrDefault(d => string.Equals(Path.GetFileName(d), segment, StringComparison.OrdinalIgnoreCase));
-
-            current = match ?? direct;
-        }
-        return current;
-    }
-
-    // ── Wine prefix discovery ────────────────────────────────────────────────
-
-    private IEnumerable<string> EnumerateWinePrefixUserDirs(string? gameFolder, string? executablePath)
-    {
-        foreach (string prefix in EnumerateCandidatePrefixes(gameFolder, executablePath))
-        {
-            string? userDir = GetUserDirectory(prefix);
-            if (userDir != null) yield return userDir;
-        }
-    }
-
-    private IEnumerable<string> EnumerateCandidatePrefixes(string? gameFolder, string? executablePath)
-    {
-        string? compatData = Environment.GetEnvironmentVariable("STEAM_COMPAT_DATA_PATH");
-        if (!string.IsNullOrEmpty(compatData)) yield return Path.Combine(compatData, "pfx");
-
-        string? winePrefix = Environment.GetEnvironmentVariable("WINEPREFIX");
-        if (!string.IsNullOrEmpty(winePrefix)) yield return winePrefix;
-
-        string? steamApps = WalkUpToSteamApps(gameFolder)
-                         ?? WalkUpToSteamApps(string.IsNullOrEmpty(executablePath)
-                                              ? null : Path.GetDirectoryName(executablePath));
-        if (steamApps == null) yield break;
-
-        // Prefixes are keyed by Steam AppId, which we do not have here, so probe each and let the
-        // caller's existence check pick the one that actually holds this game's folder.
-        foreach (string dir in _fileService.GetDirectories(Path.Combine(steamApps, "compatdata")))
-            yield return Path.Combine(dir, "pfx");
-    }
-
-    private static string? WalkUpToSteamApps(string? startDirectory)
-    {
-        if (string.IsNullOrEmpty(startDirectory)) return null;
-
-        var dir = new DirectoryInfo(startDirectory);
-        while (dir != null)
-        {
-            if (string.Equals(dir.Name, "steamapps", StringComparison.OrdinalIgnoreCase)) return dir.FullName;
-            dir = dir.Parent;
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// <c>&lt;prefix&gt;/drive_c/users/&lt;user&gt;</c>. Proton always uses "steamuser"; hand-rolled
-    /// Wine prefixes use the real login name.
-    /// </summary>
-    private string? GetUserDirectory(string prefix)
-    {
-        string users = DescendCaseInsensitively(prefix, ["drive_c", "users"]);
-        if (!_fileService.DirectoryExists(users)) return null;
-
-        var candidates = _fileService.GetDirectories(users)
-            .Where(d => !string.Equals(Path.GetFileName(d), "Public", StringComparison.OrdinalIgnoreCase))
-            .ToList();
-
-        return candidates.FirstOrDefault(d =>
-                   string.Equals(Path.GetFileName(d), "steamuser", StringComparison.OrdinalIgnoreCase))
-            ?? candidates.FirstOrDefault();
-    }
+    private string DescendCaseInsensitively(string root, IReadOnlyList<string> segments) =>
+        _prefixes.DescendCaseInsensitively(root, segments);
 }
