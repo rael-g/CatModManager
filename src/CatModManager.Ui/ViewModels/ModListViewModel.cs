@@ -300,6 +300,10 @@ public partial class ModListViewModel : ObservableObject
     /// </summary>
     public void BeginDragReorder(Mod mod)
     {
+        // The overwrite holds what the other mods deposited, so it wins over all of them or it wins
+        // over nothing. Its place in the order is not a preference to be dragged around.
+        if (mod.IsOverwrite) return;
+
         DraggingMod = mod;
         _isDragging = true;
         mod.IsDragging = true;
@@ -319,6 +323,7 @@ public partial class ModListViewModel : ObservableObject
     public void DragOver(Mod target)
     {
         if (DraggingMod is not { } dragged || ReferenceEquals(dragged, target)) return;
+        if (target.IsOverwrite) return;
 
         int allFrom = AllMods.IndexOf(dragged);
         int allTo   = AllMods.IndexOf(target);

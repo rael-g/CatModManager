@@ -312,6 +312,17 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 foreach (var mod in toRemove)
                 {
+                    // Removing it would delete files the user chose to keep, from a folder they did
+                    // not create and cannot tell holds anything. Emptying it is done by deciding
+                    // differently about what is in it.
+                    if (mod.IsOverwrite)
+                    {
+                        _logService.Log($"'{mod.Name}' holds what was captured out of the game folder " +
+                                        "and is not removed from here. Change what is in it from its " +
+                                        "Files tab, or from the recorded decisions.");
+                        continue;
+                    }
+
                     ModList.AllMods.Remove(mod);
 
                     // Only ever delete inside the mods folder. A mod whose install never finished

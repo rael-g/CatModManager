@@ -27,8 +27,12 @@ public static class ModFolderReconciler
         // install in progress and orphan its cancel button.
         var removed = existing.Where(m => !m.IsInstalling && !onDisk.Contains(Key(m.ModRootPath))).ToList();
 
+        // The overwrite folder leads, because it holds what every other mod deposited and then some:
+        // deployed under one of them, a file the user chose to keep would be overwritten by the mod
+        // it was captured from.
         var added = scanned.Where(m => !known.Contains(Key(m.ModRootPath)))
-                           .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+                           .OrderByDescending(m => m.IsOverwrite)
+                           .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                            .ToList();
 
         // Off by default, which is what makes the highest priority safe to hand out: the mod sits
