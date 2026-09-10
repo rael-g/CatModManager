@@ -1,7 +1,8 @@
 # Design principles
 
-Rules the application is held to. They are about what the user is allowed to do, not about how the
-code is arranged.
+Rules the application is held to. Mostly about what the user is allowed to do rather than how the
+code is arranged — the one exception is at the bottom, and it earns its place by being the rule
+most often broken with the best intentions.
 
 ## The manual path is the real path
 
@@ -38,3 +39,40 @@ For the user it is the same rule wearing different clothes. A mount that quietly
 folder, a launch that quietly repairs a config, a detection that quietly replaces the path that was
 typed in — each of them is control flow the user cannot see and cannot predict. Do the thing that
 was asked, and say what was done.
+
+## A comment is the last resort
+
+**Almost every comment that exists could be replaced by no comment at all.** Start from there.
+
+The code is the only description of the code that cannot be wrong. It is checked by the compiler,
+rewritten by every refactor, and read by everyone. A comment is checked by nobody. It is written
+once, in good faith, and from that moment it can only drift — and nobody deletes a line they did not
+write, in case it mattered to someone.
+
+So a comment is not a neutral addition. It is a claim that will outlive whatever made it true.
+
+**A comment usually means the code is badly written.** That is the first thing to suspect when the
+urge to write one arrives. A name that does not say what it holds, a function doing three things, a
+condition nobody can read at a glance — the comment is a patch over the real defect, and it makes
+the defect permanent by making it tolerable.
+
+The order, and it is an order, not a menu:
+
+1. **Write nothing.** The default.
+2. **Fix the code.** If something needs explaining, that is the finding. Rename it, split it, spell
+   the condition out. The explanation stops being necessary.
+3. **Write the comment.** Only once the first two are genuinely unavailable, and only for what the
+   code cannot express: a trap in someone else's behaviour, an ordering that looks arbitrary and is
+   not, a third-party bug worked around — with a link.
+
+What a comment may never carry: history ("this used to be"), context that lives outside the file,
+state (counts, dates, TODOs), a description of what the code plainly does, or an argument for a
+decision. History belongs to git; justification belongs to a commit message.
+
+`<summary>` is the exception, and is wanted in quantity — it is the contract the IDE shows on hover.
+Which is exactly why it is not the hiding place for anything banned above. The test: *does the
+caller, hovering over this name, need this?* They need what goes in, what comes out, what throws,
+and what breaks if used wrong.
+
+The test for everything else: *will this still be true after the next refactor?* If the honest answer
+is "probably", it is already a liability.
