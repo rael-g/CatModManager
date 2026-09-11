@@ -42,8 +42,12 @@ public class CriticalBugTests : IDisposable
         Assert.True(result.ContainsKey("test.txt"), "The scanner skipped the root because its own name contains 'CMM_base'.");
     }
 
+    /// <summary>
+    /// The whole-folder swap an old build could leave behind is still undone on the way in. It is
+    /// not a mount this version makes, so there is nothing to adopt and nothing to ask about.
+    /// </summary>
     [Fact]
-    public async Task Shutdown_Cleanup_MUST_Restore_Folders_Asynchronously()
+    public void AFolderSwappedByAnOldBuildIsPutBackOnStartup()
     {
         var state = new VfsStateService(new AppDatabase(_pathService), _logService);
         var orchestrator = new VfsOrchestrationService(
@@ -58,10 +62,10 @@ public class CriticalBugTests : IDisposable
         
         state.RegisterMount(original, backup);
 
-        await orchestrator.ShutdownCleanupAsync();
+        orchestrator.AdoptExistingMounts();
 
-        Assert.True(Directory.Exists(original), "ShutdownCleanup did not restore the original folder.");
-        Assert.False(Directory.Exists(backup), "ShutdownCleanup left the backup folder behind.");
+        Assert.True(Directory.Exists(original), "Startup did not restore the original folder.");
+        Assert.False(Directory.Exists(backup), "Startup left the backup folder behind.");
     }
 
     private class MockPathService : ICatPathService {

@@ -82,6 +82,50 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     }
 
     /// <summary>
+    /// Asks whether to take the mount down before the app closes, given what is mounted. Wired by
+    /// the window, because the answer is the user's and only the window can ask for it. Not wired
+    /// means not asked, and not asked means the mount stays — closing the app is not an instruction
+    /// to undo it.
+    /// </summary>
+    public Func<string, Task<bool>>? ConfirmUnmountOnClose { get; set; }
+
+    /// <summary>
+    /// Takes the mount down on the way out, if that is what the user says.
+    ///
+    /// What is left unanswered about the game folder is not reviewed here: the window is closing,
+    /// and a question asked now is one asked into a disappearing app. It waits, which is what makes
+    /// it survive a session that ended badly as well.
+    /// </summary>
+    /// <param name="whatIsMounted">The game and profile, named for the question.</param>
+    public async Task CloseOutAsync(string whatIsMounted)
+    {
+        if (!IsVfsMounted || ConfirmUnmountOnClose == null) return;
+        if (!await ConfirmUnmountOnClose(whatIsMounted)) return;
+
+        var res = await _vfsOrchestrator.UnmountAsync();
+        if (res.IsSuccess)
+        {
+            IsVfsMounted = false;
+            Ownership.Released();
+        }
+        else _logService.LogError($"[VFS] Could not unmount while closing: {res.ErrorMessage}");
+    }
+
+    /// <summary>
+    /// Takes charge of a mount that was already standing when the app opened, without touching it.
+    /// Nobody is left to give up a hold on it, so it is the user's — only Unmount takes it out.
+    /// </summary>
+    public void AdoptWhatIsAlreadyMounted()
+    {
+        var adopted = _vfsOrchestrator.AdoptExistingMounts();
+        if (adopted.Count == 0) return;
+
+        IsVfsMounted = true;
+        Ownership.TakenByTheUser();
+        StatusMessage = "Still mounted from an earlier session.";
+    }
+
+    /// <summary>
     /// Who the mount belongs to. A launch releasing its hold does not take down a mount the user
     /// asked for, and the Unmount button ends every hold at once.
     /// </summary>

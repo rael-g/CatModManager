@@ -46,6 +46,13 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// </summary>
     private readonly List<MountAftermath> _aftermath = new();
 
+    /// <summary>
+    /// Mount points found already standing when the app opened. They have no
+    /// <see cref="CatVirtualFileSystem"/> behind them — nothing in this process deployed them — so
+    /// taking them down is driven from what was recorded.
+    /// </summary>
+    private readonly List<string> _adopted = new();
+
     private long   _gameId;
     private string _overwriteRoot = "";
 
@@ -68,7 +75,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// </summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public bool IsMounted => _mounted.Count > 0 && _mounted.Any(v => v.IsMounted);
+    public bool IsMounted => _adopted.Count > 0 || (_mounted.Count > 0 && _mounted.Any(v => v.IsMounted));
 
     public VfsOrchestrationService(
         IConflictResolver                resolver,
@@ -177,63 +184,67 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     }
 
 
-    public void RecoverStaleMounts()
+    public IReadOnlyList<string> AdoptExistingMounts()
     {
-        // One driver per mount point, because a recovery that cannot name the folder it is cleaning
-        // cannot survey it either — and a session that died is exactly the one that left the most
-        // behind. Reverted first, all of them, then surveyed together: these mount points nest just
-        // as much as a live session's do.
-        var recovered = new List<RevertedMount>();
-        var ours      = new HashSet<string>();
+        _adopted.Clear();
+        _adopted.AddRange(_stateStore.StartedMounts());
 
-        foreach (var mountPoint in _stateStore.StartedMounts())
+        if (_adopted.Count > 0)
+        {
+            _logService.Log(
+                $"Still mounted from an earlier session: {string.Join(", ", _adopted)}");
+        }
+        else
+        {
+            // Whatever was recorded without a mount point to go with it — a row from a build that
+            // did not keep them, or one whose mount was cleared while its entries were not.
+            // Reverting it is still worth doing; there is just no folder to survey.
+            //
+            // Only with nothing adopted: this reverts every entry it can find, which with a mount
+            // still standing would be that mount's own links.
+            var leftovers = new CatVirtualFileSystem(
+                _resolver, FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log));
+            try { leftovers.Unmount(); } catch { }
+        }
+
+        _stateService.RecoverStaleMounts();
+
+        return _adopted;
+    }
+
+    /// <summary>
+    /// Takes the links of mount points this instance did not deploy back out, and surveys what they
+    /// leave behind. Same work an unmount does, driven from what was recorded rather than from a
+    /// live <see cref="CatVirtualFileSystem"/> — which is all that separates a mount adopted from an
+    /// earlier session from one made in this one.
+    /// </summary>
+    private void RevertAdopted()
+    {
+        if (_adopted.Count == 0) return;
+
+        // One driver per mount point, because a revert that cannot name the folder it is clearing
+        // cannot survey it either. Reverted first, all of them, then surveyed together: these mount
+        // points nest just as much as a live session's do.
+        var reverted = new List<RevertedMount>();
+        var ours     = new HashSet<string>();
+
+        foreach (var mountPoint in _adopted)
         {
             var since  = _stateStore.MountStart(mountPoint);
             var driver = FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log);
-            try { driver.Recover(mountPoint); } catch { }
+            driver.Recover(mountPoint);
 
             foreach (var path in driver.RevertedPaths) ours.Add(path);
             if (since != null)
-                recovered.Add(new RevertedMount(
+                reverted.Add(new RevertedMount(
                     mountPoint, since.Value, driver.RewrittenGameFiles,
                     _stateStore.WorkingFolders(mountPoint), _stateStore.Unanswered(mountPoint)));
         }
 
-        foreach (var aftermath in MountSurvey.Run(recovered, ours, _logService.Log))
+        _adopted.Clear();
+
+        foreach (var aftermath in MountSurvey.Run(reverted, ours, _logService.Log))
             Collect(aftermath);
-
-        // Whatever was recorded without a mount point to go with it — a row from a build that did
-        // not keep them, or one whose mount was cleared while its entries were not. Reverting it is
-        // still worth doing; there is just no folder to survey.
-        var leftovers = new CatVirtualFileSystem(
-            _resolver, FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log));
-        try { leftovers.Unmount(); } catch { }
-
-        // Held, not applied. This runs before a game is open, and the answers belong to a game —
-        // so what the dead session left waits here until something can say whose it is.
-        lock (_aftermath)
-        {
-            if (_aftermath.Count > 0)
-            {
-                PendingReview = [.. PendingReview, .. _aftermath];
-                _aftermath.Clear();
-            }
-        }
-
-        _stateService.RecoverStaleMounts();
-    }
-
-    public async Task ShutdownCleanupAsync()
-    {
-        await _gate.WaitAsync();
-        try
-        {
-            if (IsMounted)
-                try { await UnmountAllAsync(); } catch { }
-        }
-        finally { _gate.Release(); }
-
-        _stateService.RecoverStaleMounts();
     }
 
     public async Task<OperationResult> MountAsync(MountOptions options)
@@ -627,6 +638,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
             if (!reverted) stillMounted.Add(vfs);
         }
+
+        RevertAdopted();
 
         // Only now, with every mount point's links out of the way. One still deployed means its
         // files are sitting in a folder about to be surveyed, and there is no answer worth giving

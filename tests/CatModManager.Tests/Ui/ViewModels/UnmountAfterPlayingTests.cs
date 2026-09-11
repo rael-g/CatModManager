@@ -164,8 +164,7 @@ public class UnmountAfterPlayingTests : IDisposable
             return Task.FromResult(OperationResult.Success());
         }
 
-        public void RecoverStaleMounts() { }
-        public Task ShutdownCleanupAsync() { IsMounted = false; return Task.CompletedTask; }
+        public IReadOnlyList<string> AdoptExistingMounts() => [];
     }
 
     private sealed class StubPaths : ICatPathService

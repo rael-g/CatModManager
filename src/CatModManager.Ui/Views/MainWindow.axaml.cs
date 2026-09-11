@@ -137,6 +137,14 @@ public partial class MainWindow : Window
 
         FollowTheLogTail(vm);
 
+        vm.Vfs.ConfirmUnmountOnClose = async whatIsMounted =>
+            await new ConfirmDialog(
+                "Unmount before closing?",
+                $"{whatIsMounted} is mounted. Leaving it mounted keeps the mod files in the game "
+              + "folder, where a platform update will find them — unmounting before closing is "
+              + "recommended. Either way the mount is yours to bring back.")
+                .ShowDialog<bool>(this);
+
         GitHubUpdateChecker.UpdateAvailable += (tag, url) =>
             _ = new UpdateDialog(tag, url).ShowDialog(this);
 

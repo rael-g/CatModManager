@@ -229,7 +229,7 @@ public partial class MainWindowViewModel : ObservableObject
             Avalonia.Threading.Dispatcher.UIThread.Post(() => Installer.InstallModAtMountPointAsync(path, null));
 
         _logService.OnLog += AddLog;
-        _vfsOrchestrator.RecoverStaleMounts();
+        Vfs.AdoptWhatIsAlreadyMounted();
 
         // The game is what gets loaded now — selecting it is what opens its profiles, through
         // GameActivated above.
@@ -670,13 +670,26 @@ public partial class MainWindowViewModel : ObservableObject
     private static ModSortColumn ParseSortColumn(string? stored) =>
         Enum.TryParse<ModSortColumn>(stored, ignoreCase: true, out var column) ? column : ModSortColumn.Priority;
 
+    /// <summary>
+    /// What is mounted, named the way the user named it. Falls back to whichever half is known: a
+    /// mount adopted from an earlier session can outlive the game that made it being open.
+    /// </summary>
+    private string WhatIsMounted()
+    {
+        string? game    = GameManager.CurrentGame?.DisplayName;
+        string? profile = ProfileManager.CurrentProfile?.Name;
+
+        if (game != null && profile != null) return $"{game} with the profile {profile}";
+        return game ?? profile ?? "A game";
+    }
+
     public async Task Shutdown()
     {
         _logService.Log("Shutdown detected...");
         await _pluginLoader.ShutdownAllAsync();
         Installer.CancelAll();
         await Installer.WaitForTasks();
-        await _vfsOrchestrator.ShutdownCleanupAsync();
+        await Vfs.CloseOutAsync(WhatIsMounted());
         Profiles.SaveLastOpened(GameManager.CurrentGame?.Id, ProfileManager.CurrentProfile?.Id);
     }
 }

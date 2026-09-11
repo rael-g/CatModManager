@@ -36,6 +36,13 @@ public interface IVfsOrchestrationService
     Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null);
     Task<OperationResult> MountAsync(MountOptions options);
     Task<OperationResult> UnmountAsync();
-    void RecoverStaleMounts();
-    Task ShutdownCleanupAsync();
+    /// <summary>
+    /// Takes charge of whatever was still mounted when the app opened, without touching it.
+    ///
+    /// A mount is state of the system rather than of the process: a session that ended — closed,
+    /// killed, or cut off at the wall — leaves its links in the game folder, and the next session
+    /// carries on with them as though it had just mounted. Unmount is what takes them out.
+    /// </summary>
+    /// <returns>The mount points that were found standing.</returns>
+    IReadOnlyList<string> AdoptExistingMounts();
 }

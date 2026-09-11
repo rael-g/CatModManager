@@ -122,13 +122,7 @@ public class MockVfsOrchestrationService : IVfsOrchestrationService
         return Task.FromResult(OperationResult.Success());
     }
 
-    public void RecoverStaleMounts() { }
-
-    public Task ShutdownCleanupAsync()
-    {
-        IsMounted = false;
-        return Task.CompletedTask;
-    }
+    public IReadOnlyList<string> AdoptExistingMounts() => [];
 }
 
 /// <summary>Swallows everything. For tests where a plugin needs a logger and the log is not the subject.</summary>
