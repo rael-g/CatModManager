@@ -216,7 +216,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     {
         // What this session put up is known exactly; only a mount it did not make has to be read
         // back out of what was recorded.
-        var owner = _mountedHere ?? _vfsOrchestrator.MountedOwner;
+        var owner = _mountedHere ?? _vfsOrchestrator.MountedOwners.FirstOrDefault();
         if (owner == null)
             return "Something is mounted, and this version cannot tell what it was mounted for.";
 

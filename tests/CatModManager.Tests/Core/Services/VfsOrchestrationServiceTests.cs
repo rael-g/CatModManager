@@ -8,6 +8,7 @@ using Xunit;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
+using CatModManager.VirtualFileSystem;
 namespace CatModManager.Tests.Core.Services;
 
 [Integration]
@@ -77,22 +78,86 @@ public class VfsOrchestrationServiceTests
         Assert.True(hook.AfterUnmountCalled);
     }
 
+    /// <summary>Deploying the same files over themselves has nothing to mean.</summary>
     [Fact]
-    public async Task MountAsync_ReturnsFailure_IfAlreadyMounted()
+    public async Task MountAsync_ReturnsFailure_IfTheSameGameAndProfileIsAlreadyMounted()
     {
         var service = CreateService();
-        var options = new MountOptions { 
+        var options = new MountOptions {
             GameFolderPath = GameFolder,
             ActiveMods = new List<Mod> { new Mod("Test", "Path", 1) },
             MountPoints = new List<MountPointDef> { new MountPointDef("default", "Default", "") }
         };
-        
+
         await service.MountAsync(options);
         Assert.True(service.IsMounted);
 
         var result = await service.MountAsync(options);
         Assert.False(result.IsSuccess);
     }
+
+    /// <summary>
+    /// Two games are two folders and share nothing, so the mechanism deploys both. Allowing only one
+    /// at a time is a rule, and a rule has to live somewhere it can be argued with — welded in here
+    /// it would be a decision nobody could revisit.
+    /// </summary>
+    [Fact]
+    public async Task MountAsync_AllowsASecondGameAlongsideTheFirst()
+    {
+        var service = TwoGameService();
+
+        Assert.True((await service.MountAsync(OptionsFor(gameId: 1, "Skyrim"))).IsSuccess);
+        var second = await service.MountAsync(OptionsFor(gameId: 2, "Fallout"));
+
+        Assert.True(second.IsSuccess);
+        Assert.Equal(
+            [new MountOwner(1, "Default"), new MountOwner(2, "Default")],
+            service.MountedOwners);
+    }
+
+    /// <summary>A mount taken down is the one that was asked for, and only that one.</summary>
+    [Fact]
+    public async Task UnmountAsync_TakesDownOnlyTheGameItWasAskedAbout()
+    {
+        var service = TwoGameService();
+        await service.MountAsync(OptionsFor(gameId: 1, "Skyrim"));
+        await service.MountAsync(OptionsFor(gameId: 2, "Fallout"));
+
+        var result = await service.UnmountAsync(new MountOwner(1, "Default"));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(service.IsMounted);
+        Assert.Equal([new MountOwner(2, "Default")], service.MountedOwners);
+    }
+
+    [Fact]
+    public async Task UnmountAsync_WithNobodyNamedTakesDownEverything()
+    {
+        var service = TwoGameService();
+        await service.MountAsync(OptionsFor(gameId: 1, "Skyrim"));
+        await service.MountAsync(OptionsFor(gameId: 2, "Fallout"));
+
+        await service.UnmountAsync();
+
+        Assert.False(service.IsMounted);
+        Assert.Empty(service.MountedOwners);
+    }
+
+    /// <summary>
+    /// A driver per target, unlike the shared one the rest of these use: two deployments that share
+    /// a driver share its mounted flag, and taking one down would report the other down too.
+    /// </summary>
+    private VfsOrchestrationService TwoGameService() => new(
+        _resolver, new NullHardlinkStateStore(), _stateService, _logService, null, _ => new FakeDriver());
+
+    private static MountOptions OptionsFor(long gameId, string folderName) => new()
+    {
+        GameFolderPath = Path.Combine(Path.GetTempPath(), "CMM_TwoGames", folderName),
+        GameId         = gameId,
+        ProfileName    = "Default",
+        ActiveMods     = new List<Mod> { new Mod("Test", "Path", 1) },
+        MountPoints    = new List<MountPointDef> { new MountPointDef("default", "Default", "") },
+    };
 
     /// <summary>
     /// Mount points overlap by design: a "Game Root" with Path "" contains a "Data" with Path

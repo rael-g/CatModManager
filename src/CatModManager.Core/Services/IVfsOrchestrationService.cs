@@ -13,11 +13,16 @@ public interface IVfsOrchestrationService
     bool IsMounted { get; }
 
     /// <summary>
-    /// Whose the mount standing right now is. Null when nothing is mounted, and also when what is
-    /// mounted was left by a version that did not record it — a mount that cannot answer for itself
-    /// is not one that answers "nobody".
+    /// One entry per mount standing right now, each naming its owner.
+    ///
+    /// An entry is null when that mount was left by a version that did not record an owner. A mount
+    /// that cannot answer for itself is not one that answers "nobody", which is why it is an entry
+    /// rather than an absence.
+    ///
+    /// More than one is possible: two games are two folders and share nothing. Whether it is allowed
+    /// is a rule kept above this.
     /// </summary>
-    MountOwner? MountedOwner { get; }
+    IReadOnlyList<MountOwner?> MountedOwners { get; }
 
     /// <summary>
     /// What the last unmount left in the game folder that nobody has ruled on, per mount point.
@@ -42,7 +47,11 @@ public interface IVfsOrchestrationService
     /// </returns>
     Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null);
     Task<OperationResult> MountAsync(MountOptions options);
-    Task<OperationResult> UnmountAsync();
+    /// <param name="only">
+    /// Which mount to take down, or null for all of them. A mount point whose owner is not known
+    /// answers only to null.
+    /// </param>
+    Task<OperationResult> UnmountAsync(MountOwner? only = null);
     /// <summary>
     /// Takes charge of whatever was still mounted when the app opened, without touching it.
     ///

@@ -104,7 +104,7 @@ public class MockVfsStateService : IVfsStateService
 public class MockVfsOrchestrationService : IVfsOrchestrationService
 {
     public bool IsMounted { get; private set; }
-    public MountOwner? MountedOwner => null;
+    public IReadOnlyList<MountOwner?> MountedOwners => IsMounted ? [null] : [];
 
     public IReadOnlyList<MountAftermath> PendingReview => [];
     public Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) => Task.FromResult(0);
@@ -117,7 +117,7 @@ public class MockVfsOrchestrationService : IVfsOrchestrationService
         return Task.FromResult(OperationResult.Success());
     }
 
-    public Task<OperationResult> UnmountAsync()
+    public Task<OperationResult> UnmountAsync(MountOwner? only = null)
     {
         IsMounted = false;
         return Task.FromResult(OperationResult.Success());

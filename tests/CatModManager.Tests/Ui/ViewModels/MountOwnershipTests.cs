@@ -3,6 +3,7 @@ using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
 using CatModManager.Ui.ViewModels;
+using CatModManager.VirtualFileSystem;
 using NSubstitute;
 using Xunit;
 
@@ -32,7 +33,7 @@ public class MountOwnershipTests
         };
 
         _orchestrator.MountAsync(Arg.Any<MountOptions>()).Returns(OperationResult.Success());
-        _orchestrator.UnmountAsync().Returns(OperationResult.Success());
+        _orchestrator.UnmountAsync(Arg.Any<MountOwner?>()).Returns(OperationResult.Success());
 
         _coordinator = new VfsLifecycleCoordinator(
             _orchestrator, logService, () => gameConfig, () => new ModListViewModel(), () => { });
@@ -47,7 +48,7 @@ public class MountOwnershipTests
         await _coordinator.ReleaseAfterLaunchAsync();
 
         Assert.False(_coordinator.IsVfsMounted);
-        await _orchestrator.Received(1).UnmountAsync();
+        await _orchestrator.Received(1).UnmountAsync(Arg.Any<MountOwner?>());
     }
 
     /// <summary>
@@ -63,7 +64,7 @@ public class MountOwnershipTests
         await _coordinator.ReleaseAfterLaunchAsync();
 
         Assert.True(_coordinator.IsVfsMounted);
-        await _orchestrator.DidNotReceive().UnmountAsync();
+        await _orchestrator.DidNotReceive().UnmountAsync(Arg.Any<MountOwner?>());
 
         await _coordinator.ReleaseAfterLaunchAsync();
 
@@ -80,7 +81,7 @@ public class MountOwnershipTests
         await _coordinator.ReleaseAfterLaunchAsync();
 
         Assert.True(_coordinator.IsVfsMounted);
-        await _orchestrator.DidNotReceive().UnmountAsync();
+        await _orchestrator.DidNotReceive().UnmountAsync(Arg.Any<MountOwner?>());
     }
 
     /// <summary>Unmount is the last word, whatever the count says.</summary>
@@ -98,7 +99,7 @@ public class MountOwnershipTests
         await _coordinator.ReleaseAfterLaunchAsync();
 
         Assert.False(_coordinator.IsVfsMounted);
-        await _orchestrator.Received(1).UnmountAsync();
+        await _orchestrator.Received(1).UnmountAsync(Arg.Any<MountOwner?>());
     }
 
     /// <summary>
@@ -130,6 +131,6 @@ public class MountOwnershipTests
         await _coordinator.ReleaseAfterLaunchAsync();
 
         Assert.True(_coordinator.IsVfsMounted);
-        await _orchestrator.DidNotReceive().UnmountAsync();
+        await _orchestrator.DidNotReceive().UnmountAsync(Arg.Any<MountOwner?>());
     }
 }

@@ -36,7 +36,7 @@ public class LaunchingAgainstTheWrongMountTests
         };
 
         _orchestrator.MountAsync(Arg.Any<MountOptions>()).Returns(OperationResult.Success());
-        _orchestrator.UnmountAsync().Returns(OperationResult.Success());
+        _orchestrator.UnmountAsync(Arg.Any<MountOwner?>()).Returns(OperationResult.Success());
 
         _coordinator = new VfsLifecycleCoordinator(
             _orchestrator, logService, () => gameConfig, () => new ModListViewModel(), () => { },
@@ -75,7 +75,7 @@ public class LaunchingAgainstTheWrongMountTests
 
         Assert.True(res.IsSuccess);
         Assert.Contains("Default", _asked);
-        await _orchestrator.Received(1).UnmountAsync();
+        await _orchestrator.Received(1).UnmountAsync(Arg.Any<MountOwner?>());
         await _orchestrator.Received(2).MountAsync(Arg.Any<MountOptions>());
     }
 
@@ -91,7 +91,7 @@ public class LaunchingAgainstTheWrongMountTests
 
         Assert.False(res.IsSuccess);
         Assert.True(_coordinator.IsVfsMounted);
-        await _orchestrator.DidNotReceive().UnmountAsync();
+        await _orchestrator.DidNotReceive().UnmountAsync(Arg.Any<MountOwner?>());
         Assert.Equal(0, _coordinator.Ownership.Holders);
     }
 
@@ -104,14 +104,14 @@ public class LaunchingAgainstTheWrongMountTests
     {
         Answering(true);
         _orchestrator.AdoptExistingMounts().Returns(new[] { "C:\\Game\\Data" });
-        _orchestrator.MountedOwner.Returns((MountOwner?)null);
+        _orchestrator.MountedOwners.Returns([(MountOwner?)null]);
         _coordinator.AdoptWhatIsAlreadyMounted();
 
         var res = await _coordinator.HoldForLaunchAsync();
 
         Assert.True(res.IsSuccess);
         Assert.Contains("cannot tell", _asked);
-        await _orchestrator.Received(1).UnmountAsync();
+        await _orchestrator.Received(1).UnmountAsync(Arg.Any<MountOwner?>());
     }
 
     /// <summary>
@@ -123,14 +123,14 @@ public class LaunchingAgainstTheWrongMountTests
     {
         Answering(true);
         _orchestrator.AdoptExistingMounts().Returns(new[] { "C:\\Game\\Data" });
-        _orchestrator.MountedOwner.Returns(new MountOwner(1, "Default"));
+        _orchestrator.MountedOwners.Returns([(MountOwner?)new MountOwner(1, "Default")]);
         _coordinator.AdoptWhatIsAlreadyMounted();
 
         var res = await _coordinator.HoldForLaunchAsync();
 
         Assert.True(res.IsSuccess);
         Assert.Null(_asked);
-        await _orchestrator.DidNotReceive().UnmountAsync();
+        await _orchestrator.DidNotReceive().UnmountAsync(Arg.Any<MountOwner?>());
         await _orchestrator.DidNotReceive().MountAsync(Arg.Any<MountOptions>());
     }
 
@@ -148,6 +148,6 @@ public class LaunchingAgainstTheWrongMountTests
 
         Assert.False(res.IsSuccess);
         Assert.True(_coordinator.IsVfsMounted);
-        await _orchestrator.DidNotReceive().UnmountAsync();
+        await _orchestrator.DidNotReceive().UnmountAsync(Arg.Any<MountOwner?>());
     }
 }
