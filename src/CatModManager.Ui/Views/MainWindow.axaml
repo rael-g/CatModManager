@@ -603,6 +603,13 @@
                                         </Grid>
                                     </StackPanel>
                                     <StackPanel Spacing="4">
+                                        <TextBlock Text="LOAD ORDER" Classes="inspector-field-label"/>
+                                        <CheckBox IsChecked="{Binding SelectedModIsPinned}" FontSize="12"
+                                                  Content="Keep in the high-priority band"/>
+                                        <TextBlock FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource TextSubtle}"
+                                                   Text="Pinned mods stay above every unpinned one, and are ordered against each other. Dragging one further down leaves it at the bottom of the band."/>
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
                                         <TextBlock Text="PHYSICAL PATH" Classes="inspector-field-label"/>
                                         <TextBlock Text="{Binding ModList.SelectedMod.ModRootPath}" FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource TextSubtle}" FontFamily="Consolas"/>
                                     </StackPanel>

@@ -128,6 +128,7 @@ public partial class ProfileCoordinator : ObservableObject
             modList.AllMods.Clear();
             foreach (var m in profile.Mods) modList.AllMods.Add(m);
 
+            modList.EnforcePinnedBand();
             MigrateOrphanedMountPointIds(modList.AllMods, config.EffectiveMountPoints);
         }
 

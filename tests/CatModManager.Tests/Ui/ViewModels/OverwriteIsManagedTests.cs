@@ -23,30 +23,6 @@ public class OverwriteIsManagedTests
         return list;
     }
 
-    [Fact]
-    public void ItCannotBeDraggedOutOfTheLead()
-    {
-        var overwrite = Overwrite();
-        var list      = ListOf(overwrite, new Mod("SkyUI", "/mods/SkyUI", 0));
-
-        list.BeginDragReorder(overwrite);
-
-        Assert.Null(list.DraggingMod);
-    }
-
-    [Fact]
-    public void NothingCanBeDraggedAboveIt()
-    {
-        var overwrite = Overwrite();
-        var skyui     = new Mod("SkyUI", "/mods/SkyUI", 0);
-        var list      = ListOf(overwrite, skyui);
-
-        list.BeginDragReorder(skyui);
-        list.DragOver(overwrite);
-
-        Assert.Equal(overwrite, list.AllMods[0]);
-    }
-
     /// <summary>
     /// The Files tab shows what was kept. What was discarded left no file to show, so the tab has to
     /// lead to the rules — otherwise an empty list reads as "nothing is being deleted".

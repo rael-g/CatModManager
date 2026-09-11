@@ -69,6 +69,18 @@ public class Mod : ObservableObject, IModInfo
         set => SetProperty(ref _version, value); 
     }
 
+    private bool _isPinned;
+    /// <summary>
+    /// Whether this mod is held in the high-priority band: above every unpinned mod, and orderable
+    /// against the other pinned ones. Set it through <c>ModListViewModel.SetPinned</c>, which moves
+    /// the row into the band — assigning it here alone leaves the list out of order.
+    /// </summary>
+    public bool IsPinned
+    {
+        get => _isPinned;
+        set => SetProperty(ref _isPinned, value);
+    }
+
     private bool _isSeparator;
     public bool IsSeparator 
     { 

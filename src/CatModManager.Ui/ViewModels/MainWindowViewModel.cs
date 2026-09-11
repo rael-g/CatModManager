@@ -197,7 +197,12 @@ public partial class MainWindowViewModel : ObservableObject
         ModList.AutoSave         = () => ProfileManager.AutoSave();
         ModList.SuppressAutoSave = () => ProfileManager.SuppressAutoSave();
         ModList.SyncActiveMods   = SyncActiveModsToState;
-        ModList.SelectedModChanged += mod => { Inspector.OnModChanged(mod); OnPropertyChanged(nameof(SelectedModMountPointName)); };
+        ModList.SelectedModChanged += mod =>
+        {
+            Inspector.OnModChanged(mod);
+            OnPropertyChanged(nameof(SelectedModMountPointName));
+            OnPropertyChanged(nameof(SelectedModIsPinned));
+        };
 
         Tools.IsVfsMounted  = () => Vfs.IsVfsMounted;
         Tools.EnsureMounted = async () =>
@@ -445,6 +450,7 @@ public partial class MainWindowViewModel : ObservableObject
                 ModList.AllMods.Add(mod);
         }
 
+        ModList.EnforcePinnedBand();
         ModList.UpdatePriorities();
         ModList.UpdateCategories();
         ModList.RebuildDisplayedMods();
@@ -498,6 +504,21 @@ public partial class MainWindowViewModel : ObservableObject
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     public string SelectedModMountPointName => ModList.SelectedMod?.MountPointId ?? "Default";
+
+    /// <summary>
+    /// Whether the mod on screen is held in the high-priority band. Written through the list rather
+    /// than onto the mod, because joining the band means moving into it.
+    /// </summary>
+    public bool SelectedModIsPinned
+    {
+        get => ModList.SelectedMod?.IsPinned ?? false;
+        set
+        {
+            if (ModList.SelectedMod is not { } mod || mod.IsPinned == value) return;
+            ModList.SetPinned(mod, value);
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>
     /// Assigns the mount point the user picked to the selected mod, and persists it.

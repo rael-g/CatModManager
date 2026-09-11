@@ -290,6 +290,78 @@ public partial class ModListViewModel : ObservableObject
             AllMods[i].Priority = AllMods.Count - 1 - i;
     }
 
+    /// <summary>
+    /// How many mods are held in the high-priority band, which is the prefix of <c>AllMods</c>.
+    ///
+    /// Read as an index it is also where the band ends: the first unpinned mod sits here.
+    /// </summary>
+    public int PinnedCount
+    {
+        get
+        {
+            int n = 0;
+            while (n < AllMods.Count && AllMods[n].IsPinned) n++;
+            return n;
+        }
+    }
+
+    /// <summary>
+    /// Restores the band after the list was filled from somewhere that does not know about it — a
+    /// profile file, or a folder scan that just prepended what it found. Order within pinned and
+    /// within unpinned is left exactly as it was.
+    /// </summary>
+    public void EnforcePinnedBand()
+    {
+        var banded = AllMods.Where(m => m.IsPinned).Concat(AllMods.Where(m => !m.IsPinned)).ToList();
+        if (banded.SequenceEqual(AllMods)) return;
+
+        for (int i = 0; i < banded.Count; i++)
+        {
+            int from = AllMods.IndexOf(banded[i]);
+            if (from != i) AllMods.Move(from, i);
+        }
+
+        UpdatePriorities();
+    }
+
+    /// <summary>
+    /// Where a mod may actually land when something asks to move it to <paramref name="to"/>.
+    ///
+    /// A pinned mod stays inside the band and an unpinned one stays out of it, so a drop past the
+    /// boundary settles against it rather than being refused. Dragging a pinned mod down into the
+    /// middle of the list leaves it last among the pinned, which is as close to the position it
+    /// asked for as the band can grant.
+    /// </summary>
+    private int Clamp(Mod mod, int to) =>
+        mod.IsPinned ? Math.Min(to, PinnedCount - 1) : Math.Max(to, PinnedCount);
+
+    /// <summary>
+    /// Puts a mod in or out of the high-priority band, moving its row to the near edge of the band
+    /// so the list keeps reading top to bottom.
+    /// </summary>
+    public void SetPinned(Mod mod, bool pinned)
+    {
+        if (mod.IsPinned == pinned) return;
+
+        int from = AllMods.IndexOf(mod);
+        if (from < 0) { mod.IsPinned = pinned; return; }
+
+        // The far edge of the band as it stands: a mod joining goes under the ones pinned before it,
+        // and one leaving goes over the ones that were never pinned.
+        int to = pinned ? PinnedCount : PinnedCount - 1;
+
+        mod.IsPinned = pinned;
+
+        using (SuppressAutoSave?.Invoke() ?? NullDisposable.Instance)
+        {
+            if (from != to) AllMods.Move(from, to);
+            UpdatePriorities();
+        }
+
+        RebuildDisplayedMods();
+        AutoSave?.Invoke();
+    }
+
     /// <summary>The mod currently being dragged, so its row can show it. Null when nothing is.</summary>
     public Mod? DraggingMod { get; private set; }
 
@@ -300,10 +372,6 @@ public partial class ModListViewModel : ObservableObject
     /// </summary>
     public void BeginDragReorder(Mod mod)
     {
-        // The overwrite holds what the other mods deposited, so it wins over all of them or it wins
-        // over nothing. Its place in the order is not a preference to be dragged around.
-        if (mod.IsOverwrite) return;
-
         DraggingMod = mod;
         _isDragging = true;
         mod.IsDragging = true;
@@ -323,14 +391,16 @@ public partial class ModListViewModel : ObservableObject
     public void DragOver(Mod target)
     {
         if (DraggingMod is not { } dragged || ReferenceEquals(dragged, target)) return;
-        if (target.IsOverwrite) return;
 
         int allFrom = AllMods.IndexOf(dragged);
         int allTo   = AllMods.IndexOf(target);
         if (allFrom < 0 || allTo < 0) return;
 
+        allTo = Clamp(dragged, allTo);
+        if (allFrom == allTo) return;
+
         int shownFrom = DisplayedMods.IndexOf(dragged);
-        int shownTo   = DisplayedMods.IndexOf(target);
+        int shownTo   = DisplayedMods.IndexOf(AllMods[allTo]);
 
         // Any change to AllMods triggers an AutoSave of its own, so the Move belongs inside the
         // suppression alongside UpdatePriorities. A drag across ten rows would otherwise rewrite
@@ -360,6 +430,10 @@ public partial class ModListViewModel : ObservableObject
     public void MoveMod(int oldIndex, int newIndex)
     {
         if (oldIndex < 0 || oldIndex >= AllMods.Count || newIndex < 0 || newIndex >= AllMods.Count) return;
+
+        newIndex = Clamp(AllMods[oldIndex], newIndex);
+        if (oldIndex == newIndex) return;
+
         AllMods.Move(oldIndex, newIndex);
         using (SuppressAutoSave?.Invoke() ?? NullDisposable.Instance) UpdatePriorities();
         RebuildDisplayedMods();
