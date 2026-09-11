@@ -113,7 +113,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             _aftermath.Clear();
         }
 
-        PendingReview = await ApplyToAsync(collected, _gameId, null);
+        (PendingReview, _) = await ApplyToAsync(collected, _gameId, null);
     }
 
     /// <summary>
@@ -125,17 +125,23 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// this instance did not mount — what a crashed session left is reviewed before anything is
     /// mounted, so the folders it would capture into are not in hand yet.
     /// </param>
-    public async Task ApplyPendingAsync(
-        long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) =>
-        PendingReview = await ApplyToAsync(PendingReview, gameId, captureRoots);
+    /// <returns>How many files were moved into a capture folder.</returns>
+    public async Task<int> ApplyPendingAsync(
+        long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null)
+    {
+        var (pending, captured) = await ApplyToAsync(PendingReview, gameId, captureRoots);
+        PendingReview = pending;
+        return captured;
+    }
 
-    private async Task<IReadOnlyList<MountAftermath>> ApplyToAsync(
+    private async Task<(IReadOnlyList<MountAftermath> Pending, int Captured)> ApplyToAsync(
         IReadOnlyList<MountAftermath> mounts, long gameId,
         IReadOnlyDictionary<string, CaptureTarget>? captureRoots)
     {
-        if (_dispositions == null || gameId == 0) return mounts;
+        if (_dispositions == null || gameId == 0) return (mounts, 0);
 
-        var pending = new List<MountAftermath>();
+        var pending    = new List<MountAftermath>();
+        int capturedAll = 0;
 
         foreach (var mount in mounts)
         {
@@ -157,6 +163,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             if (known && outcome.Captured > 0 && _overwrites != null)
                 await _overwrites.RegisterAsync(gameId, capture.Root, capture.MountPointId);
 
+            capturedAll += outcome.Captured;
+
             // Written every time, emptied included: this is what makes "rows left blank are asked
             // about again" true across a restart, and what stops an answered row coming back.
             _stateStore.SaveUnanswered(mount.MountPoint, outcome.Undecided);
@@ -165,7 +173,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 pending.Add(mount with { Appeared = outcome.Undecided });
         }
 
-        return pending;
+        return (pending, capturedAll);
     }
 
 

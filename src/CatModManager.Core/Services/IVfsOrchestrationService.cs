@@ -29,7 +29,11 @@ public interface IVfsOrchestrationService
     /// pending this instance did not mount: what a crashed session left is reviewed before anything
     /// is mounted, so the folders it would capture into have not been worked out yet.
     /// </param>
-    Task ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null);
+    /// <returns>
+    /// How many files were moved into a capture folder. A capture folder holding its first file is
+    /// a mod that did not exist a moment ago, and the list on screen has no other way to learn that.
+    /// </returns>
+    Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null);
     Task<OperationResult> MountAsync(MountOptions options);
     Task<OperationResult> UnmountAsync();
     void RecoverStaleMounts();

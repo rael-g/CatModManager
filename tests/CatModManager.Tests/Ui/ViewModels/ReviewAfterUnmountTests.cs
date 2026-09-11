@@ -46,6 +46,47 @@ public class ReviewAfterUnmountTests
         _orchestrator.PendingReview.Returns(pending);
     }
 
+    /// <summary>
+    /// Capturing makes a folder on disk and a row in the database, and the mods list is built from
+    /// neither. The capture folder existed, held the files, and stayed invisible until the user
+    /// thought to rescan the mods folder by hand — a mod the app made and did not mention.
+    /// </summary>
+    [Fact]
+    public async Task TheModsListIsToldToLookAgainWhenSomethingWasCaptured()
+    {
+        Unmounts();
+        _orchestrator.ApplyPendingAsync(Arg.Any<long>(), Arg.Any<IReadOnlyDictionary<string, CaptureTarget>?>())
+                     .Returns(Task.FromResult(3));
+
+        int rescans = 0;
+        var coordinator = Coordinator();
+        coordinator.ModsChangedOnDisk = () => { rescans++; return Task.CompletedTask; };
+
+        await coordinator.ToggleMountInternal();
+
+        Assert.Equal(1, rescans);
+    }
+
+    /// <summary>
+    /// Rescanning walks the whole mods folder. Doing it after every unmount charges hundreds of mods
+    /// for a review that decided nothing.
+    /// </summary>
+    [Fact]
+    public async Task TheModsListIsLeftAloneWhenNothingWasCaptured()
+    {
+        Unmounts();
+        _orchestrator.ApplyPendingAsync(Arg.Any<long>(), Arg.Any<IReadOnlyDictionary<string, CaptureTarget>?>())
+                     .Returns(Task.FromResult(0));
+
+        int rescans = 0;
+        var coordinator = Coordinator();
+        coordinator.ModsChangedOnDisk = () => { rescans++; return Task.CompletedTask; };
+
+        await coordinator.ToggleMountInternal();
+
+        Assert.Equal(0, rescans);
+    }
+
     [Fact]
     public async Task WhatHasNoAnswerIsPutInFrontOfTheUser()
     {

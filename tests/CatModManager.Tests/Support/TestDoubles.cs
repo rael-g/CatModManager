@@ -106,7 +106,7 @@ public class MockVfsOrchestrationService : IVfsOrchestrationService
     public bool IsMounted { get; private set; }
 
     public IReadOnlyList<MountAftermath> PendingReview => [];
-    public Task ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) => Task.CompletedTask;
+    public Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) => Task.FromResult(0);
 
     public void SetMounted(bool value) => IsMounted = value;
 
