@@ -20,7 +20,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 {
     private readonly IConflictResolver               _resolver;
     private readonly IHardlinkStateStore             _stateStore;
-    private readonly IVfsStateService                _stateService;
     private readonly ILogService                     _logService;
     private readonly IReadOnlyList<IVfsLifecycleHook> _vfsHooks;
 
@@ -120,7 +119,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     public VfsOrchestrationService(
         IConflictResolver                resolver,
         IHardlinkStateStore              stateStore,
-        IVfsStateService                 stateService,
         ILogService                      logService,
         IReadOnlyList<IVfsLifecycleHook>? vfsHooks = null,
         Func<string?, IFileSystemDriver>? driverFactory = null,
@@ -129,7 +127,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         _resolver        = resolver;
         _stateStore      = stateStore;
-        _stateService    = stateService;
         _logService      = logService;
         _vfsHooks        = vfsHooks ?? [];
         _dispositions    = dispositions;
@@ -250,24 +247,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         _adopted.AddRange(_stateStore.StartedMounts());
 
         if (_adopted.Count > 0)
-        {
-            _logService.Log(
-                $"Still mounted from an earlier session: {string.Join(", ", _adopted)}");
-        }
-        else
-        {
-            // Whatever was recorded without a mount point to go with it — a row from a build that
-            // did not keep them, or one whose mount was cleared while its entries were not.
-            // Reverting it is still worth doing; there is just no folder to survey.
-            //
-            // Only with nothing adopted: this reverts every entry it can find, which with a mount
-            // still standing would be that mount's own links.
-            var leftovers = new CatVirtualFileSystem(
-                _resolver, FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log));
-            try { leftovers.Unmount(); } catch { }
-        }
-
-        _stateService.RecoverStaleMounts();
+            _logService.Log($"Still mounted from an earlier session: {string.Join(", ", _adopted)}");
 
         return _adopted;
     }

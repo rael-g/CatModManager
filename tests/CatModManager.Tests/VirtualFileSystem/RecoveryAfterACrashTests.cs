@@ -43,7 +43,7 @@ public class RecoveryAfterACrashTests : IDisposable
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
     private VfsOrchestrationService Service() => new(
-        Substitute.For<IConflictResolver>(), _store, new MockVfsStateService(), _log);
+        Substitute.For<IConflictResolver>(), _store, _log);
 
     /// <summary>
     /// Stages what a session that died mid-play left on disk: one mod file deployed, and whatever

@@ -42,7 +42,7 @@ public class NestedMountPointsSurveyTests : IDisposable
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
     private VfsOrchestrationService Service() => new(
-        Substitute.For<IConflictResolver>(), _store, new MockVfsStateService(), _log);
+        Substitute.For<IConflictResolver>(), _store, _log);
 
     private string AModCalled(string name)
     {

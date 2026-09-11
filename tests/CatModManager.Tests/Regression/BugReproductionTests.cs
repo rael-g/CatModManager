@@ -45,7 +45,6 @@ public class BugReproductionTests : IDisposable
         var mockProcessService = new MockProcessService();
         var mockFileService = new MockFileService();
         var db = new AppDatabase(_pathService);
-        var stateService = new VfsStateService(db, _logService);
         var configService = new ConfigService(db, new MockLogService());
         var gameSupportService = new GameSupportService(_pathService, _logService);
 
@@ -59,7 +58,6 @@ public class BugReproductionTests : IDisposable
             new VfsOrchestrationService(
                 new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
                 new NullHardlinkStateStore(),
-                stateService,
                 _logService),
             new GameLaunchService(mockProcessService, _logService),
             mockFileService,
@@ -98,26 +96,6 @@ public class BugReproductionTests : IDisposable
         // ASSERT 2: the update replaces the row it already had
         Assert.Single(vm.ModList.AllMods);
         Assert.Equal(expectedInstallPath, vm.ModList.AllMods[0].ModRootPath);
-    }
-
-    [Fact]
-    public void VfsStateService_Should_Clear_Hidden_Attribute_On_Recovery()
-    {
-        string original = Path.Combine(_tempDir, "OriginalGameFolder");
-        string backup = Path.Combine(_tempDir, "BackupFolder");
-        Directory.CreateDirectory(backup);
-        
-        var di = new DirectoryInfo(backup);
-        di.Attributes |= FileAttributes.Hidden;
-        
-        var service = new VfsStateService(new AppDatabase(_pathService), _logService);
-        service.RegisterMount(original, backup);
-
-        service.RecoverStaleMounts();
-
-        Assert.True(Directory.Exists(original), "Original folder should be restored.");
-        var restoredDi = new DirectoryInfo(original);
-        Assert.False(restoredDi.Attributes.HasFlag(FileAttributes.Hidden), "Restored folder should NOT be hidden.");
     }
 
     [Fact]
@@ -160,7 +138,6 @@ public class BugReproductionTests : IDisposable
         var mockProcessService = new MockProcessService();
         var mockFileService = new MockFileService();
         var db = new AppDatabase(_pathService);
-        var stateService = new VfsStateService(db, _logService);
         var configService = new ConfigService(db, new MockLogService());
         var gameSupportService = new GameSupportService(_pathService, _logService);
 
@@ -174,7 +151,6 @@ public class BugReproductionTests : IDisposable
             new VfsOrchestrationService(
                 new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
                 new NullHardlinkStateStore(),
-                stateService,
                 _logService),
             new GameLaunchService(mockProcessService, _logService),
             mockFileService,
@@ -199,7 +175,6 @@ public class BugReproductionTests : IDisposable
         public string BaseDataPath { get; set; } = "";
         public string ProfilesPath => Path.Combine(BaseDataPath, "profiles");
         public string GameSupportsPath => Path.Combine(BaseDataPath, "game_definitions");
-        public string ActiveMountsFile => Path.Combine(BaseDataPath, "active_mounts.toml");
         public string DownloadsPath => Path.Combine(BaseDataPath, "downloads");
         public string GetProfilePath(string name) => Path.Combine(ProfilesPath, name + ".toml");
     }

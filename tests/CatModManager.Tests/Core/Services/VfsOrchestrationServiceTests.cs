@@ -15,7 +15,6 @@ namespace CatModManager.Tests.Core.Services;
 public class VfsOrchestrationServiceTests
 {
     private readonly MockLogService _logService = new();
-    private readonly MockVfsStateService _stateService = new();
     private readonly MockConflictResolver _resolver = new();
 
     private readonly FakeDriver _driver = new();
@@ -25,7 +24,6 @@ public class VfsOrchestrationServiceTests
         return new VfsOrchestrationService(
             _resolver,
             new NullHardlinkStateStore(),
-            _stateService,
             _logService,
             hooks?.ToList(),
             _ => _driver);
@@ -148,7 +146,7 @@ public class VfsOrchestrationServiceTests
     /// a driver share its mounted flag, and taking one down would report the other down too.
     /// </summary>
     private VfsOrchestrationService TwoGameService() => new(
-        _resolver, new NullHardlinkStateStore(), _stateService, _logService, null, _ => new FakeDriver());
+        _resolver, new NullHardlinkStateStore(), _logService, null, _ => new FakeDriver());
 
     private static MountOptions OptionsFor(long gameId, string folderName) => new()
     {
@@ -188,7 +186,7 @@ public class VfsOrchestrationServiceTests
             var maps = new Dictionary<string, List<string>>();
             var service = new VfsOrchestrationService(
                 new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
-                new NullHardlinkStateStore(), _stateService, _logService, null,
+                new NullHardlinkStateStore(), _logService, null,
                 _ => new CapturingDriver(maps));
 
             await service.MountAsync(new MountOptions
@@ -275,13 +273,6 @@ public class VfsOrchestrationServiceTests
         public bool AfterUnmountCalled { get; private set; }
         public Task OnBeforeMountAsync(MountInfo info) { BeforeMountCalled = true; return Task.CompletedTask; }
         public Task OnAfterUnmountAsync(string gameFolder) { AfterUnmountCalled = true; return Task.CompletedTask; }
-    }
-
-    private class MockVfsStateService : IVfsStateService
-    {
-        public void RegisterMount(string o, string b) { }
-        public void UnregisterMount(string o) { }
-        public void RecoverStaleMounts() { }
     }
 
 

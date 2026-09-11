@@ -24,7 +24,6 @@ public class MockPathService : ICatPathService
     public string BaseDataPath      { get; set; } = "";
     public string ProfilesPath      => Path.Combine(BaseDataPath, "profiles");
     public string GameSupportsPath  => Path.Combine(BaseDataPath, "game_definitions");
-    public string ActiveMountsFile  => Path.Combine(BaseDataPath, "active_mounts.toml");
     public string DownloadsPath     => Path.Combine(BaseDataPath, "downloads");
     public string GetProfilePath(string name) => Path.Combine(ProfilesPath, name + ".toml");
 }
@@ -92,13 +91,6 @@ public class MockGameSupportService : IGameSupportService
     public IEnumerable<IGameSupport> GetAllSupports() => new[] { Default };
     public IGameSupport GetSupportById(string? id)    => Default;
     public IGameSupport DetectSupport(string? path)   => Default;
-}
-
-public class MockVfsStateService : IVfsStateService
-{
-    public void RegisterMount(string original, string backup) { }
-    public void UnregisterMount(string original) { }
-    public void RecoverStaleMounts() { }
 }
 
 /// <summary>

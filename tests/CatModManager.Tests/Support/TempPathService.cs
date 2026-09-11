@@ -27,7 +27,6 @@ public sealed class TempPathService : ICatPathService, IDisposable
 
     public string ProfilesPath     => Path.Combine(BaseDataPath, "profiles");
     public string GameSupportsPath => Path.Combine(BaseDataPath, "game_definitions");
-    public string ActiveMountsFile => Path.Combine(BaseDataPath, "active_mounts.toml");
     public string DownloadsPath    => Path.Combine(BaseDataPath, "downloads");
 
     public string GetProfilePath(string profileName) => Path.Combine(ProfilesPath, profileName + ".toml");

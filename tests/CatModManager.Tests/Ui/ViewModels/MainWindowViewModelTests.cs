@@ -28,7 +28,6 @@ public class MainWindowViewModelTests : IDisposable
     private readonly ILogService _logService;
     private readonly MockConfigService _mockConfigService;
     private readonly MockGameSupportService _mockGameSupportService;
-    private readonly MockVfsStateService _mockStateService;
     private readonly MockVfsOrchestrationService _mockVfsService;
 
     public MainWindowViewModelTests()
@@ -45,7 +44,6 @@ public class MainWindowViewModelTests : IDisposable
 
         _mockConfigService = new MockConfigService();
         _mockGameSupportService = new MockGameSupportService();
-        _mockStateService = new MockVfsStateService();
 
         _mockScanner = new MockModScanner();
         _mockProfileService = new Support.FakeProfileService();

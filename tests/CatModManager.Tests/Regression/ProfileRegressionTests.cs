@@ -24,7 +24,6 @@ public class ProfileRegressionTests : IDisposable
     private readonly ICatPathService _pathService;
     private readonly IConfigService _configService;
     private readonly IGameSupportService _gameSupportService;
-    private readonly IVfsStateService _stateService;
 
     public ProfileRegressionTests()
     {
@@ -39,7 +38,6 @@ public class ProfileRegressionTests : IDisposable
         _gameService    = new SqliteGameService(db);
         _configService = new ConfigService(db, new MockLogService());
         _gameSupportService = new GameSupportService(_pathService, _mockLog);
-        _stateService = new VfsStateService(db, _mockLog);
     }
 
     public void Dispose()
@@ -64,7 +62,6 @@ public class ProfileRegressionTests : IDisposable
             new VfsOrchestrationService(
                 new SimpleConflictResolver(_mockLog, new SharpCompressArchiveExtractor()),
                 new NullHardlinkStateStore(),
-                _stateService,
                 _mockLog),
             new GameLaunchService(_mockProcessService, _mockLog),
             new MockFileService(),
@@ -213,7 +210,6 @@ public class ProfileRegressionTests : IDisposable
         public string BaseDataPath { get; }
         public string ProfilesPath => Path.Combine(BaseDataPath, "profiles");
         public string GameSupportsPath => Path.Combine(BaseDataPath, "game_definitions");
-        public string ActiveMountsFile => Path.Combine(BaseDataPath, "active_mounts.toml");
         public string DownloadsPath => Path.Combine(BaseDataPath, "downloads");
         public MockCatPathService(string path) => BaseDataPath = path;
         public string GetProfilePath(string n) => Path.Combine(ProfilesPath, n + ".toml");
