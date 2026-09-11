@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using CatModManager.Theme;
 
 namespace CatModManager.Ui.Views;
 
@@ -14,11 +15,31 @@ public partial class ConfirmDialog : Window
     /// </summary>
     public bool IsOptionChecked { get; private set; }
 
-    public ConfirmDialog(string title, string body, string? optionLabel = null)
+    /// <param name="confirmLabel">The verb the confirming button carries out.</param>
+    /// <param name="cancelLabel">
+    /// The verb declining carries out. Worth setting whenever "Cancel" would name the wrong thing —
+    /// closing the app without unmounting is not cancelling the close.
+    /// </param>
+    /// <param name="destructive">
+    /// Whether confirming destroys something. Colour only, and red on every confirmation is red
+    /// nobody reads.
+    /// </param>
+    public ConfirmDialog(string title, string body, string? optionLabel = null,
+                         string confirmLabel = "Delete", string cancelLabel = "Cancel",
+                         bool destructive = true)
     {
         InitializeComponent();
         this.FindControl<TextBlock>("TitleText")!.Text = title;
         this.FindControl<TextBlock>("BodyText")!.Text = body;
+
+        var confirm = this.FindControl<Button>("ConfirmBtn")!;
+        var cancel  = this.FindControl<Button>("CancelBtn")!;
+
+        confirm.Content = confirmLabel;
+        cancel.Content  = cancelLabel;
+
+        if (!destructive)
+            confirm.Background = CmmPalette.Brushes.Accent;
 
         var option = this.FindControl<CheckBox>("OptionCheck")!;
         if (optionLabel != null)
@@ -27,11 +48,11 @@ public partial class ConfirmDialog : Window
             option.IsVisible = true;
         }
 
-        this.FindControl<Button>("ConfirmBtn")!.Click += (_, _) =>
+        confirm.Click += (_, _) =>
         {
             IsOptionChecked = option.IsChecked == true;
             Close(true);
         };
-        this.FindControl<Button>("CancelBtn")!.Click  += (_, _) => Close(false);
+        cancel.Click += (_, _) => Close(false);
     }
 }

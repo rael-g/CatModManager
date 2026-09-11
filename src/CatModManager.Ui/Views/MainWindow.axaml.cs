@@ -77,8 +77,8 @@ public partial class MainWindow : Window
                 {
                     var confirm = new ConfirmDialog(
                         "Quit CatModManager?",
-                        "Downloads are still in progress. Quitting cancels them, and they will "
-                      + "have to start over from the beginning next time.");
+                        "Downloads still in progress will be cancelled, and start over next time.",
+                        confirmLabel: "Quit", cancelLabel: "Stay", destructive: false);
 
                     if (!await confirm.ShowDialog<bool>(this)) return;
                 }
@@ -139,17 +139,16 @@ public partial class MainWindow : Window
 
         vm.Vfs.ConfirmSwitchingMount = async whatIsMounted =>
             await new ConfirmDialog(
-                "Unmount what is there first?",
-                $"{whatIsMounted} Only one thing can be mounted at a time, so it has to come down "
-              + "before this one goes up.")
+                "Something else is mounted", whatIsMounted,
+                confirmLabel: "Unmount it", destructive: false)
                 .ShowDialog<bool>(this);
 
         vm.Vfs.ConfirmUnmountOnClose = async whatIsMounted =>
+            // Both buttons name what they do. "Cancel" here reads as cancelling the close, which is
+            // the one thing neither button does. The recommendation is which button is the loud one.
             await new ConfirmDialog(
-                "Unmount before closing?",
-                $"{whatIsMounted} is mounted. Leaving it mounted keeps the mod files in the game "
-              + "folder, where a platform update will find them — unmounting before closing is "
-              + "recommended. Either way the mount is yours to bring back.")
+                "Unmount before closing?", $"{whatIsMounted} is still mounted.",
+                confirmLabel: "Unmount", cancelLabel: "Leave mounted", destructive: false)
                 .ShowDialog<bool>(this);
 
         GitHubUpdateChecker.UpdateAvailable += (tag, url) =>
@@ -208,7 +207,8 @@ public partial class MainWindow : Window
                 $"Its {profileCount} profile(s) and its record of installed mods go with it.\n\n"
                 + "By default nothing on disk is touched — the mods stay in their folder, and adding "
                 + "the game back finds them again.",
-                optionLabel: "Also delete its mods and downloads folders");
+                optionLabel: "Also delete its mods and downloads folders",
+                confirmLabel: "Remove");
 
             if (!await dialog.ShowDialog<bool>(this)) return GameDeleteChoice.Cancel;
 
