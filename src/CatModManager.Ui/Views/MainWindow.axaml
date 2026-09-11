@@ -650,6 +650,16 @@
                                 <ListBox.ItemTemplate>
                                     <DataTemplate x:DataType="vm:ModFileItem">
                                         <Button Command="{Binding $parent[Window].DataContext.Inspector.NavigateIntoCommand}" CommandParameter="{Binding}" Background="Transparent" Padding="0" HorizontalAlignment="Stretch">
+                                            <Button.ContextMenu>
+                                                <ContextMenu IsVisible="{Binding $parent[Window].DataContext.Inspector.IsOverwriteSelected}">
+                                                    <MenuItem Header="Promote to a mod of its own"
+                                                              Command="{Binding $parent[Window].DataContext.Inspector.PromoteToModCommand}"
+                                                              CommandParameter="{Binding}"/>
+                                                    <MenuItem Header="Send back to the game folder"
+                                                              Command="{Binding $parent[Window].DataContext.Inspector.SendBackToGameFolderCommand}"
+                                                              CommandParameter="{Binding}"/>
+                                                </ContextMenu>
+                                            </Button.ContextMenu>
                                             <Grid ColumnDefinitions="24, *, Auto" Height="28">
                                                 <Panel Grid.Column="0">
                                                     <TextBlock IsVisible="{Binding IsDirectory}" Text="📁" VerticalAlignment="Center" Opacity="0.7"/>
@@ -673,7 +683,7 @@
                                     BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0">
                                 <StackPanel Spacing="6">
                                     <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
-                                               Text="CMM captured these out of the game folder. What was discarded is not here — it was deleted, and only the rule behind it remains."/>
+                                               Text="CMM captured these out of the game folder. What was discarded is not here — it was deleted, and only the rule behind it remains. Right-click an entry to make it a mod of its own, or to send it back."/>
                                     <Button Content="Manage decisions..." FontSize="12" Padding="12,4"
                                             HorizontalAlignment="Left" Background="Transparent"
                                             BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"

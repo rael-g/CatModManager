@@ -68,7 +68,7 @@ public class DispositionApplier : IDispositionApplier
             }
         }
 
-        PruneEmptyFolders(mountPoint, emptied);
+        EmptyFolders.PruneAbove(mountPoint, emptied);
 
         if (captured > 0 || discarded > 0)
             _log.Log($"[VFS] {captured} file(s) captured and {discarded} deleted in '{mountPoint}', " +
@@ -111,35 +111,4 @@ public class DispositionApplier : IDispositionApplier
         }
     }
 
-    /// <summary>
-    /// Takes away the directories emptied by what was just moved or deleted, deepest first, stopping
-    /// at the mount point — a game folder left holding the skeleton of a cache is the mess this was
-    /// supposed to clear.
-    /// </summary>
-    private static void PruneEmptyFolders(string mountPoint, IReadOnlyList<string> touched)
-    {
-        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(mountPoint));
-
-        var candidates = new HashSet<string>();
-
-        foreach (var path in touched)
-        {
-            var dir = Path.GetDirectoryName(Path.GetFullPath(path));
-            while (!string.IsNullOrEmpty(dir) && dir.Length > root.Length)
-            {
-                candidates.Add(dir);
-                dir = Path.GetDirectoryName(dir);
-            }
-        }
-
-        foreach (var dir in candidates.OrderByDescending(d => d.Length))
-        {
-            try
-            {
-                if (Directory.Exists(dir) && !Directory.EnumerateFileSystemEntries(dir).Any())
-                    Directory.Delete(dir);
-            }
-            catch { }
-        }
-    }
 }

@@ -120,6 +120,9 @@ public partial class App : Application
             new SqliteFileDecisionMemory(sp.GetRequiredService<AppDatabase>()));
         services.AddSingleton<IOverwriteRegistry>(sp =>
             new SqliteOverwriteRegistry(sp.GetRequiredService<AppDatabase>()));
+        services.AddSingleton<ICapturedFileService>(sp => new CapturedFileService(
+            sp.GetRequiredService<IFileDecisionMemory>(),
+            sp.GetRequiredService<ILogService>()));
         services.AddSingleton<IDispositionApplier>(sp => new DispositionApplier(
             sp.GetRequiredService<IFileDecisionMemory>(),
             sp.GetRequiredService<ILogService>()));

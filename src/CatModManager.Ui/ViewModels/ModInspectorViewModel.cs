@@ -30,10 +30,50 @@ public partial class ModInspectorViewModel : ViewModelBase
     /// <summary>Opens the recorded decisions. Wired by the window.</summary>
     public Func<Task>? ManageDecisions { get; set; }
 
+    /// <summary>
+    /// The two ways out of the capture folder, taking the mod and the entry's path inside it. Wired
+    /// by the host, which is what knows the mods folder, the game folder and the installation.
+    /// </summary>
+    public Func<Mod, string, Task>? Promote               { get; set; }
+    public Func<Mod, string, Task>? ReturnToOrigin        { get; set; }
+
     [RelayCommand]
     private async Task ManageRecordedDecisions()
     {
         if (ManageDecisions != null) await ManageDecisions();
+    }
+
+    [RelayCommand]
+    private async Task PromoteToMod(ModFileItem item)
+    {
+        if (Promote != null && PathOf(item) is { } rel) await Promote(_currentMod!, rel);
+    }
+
+    [RelayCommand]
+    private async Task SendBackToGameFolder(ModFileItem item)
+    {
+        if (ReturnToOrigin != null && PathOf(item) is { } rel) await ReturnToOrigin(_currentMod!, rel);
+    }
+
+    /// <summary>Where an entry on screen sits inside the mod, or null when it is the way back up.</summary>
+    private string? PathOf(ModFileItem item) =>
+        _currentMod == null || item.Name == ".."
+            ? null
+            : string.IsNullOrEmpty(CurrentFolderPath) ? item.Name : Path.Combine(CurrentFolderPath, item.Name);
+
+    /// <summary>
+    /// Re-reads the folder on screen after something was taken out of it, climbing out of it first
+    /// if taking that something away is what emptied it.
+    /// </summary>
+    public void Refresh()
+    {
+        if (_currentMod == null) return;
+
+        string rel = CurrentFolderPath;
+        while (rel.Length > 0 && !Directory.Exists(Path.Combine(_currentMod.ModRootPath, rel)))
+            rel = Path.GetDirectoryName(rel) ?? "";
+
+        LoadFiles(_currentMod, rel);
     }
 
     private Mod? _currentMod;

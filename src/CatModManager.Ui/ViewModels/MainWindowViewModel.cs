@@ -85,7 +85,8 @@ public partial class MainWindowViewModel : ObservableObject
     /// registered a memory, which leaves the screens that read it closed.</summary>
     public IFileDecisionMemory? FileDecisions { get; }
 
-    private readonly IOverwriteRegistry? _overwrites;
+    private readonly IOverwriteRegistry?   _overwrites;
+    private readonly ICapturedFileService? _capturedFiles;
 
     /// <summary>The installation on screen, or zero when none is.</summary>
     public long CurrentGameId => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : 0;
@@ -111,7 +112,8 @@ public partial class MainWindowViewModel : ObservableObject
         UiExtensionHost?         uiExtensionHost = null,
         PluginBrowserViewModel?  pluginBrowserVm = null,
         IFileDecisionMemory?     fileDecisions   = null,
-        IOverwriteRegistry?      overwrites      = null)
+        IOverwriteRegistry?      overwrites      = null,
+        ICapturedFileService?    capturedFiles   = null)
     {
         _modScanner           = modScanner;
         _modManagementService = modManagementService;
@@ -128,6 +130,7 @@ public partial class MainWindowViewModel : ObservableObject
         _uiExtensionHost      = uiExtensionHost;
         FileDecisions         = fileDecisions;
         _overwrites           = overwrites;
+        _capturedFiles        = capturedFiles;
         PluginBrowser         = pluginBrowserVm;
 
         // 1. Initialize Sub-ViewModels
@@ -201,6 +204,9 @@ public partial class MainWindowViewModel : ObservableObject
         ModList.AutoSave         = () => ProfileManager.AutoSave();
         ModList.SuppressAutoSave = () => ProfileManager.SuppressAutoSave();
         ModList.SyncActiveMods   = SyncActiveModsToState;
+        Inspector.Promote        = PromoteCapturedAsync;
+        Inspector.ReturnToOrigin = ReturnCapturedAsync;
+
         ModList.SelectedModChanged += mod =>
         {
             Inspector.OnModChanged(mod);
@@ -513,6 +519,55 @@ public partial class MainWindowViewModel : ObservableObject
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     public string SelectedModMountPointName => ModList.SelectedMod?.MountPointId ?? "Default";
+
+    /// <summary>
+    /// Turns a captured entry into a mod of its own, named after the entry. The name is the user's
+    /// to change from the Info tab, which is why nothing is asked here.
+    /// </summary>
+    private async Task PromoteCapturedAsync(Mod overwrite, string relPath)
+    {
+        if (_capturedFiles == null) return;
+
+        string? modsFolder = GameConfig.ModsFolderPath;
+        if (string.IsNullOrWhiteSpace(modsFolder))
+        {
+            StatusMessage = "Mods folder is not set.";
+            return;
+        }
+
+        var result = await _capturedFiles.PromoteAsync(
+            overwrite.ModRootPath, relPath, modsFolder, Path.GetFileNameWithoutExtension(relPath));
+
+        if (!result.IsSuccess) { StatusMessage = result.ErrorMessage ?? "Could not promote."; return; }
+
+        Inspector.Refresh();
+        if (await ScanModsFolderAsync(modsFolder) is { } scan) ApplyModFolderScan(scan);
+        StatusMessage = $"'{relPath}' is a mod of its own now.";
+    }
+
+    /// <summary>Puts a captured entry back where it was taken from, and forgets the rule.</summary>
+    private async Task ReturnCapturedAsync(Mod overwrite, string relPath)
+    {
+        if (_capturedFiles == null) return;
+
+        if (CurrentGameId == 0) { StatusMessage = "No installation is open."; return; }
+
+        var mountPoint = GameConfig.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == overwrite.MountPointId);
+        if (mountPoint == null)
+        {
+            StatusMessage = $"'{overwrite.Name}' does not say which mount point it captured from.";
+            return;
+        }
+
+        var result = await _capturedFiles.ReturnToOriginAsync(
+            CurrentGameId, overwrite.ModRootPath, relPath,
+            mountPoint.ResolveAbsolute(GameConfig.BaseFolderPath));
+
+        if (!result.IsSuccess) { StatusMessage = result.ErrorMessage ?? "Could not return the file."; return; }
+
+        Inspector.Refresh();
+        StatusMessage = $"'{relPath}' is back in the game folder.";
+    }
 
     /// <summary>
     /// Whether the mod on screen is held in the high-priority band. Written through the list rather
