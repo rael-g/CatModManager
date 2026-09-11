@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using CatModManager.Core.Models;
 using CatModManager.VirtualFileSystem;
 using Xunit;
 
@@ -23,6 +24,8 @@ public class MountRollbackTests : IDisposable
     private readonly string _root    = Path.Combine(Path.GetTempPath(), "CMM_RB_" + Guid.NewGuid().ToString("N"));
     private readonly string _gameDir;
     private readonly string _modDir;
+
+    private string BackupRoot => BackupFolder.RootFor(_gameDir, "Game Root");
 
     public MountRollbackTests()
     {
@@ -66,7 +69,7 @@ public class MountRollbackTests : IDisposable
     public void AFailedDeployRestoresEveryFileAlreadySwapped()
     {
         var fs = Overriding("a.esp", "b.esp", "c.esp", "d.esp");
-        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 3, new IOException("link() failed: errno 5"));
+        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 3, new IOException("link() failed: errno 5"), BackupRoot);
 
         Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
@@ -82,7 +85,7 @@ public class MountRollbackTests : IDisposable
     public void AFailureBetweenTheBackupAndTheLinkDoesNotStrandTheGameFile()
     {
         var fs = Overriding("Starfield.exe");
-        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 1, new IOException("link() failed: errno 28"));
+        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 1, new IOException("link() failed: errno 28"), BackupRoot);
 
         Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
@@ -94,7 +97,7 @@ public class MountRollbackTests : IDisposable
     public void AnUnwritableStateStoreRollsBackAndExplainsItself()
     {
         var fs = Overriding("a.esp", "b.esp");
-        var driver = new HardlinkDriver(new ThrowingStore(new UnauthorizedAccessException("denied")));
+        var driver = new HardlinkDriver(new ThrowingStore(new UnauthorizedAccessException("denied")), null, BackupRoot);
 
         var ex = Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
@@ -111,7 +114,7 @@ public class MountRollbackTests : IDisposable
     public void AStateStoreFailingForAnyOtherReasonAlsoRollsBack()
     {
         var fs = Overriding("a.esp", "b.esp");
-        var driver = new HardlinkDriver(new ThrowingStore(new InvalidOperationException("database is locked")));
+        var driver = new HardlinkDriver(new ThrowingStore(new InvalidOperationException("database is locked")), null, BackupRoot);
 
         Assert.Throws<InvalidOperationException>(() => driver.Mount(_gameDir, fs));
 
@@ -126,7 +129,7 @@ public class MountRollbackTests : IDisposable
     public void TheOriginalFailureSurvivesTheRollback()
     {
         var fs = Overriding("a.esp", "b.esp");
-        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 2, new IOException("errno 5 on the real device"));
+        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 2, new IOException("errno 5 on the real device"), BackupRoot);
 
         var ex = Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
@@ -138,7 +141,7 @@ public class MountRollbackTests : IDisposable
     public void AFailedMountDoesNotClaimToBeMounted()
     {
         var fs = Overriding("a.esp");
-        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 1, new IOException("nope"));
+        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 1, new IOException("nope"), BackupRoot);
 
         Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
@@ -160,7 +163,7 @@ public class MountRollbackTests : IDisposable
             ["new2.esp"] = Path.Combine(_modDir, "new2.esp"),
         });
 
-        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 2, new IOException("nope"));
+        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 2, new IOException("nope"), BackupRoot);
         Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
         Assert.Empty(Directory.GetFiles(_gameDir));
@@ -180,7 +183,8 @@ public class MountRollbackTests : IDisposable
         private readonly Exception _failure;
         private int _calls;
 
-        public FailingDeployDriver(IHardlinkStateStore store, int failOnCall, Exception failure) : base(store)
+        public FailingDeployDriver(IHardlinkStateStore store, int failOnCall, Exception failure, string backupRoot)
+            : base(store, null, backupRoot)
             => (_failOnCall, _failure) = (failOnCall, failure);
 
         internal override void DeployFile(string sourcePath, string destPath, string relPath)

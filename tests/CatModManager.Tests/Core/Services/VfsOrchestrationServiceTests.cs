@@ -26,7 +26,7 @@ public class VfsOrchestrationServiceTests
             new NullHardlinkStateStore(),
             _logService,
             hooks?.ToList(),
-            _ => _driver);
+            (_, _) => _driver);
     }
 
     /// <summary>
@@ -146,7 +146,7 @@ public class VfsOrchestrationServiceTests
     /// a driver share its mounted flag, and taking one down would report the other down too.
     /// </summary>
     private VfsOrchestrationService TwoGameService() => new(
-        _resolver, new NullHardlinkStateStore(), _logService, null, _ => new FakeDriver());
+        _resolver, new NullHardlinkStateStore(), _logService, null, (_, _) => new FakeDriver());
 
     private static MountOptions OptionsFor(long gameId, string folderName) => new()
     {
@@ -187,7 +187,7 @@ public class VfsOrchestrationServiceTests
             var service = new VfsOrchestrationService(
                 new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
                 new NullHardlinkStateStore(), _logService, null,
-                _ => new CapturingDriver(maps));
+                (_, _) => new CapturingDriver(maps));
 
             await service.MountAsync(new MountOptions
             {

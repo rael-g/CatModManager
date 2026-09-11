@@ -27,6 +27,8 @@ public class LeftoverLinksEndToEndTests : IDisposable
     private readonly string _dataDir;
     private readonly string _modDir;
 
+    private string BackupRoot => BackupFolder.RootFor(_root, "Game Root");
+
     public LeftoverLinksEndToEndTests()
     {
         _dataDir = Path.Combine(_root, "Game", "Data");
@@ -52,7 +54,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
         var store = new MemoryHardlinkStateStore();
         var vfs = new CatVirtualFileSystem(
             new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor()),
-            new HardlinkDriver(store));
+            new HardlinkDriver(store, null, BackupRoot));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };
 
@@ -80,7 +82,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
 
         var vfs = new CatVirtualFileSystem(
             new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor()),
-            new HardlinkDriver(new MemoryHardlinkStateStore()));
+            new HardlinkDriver(new MemoryHardlinkStateStore(), null, BackupRoot));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };
 
@@ -103,7 +105,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
 
         var vfs = new CatVirtualFileSystem(
             new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor()),
-            new HardlinkDriver(new MemoryHardlinkStateStore()));
+            new HardlinkDriver(new MemoryHardlinkStateStore(), null, BackupRoot));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };
 

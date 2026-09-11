@@ -27,10 +27,11 @@ namespace CatModManager.VirtualFileSystem;
 ///   falls back to File.Copy. Unmount cleans up copied files exactly like links.
 ///
 /// Backup strategy:
-///   If a game file already exists at the link destination, it is renamed to
-///   ".<originalName>" (hidden dot-prefix) before linking. No suffix is added.
-///   On Windows the backup is also given the Hidden attribute.
-///   On unmount the link/copy is deleted and the backup is restored.
+///   If a game file already exists at the link destination, it is moved under
+///   <c>backupRoot</c>, keeping its path relative to the mount point, before linking.
+///   On unmount the link/copy is deleted and the backup is moved back.
+///   The path it went to is recorded per entry, so a backup written by an older
+///   version — a ".<originalName>" beside the original — restores from where it is.
 ///
 /// Crash recovery:
 ///   All deployed links are persisted via IHardlinkStateStore (SQLite-backed).
@@ -41,6 +42,7 @@ public class HardlinkDriver : IFileSystemDriver
 {
     private readonly IHardlinkStateStore _store;
     private readonly Action<string>?     _log;
+    private readonly string?             _backupRoot;
 
     private int _rewrittenGameFiles;
 
@@ -56,10 +58,16 @@ public class HardlinkDriver : IFileSystemDriver
     public int                         RewrittenGameFiles => _rewrittenGameFiles;
     public string?                     RevertedMountPoint => _revertedMountPoint;
 
-    public HardlinkDriver(IHardlinkStateStore store, Action<string>? log = null)
+    /// <param name="backupRoot">
+    /// Where the game's own files go while mods stand over them, one tree per mount point. Null is
+    /// for a driver that only reverts — each entry says where its backup went, so undoing needs no
+    /// root. A mount that has to set a file aside without one throws.
+    /// </param>
+    public HardlinkDriver(IHardlinkStateStore store, Action<string>? log = null, string? backupRoot = null)
     {
-        _store = store;
-        _log   = log;
+        _store      = store;
+        _log        = log;
+        _backupRoot = backupRoot;
     }
 
     // ── IFileSystemDriver ────────────────────────────────────────────────────
@@ -216,13 +224,11 @@ public class HardlinkDriver : IFileSystemDriver
                 continue;
             }
 
-            // Collect parent directories for empty-dir cleanup
-            var dir = Path.GetDirectoryName(e.DestPath);
-            while (!string.IsNullOrEmpty(dir))
-            {
-                dirsToCheck.Add(dir);
-                dir = Path.GetDirectoryName(dir);
-            }
+            // Both trees: the game folder is left with the directories a mod's files created, and
+            // the backup tree with the mirror of them the originals were filed into. Sweeping only
+            // the first one leaves a skeleton under the backup root that never shrinks.
+            CollectAncestors(e.DestPath, dirsToCheck);
+            if (e.BackupPath != null) CollectAncestors(e.BackupPath, dirsToCheck);
         }
 
         // Said, not surveyed. Working out what is left in the folder needs every mount point that
@@ -284,6 +290,16 @@ public class HardlinkDriver : IFileSystemDriver
     /// evidence that would justify departing from the normal revert, and its absence is not evidence
     /// of anything.
     /// </summary>
+    private static void CollectAncestors(string path, HashSet<string> into)
+    {
+        var dir = Path.GetDirectoryName(path);
+        while (!string.IsNullOrEmpty(dir))
+        {
+            into.Add(dir);
+            dir = Path.GetDirectoryName(dir);
+        }
+    }
+
     private bool WasReplaced(HardlinkStateEntry e)
     {
         if (e.Identity == null) return false;
@@ -312,6 +328,29 @@ public class HardlinkDriver : IFileSystemDriver
             ? $"[VFS] '{e.RelPath}' was rewritten by something outside CMM during this session — " +
               $"keeping it and dropping the backup of the older version."
             : $"[VFS] '{e.RelPath}' is no longer the file CMM deployed — leaving it in the game folder.");
+    }
+
+    /// <summary>
+    /// Where the game's file at <paramref name="destPath"/> goes while a mod stands over it.
+    ///
+    /// Keyed by the path relative to the mount point, under a root that already names the mount
+    /// point: two mount points reaching into the same game hold the same relative path — a Data and
+    /// an Other both with a foo.esp — and one tree for both would file the second over the first and
+    /// restore the wrong original on the way out.
+    /// </summary>
+    /// <exception cref="IOException">
+    /// The driver was built to revert rather than to mount, and a file needs setting aside.
+    /// </exception>
+    private string BackupPathFor(string rel, string destPath)
+    {
+        if (_backupRoot == null)
+            throw new IOException(
+                $"A game file is in the way and there is nowhere to put it: this driver was built " +
+                $"without a backup root.\n" +
+                $"  entry: '{rel}'\n" +
+                $"  dest:  '{destPath}'");
+
+        return Path.Combine(_backupRoot, rel);
     }
 
     public void Dispose() => Unmount();
@@ -372,9 +411,8 @@ public class HardlinkDriver : IFileSystemDriver
                     continue;
                 }
 
-                backupPath = Path.Combine(
-                    Path.GetDirectoryName(destPath)!,
-                    '.' + Path.GetFileName(destPath));
+                backupPath = driver.BackupPathFor(rel, destPath);
+                Directory.CreateDirectory(Path.GetDirectoryName(backupPath)!);
 
                 try
                 {
@@ -413,8 +451,6 @@ public class HardlinkDriver : IFileSystemDriver
                         $"Refusing to continue: carrying on would record '{backupPath}' as the " +
                         $"game's original file when it is a mod file.\n" +
                         Diagnose(destPath, backupPath));
-
-                TryHide(backupPath);
             }
 
             // Recorded before deploying, not after. The game file has already been moved aside at
@@ -589,12 +625,10 @@ public class HardlinkDriver : IFileSystemDriver
         return sb.ToString();
     }
 
-    private static void TryHide(string path)
-    {
-        try { File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.Hidden); }
-        catch { }
-    }
-
+    /// <summary>
+    /// Clears what an older version set on a backup it put beside the original. A file restored from
+    /// the backup tree never had the attribute, and one restored from a dot-backup still does.
+    /// </summary>
     private static void TryClearHidden(string path)
     {
         try { File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.Hidden); }

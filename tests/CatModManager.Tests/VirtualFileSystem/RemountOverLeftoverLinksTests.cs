@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using CatModManager.Core.Models;
 using CatModManager.VirtualFileSystem;
 using CatModManager.Tests.Support;
 using Xunit;
@@ -27,6 +28,8 @@ public class RemountOverLeftoverLinksTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "CMM_Leftover_" + Guid.NewGuid().ToString("N"));
     private readonly string _gameDir;
     private readonly string _modDir;
+
+    private string BackupRoot => BackupFolder.RootFor(_gameDir, "Game Root");
     private readonly LinkLedger _links = new();
 
     public RemountOverLeftoverLinksTests()
@@ -47,10 +50,10 @@ public class RemountOverLeftoverLinksTests : IDisposable
 
         // First mount deploys the link; then the process "dies" without unmounting and without the
         // state store ever learning about it.
-        new LinkingDriver(new MemoryHardlinkStateStore(), _links).Mount(_gameDir, fs);
+        new LinkingDriver(new MemoryHardlinkStateStore(), _links, BackupRoot).Mount(_gameDir, fs);
         Assert.True(File.Exists(Path.Combine(_gameDir, "meshes.nif")));
 
-        new LinkingDriver(store, _links).Mount(_gameDir, fs);
+        new LinkingDriver(store, _links, BackupRoot).Mount(_gameDir, fs);
 
         var strays = Directory.GetFiles(_gameDir).Select(Path.GetFileName).Where(f => f!.StartsWith('.')).ToArray();
         Assert.True(strays.Length == 0, "A mod file was filed away as if it were the player's: " + string.Join(", ", strays));
@@ -69,9 +72,9 @@ public class RemountOverLeftoverLinksTests : IDisposable
         var fs = ModAdding("meshes.nif");
         var store = new MemoryHardlinkStateStore();
 
-        new LinkingDriver(new MemoryHardlinkStateStore(), _links).Mount(_gameDir, fs);
+        new LinkingDriver(new MemoryHardlinkStateStore(), _links, BackupRoot).Mount(_gameDir, fs);
 
-        var driver = new LinkingDriver(store, _links);
+        var driver = new LinkingDriver(store, _links, BackupRoot);
         driver.Mount(_gameDir, fs);
         driver.Unmount();
 
@@ -90,7 +93,7 @@ public class RemountOverLeftoverLinksTests : IDisposable
         var fs = ModAdding("meshes.nif");
         var store = new MemoryHardlinkStateStore();
 
-        var driver = new LinkingDriver(store, _links);
+        var driver = new LinkingDriver(store, _links, BackupRoot);
         driver.Mount(_gameDir, fs);
 
         var entry = Assert.Single(store.Load(_gameDir));
@@ -142,7 +145,8 @@ public class RemountOverLeftoverLinksTests : IDisposable
     {
         private readonly LinkLedger _links;
 
-        public LinkingDriver(IHardlinkStateStore store, LinkLedger links) : base(store) => _links = links;
+        public LinkingDriver(IHardlinkStateStore store, LinkLedger links, string backupRoot)
+            : base(store, null, backupRoot) => _links = links;
 
         internal override void DeployFile(string sourcePath, string destPath, string relPath)
         {

@@ -18,12 +18,14 @@ public static class FileSystemFactory
     /// </summary>
     /// <param name="targetPath">Where mods will be deployed. Unused by the hard link driver.</param>
     /// <param name="log">Where the driver reports what it decided not to touch.</param>
+    /// <param name="backupRoot">Where the game's own files wait out the mount.</param>
     public static IFileSystemDriver CreateDriver(
-        IHardlinkStateStore stateStore, string? targetPath = null, Action<string>? log = null)
+        IHardlinkStateStore stateStore, string? targetPath = null, Action<string>? log = null,
+        string? backupRoot = null)
     {
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ||
             RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-            return new HardlinkDriver(stateStore, log);
+            return new HardlinkDriver(stateStore, log, backupRoot);
 
         throw new PlatformNotSupportedException("No file system driver available for this platform.");
     }

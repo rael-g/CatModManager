@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using CatModManager.Core.Models;
 using CatModManager.VirtualFileSystem;
 using CatModManager.Tests.Support;
 using Xunit;
@@ -28,6 +29,8 @@ public class ReplacedFileGuardTests : IDisposable
     private readonly string _modDir;
     private readonly MemoryHardlinkStateStore _store = new();
     private readonly List<string> _log = new();
+
+    private string BackupRoot => BackupFolder.RootFor(_gameDir, "Game Root");
 
     public ReplacedFileGuardTests()
     {
@@ -143,7 +146,7 @@ public class ReplacedFileGuardTests : IDisposable
         foreach (var n in new[] { "a.esp", "b.esp" }) File.WriteAllText(Path.Combine(_modDir, n), "mod: " + n);
         var fs = new FlatFs(new() { ["a.esp"] = Path.Combine(_modDir, "a.esp"), ["b.esp"] = Path.Combine(_modDir, "b.esp") });
 
-        var driver = new ReplacingThenFailingDriver(_store, dest, "UPDATED BY THE PLATFORM");
+        var driver = new ReplacingThenFailingDriver(_store, dest, "UPDATED BY THE PLATFORM", BackupRoot);
 
         Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
@@ -235,7 +238,8 @@ public class ReplacedFileGuardTests : IDisposable
         private readonly string _content;
         private int _calls;
 
-        public ReplacingThenFailingDriver(IHardlinkStateStore store, string replace, string content) : base(store)
+        public ReplacingThenFailingDriver(IHardlinkStateStore store, string replace, string content, string backupRoot)
+            : base(store, null, backupRoot)
             => (_replace, _content) = (replace, content);
 
         internal override void DeployFile(string sourcePath, string destPath, string relPath)
@@ -255,7 +259,7 @@ public class ReplacedFileGuardTests : IDisposable
     {
         foreach (var n in names) File.WriteAllText(Path.Combine(_modDir, n), "mod: " + n);
 
-        var driver = new HardlinkDriver(_store, _log.Add);
+        var driver = new HardlinkDriver(_store, _log.Add, BackupRoot);
         driver.Mount(_gameDir, new FlatFs(names.ToDictionary(n => n, n => Path.Combine(_modDir, n))));
         return driver;
     }
@@ -271,8 +275,8 @@ public class ReplacedFileGuardTests : IDisposable
         File.Move(tmp, path, overwrite: true);
     }
 
-    private static string BackupOf(string path) =>
-        Path.Combine(Path.GetDirectoryName(path)!, '.' + Path.GetFileName(path));
+    private string BackupOf(string path) =>
+        Path.Combine(BackupRoot, Path.GetRelativePath(_gameDir, path));
 
 
     /// <summary>A flat set of files in the mount root.</summary>

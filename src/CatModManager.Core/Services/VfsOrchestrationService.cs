@@ -30,7 +30,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// the machine — which makes the orchestration logic here (hook ordering, the already-mounted
     /// guard, unmount cleanup) impossible to test without touching a real filesystem.
     /// </summary>
-    private readonly Func<string?, IFileSystemDriver> _driverFactory;
+    private readonly Func<string?, string?, IFileSystemDriver> _driverFactory;
 
     private readonly IDispositionApplier? _dispositions;
     private readonly IOverwriteRegistry?  _overwrites;
@@ -121,7 +121,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         IHardlinkStateStore              stateStore,
         ILogService                      logService,
         IReadOnlyList<IVfsLifecycleHook>? vfsHooks = null,
-        Func<string?, IFileSystemDriver>? driverFactory = null,
+        Func<string?, string?, IFileSystemDriver>? driverFactory = null,
         IDispositionApplier? dispositions = null,
         IOverwriteRegistry?  overwrites = null)
     {
@@ -132,7 +132,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         _dispositions    = dispositions;
         _overwrites      = overwrites;
         _driverFactory   = driverFactory
-            ?? (target => FileSystemFactory.CreateDriver(stateStore, target, logService.Log));
+            ?? ((target, backupRoot) =>
+                    FileSystemFactory.CreateDriver(stateStore, target, logService.Log, backupRoot));
     }
 
     private void Collect(MountAftermath aftermath)
@@ -348,6 +349,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                                     Dictionary<string, IFileSource> Map, int ModCount)>();
 
             var workingFolders = options.WorkingFolders
+                .Append(BackupFolder.RootOf(options.GameFolderPath))
                 .Where(p => !string.IsNullOrWhiteSpace(p))
                 .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)))
                 .ToList();
@@ -365,7 +367,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
                 // The driver depends on where we are deploying: a game on NTFS cannot take the
                 // FUSE overlay, so the factory needs the resolved target, not just the platform.
-                var vfs = new CatVirtualFileSystem(_resolver, _driverFactory(targetPath));
+                var vfs = new CatVirtualFileSystem(
+                    _resolver,
+                    _driverFactory(targetPath, BackupFolder.RootFor(options.GameFolderPath, mp.Id)));
                 var map = await Task.Run(() => vfs.BuildFileMap(targetPath, modsForMp, workingFolders));
 
                 planned.Add((mp, targetPath, vfs, map, modsForMp.Count));

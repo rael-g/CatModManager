@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using CatModManager.Tests.Support;
 using Xunit;
 using CatModManager.VirtualFileSystem;
+using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 
 namespace CatModManager.Tests.VirtualFileSystem;
@@ -31,7 +32,9 @@ public class HardlinkDriverTests : IDisposable
 
     // ── helpers ──────────────────────────────────────────────────────────────
 
-    private HardlinkDriver NewDriver() => new(_store);
+    private string BackupRoot => BackupFolder.RootFor(_gameDir, "Game Root");
+
+    private HardlinkDriver NewDriver() => new(_store, null, BackupRoot);
 
     private static IFileSystem SingleFileFs(string relPath, string physPath)
         => new StubFileSystem(relPath, physPath);
@@ -62,7 +65,7 @@ public class HardlinkDriverTests : IDisposable
     }
 
     [Fact]
-    public void Mount_BacksUpExistingFile_WithDotPrefix()
+    public void Mount_MovesTheDisplacedGameFile_IntoTheBackupTree()
     {
         var gameFile = Path.Combine(_gameDir, "pak.pak");
         File.WriteAllText(gameFile, "original content");
@@ -73,10 +76,13 @@ public class HardlinkDriverTests : IDisposable
         var driver = NewDriver();
         driver.Mount(_gameDir, SingleFileFs("pak.pak", sourceFile));
 
-        var backup = Path.Combine(_gameDir, ".pak.pak");
-        Assert.True(File.Exists(backup), "Backup should be dot-prefixed");
+        var backup = Path.Combine(BackupRoot, "pak.pak");
+        Assert.True(File.Exists(backup), "The original should be under the backup root");
         Assert.Equal("original content", File.ReadAllText(backup));
         Assert.Equal("mod content", File.ReadAllText(gameFile));
+
+        // Nothing of ours is left beside the file a tool would read.
+        Assert.False(File.Exists(Path.Combine(_gameDir, ".pak.pak")));
 
         driver.Unmount();
     }
@@ -97,7 +103,9 @@ public class HardlinkDriverTests : IDisposable
         Assert.False(driver.IsMounted);
         Assert.True(File.Exists(gameFile));
         Assert.Equal("original", File.ReadAllText(gameFile));
-        Assert.False(File.Exists(Path.Combine(_gameDir, ".pak.pak")));
+        Assert.False(File.Exists(Path.Combine(BackupRoot, "pak.pak")));
+        // The tree it was filed into goes with it, rather than staying as an empty skeleton.
+        Assert.False(Directory.Exists(BackupRoot));
         // No .cmm_hl.json should exist — state is in DB now
         Assert.False(File.Exists(Path.Combine(_gameDir, ".cmm_hl.json")));
     }
@@ -153,7 +161,43 @@ public class HardlinkDriverTests : IDisposable
         Assert.True(File.Exists(gameFile));
         Assert.Equal("original", File.ReadAllText(gameFile));
         // Backup removed
-        Assert.False(File.Exists(Path.Combine(_gameDir, ".pak.pak")));
+        Assert.False(File.Exists(Path.Combine(BackupRoot, "pak.pak")));
+    }
+
+    /// <summary>
+    /// Two mount points holding the same relative path — a Data and an Other each with a foo.esp —
+    /// file two different originals away. One tree for both would put the second over the first, and
+    /// the unmount would hand each folder the other's file back.
+    /// </summary>
+    [Fact]
+    public void TwoMountPointsWithTheSameRelativePathKeepTheirOwnOriginals()
+    {
+        var mods = new List<(string Dir, string Content)>();
+        foreach (var (folder, content) in new[] { ("Data", "data original"), ("Other", "other original") })
+        {
+            var target = Path.Combine(_gameDir, folder);
+            Directory.CreateDirectory(target);
+            File.WriteAllText(Path.Combine(target, "foo.esp"), content);
+
+            var modFile = Path.Combine(_modDir, folder + ".esp");
+            File.WriteAllText(modFile, "mod for " + folder);
+
+            var driver = new HardlinkDriver(_store, null, BackupFolder.RootFor(_gameDir, folder));
+            driver.Mount(target, SingleFileFs("foo.esp", modFile));
+            mods.Add((target, content));
+        }
+
+        foreach (var (target, content) in mods)
+        {
+            string folder = Path.GetFileName(target);
+            Assert.Equal(content,
+                File.ReadAllText(Path.Combine(BackupFolder.RootFor(_gameDir, folder), "foo.esp")));
+
+            var driver = new HardlinkDriver(_store, null, BackupFolder.RootFor(_gameDir, folder));
+            driver.Recover(target);
+
+            Assert.Equal(content, File.ReadAllText(Path.Combine(target, "foo.esp")));
+        }
     }
 
     [Fact]
@@ -182,7 +226,7 @@ public class HardlinkDriverTests : IDisposable
         var sourceFile = Path.Combine(_modDir, "pak.pak");
         File.WriteAllText(sourceFile, "mod content");
 
-        var driver = new CrossVolumeSimulatingDriver(_store);
+        var driver = new CrossVolumeSimulatingDriver(_store, BackupRoot);
         driver.Mount(_gameDir, SingleFileFs("pak.pak", sourceFile));
 
         var destFile = Path.Combine(_gameDir, "pak.pak");
@@ -202,7 +246,7 @@ public class HardlinkDriverTests : IDisposable
         var sourceFile = Path.Combine(_modDir, "pak.pak");
         File.WriteAllText(sourceFile, "mod content");
 
-        var driver = new CrossVolumeSimulatingDriver(_store);
+        var driver = new CrossVolumeSimulatingDriver(_store, BackupRoot);
         driver.Mount(_gameDir, SingleFileFs("pak.pak", sourceFile));
         driver.Unmount();
 
@@ -264,7 +308,8 @@ public class HardlinkDriverTests : IDisposable
     /// </summary>
     private class CrossVolumeSimulatingDriver : HardlinkDriver
     {
-        public CrossVolumeSimulatingDriver(IHardlinkStateStore store) : base(store) { }
+        public CrossVolumeSimulatingDriver(IHardlinkStateStore store, string backupRoot)
+            : base(store, null, backupRoot) { }
 
         internal override void DeployFile(string sourcePath, string destPath, string relPath)
             => File.Copy(sourcePath, destPath, overwrite: true);
