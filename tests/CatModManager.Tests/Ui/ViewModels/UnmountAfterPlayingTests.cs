@@ -142,8 +142,10 @@ public class UnmountAfterPlayingTests : IDisposable
 
     private sealed class FakeVfs : IVfsOrchestrationService
     {
-        public bool IsMounted { get; private set; }
-        public IReadOnlyList<MountOwner?> MountedOwners { get; set; } = [];
+        private readonly List<MountOwner?> _owners = new();
+
+        public bool IsMounted => _owners.Count > 0;
+        public IReadOnlyList<MountOwner?> MountedOwners => _owners;
         public List<bool> Mounted { get; } = new();
 
         public IReadOnlyList<MountAftermath> PendingReview => [];
@@ -153,14 +155,16 @@ public class UnmountAfterPlayingTests : IDisposable
 
         public Task<OperationResult> MountAsync(MountOptions options)
         {
-            IsMounted = true;
+            _owners.Add(new MountOwner(options.GameId, options.ProfileName));
             Mounted.Add(true);
             return Task.FromResult(OperationResult.Success());
         }
 
         public Task<OperationResult> UnmountAsync(MountOwner? only = null)
         {
-            IsMounted = false;
+            if (only == null) _owners.Clear();
+            else              _owners.RemoveAll(o => o == only.Value);
+
             UnmountCount++;
             return Task.FromResult(OperationResult.Success());
         }

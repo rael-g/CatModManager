@@ -38,15 +38,35 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// </summary>
     public Func<Task>? ModsChangedOnDisk { get; set; }
 
-    /// <summary>
-    /// What this session mounted, when it was this session that mounted it. Held rather than read
-    /// back because the answer is exact here and a guess there: a mount made before the game and
-    /// profile were recorded says nothing about itself.
-    /// </summary>
-    private MountOwner? _mountedHere;
-
-    [ObservableProperty] private bool _isVfsMounted;
     [ObservableProperty] private string _statusMessage = "Ready";
+
+    /// <summary>The game and profile on screen, which is what Mount would put up.</summary>
+    private MountOwner CurrentOwner =>
+        new(_currentGameId?.Invoke() ?? 0, _profileName?.Invoke() ?? "");
+
+    /// <summary>
+    /// Whether what is on screen is what is mounted.
+    ///
+    /// Read rather than held, because "mounted" is not one flag any more: another game can be
+    /// standing while this one is not, and the button has to offer Mount for this one rather than
+    /// Unmount for that one.
+    /// </summary>
+    public bool IsVfsMounted => _vfsOrchestrator.MountedOwners.Contains(CurrentOwner);
+
+    /// <summary>
+    /// Says the mounted state may have changed. Called after mounting and unmounting, and by
+    /// whoever switches the game or profile — the answer depends on what is on screen, and nothing
+    /// here can see that happen.
+    /// </summary>
+    public void RefreshMountState()
+    {
+        OnPropertyChanged(nameof(IsVfsMounted));
+        OnPropertyChanged(nameof(MountButtonText));
+        OnPropertyChanged(nameof(MountButtonIcon));
+        OnPropertyChanged(nameof(MountButtonColor));
+        OnPropertyChanged(nameof(MountStatusText));
+        OnPropertyChanged(nameof(MountStatusColor));
+    }
 
     public string MountButtonText  => IsVfsMounted ? "Unmount" : "Mount";
     public string MountButtonIcon  => IsVfsMounted ? "◉" : "○";
@@ -80,15 +100,6 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         _profileName = profileName;
     }
 
-    partial void OnIsVfsMountedChanged(bool value)
-    {
-        OnPropertyChanged(nameof(MountButtonText));
-        OnPropertyChanged(nameof(MountButtonIcon));
-        OnPropertyChanged(nameof(MountButtonColor));
-        OnPropertyChanged(nameof(MountStatusText));
-        OnPropertyChanged(nameof(MountStatusColor));
-    }
-
     /// <summary>
     /// Asks whether to take the mount down before the app closes, given what is mounted. Wired by
     /// the window, because the answer is the user's and only the window can ask for it. Not wired
@@ -113,8 +124,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         var res = await _vfsOrchestrator.UnmountAsync();
         if (res.IsSuccess)
         {
-            IsVfsMounted = false;
-            _mountedHere = null;
+            RefreshMountState();
             Ownership.Released();
         }
         else _logService.LogError($"[VFS] Could not unmount while closing: {res.ErrorMessage}");
@@ -129,7 +139,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         var adopted = _vfsOrchestrator.AdoptExistingMounts();
         if (adopted.Count == 0) return;
 
-        IsVfsMounted = true;
+        RefreshMountState();
         Ownership.TakenByTheUser();
         StatusMessage = "Still mounted from an earlier session.";
     }
@@ -155,7 +165,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     {
         if (IsVfsMounted)
         {
-            var res = await UnmountNowAsync();
+            var res = await UnmountNowAsync(CurrentOwner);
             if (res.IsSuccess) Ownership.Released();
             return res;
         }
@@ -175,26 +185,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// <summary>
     /// Puts the mount up for something about to run, and records that it is relying on it. Mounting
     /// for a launch does not make the mount the user's.
-    ///
-    /// A mount already standing for something else is not reused: it is the wrong files, and
-    /// running against them is worse than not running. The user is asked, and cancelling cancels
-    /// the launch rather than the mount.
     /// </summary>
     public async Task<OperationResult> HoldForLaunchAsync()
     {
-        if (IsVfsMounted && WhatElseIsMounted() is { } mounted)
-        {
-            if (ConfirmSwitchingMount == null)
-                return OperationResult.Failure($"{mounted} Unmount it first.");
-
-            if (!await ConfirmSwitchingMount(mounted))
-                return OperationResult.Failure("Left mounted as it was.");
-
-            var down = await UnmountNowAsync();
-            if (!down.IsSuccess) return down;
-            Ownership.Released();
-        }
-
         if (!IsVfsMounted)
         {
             var res = await MountNowAsync();
@@ -206,7 +199,35 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     }
 
     /// <summary>
-    /// What is mounted, when it is not what is open now — otherwise null.
+    /// Clears the way for a mount, by asking about whatever is standing that is not it.
+    ///
+    /// More than one game can be mounted at once — two games are two folders and share nothing. We
+    /// do not allow it anyway: mounted files a mod manager is not showing you are files you will
+    /// find out about from the game, and two profiles of one game over the same folder is worse
+    /// still. That is a rule and not a limit, which is why it reads as a question here rather than
+    /// as a refusal further down.
+    ///
+    /// Saying no cancels the mount, and a launch that needed it fails with it.
+    /// </summary>
+    /// <returns>Failure when the way is not clear, and the mount must not go ahead.</returns>
+    private async Task<OperationResult> ClearTheWayAsync()
+    {
+        if (WhatElseIsMounted() is not { } mounted) return OperationResult.Success();
+
+        if (ConfirmSwitchingMount == null)
+            return OperationResult.Failure($"{mounted} Unmount it first.");
+
+        if (!await ConfirmSwitchingMount(mounted))
+            return OperationResult.Failure("Left mounted as it was.");
+
+        var down = await UnmountNowAsync(WhatElseIsMountedOwner());
+        if (down.IsSuccess) Ownership.Released();
+        return down;
+    }
+
+    /// <summary>
+    /// What is mounted that is not what is open now, said the way the question shows it — otherwise
+    /// null.
     ///
     /// A mount that names no game is in that group: it was left by a version that did not record
     /// one, and a mount that cannot say what it is for cannot be taken to be for this. Asking once
@@ -214,23 +235,26 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// </summary>
     private string? WhatElseIsMounted()
     {
-        // What this session put up is known exactly; only a mount it did not make has to be read
-        // back out of what was recorded.
-        var owner = _mountedHere ?? _vfsOrchestrator.MountedOwners.FirstOrDefault();
+        var owner = WhatElseIsMountedOwner();
+
         if (owner == null)
-            return "Something is mounted, and this version cannot tell what it was mounted for.";
+            return _vfsOrchestrator.IsMounted && !IsVfsMounted
+                ? "Something is mounted, and this version cannot tell what it was mounted for."
+                : null;
 
-        long   gameId  = _currentGameId?.Invoke() ?? 0;
-        string profile = _profileName?.Invoke() ?? "";
-
-        if (owner.Value.GameId != gameId)
+        if (owner.Value.GameId != CurrentOwner.GameId)
             return $"Another game is mounted, with the profile '{owner.Value.ProfileName}'.";
 
-        if (!string.Equals(owner.Value.ProfileName, profile, StringComparison.Ordinal))
-            return $"This game is mounted with the profile '{owner.Value.ProfileName}'.";
-
-        return null;
+        return $"This game is mounted with the profile '{owner.Value.ProfileName}'.";
     }
+
+    /// <summary>
+    /// Whose the mount in the way is, or null when nothing is in the way <em>or</em> when what is
+    /// in the way cannot name itself. <see cref="WhatElseIsMounted"/> tells those two apart; here
+    /// they mean the same thing, because null is also how the unmount is told "all of them".
+    /// </summary>
+    private MountOwner? WhatElseIsMountedOwner() =>
+        _vfsOrchestrator.MountedOwners.FirstOrDefault(o => o != CurrentOwner);
 
     /// <summary>
     /// Gives up a hold taken by <see cref="HoldForLaunchAsync"/>, and unmounts when that was the
@@ -241,17 +265,16 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         if (!Ownership.ReleasedByALaunch()) return OperationResult.Success();
         if (!IsVfsMounted) return OperationResult.Success();
 
-        return await UnmountNowAsync();
+        return await UnmountNowAsync(CurrentOwner);
     }
 
-    private async Task<OperationResult> UnmountNowAsync()
+    private async Task<OperationResult> UnmountNowAsync(MountOwner? only = null)
     {
         StatusMessage = "Unmounting...";
-        var res = await _vfsOrchestrator.UnmountAsync();
+        var res = await _vfsOrchestrator.UnmountAsync(only);
         if (res.IsSuccess)
         {
-            IsVfsMounted = false;
-            _mountedHere = null;
+            RefreshMountState();
             StatusMessage = "Unmounted successfully.";
             await ReviewWhatAppearedAsync();
         }
@@ -260,6 +283,11 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
     private async Task<OperationResult> MountNowAsync()
     {
+        // Before anything is resolved: the rule is about what is standing, and asking after a map
+        // of tens of thousands of files has been built is asking late.
+        var clear = await ClearTheWayAsync();
+        if (!clear.IsSuccess) return clear;
+
         var config = _gameConfigProvider();
         var modList = _modListProvider();
 
@@ -284,8 +312,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         if (res.IsSuccess)
         {
-            IsVfsMounted = true;
-            _mountedHere = owner;
+            RefreshMountState();
             StatusMessage = "Mounted.";
         }
         return res;

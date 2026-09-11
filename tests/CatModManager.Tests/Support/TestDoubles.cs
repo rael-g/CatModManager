@@ -101,29 +101,72 @@ public class MockVfsStateService : IVfsStateService
     public void RecoverStaleMounts() { }
 }
 
+/// <summary>
+/// Keeps what is mounted and whose it is, the way the real one does.
+///
+/// Not a stub that answers each call in isolation: the coordinator reads the mounted state back out
+/// of here rather than holding its own, so a double that forgets what it was told cannot be mounted
+/// at all.
+/// </summary>
 public class MockVfsOrchestrationService : IVfsOrchestrationService
 {
-    public bool IsMounted { get; private set; }
-    public IReadOnlyList<MountOwner?> MountedOwners => IsMounted ? [null] : [];
+    private readonly List<MountOwner?> _owners = new();
 
-    public IReadOnlyList<MountAftermath> PendingReview => [];
+    public bool IsMounted => _owners.Count > 0;
+    public IReadOnlyList<MountOwner?> MountedOwners => _owners;
+
+    public int MountCount   { get; private set; }
+    public int UnmountCount { get; private set; }
+
+    /// <summary>Whom the last unmount was told to take down. Null means it was told all of them.</summary>
+    public MountOwner? LastUnmountAskedFor { get; private set; }
+
+    /// <summary>What <see cref="AdoptExistingMounts"/> finds, and whose it is.</summary>
+    public List<string>     Adoptable    { get; } = new();
+    public MountOwner?      AdoptedOwner { get; set; }
+
+    public IReadOnlyList<MountAftermath> PendingReview { get; set; } = [];
     public Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) => Task.FromResult(0);
 
-    public void SetMounted(bool value) => IsMounted = value;
+    public Func<MountOptions, OperationResult>? MountResult { get; set; }
+
+    /// <summary>
+    /// Mounted, for the game and profile the coordinator under test names. Mounted is no longer one
+    /// flag: a double that says "something is mounted" without saying what for is one the
+    /// coordinator reads as somebody else's.
+    /// </summary>
+    public void SetMounted(bool value, long gameId = 0, string profileName = "")
+    {
+        _owners.Clear();
+        if (value) _owners.Add(new MountOwner(gameId, profileName));
+    }
 
     public Task<OperationResult> MountAsync(MountOptions options)
     {
-        IsMounted = true;
-        return Task.FromResult(OperationResult.Success());
+        var result = MountResult?.Invoke(options) ?? OperationResult.Success();
+        if (!result.IsSuccess) return Task.FromResult(result);
+
+        MountCount++;
+        _owners.Add(new MountOwner(options.GameId, options.ProfileName));
+        return Task.FromResult(result);
     }
 
     public Task<OperationResult> UnmountAsync(MountOwner? only = null)
     {
-        IsMounted = false;
+        UnmountCount++;
+        LastUnmountAskedFor = only;
+
+        if (only == null) _owners.Clear();
+        else              _owners.RemoveAll(o => o == only.Value);
+
         return Task.FromResult(OperationResult.Success());
     }
 
-    public IReadOnlyList<string> AdoptExistingMounts() => [];
+    public IReadOnlyList<string> AdoptExistingMounts()
+    {
+        if (Adoptable.Count > 0) _owners.Add(AdoptedOwner);
+        return Adoptable;
+    }
 }
 
 /// <summary>Swallows everything. For tests where a plugin needs a logger and the log is not the subject.</summary>

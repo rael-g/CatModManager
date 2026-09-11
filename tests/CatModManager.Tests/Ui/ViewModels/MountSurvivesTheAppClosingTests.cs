@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
+using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
 using CatModManager.VirtualFileSystem;
 using NSubstitute;
@@ -16,7 +17,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 public class MountSurvivesTheAppClosingTests
 {
     private readonly VfsLifecycleCoordinator _coordinator;
-    private readonly IVfsOrchestrationService _orchestrator = Substitute.For<IVfsOrchestrationService>();
+    private readonly MockVfsOrchestrationService _orchestrator = new();
 
     private string? _asked;
 
@@ -32,8 +33,6 @@ public class MountSurvivesTheAppClosingTests
             BaseFolderPath    = "C:\\Game",
         };
 
-        _orchestrator.MountAsync(Arg.Any<MountOptions>()).Returns(OperationResult.Success());
-        _orchestrator.UnmountAsync(Arg.Any<MountOwner?>()).Returns(OperationResult.Success());
 
         _coordinator = new VfsLifecycleCoordinator(
             _orchestrator, logService, () => gameConfig, () => new ModListViewModel(), () => { });
@@ -56,7 +55,7 @@ public class MountSurvivesTheAppClosingTests
 
         Assert.Equal("Skyrim with the profile Default", _asked);
         Assert.True(_coordinator.IsVfsMounted);
-        await _orchestrator.DidNotReceive().UnmountAsync(Arg.Any<MountOwner?>());
+        Assert.Equal(0, _orchestrator.UnmountCount);
     }
 
     [Fact]
@@ -68,7 +67,7 @@ public class MountSurvivesTheAppClosingTests
         await _coordinator.CloseOutAsync("Skyrim with the profile Default");
 
         Assert.False(_coordinator.IsVfsMounted);
-        await _orchestrator.Received(1).UnmountAsync(Arg.Any<MountOwner?>());
+        Assert.Equal(1, _orchestrator.UnmountCount);
     }
 
     /// <summary>Nothing mounted is the common case, and it has nothing to ask about.</summary>
@@ -80,7 +79,7 @@ public class MountSurvivesTheAppClosingTests
         await _coordinator.CloseOutAsync("Skyrim with the profile Default");
 
         Assert.Null(_asked);
-        await _orchestrator.DidNotReceive().UnmountAsync(Arg.Any<MountOwner?>());
+        Assert.Equal(0, _orchestrator.UnmountCount);
     }
 
     /// <summary>
@@ -95,7 +94,7 @@ public class MountSurvivesTheAppClosingTests
         await _coordinator.CloseOutAsync("Skyrim with the profile Default");
 
         Assert.True(_coordinator.IsVfsMounted);
-        await _orchestrator.DidNotReceive().UnmountAsync(Arg.Any<MountOwner?>());
+        Assert.Equal(0, _orchestrator.UnmountCount);
     }
 
     /// <summary>
@@ -105,8 +104,8 @@ public class MountSurvivesTheAppClosingTests
     [Fact]
     public async Task AMountFoundAtStartupIsTheUsers()
     {
-        _orchestrator.AdoptExistingMounts().Returns(new[] { "C:\\Game\\Data" });
-        _orchestrator.MountedOwners.Returns([(MountOwner?)null]);
+        _orchestrator.Adoptable.Add("C:\\Game\\Data");
+        _orchestrator.AdoptedOwner = new MountOwner(0, "");
 
         _coordinator.AdoptWhatIsAlreadyMounted();
         Assert.True(_coordinator.IsVfsMounted);
@@ -116,13 +115,13 @@ public class MountSurvivesTheAppClosingTests
         await _coordinator.ReleaseAfterLaunchAsync();
 
         Assert.True(_coordinator.IsVfsMounted);
-        await _orchestrator.DidNotReceive().UnmountAsync(Arg.Any<MountOwner?>());
+        Assert.Equal(0, _orchestrator.UnmountCount);
     }
 
     [Fact]
     public void StartingWithNothingMountedShowsNothingMounted()
     {
-        _orchestrator.AdoptExistingMounts().Returns([]);
+        
 
         _coordinator.AdoptWhatIsAlreadyMounted();
 

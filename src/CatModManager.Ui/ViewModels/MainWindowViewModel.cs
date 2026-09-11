@@ -179,7 +179,14 @@ public partial class MainWindowViewModel : ObservableObject
         ProfileManager.BuildSaveData  = () => Profiles.BuildCurrentProfile(ProfileManager.CurrentProfileName ?? "Untitled");
         ProfileManager.IsVfsMounted   = () => Vfs.IsVfsMounted;
         ProfileManager.CurrentGameId  = () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : null;
-        ProfileManager.ProfileLoaded += p => Profiles.ApplyLoadedProfile(p);
+        ProfileManager.ProfileLoaded += p =>
+        {
+            Profiles.ApplyLoadedProfile(p);
+
+            // Mounted is about a game and a profile, so switching either changes the answer. Nothing
+            // in the coordinator can see it happen.
+            Vfs.RefreshMountState();
+        };
 
         // Switching game is: show its configuration, then open its profiles. In that order — the
         // profile's mod list is read against the game's inventory, and applying it over the previous
@@ -191,6 +198,8 @@ public partial class MainWindowViewModel : ObservableObject
             await ProfileManager.OpenGameProfilesAsync(
                 game?.Id == _configService.Current.LastGameId
                     ? _configService.Current.LastProfileId : null);
+
+            Vfs.RefreshMountState();
         };
 
         GameConfig.SaveGame = () =>

@@ -178,17 +178,17 @@ public class MainWindowViewModelTests : IDisposable
         Assert.Equal("Mount", vm.Vfs.MountButtonText);
     }
 
+    /// <summary>
+    /// The button offers to undo what is mounted for what is on screen. Mounted is read from the
+    /// orchestrator rather than remembered here, so the double has to name a game and profile.
+    /// </summary>
     [Fact]
-    public async Task MountButton_State_WhenMounted()
+    public void MountButton_State_WhenMounted()
     {
         var vm = CreateViewModel();
         vm.GameConfig.BaseFolderPath = _tempDir;
 
-        // Simulate successful mount in mock
-        _mockVfsService.SetMounted(true);
-
-        // We trigger the command (even if it does nothing in mock, the UI state depends on IsMounted)
-        await vm.ToggleMountCommand.ExecuteAsync(null);
+        _mockVfsService.SetMounted(true, profileName: "Default");
 
         Assert.True(vm.Vfs.IsVfsMounted);
         Assert.Equal("Unmount", vm.Vfs.MountButtonText);
