@@ -6,6 +6,8 @@ using Xunit;
 using CatModManager.PluginSdk;
 using CmmPlugin.REEngine.Installers;
 
+using CatModManager.Tests.Support;
+
 namespace CatModManager.Tests.Plugins;
 
 public class PluginTests
@@ -15,7 +17,7 @@ public class PluginTests
     {
         var mockState = new MockModManagerState { GameExecutablePath = "re2.exe" };
         var mockExtractor = new MockArchiveExtractor();
-        var installer = new ReEngineModInstaller(mockState, mockExtractor);
+        var installer = new ReEngineModInstaller(mockState, mockExtractor, new SilentLogger());
 
         // ACT
         bool can = installer.CanInstall("mod.zip");
@@ -33,7 +35,7 @@ public class PluginTests
         mockExtractor.FileList.Add("MyCoolMod/modinfo.ini");
         mockExtractor.FileList.Add("MyCoolMod/natives/stm/test.pak");
         
-        var installer = new ReEngineModInstaller(mockState, mockExtractor);
+        var installer = new ReEngineModInstaller(mockState, mockExtractor, new SilentLogger());
 
         // ACT
         var result = await installer.InstallAsync("mod.zip", new MockInstallContext());

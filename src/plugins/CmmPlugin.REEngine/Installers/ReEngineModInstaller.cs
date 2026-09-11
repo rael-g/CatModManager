@@ -18,11 +18,13 @@ public class ReEngineModInstaller : IModInstaller
 {
     private readonly IModManagerState _state;
     private readonly IArchiveExtractor _extractor;
+    private readonly IPluginLogger _log;
 
-    public ReEngineModInstaller(IModManagerState state, IArchiveExtractor extractor)
+    public ReEngineModInstaller(IModManagerState state, IArchiveExtractor extractor, IPluginLogger log)
     {
         _state = state;
         _extractor = extractor;
+        _log = log;
     }
 
     public bool CanInstall(string archivePath) =>
@@ -40,6 +42,7 @@ public class ReEngineModInstaller : IModInstaller
         }
         catch (Exception ex)
         {
+            _log.LogError($"[RE Engine] Could not read the archive '{archivePath}'", ex);
             return InstallResult.Failure($"[RE Engine] Failed to read archive: {ex.Message}");
         }
 

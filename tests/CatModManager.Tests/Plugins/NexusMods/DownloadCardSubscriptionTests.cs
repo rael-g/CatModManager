@@ -7,6 +7,8 @@ using CatModManager.PluginSdk;
 using CmmPlugin.NexusMods;
 using Xunit;
 
+using CatModManager.Tests.Support;
+
 namespace CatModManager.Tests.Plugins.NexusMods;
 
 /// <summary>
@@ -47,7 +49,7 @@ public class DownloadCardSubscriptionTests : IDisposable
 
         var db  = new NexusDatabase(_tempDir);
         var log = new SilentLogger();
-        var api = new NexusApiService(db);
+        var api = new NexusApiService(db, log);
         var service = new NexusDownloadService(api, log, new NexusModTrackingService(db), db);
 
         var tab = new NexusDownloadsTabControl(service, api);
@@ -70,11 +72,6 @@ public class DownloadCardSubscriptionTests : IDisposable
         GC.KeepAlive(tab);
     }
 
-    private sealed class SilentLogger : IPluginLogger
-    {
-        public void Log(string message) { }
-        public void LogError(string message, Exception? ex = null) { }
-    }
 
     public void Dispose()
     {

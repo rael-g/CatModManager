@@ -58,6 +58,7 @@ public class FomodModInstaller : IModInstaller
         }
         catch (Exception ex)
         {
+            _log.LogError($"[FOMOD] Could not parse the config of '{archivePath}'", ex);
             return InstallResult.Failure($"Failed to parse FOMOD config: {ex.Message}");
         }
 

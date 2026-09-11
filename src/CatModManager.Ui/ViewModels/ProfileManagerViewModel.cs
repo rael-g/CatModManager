@@ -153,7 +153,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
         {
             id = await _profileService.SaveProfileAsync(new Profile { Name = newName, GameId = gameId });
         }
-        catch (Exception ex) { _logService.Log($"NEW PROFILE ERROR: {ex.Message}"); return; }
+        catch (Exception ex) { _logService.LogError("Could not create the profile", ex); return; }
         finally { _lock.Release(); }
 
         await RefreshListAsync(id);
@@ -192,7 +192,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
             id = await _profileService.SaveProfileAsync(copy);
             _logService.Log($"Profile '{source.Name}' duplicated as '{copy.Name}'.");
         }
-        catch (Exception ex) { _logService.Log($"DUPLICATE PROFILE ERROR: {ex.Message}"); return; }
+        catch (Exception ex) { _logService.LogError("Could not duplicate the profile", ex); return; }
         finally { _lock.Release(); }
 
         await RefreshListAsync(id);
@@ -233,7 +233,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
                 AvailableProfiles.Remove(profile);
             }
         }
-        catch (Exception ex) { _logService.Log($"DELETE ERROR: {ex.Message}"); return; }
+        catch (Exception ex) { _logService.LogError("Could not delete the profile", ex); return; }
         finally { _lock.Release(); }
 
         await RefreshListAsync(null);
@@ -264,7 +264,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
             _logService.Log($"Profile renamed: '{profile.Name}' → '{newName}'");
             await RefreshListAsync(profile.Id);
         }
-        catch (Exception ex) { _logService.Log($"RENAME ERROR: {ex.Message}"); }
+        catch (Exception ex) { _logService.LogError("Could not rename the profile", ex); }
         finally { _lock.Release(); }
     }
 
@@ -354,7 +354,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
             ProfileLoaded?.Invoke(p);
             _logService.Log($"Profile '{p.Name}' loaded.");
         }
-        catch (Exception ex) { _logService.Log($"LOAD ERROR: {ex.Message}"); }
+        catch (Exception ex) { _logService.LogError("Could not load the profile", ex); }
         finally { _lock.Release(); }
     }
 
@@ -375,7 +375,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
                 _configService.Save();
             }
         }
-        catch (Exception ex) { _logService.Log($"SAVE ERROR: {ex.Message}"); }
+        catch (Exception ex) { _logService.LogError("Could not save the profile", ex); }
     }
 
     private string GetUniqueProfileName(string baseName)

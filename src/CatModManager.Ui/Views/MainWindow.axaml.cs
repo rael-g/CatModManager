@@ -236,7 +236,11 @@ public partial class MainWindow : Window
                     var msg = await captured.ExecuteAsync(capturedMod);
                     if (!string.IsNullOrEmpty(msg)) vm.StatusMessage = msg;
                 }
-                catch (Exception ex) { vm.StatusMessage = $"ERROR: {ex.Message}"; }
+                catch (Exception ex)
+                {
+                    vm.LogError($"Plugin action '{captured.Label}' failed", ex);
+                    vm.StatusMessage = $"ERROR: {ex.Message}";
+                }
             };
             menu.Items.Add(item);
         }

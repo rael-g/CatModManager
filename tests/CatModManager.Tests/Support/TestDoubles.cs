@@ -131,6 +131,13 @@ public class MockVfsOrchestrationService : IVfsOrchestrationService
     }
 }
 
+/// <summary>Swallows everything. For tests where a plugin needs a logger and the log is not the subject.</summary>
+public sealed class SilentLogger : CatModManager.PluginSdk.IPluginLogger
+{
+    public void Log(string message) { }
+    public void LogError(string message, Exception? ex = null) { }
+}
+
 /// <summary>Remembers nothing. For tests where the store is a dependency and not a subject.</summary>
 public class NullHardlinkStateStore : IHardlinkStateStore
 {

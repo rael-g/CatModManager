@@ -269,7 +269,7 @@ public partial class GameManagerViewModel : ViewModelBase
 
         await _lock.WaitAsync();
         try { await _gameService.SaveGameAsync(game); }
-        catch (Exception ex) { _logService.Log($"GAME SAVE ERROR: {ex.Message}"); }
+        catch (Exception ex) { _logService.LogError("Could not save the game", ex); }
         finally { _lock.Release(); }
     }
 

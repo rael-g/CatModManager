@@ -46,6 +46,7 @@ public class CapturedFileService : ICapturedFileService
         catch (Exception ex)
         {
             try { if (Directory.Exists(modRoot)) Directory.Delete(modRoot, true); } catch { }
+            _log.LogError($"[VFS] Could not promote '{relPath}' into the mod '{name}'", ex);
             return OperationResult<string>.Failure($"Could not promote '{relPath}': {ex.Message}", ex);
         }
 
@@ -78,6 +79,7 @@ public class CapturedFileService : ICapturedFileService
         }
         catch (Exception ex)
         {
+            _log.LogError($"[VFS] Could not return '{relPath}' to the game folder", ex);
             return OperationResult.Failure($"Could not return '{relPath}': {ex.Message}", ex);
         }
 

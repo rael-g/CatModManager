@@ -27,7 +27,7 @@ public class DownloadProfileSwitchTests : IDisposable
 
         var db  = new NexusDatabase(_dir);
         var log = new SilentLogger();
-        _service = new NexusDownloadService(new NexusApiService(db), log, new NexusModTrackingService(db), db);
+        _service = new NexusDownloadService(new NexusApiService(db, log), log, new NexusModTrackingService(db), db);
     }
 
     private static DownloadEntry Running(string name, int modId) => new()
@@ -133,9 +133,4 @@ public class DownloadProfileSwitchTests : IDisposable
         if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
     }
 
-    private sealed class SilentLogger : IPluginLogger
-    {
-        public void Log(string message) { }
-        public void LogError(string message, Exception? ex = null) { }
-    }
 }

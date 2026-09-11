@@ -148,12 +148,16 @@ public class MainWindowViewModelTests : IDisposable
         _mockProfileService.ShouldFail = true;
 
         await vm.ProfileManager.SaveProfileCommand.ExecuteAsync(null);
-        Assert.Contains(Logged(), l => l.Contains("SAVE ERROR", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(Logged(), l => Failure(l, "save"));
 
         await vm.ProfileManager.LoadProfileAsync(vm.ProfileManager.CurrentProfile!.Id);
-        Assert.Contains(Logged(), l => l.Contains("LOAD ERROR", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(Logged(), l => Failure(l, "load"));
 
         string[] Logged() { lock (logged) return logged.ToArray(); }
+
+        static bool Failure(string line, string what) =>
+            line.Contains("ERROR", StringComparison.Ordinal) &&
+            line.Contains(what, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

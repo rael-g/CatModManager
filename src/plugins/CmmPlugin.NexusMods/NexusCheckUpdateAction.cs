@@ -68,7 +68,7 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
         }
         catch (Exception ex)
         {
-            _log.Log($"[Nexus] Update check failed for {mod.Name}: {ex.Message}");
+            _log.LogError($"[Nexus] Update check failed for {mod.Name}", ex);
             return $"Update check failed: {ex.Message}";
         }
     }

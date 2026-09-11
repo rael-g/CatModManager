@@ -36,7 +36,7 @@ public class NexusModsPlugin : ICmmPlugin
         Directory.CreateDirectory(_settingsDir);
 
         _nexusDb         = new NexusDatabase(_settingsDir);
-        _api             = new NexusApiService(_nexusDb);
+        _api             = new NexusApiService(_nexusDb, ctx.Log);
         _trackingService = new NexusModTrackingService(_nexusDb);
         _downloadService = new NexusDownloadService(_api, ctx.Log, _trackingService, _nexusDb);
 

@@ -97,7 +97,7 @@ public class NexusCollectionResolver
         catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
-            _log.Log($"[NexusMods] Could not read collection.json: {ex.Message}");
+            _log.LogError("[NexusMods] Could not read collection.json", ex);
             return null;
         }
     }

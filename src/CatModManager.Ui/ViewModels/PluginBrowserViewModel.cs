@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CatModManager.Ui.Models;
 using CatModManager.Ui.Services;
+using CatModManager.Core.Services;
 using CatModManager.Ui.Plugins;
 
 namespace CatModManager.Ui.ViewModels;
@@ -14,6 +15,7 @@ namespace CatModManager.Ui.ViewModels;
 public partial class PluginBrowserViewModel : ObservableObject
 {
     private readonly NuGetPluginService _nuget;
+    private readonly ILogService        _log;
     private PluginLoader?       _pluginLoader;
 
     private int _currentSkip;
@@ -34,9 +36,10 @@ public partial class PluginBrowserViewModel : ObservableObject
     partial void OnSearchTextChanged(string value)  => _ = RunSearchAsync(reset: true);
     partial void OnSelectedSortChanged(string value) => _ = RunSearchAsync(reset: true);
 
-    public PluginBrowserViewModel(NuGetPluginService nuget)
+    public PluginBrowserViewModel(NuGetPluginService nuget, ILogService log)
     {
         _nuget = nuget;
+        _log   = log;
     }
 
     /// <summary>Set after construction to break the circular DI chain (PluginLoader → PluginBrowserViewModel → PluginLoader).</summary>
@@ -100,6 +103,7 @@ public partial class PluginBrowserViewModel : ObservableObject
         catch (OperationCanceledException) { /* new search started */ }
         catch (Exception ex)
         {
+            _log.LogError("[Plugins] Search failed", ex);
             StatusMessage = $"Search failed: {ex.Message}";
         }
         finally
@@ -129,6 +133,7 @@ public partial class PluginBrowserViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            _log.LogError($"[Plugins] Failed to install, update or uninstall '{entry.PackageId}'", ex);
             StatusMessage = $"Operation failed: {ex.Message}";
         }
         finally

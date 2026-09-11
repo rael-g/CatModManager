@@ -73,7 +73,7 @@ public static class GitHubUpdateChecker
             catch (Exception ex)
             {
                 // Fail silently — only the internal log, never the status bar
-                log.Log($"[Update] Check failed: {ex.Message}");
+                log.LogError("[Update] Check failed", ex);
             }
         });
     }

@@ -87,7 +87,7 @@ public class DispositionApplier : IDispositionApplier
         }
         catch (Exception ex)
         {
-            _log.Log($"[VFS] Could not capture '{source}': {ex.Message}. Leaving it where it is.");
+            _log.LogError($"[VFS] Could not capture '{source}'. Leaving it where it is.", ex);
             return false;
         }
     }
@@ -106,7 +106,7 @@ public class DispositionApplier : IDispositionApplier
         }
         catch (Exception ex)
         {
-            _log.Log($"[VFS] Could not delete '{source}': {ex.Message}. Leaving it where it is.");
+            _log.LogError($"[VFS] Could not delete '{source}'. Leaving it where it is.", ex);
             return false;
         }
     }

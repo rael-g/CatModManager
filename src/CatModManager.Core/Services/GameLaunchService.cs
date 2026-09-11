@@ -67,6 +67,7 @@ public class GameLaunchService : IGameLaunchService
         }
         catch (Exception ex)
         {
+            _logService.LogError("Launch failed", ex);
             return OperationResult<bool>.Failure($"LAUNCH ERROR: {ex.Message}", ex);
         }
     }

@@ -67,7 +67,7 @@ public class NexusDownloadRepository
         }
         catch (Exception ex)
         {
-            _log.Log($"[NexusMods] Failed to load downloads: {ex.Message}");
+            _log.LogError("[NexusMods] Failed to load downloads", ex);
         }
         return loaded;
     }
@@ -106,7 +106,7 @@ public class NexusDownloadRepository
         }
         catch (Exception ex)
         {
-            _log.Log($"[NexusMods] Failed to update download '{entry.ModName}': {ex.Message}");
+            _log.LogError($"[NexusMods] Failed to update download '{entry.ModName}'", ex);
         }
     }
 
@@ -149,7 +149,7 @@ public class NexusDownloadRepository
         }
         catch (Exception ex)
         {
-            _log.Log($"[NexusMods] Failed to save downloads: {ex.Message}");
+            _log.LogError("[NexusMods] Failed to save downloads", ex);
         }
     }
 }

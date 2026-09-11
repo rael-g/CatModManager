@@ -10,6 +10,8 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 
+using CatModManager.PluginSdk;
+
 namespace CmmPlugin.NexusMods;
 
 public class NexusApiService
@@ -18,6 +20,7 @@ public class NexusApiService
 
     internal readonly HttpClient _http;
     private readonly NexusDatabase _db;
+    private readonly IPluginLogger _log;
 
     private readonly Dictionary<string, Dictionary<int, string>> _categoryCache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -55,9 +58,10 @@ public class NexusApiService
         _db.SetSetting("domain:" + cmmGameId, domain);
     }
 
-    public NexusApiService(NexusDatabase db)
+    public NexusApiService(NexusDatabase db, IPluginLogger log)
     {
         _db = db;
+        _log = log;
         _http = new HttpClient();
         _http.DefaultRequestHeaders.Add("User-Agent", "CatModManager/1.0");
         _http.DefaultRequestHeaders.Add("Accept", "application/json");
@@ -100,7 +104,7 @@ public class NexusApiService
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[NexusApiService] GetFilesAsync error: {ex.Message}");
+            _log.LogError("[NexusMods] GetFilesAsync failed", ex);
             return new NexusFilesResponse();
         }
     }
@@ -148,7 +152,7 @@ public class NexusApiService
         }
         catch (Exception ex) when (ex is not OperationCanceledException and not UnauthorizedAccessException)
         {
-            Console.Error.WriteLine($"[NexusApiService] GetDownloadLinksAsync error: {ex.Message}");
+            _log.LogError("[NexusMods] GetDownloadLinksAsync failed", ex);
             return new List<NexusDownloadLink>();
         }
     }
@@ -167,7 +171,7 @@ public class NexusApiService
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[NexusApiService] GetBytesAsync error: {ex.Message}");
+            _log.LogError("[NexusMods] GetBytesAsync failed", ex);
             return Array.Empty<byte>();
         }
     }
@@ -236,7 +240,7 @@ public class NexusApiService
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[NexusApiService] DownloadToFileAsync error: {ex.Message}");
+            _log.LogError("[NexusMods] DownloadToFileAsync failed", ex);
             try { if (System.IO.File.Exists(tempPath)) System.IO.File.Delete(tempPath); } catch { }
             return false;
         }
@@ -469,7 +473,7 @@ public class NexusApiService
             if (result?.Errors is { Count: > 0 } errors)
             {
                 foreach (var err in errors)
-                    Console.Error.WriteLine($"[NexusApiService] GraphQL error: {err}");
+                    _log.LogError($"[NexusMods] GraphQL error: {err}");
 
                 // Just the message: the rest of a GraphQL error is the offending payload echoed
                 // back, which belongs on stderr and not in a status bar.
@@ -502,7 +506,7 @@ public class NexusApiService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Console.Error.WriteLine($"[NexusApiService] QueryModsAsync error: {ex.Message}");
+            _log.LogError("[NexusMods] QueryModsAsync failed", ex);
             return (new List<NexusBrowseMod>(), 0, ex.Message);
         }
     }
@@ -574,7 +578,7 @@ public class NexusApiService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Console.Error.WriteLine($"[NexusApiService] SearchGamesAsync error: {ex.Message}");
+            _log.LogError("[NexusMods] SearchGamesAsync failed", ex);
             return new();
         }
     }
@@ -635,7 +639,7 @@ public class NexusApiService
 
             if (result?.Errors is { Count: > 0 } errors)
                 foreach (var err in errors)
-                    Console.Error.WriteLine($"[NexusApiService] Collections GraphQL error: {err}");
+                    _log.LogError($"[NexusMods] Collections GraphQL error: {err}");
 
             var nodes = result?.Data?.CollectionsV2?.Nodes ?? new List<NexusCollectionV2Node>();
             var total = result?.Data?.CollectionsV2?.TotalCount ?? 0;
@@ -659,7 +663,7 @@ public class NexusApiService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            Console.Error.WriteLine($"[NexusApiService] QueryCollectionsAsync error: {ex.Message}");
+            _log.LogError("[NexusMods] QueryCollectionsAsync failed", ex);
             return (new List<NexusBrowseCollection>(), 0);
         }
     }
@@ -730,7 +734,7 @@ public class NexusApiService
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"[NexusApiService] QueryCollectionRevisionAsync error: {ex.Message}");
+            _log.LogError("[NexusMods] QueryCollectionRevisionAsync failed", ex);
             return null;
         }
     }

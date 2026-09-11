@@ -657,6 +657,13 @@ public partial class MainWindowViewModel : ObservableObject
     public bool HasLogFile => !string.IsNullOrEmpty(_logService.LogFilePath);
 
     /// <summary>
+    /// Records a failure raised by code that only has the view model to hand — the plugin context
+    /// menu, which runs third-party actions and can only otherwise report into the status bar, where
+    /// the next action erases it.
+    /// </summary>
+    public void LogError(string message, Exception ex) => _logService.LogError(message, ex);
+
+    /// <summary>
     /// Opens the folder holding the log file. The folder rather than the file itself: the previous
     /// session's rotated copy sits next to it, and that is usually the one being asked for.
     /// </summary>
