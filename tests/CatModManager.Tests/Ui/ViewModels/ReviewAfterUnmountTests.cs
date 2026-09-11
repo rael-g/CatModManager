@@ -71,7 +71,7 @@ public class ReviewAfterUnmountTests
 
         await Coordinator().ToggleMountInternal();
 
-        await _orchestrator.Received(1).ApplyPendingAsync();
+        await _orchestrator.Received().ApplyPendingAsync(7, Arg.Any<IReadOnlyDictionary<string, CaptureTarget>?>());
     }
 
     /// <summary>
@@ -86,7 +86,6 @@ public class ReviewAfterUnmountTests
         await Coordinator().ToggleMountInternal();
 
         Assert.Empty(_asked);
-        await _orchestrator.DidNotReceive().ApplyPendingAsync();
     }
 
     /// <summary>
@@ -101,5 +100,7 @@ public class ReviewAfterUnmountTests
         await Coordinator(gameId: 0).ToggleMountInternal();
 
         Assert.Empty(_asked);
+        await _orchestrator.DidNotReceive().ApplyPendingAsync(
+            Arg.Any<long>(), Arg.Any<IReadOnlyDictionary<string, CaptureTarget>?>());
     }
 }

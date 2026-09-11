@@ -131,18 +131,49 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Asks about what the session left and nobody had ruled on, then applies the answers. Silent
     /// when there is nothing left to ask, which is what a settled setup looks like.
     /// </summary>
-    private async Task ReviewWhatAppearedAsync()
+    public async Task ReviewWhatAppearedAsync()
     {
-        var pending = _vfsOrchestrator.PendingReview;
-        if (pending.Count == 0 || ReviewAppearedFiles == null || _decisions == null) return;
+        if (ReviewAppearedFiles == null || _decisions == null) return;
 
         long gameId = _currentGameId?.Invoke() ?? 0;
         if (gameId == 0) return;
+
+        var captureRoots = CaptureRoots();
+
+        // First, in case this is what a crashed session left: it was held without being applied,
+        // because at recovery time nobody could say which game the answers belonged to. On the
+        // unmount path this settles nothing new and costs a pass over an empty list.
+        await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
+
+        var pending = _vfsOrchestrator.PendingReview;
+        if (pending.Count == 0) return;
 
         foreach (var mount in pending)
             await ReviewAppearedFiles(new OverwriteReviewRequest(
                 mount.Appeared, mount.MountPoint, gameId, _decisions, mount.RewrittenGameFiles));
 
-        await _vfsOrchestrator.ApplyPendingAsync();
+        await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
+    }
+
+    /// <summary>
+    /// Where captures out of each mount point would go, worked out from the profile that is open
+    /// now. What a crashed session left is reviewed before anything is mounted, so nothing else has
+    /// resolved these yet.
+    /// </summary>
+    private Dictionary<string, CaptureTarget> CaptureRoots()
+    {
+        var roots  = new Dictionary<string, CaptureTarget>(StringComparer.Ordinal);
+        var config = _gameConfigProvider();
+
+        string modsFolder = _overwriteRoot?.Invoke() ?? "";
+        if (modsFolder.Length == 0) return roots;
+
+        string profile = _profileName?.Invoke() ?? "Default";
+
+        foreach (var mp in config.EffectiveMountPoints)
+            roots[mp.ResolveAbsolute(config.BaseFolderPath)] =
+                new CaptureTarget(OverwriteFolder.PathFor(modsFolder, profile, mp.Id), mp.Id);
+
+        return roots;
     }
 }

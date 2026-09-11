@@ -113,31 +113,49 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             _aftermath.Clear();
         }
 
-        PendingReview = await ApplyToAsync(collected);
+        PendingReview = await ApplyToAsync(collected, _gameId, null);
     }
 
     /// <summary>
     /// Runs the memory over what is still pending, which is what turns answers just given in the
     /// review into files moved and deleted. What still has no answer stays pending.
     /// </summary>
-    public async Task ApplyPendingAsync() => PendingReview = await ApplyToAsync(PendingReview);
+    /// <param name="captureRoots">
+    /// Where captures out of each mount point go, by resolved mount point path, for pending that
+    /// this instance did not mount — what a crashed session left is reviewed before anything is
+    /// mounted, so the folders it would capture into are not in hand yet.
+    /// </param>
+    public async Task ApplyPendingAsync(
+        long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) =>
+        PendingReview = await ApplyToAsync(PendingReview, gameId, captureRoots);
 
-    private async Task<IReadOnlyList<MountAftermath>> ApplyToAsync(IReadOnlyList<MountAftermath> mounts)
+    private async Task<IReadOnlyList<MountAftermath>> ApplyToAsync(
+        IReadOnlyList<MountAftermath> mounts, long gameId,
+        IReadOnlyDictionary<string, CaptureTarget>? captureRoots)
     {
-        if (_dispositions == null || _gameId == 0) return mounts;
+        if (_dispositions == null || gameId == 0) return mounts;
 
         var pending = new List<MountAftermath>();
 
         foreach (var mount in mounts)
         {
-            bool known   = _captureRoots.TryGetValue(mount.MountPoint, out var capture);
-            var  outcome = await _dispositions.ApplyAsync(
-                _gameId, mount.MountPoint, known ? capture.Root : "", mount.Appeared);
+            bool known = _captureRoots.TryGetValue(mount.MountPoint, out var capture);
+
+            // What the caller knows beats what a past mount left here: a folder resolved now is
+            // resolved against the profile that is open now.
+            if (captureRoots?.TryGetValue(mount.MountPoint, out var supplied) == true)
+            {
+                capture = (supplied.Root, supplied.MountPointId);
+                known   = true;
+            }
+
+            var outcome = await _dispositions.ApplyAsync(
+                gameId, mount.MountPoint, known ? capture.Root : "", mount.Appeared);
 
             // Only once a file is actually in it: the folder appears in the mods library the moment
             // it holds something, and a row registered before that is a mod pointing at nothing.
             if (known && outcome.Captured > 0 && _overwrites != null)
-                await _overwrites.RegisterAsync(_gameId, capture.Root, capture.MountPointId);
+                await _overwrites.RegisterAsync(gameId, capture.Root, capture.MountPointId);
 
             if (outcome.Undecided.Count > 0)
                 pending.Add(mount with { Appeared = outcome.Undecided });
@@ -149,11 +167,32 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
     public void RecoverStaleMounts()
     {
-        // Clean up any stale links from a previous crash. Must be the crash-recovery driver:
-        // it is the one that persists what was deployed and can revert it.
-        var crashRecovery = new CatVirtualFileSystem(
+        // One mount point at a time, because a recovery that cannot name the folder it is cleaning
+        // cannot survey it either — and a session that died is exactly the one that left the most
+        // behind. What each folder is holding goes onto the same review queue an unmount fills.
+        foreach (var mountPoint in _stateStore.StartedMounts())
+        {
+            var driver = FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log, Collect);
+            try { driver.Recover(mountPoint); } catch { }
+        }
+
+        // Whatever was recorded without a mount point to go with it — a row from a build that did
+        // not keep them, or one whose mount was cleared while its entries were not. Reverting it is
+        // still worth doing; there is just no folder to survey.
+        var leftovers = new CatVirtualFileSystem(
             _resolver, FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log));
-        try { crashRecovery.Unmount(); } catch { }
+        try { leftovers.Unmount(); } catch { }
+
+        // Held, not applied. This runs before a game is open, and the answers belong to a game —
+        // so what the dead session left waits here until something can say whose it is.
+        lock (_aftermath)
+        {
+            if (_aftermath.Count > 0)
+            {
+                PendingReview = [.. PendingReview, .. _aftermath];
+                _aftermath.Clear();
+            }
+        }
 
         _stateService.RecoverStaleMounts();
     }

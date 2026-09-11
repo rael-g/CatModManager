@@ -146,6 +146,15 @@ public partial class MainWindow : Window
 
         vm.Vfs.ReviewAppearedFiles = request => OverwriteReviewDialog.ShowAsync(this, request);
 
+        // What a session that never unmounted left in the game folder was found at startup and held,
+        // because the answers belong to a game and no game was open yet. Asked from here rather than
+        // from the initial load: the question is a dialog, a dialog needs this window, and a view
+        // model that reaches for the UI thread to get one hangs wherever that thread is not being
+        // pumped — which is every headless test that awaits the load.
+        _ = vm.InitialLoadTask.ContinueWith(
+            _ => vm.Vfs.ReviewWhatAppearedAsync(),
+            TaskScheduler.FromCurrentSynchronizationContext());
+
         vm.Inspector.ManageDecisions = () => vm.FileDecisions is { } memory && vm.CurrentGameId > 0
             ? DecisionManagerDialog.ShowAsync(this, vm.CurrentGameId, memory)
             : Task.CompletedTask;

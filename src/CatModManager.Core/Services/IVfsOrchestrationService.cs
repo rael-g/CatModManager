@@ -5,6 +5,9 @@ using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Core.Services;
 
+/// <summary>The capture folder of one mount point, and which mount point it belongs to.</summary>
+public readonly record struct CaptureTarget(string Root, string MountPointId);
+
 public interface IVfsOrchestrationService
 {
     bool IsMounted { get; }
@@ -21,7 +24,12 @@ public interface IVfsOrchestrationService
     /// Applies the memory to <see cref="PendingReview"/> again, for after the user has answered.
     /// What still has no answer stays pending.
     /// </summary>
-    Task ApplyPendingAsync();
+    /// <param name="captureRoots">
+    /// Where captures out of each mount point go, by resolved mount point path. Needed only for
+    /// pending this instance did not mount: what a crashed session left is reviewed before anything
+    /// is mounted, so the folders it would capture into have not been worked out yet.
+    /// </param>
+    Task ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null);
     Task<OperationResult> MountAsync(MountOptions options);
     Task<OperationResult> UnmountAsync();
     void RecoverStaleMounts();

@@ -146,6 +146,23 @@ public class HardlinkDriver : IFileSystemDriver
         return stranded;
     }
 
+    /// <summary>
+    /// Undoes what a session left at one mount point that this driver never mounted, and surveys the
+    /// folder afterwards exactly as an unmount does.
+    ///
+    /// The survey is the reason this exists rather than one recovery pass over everything. Working
+    /// out what a dead session left behind needs a folder to walk and the instant the mount began,
+    /// and an entry carries neither — only a mount point does. Recovering one at a time is what puts
+    /// the crashed session's leavings in front of the user instead of leaving them in the game
+    /// folder unasked.
+    /// </summary>
+    public void Recover(string mountPoint)
+    {
+        _mountPoint = mountPoint;
+        _isMounted  = false;
+        Unmount();
+    }
+
     public void Unmount()
     {
         IReadOnlyList<HardlinkStateEntry> entries;

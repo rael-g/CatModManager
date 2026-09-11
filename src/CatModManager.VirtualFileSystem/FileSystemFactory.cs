@@ -38,9 +38,10 @@ public static class FileSystemFactory
     /// revert all of it. A driver whose Unmount() returns early when it never mounted anything
     /// would make recovery a silent no-op.
     /// </summary>
-    public static IFileSystemDriver CreateCrashRecoveryDriver(
-        IHardlinkStateStore stateStore, Action<string>? log = null) =>
-        new HardlinkDriver(stateStore, log);
+    public static HardlinkDriver CreateCrashRecoveryDriver(
+        IHardlinkStateStore stateStore, Action<string>? log = null,
+        Action<MountAftermath>? onAppeared = null) =>
+        new HardlinkDriver(stateStore, log, onAppeared);
 
     /// <summary>
     /// The filesystem type backing <paramref name="path"/>, found by walking up to the nearest
