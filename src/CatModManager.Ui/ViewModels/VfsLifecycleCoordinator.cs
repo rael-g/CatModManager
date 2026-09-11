@@ -8,6 +8,7 @@ using Avalonia.Media;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Theme;
+using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Ui.ViewModels;
 
@@ -36,6 +37,13 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// whatever rescanning the mods folder does, which is what the user had to reach for by hand.
     /// </summary>
     public Func<Task>? ModsChangedOnDisk { get; set; }
+
+    /// <summary>
+    /// What this session mounted, when it was this session that mounted it. Held rather than read
+    /// back because the answer is exact here and a guess there: a mount made before the game and
+    /// profile were recorded says nothing about itself.
+    /// </summary>
+    private MountOwner? _mountedHere;
 
     [ObservableProperty] private bool _isVfsMounted;
     [ObservableProperty] private string _statusMessage = "Ready";
@@ -106,6 +114,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         if (res.IsSuccess)
         {
             IsVfsMounted = false;
+            _mountedHere = null;
             Ownership.Released();
         }
         else _logService.LogError($"[VFS] Could not unmount while closing: {res.ErrorMessage}");
@@ -157,11 +166,35 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     }
 
     /// <summary>
+    /// Asks whether to take down a mount that belongs to something other than what is being
+    /// launched. Wired by the window. Not wired means the launch is refused rather than run against
+    /// the wrong files.
+    /// </summary>
+    public Func<string, Task<bool>>? ConfirmSwitchingMount { get; set; }
+
+    /// <summary>
     /// Puts the mount up for something about to run, and records that it is relying on it. Mounting
     /// for a launch does not make the mount the user's.
+    ///
+    /// A mount already standing for something else is not reused: it is the wrong files, and
+    /// running against them is worse than not running. The user is asked, and cancelling cancels
+    /// the launch rather than the mount.
     /// </summary>
     public async Task<OperationResult> HoldForLaunchAsync()
     {
+        if (IsVfsMounted && WhatElseIsMounted() is { } mounted)
+        {
+            if (ConfirmSwitchingMount == null)
+                return OperationResult.Failure($"{mounted} Unmount it first.");
+
+            if (!await ConfirmSwitchingMount(mounted))
+                return OperationResult.Failure("Left mounted as it was.");
+
+            var down = await UnmountNowAsync();
+            if (!down.IsSuccess) return down;
+            Ownership.Released();
+        }
+
         if (!IsVfsMounted)
         {
             var res = await MountNowAsync();
@@ -170,6 +203,33 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         Ownership.HeldForALaunch();
         return OperationResult.Success();
+    }
+
+    /// <summary>
+    /// What is mounted, when it is not what is open now — otherwise null.
+    ///
+    /// A mount that names no game is in that group: it was left by a version that did not record
+    /// one, and a mount that cannot say what it is for cannot be taken to be for this. Asking once
+    /// ends it, because whatever is mounted next records itself.
+    /// </summary>
+    private string? WhatElseIsMounted()
+    {
+        // What this session put up is known exactly; only a mount it did not make has to be read
+        // back out of what was recorded.
+        var owner = _mountedHere ?? _vfsOrchestrator.MountedOwner;
+        if (owner == null)
+            return "Something is mounted, and this version cannot tell what it was mounted for.";
+
+        long   gameId  = _currentGameId?.Invoke() ?? 0;
+        string profile = _profileName?.Invoke() ?? "";
+
+        if (owner.Value.GameId != gameId)
+            return $"Another game is mounted, with the profile '{owner.Value.ProfileName}'.";
+
+        if (!string.Equals(owner.Value.ProfileName, profile, StringComparison.Ordinal))
+            return $"This game is mounted with the profile '{owner.Value.ProfileName}'.";
+
+        return null;
     }
 
     /// <summary>
@@ -191,6 +251,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         if (res.IsSuccess)
         {
             IsVfsMounted = false;
+            _mountedHere = null;
             StatusMessage = "Unmounted successfully.";
             await ReviewWhatAppearedAsync();
         }
@@ -208,20 +269,23 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         StatusMessage = "Mounting Virtual File System...";
         _syncSessionState();
 
+        var owner = new MountOwner(_currentGameId?.Invoke() ?? 0, _profileName?.Invoke() ?? "");
+
         var res = await _vfsOrchestrator.MountAsync(new MountOptions
         {
             GameFolderPath = config.BaseFolderPath,
             ActiveMods     = modList.AllMods.Where(m => m.IsEnabled && m.IsUsable).ToList(),
             MountPoints    = config.EffectiveMountPoints.ToList(),
             WorkingFolders = new List<string> { config.ModsFolderPath ?? "", config.DownloadsFolderPath ?? "" },
-            GameId              = _currentGameId?.Invoke() ?? 0,
+            GameId              = owner.GameId,
             OverwriteFolderPath = _overwriteRoot?.Invoke() ?? "",
-            ProfileName         = _profileName?.Invoke() ?? "",
+            ProfileName         = owner.ProfileName,
         });
 
         if (res.IsSuccess)
         {
             IsVfsMounted = true;
+            _mountedHere = owner;
             StatusMessage = "Mounted.";
         }
         return res;

@@ -131,6 +131,45 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
         catch { return null; }
     }
 
+    public void RecordOwner(string mountPoint, MountOwner owner)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = """
+                UPDATE mounts SET game_id = @game, profile_name = @profile
+                WHERE mount_point = @mp
+                """;
+            cmd.Parameters.AddWithValue("@mp", mountPoint);
+            cmd.Parameters.AddWithValue("@game", owner.GameId);
+            cmd.Parameters.AddWithValue("@profile", owner.ProfileName);
+            cmd.ExecuteNonQuery();
+        }
+        catch { }
+    }
+
+    public MountOwner? OwnerOf(string mountPoint)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = "SELECT game_id, profile_name FROM mounts WHERE mount_point = @mp";
+            cmd.Parameters.AddWithValue("@mp", mountPoint);
+
+            using var reader = cmd.ExecuteReader();
+            if (!reader.Read()) return null;
+
+            long gameId = reader.GetInt64(0);
+
+            // The columns default to zero and empty for rows written before they existed, and a
+            // mount that names no game answers nothing — which is not the same as answering "0".
+            return gameId == 0 ? null : new MountOwner(gameId, reader.GetString(1));
+        }
+        catch { return null; }
+    }
+
     public IReadOnlyList<string> StartedMounts()
     {
         try

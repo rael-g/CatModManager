@@ -13,6 +13,13 @@ public interface IVfsOrchestrationService
     bool IsMounted { get; }
 
     /// <summary>
+    /// Whose the mount standing right now is. Null when nothing is mounted, and also when what is
+    /// mounted was left by a version that did not record it — a mount that cannot answer for itself
+    /// is not one that answers "nobody".
+    /// </summary>
+    MountOwner? MountedOwner { get; }
+
+    /// <summary>
     /// What the last unmount left in the game folder that nobody has ruled on, per mount point.
     /// Whatever had an answer was already carried out and is not here.
     ///

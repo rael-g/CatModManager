@@ -77,6 +77,22 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
     public bool IsMounted => _adopted.Count > 0 || (_mounted.Count > 0 && _mounted.Any(v => v.IsMounted));
 
+    public MountOwner? MountedOwner
+    {
+        get
+        {
+            // Every mount point of one mount carries the same owner, so the first one that names
+            // anything answers for all of them.
+            foreach (var mountPoint in _adopted)
+                if (_stateStore.OwnerOf(mountPoint) is { } adopted) return adopted;
+
+            foreach (var vfs in _mounted)
+                if (vfs.MountPoint is { } mp && _stateStore.OwnerOf(mp) is { } live) return live;
+
+            return null;
+        }
+    }
+
     public VfsOrchestrationService(
         IConflictResolver                resolver,
         IHardlinkStateStore              stateStore,
@@ -345,10 +361,16 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 SettleOverlaps(planned, options.ActiveMods);
             });
 
+            var owner = new MountOwner(options.GameId, options.ProfileName);
+
             foreach (var p in planned)
             {
                 await Task.Run(() => p.Vfs.MountPrepared(p.Target, p.Map));
                 _mounted.Add(p.Vfs);
+
+                // After mounting, not before: the row this writes into is the one the driver creates
+                // when the mount begins.
+                _stateStore.RecordOwner(p.Target, owner);
 
                 _logService.Log($"  [{p.Mp.Name}] → {p.Target} ({p.ModCount} mod(s), {p.Map.Count} file(s))");
             }

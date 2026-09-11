@@ -104,6 +104,7 @@ public class MockVfsStateService : IVfsStateService
 public class MockVfsOrchestrationService : IVfsOrchestrationService
 {
     public bool IsMounted { get; private set; }
+    public MountOwner? MountedOwner => null;
 
     public IReadOnlyList<MountAftermath> PendingReview => [];
     public Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) => Task.FromResult(0);
@@ -140,6 +141,8 @@ public class NullHardlinkStateStore : IHardlinkStateStore
     public virtual void Clear(string? mountPoint) { }
     public virtual void BeginMount(string mountPoint, DateTime startedAtUtc) { }
     public virtual DateTime? MountStart(string mountPoint) => null;
+    public virtual void RecordOwner(string mountPoint, MountOwner owner) { }
+    public virtual MountOwner? OwnerOf(string mountPoint) => null;
     public virtual IReadOnlyList<string> StartedMounts() => Array.Empty<string>();
     public virtual void SaveUnanswered(string mountPoint, IReadOnlyList<AppearedFile> files) { }
     public virtual IReadOnlyList<AppearedFile> Unanswered(string mountPoint) => Array.Empty<AppearedFile>();
@@ -184,6 +187,13 @@ public class MemoryHardlinkStateStore : IHardlinkStateStore
         _starts.TryGetValue(mountPoint, out var t) ? t : null;
 
     public IReadOnlyList<string> StartedMounts() => _starts.Keys.ToList();
+
+    private readonly Dictionary<string, MountOwner> _owners = new(StringComparer.Ordinal);
+
+    public void RecordOwner(string mountPoint, MountOwner owner) => _owners[mountPoint] = owner;
+
+    public MountOwner? OwnerOf(string mountPoint) =>
+        _owners.TryGetValue(mountPoint, out var o) ? o : null;
 
     private readonly Dictionary<string, List<AppearedFile>> _unanswered = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>>       _working    = new(StringComparer.Ordinal);

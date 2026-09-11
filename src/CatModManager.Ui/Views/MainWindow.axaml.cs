@@ -137,6 +137,13 @@ public partial class MainWindow : Window
 
         FollowTheLogTail(vm);
 
+        vm.Vfs.ConfirmSwitchingMount = async whatIsMounted =>
+            await new ConfirmDialog(
+                "Unmount what is there first?",
+                $"{whatIsMounted} Only one thing can be mounted at a time, so it has to come down "
+              + "before this one goes up.")
+                .ShowDialog<bool>(this);
+
         vm.Vfs.ConfirmUnmountOnClose = async whatIsMounted =>
             await new ConfirmDialog(
                 "Unmount before closing?",

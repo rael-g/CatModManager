@@ -143,6 +143,7 @@ public class UnmountAfterPlayingTests : IDisposable
     private sealed class FakeVfs : IVfsOrchestrationService
     {
         public bool IsMounted { get; private set; }
+        public MountOwner? MountedOwner { get; set; }
         public List<bool> Mounted { get; } = new();
 
         public IReadOnlyList<MountAftermath> PendingReview => [];
