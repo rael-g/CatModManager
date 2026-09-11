@@ -4,7 +4,7 @@ namespace CatModManager.Core.Services;
 
 public interface ILogService
 {
-    event Action<string>? OnLog;
+    event Action<LogEntry>? OnLog;
 
     /// <summary>
     /// The file being appended to, or null when nothing is being written — the log is optional and

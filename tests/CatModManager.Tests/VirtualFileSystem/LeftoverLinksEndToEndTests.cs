@@ -51,7 +51,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
 
         var store = new MemoryHardlinkStateStore();
         var vfs = new CatVirtualFileSystem(
-            new SimpleConflictResolver(new SilentLog(), new SharpCompressArchiveExtractor()),
+            new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor()),
             new HardlinkDriver(store));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };
@@ -79,7 +79,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
         CreateHardLinkW(leftover, modFile, IntPtr.Zero);
 
         var vfs = new CatVirtualFileSystem(
-            new SimpleConflictResolver(new SilentLog(), new SharpCompressArchiveExtractor()),
+            new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor()),
             new HardlinkDriver(new MemoryHardlinkStateStore()));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };
@@ -102,7 +102,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
         File.WriteAllText(gameFile, "REAL GAME");
 
         var vfs = new CatVirtualFileSystem(
-            new SimpleConflictResolver(new SilentLog(), new SharpCompressArchiveExtractor()),
+            new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor()),
             new HardlinkDriver(new MemoryHardlinkStateStore()));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };
@@ -114,14 +114,6 @@ public class LeftoverLinksEndToEndTests : IDisposable
         Assert.Equal("REAL GAME", File.ReadAllText(gameFile));
     }
 
-
-    private class SilentLog : ILogService
-    {
-        public event Action<string>? OnLog;
-        public string? LogFilePath => null;
-        public void Log(string m) => OnLog?.Invoke(m);
-        public void LogError(string m, Exception? e) => OnLog?.Invoke(m);
-    }
 
     [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
     private static extern bool CreateHardLinkW(string lpFileName, string lpExistingFileName, IntPtr lpSecurityAttributes);

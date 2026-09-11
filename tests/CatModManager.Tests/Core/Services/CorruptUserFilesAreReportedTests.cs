@@ -28,7 +28,7 @@ public class CorruptUserFilesAreReportedTests
     {
         var log   = new MockLogService();
         var lines = new List<string>();
-        log.OnLog += lines.Add;
+        log.OnLog += e => lines.Add(e.Text);
         return (log, lines);
     }
 

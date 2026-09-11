@@ -104,11 +104,38 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Keeps the LOG tab on the newest line, unless the user has scrolled away from the bottom. The
+    /// position is read before the row is added, while the extent still describes what was on screen
+    /// when they stopped scrolling.
+    /// </summary>
+    private void FollowTheLogTail(MainWindowViewModel vm)
+    {
+        var list = this.FindControl<ListBox>("LogList");
+        if (list == null) return;
+
+        vm.LogTab.Displayed.CollectionChanged += (_, e) =>
+        {
+            if (e.Action != NotifyCollectionChangedAction.Add &&
+                e.Action != NotifyCollectionChangedAction.Reset) return;
+
+            var scroll = list.FindDescendantOfType<ScrollViewer>();
+            if (scroll != null && scroll.Offset.Y < scroll.Extent.Height - scroll.Viewport.Height - 1)
+                return;
+
+            Dispatcher.UIThread.Post(
+                () => list.FindDescendantOfType<ScrollViewer>()?.ScrollToEnd(),
+                DispatcherPriority.Background);
+        };
+    }
+
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
         vm.RequestClearFocus += () => this.FocusManager?.Focus(null);
+
+        FollowTheLogTail(vm);
 
         GitHubUpdateChecker.UpdateAvailable += (tag, url) =>
             _ = new UpdateDialog(tag, url).ShowDialog(this);

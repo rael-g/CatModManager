@@ -39,7 +39,7 @@ public class DispositionApplierTests : IDisposable
         _memory = new SqliteFileDecisionMemory(db);
 
         var log = new MockLogService();
-        log.OnLog += _logged.Add;
+        log.OnLog += e => _logged.Add(e.Text);
         _applier = new DispositionApplier(_memory, log);
 
         _gameId = new SqliteGameService(db).SaveGameAsync(new Game

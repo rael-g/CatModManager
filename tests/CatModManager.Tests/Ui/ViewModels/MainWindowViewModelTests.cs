@@ -142,7 +142,7 @@ public class MainWindowViewModelTests : IDisposable
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
 
         var logged = new List<string>();
-        _logService.OnLog += line => { lock (logged) logged.Add(line); };
+        _logService.OnLog += entry => { lock (logged) logged.Add(entry.Text); };
 
         _mockFileService.ForceExists = true;
         _mockProfileService.ShouldFail = true;

@@ -7,13 +7,16 @@ namespace CatModManager.Tests.Support;
 
 public class MockLogService : ILogService
 {
-        public string? LogFilePath => null;
-    public event Action<string>? OnLog;
-    public void Log(string message) => OnLog?.Invoke(message);
-    public void LogError(string message, Exception? ex = null) {
+    public string? LogFilePath => null;
+    public event Action<LogEntry>? OnLog;
+
+    public void Log(string message) => OnLog?.Invoke(new LogEntry(LogLevel.Info, message));
+
+    public void LogError(string message, Exception? ex = null)
+    {
         var msg = $"ERROR: {message}";
         if (ex != null) msg += $" {ex.Message}";
-        OnLog?.Invoke(msg);
+        OnLog?.Invoke(new LogEntry(LogLevel.Error, msg));
     }
 }
 

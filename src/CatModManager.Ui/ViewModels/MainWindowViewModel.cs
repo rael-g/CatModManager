@@ -59,7 +59,7 @@ public partial class MainWindowViewModel : ObservableObject
     public string AppDataPath => _pathService.BaseDataPath;
 
     [ObservableProperty] private string _statusMessage = "Ready";
-    public ObservableCollection<string> Logs { get; } = new();
+    public LogTabViewModel LogTab { get; } = new();
     public ObservableCollection<IInspectorTab>   PluginInspectorTabs   { get; } = new();
     public ObservableCollection<ISidebarAction>  PluginSidebarActions  { get; } = new();
     public IReadOnlyList<IModContextAction>      PluginModContextActions => _uiExtensionHost?.ModContextActions ?? Array.Empty<IModContextAction>();
@@ -638,19 +638,15 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState.CurrentProfileName = ProfileManager.CurrentProfileName;
     }
 
-    /// <summary>How many lines the LOG tab keeps. A single mount logs one line per mod.</summary>
-    private const int LogBufferLines = 2000;
-
-    private void AddLog(string msg)
+    private void AddLog(LogEntry entry)
     {
         if (!Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => AddLog(msg));
+            Avalonia.Threading.Dispatcher.UIThread.Post(() => AddLog(entry));
             return;
         }
 
-        Logs.Insert(0, msg);
-        if (Logs.Count > LogBufferLines) Logs.RemoveAt(LogBufferLines);
+        LogTab.Add(entry);
     }
 
     /// <summary>Whether there is a file on disk behind the LOG tab to open.</summary>
@@ -671,7 +667,7 @@ public partial class MainWindowViewModel : ObservableObject
     private async Task OpenLogFolder() => await _processService.OpenFolderAsync(_logService.LogFilePath ?? "");
 
     [RelayCommand]
-    private void ClearLog() => Logs.Clear();
+    private void ClearLog() => LogTab.Clear();
 
     /// <summary>
     /// The stored column name, or Priority when it is not one this version knows — a config written

@@ -811,11 +811,12 @@
                          which is where the previous session went. -->
                     <TabItem Header="LOG">
                         <Grid RowDefinitions="*, Auto">
-                            <ListBox Grid.Row="0" ItemsSource="{Binding Logs}" Background="Transparent"
+                            <ListBox Grid.Row="0" Name="LogList" ItemsSource="{Binding LogTab.Displayed}"
+                                     Background="Transparent"
                                      BorderThickness="0" FontFamily="Cascadia Mono,Consolas,Menlo,monospace" FontSize="10">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding}" TextWrapping="Wrap"
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap"
                                                    Foreground="{DynamicResource TextMuted}"/>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -823,6 +824,8 @@
 
                             <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="12,8"
                                         HorizontalAlignment="Right">
+                                <CheckBox Content="Errors only" IsChecked="{Binding LogTab.ShowOnlyErrors}"
+                                          FontSize="10" VerticalAlignment="Center"/>
                                 <Button Content="Open log folder" Command="{Binding OpenLogFolderCommand}"
                                         IsVisible="{Binding HasLogFile}" FontSize="10"/>
                                 <Button Content="Clear" Command="{Binding ClearLogCommand}" FontSize="10"/>

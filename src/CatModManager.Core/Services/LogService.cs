@@ -20,7 +20,7 @@ public class LogService : ILogService
     private readonly string? _logFilePath;
     private readonly object  _fileLock = new();
 
-    public event Action<string>? OnLog;
+    public event Action<LogEntry>? OnLog;
 
     public string? LogFilePath => _logFilePath;
 
@@ -68,7 +68,7 @@ public class LogService : ILogService
         var line = $"[{DateTime.Now:HH:mm:ss}] {message}";
 
         Console.WriteLine(line);
-        OnLog?.Invoke(line);
+        OnLog?.Invoke(new LogEntry(LogLevel.Info, line));
         AppendLine(line);
     }
 
@@ -84,7 +84,7 @@ public class LogService : ILogService
 
         var line = $"[{DateTime.Now:HH:mm:ss}] {summary}";
         Console.WriteLine(line);
-        OnLog?.Invoke(line);
+        OnLog?.Invoke(new LogEntry(LogLevel.Error, line));
 
         if (ex == null) { AppendLine(line); return; }
 
