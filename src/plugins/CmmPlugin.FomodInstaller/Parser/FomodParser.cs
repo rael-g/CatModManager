@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Xml.Linq;
 using CmmPlugin.FomodInstaller.Models;
 using CatModManager.PluginSdk;
@@ -60,7 +61,7 @@ public static class FomodParser
 
         FomodModuleConfig config;
         using (configStream)
-            config = ParseDocument(XDocument.Load(configStream));
+            config = ParseDocument(LoadConfig(configStream));
 
         config.WrapperPrefix = WrapperPrefixOf(configKey);
 
@@ -81,6 +82,85 @@ public static class FomodParser
 
     /// <summary>Both sides of the preview lookup go through here, so separators and leading slashes cannot disagree.</summary>
     public static string NormalizeKey(string path) => path.Replace('\\', '/').TrimStart('/');
+
+    /// <summary>
+    /// Reads a ModuleConfig.xml that was authored by whoever packed the mod, which is to say by a
+    /// text editor nobody chose and a zip tool nobody checked.
+    ///
+    /// <see cref="XDocument.Load(Stream)"/> alone refuses a good share of the real corpus: it trusts
+    /// the declaration over the bytes, so a file saved as UTF-16 and declared UTF-8 fails at the
+    /// first NUL, and trailing NUL padding fails at the end. Both read as "invalid character 0x00"
+    /// and take the whole install down over bytes that carry no meaning.
+    ///
+    /// So the bytes decide the encoding, and characters XML cannot represent are dropped rather than
+    /// thrown over. Nothing here repairs malformed markup — a config with a missing tag still fails,
+    /// and should.
+    /// </summary>
+    public static XDocument LoadConfig(Stream stream)
+    {
+        var raw = new MemoryStream();
+        stream.CopyTo(raw);
+
+        var text = Decode(raw.ToArray());
+
+        // A declaration naming an encoding is now a lie about a string that has already been
+        // decoded, and XDocument.Parse rejects it as one.
+        int start = text.IndexOf('<');
+        if (start > 0) text = text[start..];
+
+        return XDocument.Parse(StripCharactersXmlCannotHold(text));
+    }
+
+    /// <summary>
+    /// The text of a file, believing the bytes rather than the declaration: a byte order mark first,
+    /// then the shape of UTF-16 — every other byte a NUL, which no UTF-8 text has.
+    /// </summary>
+    private static string Decode(byte[] bytes)
+    {
+        if (bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF)
+            return Encoding.UTF8.GetString(bytes, 3, bytes.Length - 3);
+
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+
+        int look = Math.Min(bytes.Length, 64) & ~1;
+        if (look >= 4)
+        {
+            int evenNuls = 0, oddNuls = 0;
+            for (int i = 0; i < look; i += 2)
+            {
+                if (bytes[i]     == 0) evenNuls++;
+                if (bytes[i + 1] == 0) oddNuls++;
+            }
+
+            int pairs = look / 2;
+            if (oddNuls  == pairs) return Encoding.Unicode.GetString(bytes);
+            if (evenNuls == pairs) return Encoding.BigEndianUnicode.GetString(bytes);
+        }
+
+        return Encoding.UTF8.GetString(bytes);
+    }
+
+    /// <summary>
+    /// Drops what XML has no way to represent — NUL and the other unescapable control characters.
+    /// They reach a config as padding a packer added, never as content somebody typed.
+    /// </summary>
+    private static string StripCharactersXmlCannotHold(string text)
+    {
+        if (!text.Any(IsUnrepresentable)) return text;
+
+        var kept = new StringBuilder(text.Length);
+        foreach (var c in text)
+            if (!IsUnrepresentable(c)) kept.Append(c);
+
+        return kept.ToString();
+    }
+
+    private static bool IsUnrepresentable(char c) =>
+        (c < 0x20 && c != '\t' && c != '\n' && c != '\r') || c == 0xFFFE || c == 0xFFFF;
 
     /// <summary>
     /// Detect wrapper folder: if ModuleConfig.xml is not at "fomod/..." but at
