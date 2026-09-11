@@ -169,7 +169,7 @@ public partial class GameManagerViewModel : ViewModelBase
 
         if (IsVfsMounted?.Invoke() == true)
         {
-            _logService.Log("ERROR: Cannot delete a game while Safe Swap is active. Unmount first.");
+            _logService.Log("ERROR: Cannot delete a game while it is mounted. Unmount first.");
             return;
         }
 

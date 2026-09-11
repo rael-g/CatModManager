@@ -7,7 +7,9 @@ using Xunit;
 namespace CatModManager.Tests.Core.Services;
 
 /// <summary>
-/// Safe Swap bookkeeping: which folders were moved aside, and putting them back after a crash.
+/// The whole-folder swap an older version deployed with: which folders were moved aside, and
+/// putting them back. Nothing writes these rows any more — a mount is hard links now — so this is
+/// what a database carried over from such a version still needs done to it.
 ///
 /// Never built on the real <see cref="CatPathService"/>. <see cref="VfsStateService.RecoverStaleMounts"/>
 /// acts on what it loads by moving and deleting directories, so pointed at the developer's own

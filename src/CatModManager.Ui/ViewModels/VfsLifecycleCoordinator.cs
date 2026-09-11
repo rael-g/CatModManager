@@ -44,8 +44,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     public string MountButtonIcon  => IsVfsMounted ? "◉" : "○";
     public IBrush MountButtonColor => IsVfsMounted ? _mountedBrush : _unmountedBrush;
 
-    public string SafeSwapStatusText  => IsVfsMounted ? "Safe Swap: Active" : "Safe Swap: Standby";
-    public IBrush SafeSwapStatusColor => IsVfsMounted ? _mountedBrush : _unmountedBrush;
+    public string MountStatusText  => IsVfsMounted ? "Mounted" : "Not mounted";
+    public IBrush MountStatusColor => IsVfsMounted ? _mountedBrush : _unmountedBrush;
 
     private static readonly IBrush _mountedBrush = CmmPalette.Brushes.StatusActive;
     private static readonly IBrush _unmountedBrush = CmmPalette.Brushes.TextSubtle;
@@ -77,8 +77,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         OnPropertyChanged(nameof(MountButtonText));
         OnPropertyChanged(nameof(MountButtonIcon));
         OnPropertyChanged(nameof(MountButtonColor));
-        OnPropertyChanged(nameof(SafeSwapStatusText));
-        OnPropertyChanged(nameof(SafeSwapStatusColor));
+        OnPropertyChanged(nameof(MountStatusText));
+        OnPropertyChanged(nameof(MountStatusColor));
     }
 
     /// <summary>
@@ -222,7 +222,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         if (res.IsSuccess)
         {
             IsVfsMounted = true;
-            StatusMessage = "VFS Mounted & Safe Swap Active.";
+            StatusMessage = "Mounted.";
         }
         return res;
     }

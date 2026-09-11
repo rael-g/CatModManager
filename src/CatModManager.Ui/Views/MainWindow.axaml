@@ -853,7 +853,7 @@
                     <TextBlock Text="{Binding ModList.ModCountSummary}" FontSize="10" Foreground="{DynamicResource TextSubtle}"
                                ToolTip.Tip="Enabled mods / mods installed"/>
                     <TextBlock Text="·" Foreground="{DynamicResource TextSubtle}"/>
-                    <TextBlock Text="{Binding Vfs.SafeSwapStatusText}" Foreground="{Binding Vfs.SafeSwapStatusColor}" FontSize="10" FontWeight="SemiBold"/>
+                    <TextBlock Text="{Binding Vfs.MountStatusText}" Foreground="{Binding Vfs.MountStatusColor}" FontSize="10" FontWeight="SemiBold"/>
                 </StackPanel>
             </Grid>
         </Border>

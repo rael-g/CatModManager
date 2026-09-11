@@ -72,7 +72,7 @@ public class VfsStateService : IVfsStateService
                 }
                 if (success)
                 {
-                    _logService.Log($"Recovered Safe Swap: {original}");
+                    _logService.Log($"Put back a folder an older version had swapped aside: {original}");
                     recovered.Add(original);
                 }
             }

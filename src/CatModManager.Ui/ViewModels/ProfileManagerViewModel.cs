@@ -215,7 +215,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
 
         if (IsVfsMounted?.Invoke() == true)
         {
-            _logService.Log("ERROR: Cannot delete active profile while Safe Swap is active. Please unmount first.");
+            _logService.Log("ERROR: Cannot delete the active profile while it is mounted. Unmount first.");
             return;
         }
 

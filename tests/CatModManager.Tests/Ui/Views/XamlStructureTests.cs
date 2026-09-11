@@ -232,7 +232,7 @@ public class XamlStructureTests
             
         Assert.Contains(bindings, b => b.Contains("MountButtonColor"));
         Assert.Contains(bindings, b => b.Contains("StatusMessage"));
-        Assert.Contains(bindings, b => b.Contains("SafeSwapStatusText"));
-        Assert.Contains(bindings, b => b.Contains("SafeSwapStatusColor"));
+        Assert.Contains(bindings, b => b.Contains("MountStatusText"));
+        Assert.Contains(bindings, b => b.Contains("MountStatusColor"));
     }
 }
