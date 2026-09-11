@@ -118,6 +118,8 @@ public partial class App : Application
 
         services.AddSingleton<IFileDecisionMemory>(sp =>
             new SqliteFileDecisionMemory(sp.GetRequiredService<AppDatabase>()));
+        services.AddSingleton<IOverwriteRegistry>(sp =>
+            new SqliteOverwriteRegistry(sp.GetRequiredService<AppDatabase>()));
         services.AddSingleton<IDispositionApplier>(sp => new DispositionApplier(
             sp.GetRequiredService<IFileDecisionMemory>(),
             sp.GetRequiredService<ILogService>()));
@@ -129,7 +131,8 @@ public partial class App : Application
             sp.GetRequiredService<ILogService>(),
             sp.GetRequiredService<UiExtensionHost>().VfsHooks,
             driverFactory: null,
-            dispositions: sp.GetRequiredService<IDispositionApplier>()));
+            dispositions: sp.GetRequiredService<IDispositionApplier>(),
+            overwrites:   sp.GetRequiredService<IOverwriteRegistry>()));
         services.AddSingleton<IGameLaunchService>(sp => new GameLaunchService(
             sp.GetRequiredService<IProcessService>(),
             sp.GetRequiredService<ILogService>(),

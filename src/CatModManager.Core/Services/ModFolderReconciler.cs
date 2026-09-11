@@ -18,33 +18,48 @@ public static class ModFolderReconciler
 {
     /// <param name="existing">The current list, highest priority first.</param>
     /// <param name="scanned">What the scanner found, in whatever order it found it.</param>
-    public static ModReconcileResult Reconcile(IReadOnlyList<Mod> existing, IReadOnlyList<Mod> scanned)
+    /// <param name="overwrites">
+    /// Capture folders by path, mapped to the mount point they capture out of. A scan reads names
+    /// and paths off the disk and has no way to tell one of these folders from a mod the user
+    /// installed; this is what tells it apart.
+    /// </param>
+    public static ModReconcileResult Reconcile(
+        IReadOnlyList<Mod> existing,
+        IReadOnlyList<Mod> scanned,
+        IReadOnlyDictionary<string, string>? overwrites = null)
     {
-        var onDisk = new HashSet<string>(scanned.Select(m => Key(m.ModRootPath)), StringComparer.Ordinal);
-        var known  = new HashSet<string>(existing.Select(m => Key(m.ModRootPath)), StringComparer.Ordinal);
+        var onDisk = new HashSet<string>(scanned.Select(m => PathKey(m.ModRootPath)), StringComparer.Ordinal);
+        var known  = new HashSet<string>(existing.Select(m => PathKey(m.ModRootPath)), StringComparer.Ordinal);
 
         // A mod still being unpacked has no folder yet — dropping it would delete a row from under an
         // install in progress and orphan its cancel button.
-        var removed = existing.Where(m => !m.IsInstalling && !onDisk.Contains(Key(m.ModRootPath))).ToList();
+        var removed = existing.Where(m => !m.IsInstalling && !onDisk.Contains(PathKey(m.ModRootPath))).ToList();
 
-        // The overwrite folder leads, because it holds what every other mod deposited and then some:
-        // deployed under one of them, a file the user chose to keep would be overwritten by the mod
-        // it was captured from.
-        var added = scanned.Where(m => !known.Contains(Key(m.ModRootPath)))
-                           .OrderByDescending(m => m.IsOverwrite)
-                           .ThenBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
+        // Applied to the whole list, not just to what is new: IsOverwrite is not written to the
+        // profile, so every mod comes back from a reload not knowing it is one.
+        if (overwrites is { Count: > 0 })
+            foreach (var mod in existing.Concat(scanned))
+                if (overwrites.TryGetValue(PathKey(mod.ModRootPath), out var mountPointId))
+                {
+                    mod.IsOverwrite   = true;
+                    mod.MountPointId ??= mountPointId;
+                }
+
+        var added = scanned.Where(m => !known.Contains(PathKey(m.ModRootPath)))
+                           .OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                            .ToList();
 
         // Off by default, which is what makes the highest priority safe to hand out: the mod sits
         // where the user can reach it and contributes no file until it is turned on.
         //
-        // The overwrite folder is the exception, and it is not really one: its contents are files
-        // the user asked to keep in the game folder, and a captured file that does not come back is
-        // a file they lost. It also already knows where it deploys.
+        // A capture folder is the exception, and it is not really one: its contents are files the
+        // user asked to keep in the game folder, and a captured file that does not come back is a
+        // file they lost. It also arrives pinned, above the mods it captured from — deployed under
+        // one of them, a kept file would be buried by the mod it was kept from.
         foreach (var mod in added)
         {
             mod.IsEnabled = mod.IsOverwrite;
-            mod.MountPointId ??= OverwriteFolder.MountPointIdOf(mod.Name);
+            mod.IsPinned |= mod.IsOverwrite;
         }
 
         var removedSet = new HashSet<Mod>(removed);
@@ -60,7 +75,7 @@ public static class ModFolderReconciler
     /// Paths compared as text, case-sensitively. This runs on Linux, where two paths differing only
     /// in case are two different folders — folding them would merge unrelated mods into one.
     /// </summary>
-    private static string Key(string path)
+    public static string PathKey(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return string.Empty;
         try { return Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)); }

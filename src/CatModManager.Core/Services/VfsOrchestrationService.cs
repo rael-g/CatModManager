@@ -34,6 +34,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private readonly Func<string?, IFileSystemDriver> _driverFactory;
 
     private readonly IDispositionApplier? _dispositions;
+    private readonly IOverwriteRegistry?  _overwrites;
 
     // Active VFS instances — one per mount point.
     private readonly List<CatVirtualFileSystem> _mounted = new();
@@ -48,8 +49,11 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private long   _gameId;
     private string _overwriteRoot = "";
 
-    /// <summary>Where captures out of each mounted target are kept, by resolved target path.</summary>
-    private readonly Dictionary<string, string> _captureRoots = new();
+    /// <summary>
+    /// Where captures out of each mounted target are kept, by resolved target path, along with the
+    /// mount point the folder belongs to.
+    /// </summary>
+    private readonly Dictionary<string, (string Root, string MountPointId)> _captureRoots = new();
 
     public IReadOnlyList<MountAftermath> PendingReview { get; private set; } = [];
 
@@ -73,7 +77,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         ILogService                      logService,
         IReadOnlyList<IVfsLifecycleHook>? vfsHooks = null,
         Func<string?, IFileSystemDriver>? driverFactory = null,
-        IDispositionApplier? dispositions = null)
+        IDispositionApplier? dispositions = null,
+        IOverwriteRegistry?  overwrites = null)
     {
         _resolver        = resolver;
         _stateStore      = stateStore;
@@ -81,6 +86,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         _logService      = logService;
         _vfsHooks        = vfsHooks ?? [];
         _dispositions    = dispositions;
+        _overwrites      = overwrites;
         _driverFactory   = driverFactory
             ?? (target => FileSystemFactory.CreateDriver(stateStore, target, logService.Log, Collect));
     }
@@ -124,10 +130,14 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
         foreach (var mount in mounts)
         {
-            var outcome = await _dispositions.ApplyAsync(
-                _gameId, mount.MountPoint,
-                _captureRoots.TryGetValue(mount.MountPoint, out var root) ? root : "",
-                mount.Appeared);
+            bool known   = _captureRoots.TryGetValue(mount.MountPoint, out var capture);
+            var  outcome = await _dispositions.ApplyAsync(
+                _gameId, mount.MountPoint, known ? capture.Root : "", mount.Appeared);
+
+            // Only once a file is actually in it: the folder appears in the mods library the moment
+            // it holds something, and a row registered before that is a mod pointing at nothing.
+            if (known && outcome.Captured > 0 && _overwrites != null)
+                await _overwrites.RegisterAsync(_gameId, capture.Root, capture.MountPointId);
 
             if (outcome.Undecided.Count > 0)
                 pending.Add(mount with { Appeared = outcome.Undecided });
@@ -243,7 +253,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 // are both in hand. What appears in that folder comes back knowing where it belongs.
                 if (_overwriteRoot.Length > 0)
                     _captureRoots[targetPath] =
-                        OverwriteFolder.PathFor(_overwriteRoot, options.ProfileName, mp.Id);
+                        (OverwriteFolder.PathFor(_overwriteRoot, options.ProfileName, mp.Id), mp.Id);
             }
 
             // Off the calling thread like the map building above, and for the same reason: settling

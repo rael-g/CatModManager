@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
@@ -7,20 +8,73 @@ using Xunit;
 namespace CatModManager.Tests.Ui.ViewModels;
 
 /// <summary>
-/// The overwrite is a mod in every mechanism and none of the liberties. It holds what the other mods
-/// deposited, so it wins over all of them or the files it kept are buried by the mod they came from.
+/// The capture folder is a mod in every mechanism. What it does not get is the liberties: it holds
+/// what the other mods deposited and the user chose to keep, so it arrives on and above them, and
+/// deleting the row would throw those files away.
 /// </summary>
 public class OverwriteIsManagedTests
 {
-    private static Mod Overwrite() =>
-        new(OverwriteFolder.NameFor("Default", "data"), "/mods/overwrite", 0);
+    private const string Path = "/mods/[overwrite] Default — data";
 
-    private ModListViewModel ListOf(params Mod[] mods)
+    private static Mod Folder() => new("[overwrite] Default — data", Path, 0);
+
+    private static IReadOnlyDictionary<string, string> Registry() =>
+        new Dictionary<string, string> { [ModFolderReconciler.PathKey(Path)] = "data" };
+
+    /// <summary>
+    /// The name is the user's to change, so nothing may be read out of it. What ties the folder to
+    /// its mount point is the record written when the capture happened.
+    /// </summary>
+    [Fact]
+    public void ItsMountPointComesFromTheRegistryAndNotFromItsName()
     {
-        var list = new ModListViewModel();
-        foreach (var mod in mods) list.AllMods.Add(mod);
-        list.RebuildDisplayedMods();
-        return list;
+        var renamed = new Mod("My kept files", Path, 0);
+
+        var result = ModFolderReconciler.Reconcile([], [renamed], Registry());
+
+        Assert.True(result.Mods.Single().IsOverwrite);
+        Assert.Equal("data", result.Mods.Single().MountPointId);
+    }
+
+    [Fact]
+    public void AFolderNamedLikeOneButNotRecordedIsAnOrdinaryMod()
+    {
+        var result = ModFolderReconciler.Reconcile([], [Folder()]);
+
+        var mod = result.Mods.Single();
+        Assert.False(mod.IsOverwrite);
+        Assert.Null(mod.MountPointId);
+        Assert.False(mod.IsEnabled);
+    }
+
+    /// <summary>
+    /// Deployed under the mods it captured from, a kept file would be buried by the mod it was kept
+    /// from. The band is what holds it above them, and the user can still take it out of the band.
+    /// </summary>
+    [Fact]
+    public void ItArrivesEnabledAndPinned()
+    {
+        var result = ModFolderReconciler.Reconcile(
+            [], [new Mod("Apocalypse", "/mods/Apocalypse", 0), Folder()], Registry());
+
+        var mod = result.Mods.Single(m => m.IsOverwrite);
+        Assert.True(mod.IsEnabled);
+        Assert.True(mod.IsPinned);
+        Assert.False(result.Mods.Single(m => !m.IsOverwrite).IsPinned);
+    }
+
+    /// <summary>
+    /// IsOverwrite is not written to the profile, so a reloaded list comes back not knowing. The
+    /// registry is applied over the whole list rather than only over what the scan just found.
+    /// </summary>
+    [Fact]
+    public void AReloadedListLearnsAgainWhichFolderIsWhich()
+    {
+        var reloaded = new Mod("[overwrite] Default — data", Path, 0);
+
+        ModFolderReconciler.Reconcile([reloaded], [new Mod("x", Path, 0)], Registry());
+
+        Assert.True(reloaded.IsOverwrite);
     }
 
     /// <summary>
@@ -32,25 +86,10 @@ public class OverwriteIsManagedTests
     {
         var inspector = new ModInspectorViewModel(new Support.MockLogService());
 
-        inspector.OnModChanged(Overwrite());
+        inspector.OnModChanged(new Mod("anything", Path, 0) { IsOverwrite = true });
         Assert.True(inspector.IsOverwriteSelected);
 
         inspector.OnModChanged(new Mod("SkyUI", "/mods/SkyUI", 0));
         Assert.False(inspector.IsOverwriteSelected);
-    }
-
-    /// <summary>
-    /// Two mods found at once are listed alphabetically, and the bracket in the name would put the
-    /// overwrite second. Which one leads is not a matter of spelling.
-    /// </summary>
-    [Fact]
-    public void ItLeadsTheModsFoundAlongsideIt()
-    {
-        var overwrite = Overwrite();
-
-        var result = ModFolderReconciler.Reconcile(
-            [], [new Mod("Apocalypse", "/mods/Apocalypse", 0), overwrite]);
-
-        Assert.Equal(overwrite, result.Mods.First());
     }
 }

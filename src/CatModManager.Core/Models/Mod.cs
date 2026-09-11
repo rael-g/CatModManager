@@ -145,13 +145,20 @@ public class Mod : ObservableObject, IModInfo
     [TomlIgnore]
     public bool IsUsable => !HasInstallError;
 
+    private bool _isOverwrite;
     /// <summary>
     /// Whether CMM made this mod rather than the user installing it: the folder holding what was
-    /// captured out of the game folder. It deploys like any other mod and is not removed, reordered
-    /// below one, or renamed like one.
+    /// captured out of the game folder. It deploys like any other mod; what it changes is that
+    /// deleting the row would throw away files the user asked to keep.
+    ///
+    /// Comes from the registry when the mods folder is scanned, so the name is free to be anything.
     /// </summary>
     [TomlIgnore]
-    public bool IsOverwrite => OverwriteFolder.IsOverwrite(Name);
+    public bool IsOverwrite
+    {
+        get => _isOverwrite;
+        set => SetProperty(ref _isOverwrite, value);
+    }
 
     private double _installProgress;
     [TomlIgnore]

@@ -85,6 +85,8 @@ public partial class MainWindowViewModel : ObservableObject
     /// registered a memory, which leaves the screens that read it closed.</summary>
     public IFileDecisionMemory? FileDecisions { get; }
 
+    private readonly IOverwriteRegistry? _overwrites;
+
     /// <summary>The installation on screen, or zero when none is.</summary>
     public long CurrentGameId => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : 0;
 
@@ -108,7 +110,8 @@ public partial class MainWindowViewModel : ObservableObject
         PluginLoader             pluginLoader,
         UiExtensionHost?         uiExtensionHost = null,
         PluginBrowserViewModel?  pluginBrowserVm = null,
-        IFileDecisionMemory?     fileDecisions   = null)
+        IFileDecisionMemory?     fileDecisions   = null,
+        IOverwriteRegistry?      overwrites      = null)
     {
         _modScanner           = modScanner;
         _modManagementService = modManagementService;
@@ -124,6 +127,7 @@ public partial class MainWindowViewModel : ObservableObject
         _pluginLoader         = pluginLoader;
         _uiExtensionHost      = uiExtensionHost;
         FileDecisions         = fileDecisions;
+        _overwrites           = overwrites;
         PluginBrowser         = pluginBrowserVm;
 
         // 1. Initialize Sub-ViewModels
@@ -402,7 +406,12 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         var scanned = (await _modScanner.ScanDirectoryAsync(folder)).ToList();
-        return ModFolderReconciler.Reconcile(ModList.AllMods.ToList(), scanned);
+
+        var overwrites = _overwrites != null && CurrentGameId > 0
+            ? await _overwrites.LoadAsync(CurrentGameId)
+            : null;
+
+        return ModFolderReconciler.Reconcile(ModList.AllMods.ToList(), scanned, overwrites);
     }
 
     /// <summary>
