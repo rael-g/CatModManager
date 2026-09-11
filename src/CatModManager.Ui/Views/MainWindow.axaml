@@ -51,6 +51,7 @@
                             <MenuItem Header="_Game"      Command="{Binding OpenGameFolderCommand}"/>
                             <MenuItem Header="Game D_ata" Command="{Binding OpenGameDataFolderCommand}"/>
                             <MenuItem Header="App Data"   Command="{Binding OpenAppDataFolderCommand}"/>
+                            <MenuItem Header="_Logs"      Command="{Binding OpenLogFolderCommand}"/>
                         </MenuItem>
                         <Separator/>
                         <MenuItem Header="E_xit" Click="Exit_Click"/>
@@ -85,6 +86,8 @@
                         <Separator/>
                         <MenuItem Header="{Binding Vfs.MountButtonText}" Command="{Binding Vfs.ToggleMountCommand}"/>
                         <MenuItem Header="_Launch Game"            Command="{Binding LaunchGameCommand}"/>
+                        <Separator/>
+                        <MenuItem Header="Manage File _Decisions…" Command="{Binding Inspector.ManageRecordedDecisionsCommand}"/>
                     </MenuItem>
 
                     <MenuItem Header="_Profile">

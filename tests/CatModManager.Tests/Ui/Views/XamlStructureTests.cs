@@ -92,6 +92,74 @@ public class XamlStructureTests
         Assert.DoesNotContain("ToggleMountCommand", inside);
     }
 
+    /// <summary>
+    /// The menu does everything. Anything else in the window is a shortcut to something already
+    /// there — and a shortcut is allowed to come and go, which is exactly why it cannot be the only
+    /// way in.
+    ///
+    /// "Manage decisions" was reachable from the Files tab and from the review dialog, and both are
+    /// conditional: the panel needs the overwrite folder to exist, and the dialog needs something to
+    /// have appeared. Answering "ignore all" to a review leaves neither, so the rules that answer
+    /// wrote became unreachable from the UI at the moment they most needed correcting.
+    /// </summary>
+    [Fact]
+    public void EveryCommandBehindAConditionalPanelIsAlsoInTheMenu()
+    {
+        var doc  = LoadMainWindow();
+        var menu = doc.Descendants(av + "Menu").Single();
+
+        var inTheMenu = menu.Descendants().Attributes()
+            .Select(a => a.Value)
+            .Where(v => v.Contains("Command"))
+            .ToList();
+
+        var hidden = doc.Descendants()
+            .Where(e => e.Attribute("IsVisible")?.Value.Contains("{Binding") == true)
+            .SelectMany(e => e.DescendantsAndSelf().Attributes("Command"))
+            .Select(a => CommandName(a.Value))
+            .Where(n => n != null)
+            .Distinct()
+            .ToList();
+
+        var unreachable = hidden
+            .Where(name => !inTheMenu.Any(m => m.Contains(name!)))
+            .Where(name => !ActsOnWhateverIsSelected.Contains(name!))
+            .ToList();
+
+        Assert.True(unreachable.Count == 0,
+            "Only reachable while something else is on screen: " + string.Join(", ", unreachable));
+    }
+
+    /// <summary>
+    /// Commands whose subject is the thing on screen: a selected file, a selected tool, an install
+    /// that is running. A menu entry for one of these would be greyed out whenever the thing it acts
+    /// on is not there, which is the same reachability with worse manners.
+    ///
+    /// A command with no subject does not belong here. "Open the log folder" needs nothing selected,
+    /// and it sat behind a panel until this test said so.
+    /// </summary>
+    private static readonly string[] ActsOnWhateverIsSelected =
+    [
+        "CancelInstallCommand",
+        "ClearFocusCommand",
+        "PromoteToModCommand",
+        "SendBackToGameFolderCommand",
+        "RemoveToolCommand",
+    ];
+
+    /// <summary>The command's own name, dropping whatever view model path leads to it.</summary>
+    private static string? CommandName(string binding)
+    {
+        var start = binding.IndexOf("{Binding", StringComparison.Ordinal);
+        if (start < 0) return null;
+
+        var body = binding[(start + "{Binding".Length)..].Trim(' ', '}');
+        if (body.Length == 0 || body.Contains(' ')) return null;
+
+        var dot = body.LastIndexOf('.');
+        return dot < 0 ? body : body[(dot + 1)..];
+    }
+
     [Fact]
     public void ProfileSelector_HasCorrectBindings()
     {
