@@ -19,10 +19,12 @@ namespace CatModManager.Core.Services;
 public class TomlProfileService
 {
     private readonly IFileService _fileService;
+    private readonly ILogService  _log;
 
-    public TomlProfileService(IFileService fileService)
+    public TomlProfileService(IFileService fileService, ILogService log)
     {
         _fileService = fileService;
+        _log         = log;
     }
 
     public async Task SaveProfileAsync(LegacyTomlProfile profile, string filePath)
@@ -67,7 +69,9 @@ public class TomlProfileService
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"[TomlProfileService] LoadProfileAsync failed for '{filePath}': {ex.Message}");
+            _log.LogError(
+                $"[Profiles] Could not read '{filePath}'. It is being imported as an empty profile, " +
+                "so the mods it listed will not come across.", ex);
             return new LegacyTomlProfile { Name = Path.GetFileNameWithoutExtension(filePath) };
         }
     }
@@ -85,8 +89,9 @@ public class TomlProfileService
                 
             return Task.FromResult(files.AsEnumerable()!);
         }
-        catch
+        catch (Exception ex)
         {
+            _log.LogError($"[Profiles] Could not list the profiles in '{directoryPath}'", ex);
             return Task.FromResult(Enumerable.Empty<string>());
         }
     }

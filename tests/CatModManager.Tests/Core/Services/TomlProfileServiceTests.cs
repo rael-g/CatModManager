@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 using NSubstitute;
+using CatModManager.Tests.Support;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
@@ -18,7 +19,7 @@ public class TomlProfileServiceTests
     public TomlProfileServiceTests()
     {
         _fileService = Substitute.For<IFileService>();
-        _service = new TomlProfileService(_fileService);
+        _service = new TomlProfileService(_fileService, new MockLogService());
     }
 
     [Fact]

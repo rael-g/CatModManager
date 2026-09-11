@@ -25,9 +25,6 @@ public class ExceptionsReachTheLogTests
     {
         ["Program.cs"]             = "runs before the log service exists; writes to the IPC log instead",
         ["LogService.cs"]          = "logging must never be the thing that breaks a session",
-        ["ConfigService.cs"]       = "no logger; a corrupt config silently becoming defaults is its own defect",
-        ["TomlProfileService.cs"]  = "no logger; same defect as ConfigService",
-        ["CustomGameSupport.cs"]   = "static factory with no logger; same defect as ConfigService",
         ["HardlinkDriver.cs"]      = "the message is the diagnosis being built for the log itself",
         ["MountSurvey.cs"]         = "takes an Action<string>, and the caller passes the log",
         ["CatVirtualFileSystem.cs"] = "rethrows, so the catch above it logs with the stack intact",

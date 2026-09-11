@@ -37,7 +37,7 @@ public class ProfileRegressionTests : IDisposable
         // the path service keeps cmm.db inside this test's own temp directory.
         _profileService = new SqliteProfileService(db);
         _gameService    = new SqliteGameService(db);
-        _configService = new ConfigService(db);
+        _configService = new ConfigService(db, new MockLogService());
         _gameSupportService = new GameSupportService(_pathService, _mockLog);
         _stateService = new VfsStateService(db, _mockLog);
     }

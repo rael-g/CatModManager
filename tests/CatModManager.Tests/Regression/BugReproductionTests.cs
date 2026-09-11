@@ -1,4 +1,3 @@
-using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -6,6 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using Xunit;
+using CatModManager.Tests.Support;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
@@ -46,7 +46,7 @@ public class BugReproductionTests : IDisposable
         var mockFileService = new MockFileService();
         var db = new AppDatabase(_pathService);
         var stateService = new VfsStateService(db, _logService);
-        var configService = new ConfigService(db);
+        var configService = new ConfigService(db, new MockLogService());
         var gameSupportService = new GameSupportService(_pathService, _logService);
 
         var vm = new MainWindowViewModel(
@@ -161,7 +161,7 @@ public class BugReproductionTests : IDisposable
         var mockFileService = new MockFileService();
         var db = new AppDatabase(_pathService);
         var stateService = new VfsStateService(db, _logService);
-        var configService = new ConfigService(db);
+        var configService = new ConfigService(db, new MockLogService());
         var gameSupportService = new GameSupportService(_pathService, _logService);
 
         var vm = new MainWindowViewModel(

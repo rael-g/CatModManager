@@ -1,10 +1,10 @@
-using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
+using CatModManager.Tests.Support;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
@@ -39,7 +39,7 @@ public class ProfileAndScannerTests : IDisposable
     [Fact]
     public async Task TomlProfileService_Save_And_Load()
     {
-        var service = new TomlProfileService(_fileService);
+        var service = new TomlProfileService(_fileService, new MockLogService());
         string path = Path.Combine(_tempDir, "test.toml");
         var profile = new LegacyTomlProfile { Name = "Test", Mods = new List<Mod>() };
 

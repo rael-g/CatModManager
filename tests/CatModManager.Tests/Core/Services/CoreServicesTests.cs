@@ -1,10 +1,10 @@
-using CatModManager.Tests.Support;
 using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Xunit;
 using NSubstitute;
+using CatModManager.Tests.Support;
 using CatModManager.Core.Services;
 using CatModManager.Core.Models;
 
@@ -44,7 +44,7 @@ public class CoreServicesTests : IDisposable
         mockPaths.BaseDataPath.Returns(_tempDir);
         
         var db = new AppDatabase(mockPaths);
-        var service = new ConfigService(db);
+        var service = new ConfigService(db, new MockLogService());
 
         service.Current.LastProfileName = "PersistedProfile";
         service.Save();
@@ -52,7 +52,7 @@ public class CoreServicesTests : IDisposable
         // Clear pools to unlock file for next check
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 
-        var newService = new ConfigService(db);
+        var newService = new ConfigService(db, new MockLogService());
         Assert.Equal("PersistedProfile", newService.Current.LastProfileName);
     }
 

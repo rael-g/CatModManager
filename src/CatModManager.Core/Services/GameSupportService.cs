@@ -70,8 +70,17 @@ public class GameSupportService : IGameSupportService
         string localDef = Path.Combine(Path.GetDirectoryName(gameExecutablePath)!, "game_definition.toml");
         if (File.Exists(localDef))
         {
-            var local = CustomGameSupport.LoadFromFile(localDef);
-            if (local != null) return local;
+            try
+            {
+                var local = CustomGameSupport.LoadFromFile(localDef);
+                if (local != null) return local;
+            }
+            catch (Exception ex)
+            {
+                _logService.LogError(
+                    $"Could not read the game definition next to the executable ({localDef}). " +
+                    "Falling back to detection.", ex);
+            }
         }
 
         // 2. Registered (AppData)

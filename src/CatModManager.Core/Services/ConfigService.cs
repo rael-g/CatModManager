@@ -6,13 +6,15 @@ namespace CatModManager.Core.Services;
 public class ConfigService : IConfigService
 {
     private readonly AppDatabase _db;
+    private readonly ILogService _log;
     private AppConfig _current = new();
 
     public AppConfig Current => _current;
 
-    public ConfigService(AppDatabase db)
+    public ConfigService(AppDatabase db, ILogService log)
     {
-        _db = db;
+        _db  = db;
+        _log = log;
         Load();
     }
 
@@ -39,10 +41,12 @@ public class ConfigService : IConfigService
             }
             _current = config;
         }
-        catch (Exception ex) 
-        { 
-            _current = new AppConfig(); 
-            System.Console.WriteLine($"[Config] Load failed, using defaults: {ex.Message}");
+        catch (Exception ex)
+        {
+            _current = new AppConfig();
+            _log.LogError(
+                "[Config] Could not read the settings. Theme, last profile and sort order are back " +
+                "to their defaults for this session, and saving will overwrite what is stored.", ex);
         }
     }
 
@@ -83,6 +87,6 @@ public class ConfigService : IConfigService
             Upsert("ModSortColumn",    _current.ModSortColumn   ?? "Priority");
             Upsert("ModSortAscending", _current.ModSortAscending ? "1" : "0");
         }
-        catch (Exception ex) { System.Diagnostics.Debug.WriteLine($"ConfigService.Save error: {ex}"); }
+        catch (Exception ex) { _log.LogError("[Config] Could not save the settings", ex); }
     }
 }

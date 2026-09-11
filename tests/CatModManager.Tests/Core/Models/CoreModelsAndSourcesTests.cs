@@ -1,8 +1,8 @@
-using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using Xunit;
+using CatModManager.Tests.Support;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 
@@ -36,11 +36,11 @@ public class CoreModelsAndSourcesTests : IDisposable
         // catmodmanager, and AppDatabase migrates the schema of whatever it is pointed at.
         var paths = new Support.MockCatPathService(_tempDir);
 
-        var configService = new ConfigService(new AppDatabase(paths));
+        var configService = new ConfigService(new AppDatabase(paths), new MockLogService());
         configService.Current.LastProfileName = "Test";
         configService.Save();
 
-        var config2 = new ConfigService(new AppDatabase(paths));
+        var config2 = new ConfigService(new AppDatabase(paths), new MockLogService());
         Assert.Equal("Test", config2.Current.LastProfileName);
     }
 
@@ -54,12 +54,12 @@ public class CoreModelsAndSourcesTests : IDisposable
     {
         var paths = new Support.MockCatPathService(_tempDir);
 
-        var configService = new ConfigService(new AppDatabase(paths));
+        var configService = new ConfigService(new AppDatabase(paths), new MockLogService());
         configService.Current.ModSortColumn    = "Category";
         configService.Current.ModSortAscending = false;
         configService.Save();
 
-        var reopened = new ConfigService(new AppDatabase(paths));
+        var reopened = new ConfigService(new AppDatabase(paths), new MockLogService());
         Assert.Equal("Category", reopened.Current.ModSortColumn);
         Assert.False(reopened.Current.ModSortAscending);
     }

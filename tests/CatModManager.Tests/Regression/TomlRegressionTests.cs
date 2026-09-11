@@ -1,9 +1,9 @@
-using CatModManager.Tests.Support;
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using Xunit;
+using CatModManager.Tests.Support;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
@@ -18,7 +18,7 @@ namespace CatModManager.Tests.Regression;
 public class TomlRegressionTests : IDisposable
 {
     private readonly string _tempDir;
-    private readonly TomlProfileService _service = new(new PhysicalFileService());
+    private readonly TomlProfileService _service = new(new PhysicalFileService(), new MockLogService());
 
     public TomlRegressionTests()
     {

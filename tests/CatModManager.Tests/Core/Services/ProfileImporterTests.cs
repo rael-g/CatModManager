@@ -21,7 +21,7 @@ public class ProfileImporterTests : IDisposable
     private readonly MockCatPathService   _paths;
     private readonly SqliteProfileService _profiles;
     private readonly SqliteGameService    _games;
-    private readonly TomlProfileService   _toml = new(new CatModManager.PluginSdk.PhysicalFileService());
+    private readonly TomlProfileService   _toml = new(new CatModManager.PluginSdk.PhysicalFileService(), new MockLogService());
 
     public ProfileImporterTests()
     {

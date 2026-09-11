@@ -81,19 +81,17 @@ public class CustomGameSupport : IGameSupport
 
     public string GetLaunchArguments(IEnumerable<Mod> activeMods) => "";
 
+    /// <summary>
+    /// The definition in <paramref name="filePath"/>, or null when the file is not there.
+    ///
+    /// Throws when the file is there and cannot be read: a definition the user wrote and that does
+    /// not parse is the caller's to report, and the caller is the one holding the log.
+    /// </summary>
     public static CustomGameSupport? LoadFromFile(string filePath)
     {
-        try
-        {
-            if (!File.Exists(filePath)) return null;
-            var toml = File.ReadAllText(filePath);
-            var def = Toml.ReadString<GameDefinition>(toml);
-            return def != null ? new CustomGameSupport(def) : null;
-        }
-        catch (Exception ex) 
-        { 
-            System.Console.WriteLine($"[CustomGame] Failed to load definition from {filePath}: {ex.Message}");
-            return null; 
-        }
+        if (!File.Exists(filePath)) return null;
+        var toml = File.ReadAllText(filePath);
+        var def = Toml.ReadString<GameDefinition>(toml);
+        return def != null ? new CustomGameSupport(def) : null;
     }
 }
