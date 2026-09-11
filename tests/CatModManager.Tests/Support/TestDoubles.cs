@@ -24,7 +24,6 @@ public class MockPathService : ICatPathService
     public string BaseDataPath      { get; set; } = "";
     public string ProfilesPath      => Path.Combine(BaseDataPath, "profiles");
     public string GameSupportsPath  => Path.Combine(BaseDataPath, "game_definitions");
-    public string ActiveMountsFile  => Path.Combine(BaseDataPath, "active_mounts.toml");
     public string DownloadsPath     => Path.Combine(BaseDataPath, "downloads");
     public string GetProfilePath(string name) => Path.Combine(ProfilesPath, name + ".toml");
 }
@@ -94,40 +93,71 @@ public class MockGameSupportService : IGameSupportService
     public IGameSupport DetectSupport(string? path)   => Default;
 }
 
-public class MockVfsStateService : IVfsStateService
-{
-    public void RegisterMount(string original, string backup) { }
-    public void UnregisterMount(string original) { }
-    public void RecoverStaleMounts() { }
-}
-
+/// <summary>
+/// Keeps what is mounted and whose it is, the way the real one does.
+///
+/// Not a stub that answers each call in isolation: the coordinator reads the mounted state back out
+/// of here rather than holding its own, so a double that forgets what it was told cannot be mounted
+/// at all.
+/// </summary>
 public class MockVfsOrchestrationService : IVfsOrchestrationService
 {
-    public bool IsMounted { get; private set; }
+    private readonly List<MountOwner?> _owners = new();
 
-    public IReadOnlyList<MountAftermath> PendingReview => [];
+    public bool IsMounted => _owners.Count > 0;
+    public IReadOnlyList<MountOwner?> MountedOwners => _owners;
+
+    public int MountCount   { get; private set; }
+    public int UnmountCount { get; private set; }
+
+    /// <summary>Whom the last unmount was told to take down. Null means it was told all of them.</summary>
+    public MountOwner? LastUnmountAskedFor { get; private set; }
+
+    /// <summary>What <see cref="AdoptExistingMounts"/> finds, and whose it is.</summary>
+    public List<string>     Adoptable    { get; } = new();
+    public MountOwner?      AdoptedOwner { get; set; }
+
+    public IReadOnlyList<MountAftermath> PendingReview { get; set; } = [];
     public Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) => Task.FromResult(0);
 
-    public void SetMounted(bool value) => IsMounted = value;
+    public Func<MountOptions, OperationResult>? MountResult { get; set; }
+
+    /// <summary>
+    /// Mounted, for the game and profile the coordinator under test names. Mounted is no longer one
+    /// flag: a double that says "something is mounted" without saying what for is one the
+    /// coordinator reads as somebody else's.
+    /// </summary>
+    public void SetMounted(bool value, long gameId = 0, string profileName = "")
+    {
+        _owners.Clear();
+        if (value) _owners.Add(new MountOwner(gameId, profileName));
+    }
 
     public Task<OperationResult> MountAsync(MountOptions options)
     {
-        IsMounted = true;
+        var result = MountResult?.Invoke(options) ?? OperationResult.Success();
+        if (!result.IsSuccess) return Task.FromResult(result);
+
+        MountCount++;
+        _owners.Add(new MountOwner(options.GameId, options.ProfileName));
+        return Task.FromResult(result);
+    }
+
+    public Task<OperationResult> UnmountAsync(MountOwner? only = null)
+    {
+        UnmountCount++;
+        LastUnmountAskedFor = only;
+
+        if (only == null) _owners.Clear();
+        else              _owners.RemoveAll(o => o == only.Value);
+
         return Task.FromResult(OperationResult.Success());
     }
 
-    public Task<OperationResult> UnmountAsync()
+    public IReadOnlyList<string> AdoptExistingMounts()
     {
-        IsMounted = false;
-        return Task.FromResult(OperationResult.Success());
-    }
-
-    public void RecoverStaleMounts() { }
-
-    public Task ShutdownCleanupAsync()
-    {
-        IsMounted = false;
-        return Task.CompletedTask;
+        if (Adoptable.Count > 0) _owners.Add(AdoptedOwner);
+        return Adoptable;
     }
 }
 
@@ -146,6 +176,8 @@ public class NullHardlinkStateStore : IHardlinkStateStore
     public virtual void Clear(string? mountPoint) { }
     public virtual void BeginMount(string mountPoint, DateTime startedAtUtc) { }
     public virtual DateTime? MountStart(string mountPoint) => null;
+    public virtual void RecordOwner(string mountPoint, MountOwner owner) { }
+    public virtual MountOwner? OwnerOf(string mountPoint) => null;
     public virtual IReadOnlyList<string> StartedMounts() => Array.Empty<string>();
     public virtual void SaveUnanswered(string mountPoint, IReadOnlyList<AppearedFile> files) { }
     public virtual IReadOnlyList<AppearedFile> Unanswered(string mountPoint) => Array.Empty<AppearedFile>();
@@ -190,6 +222,13 @@ public class MemoryHardlinkStateStore : IHardlinkStateStore
         _starts.TryGetValue(mountPoint, out var t) ? t : null;
 
     public IReadOnlyList<string> StartedMounts() => _starts.Keys.ToList();
+
+    private readonly Dictionary<string, MountOwner> _owners = new(StringComparer.Ordinal);
+
+    public void RecordOwner(string mountPoint, MountOwner owner) => _owners[mountPoint] = owner;
+
+    public MountOwner? OwnerOf(string mountPoint) =>
+        _owners.TryGetValue(mountPoint, out var o) ? o : null;
 
     private readonly Dictionary<string, List<AppearedFile>> _unanswered = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>>       _working    = new(StringComparer.Ordinal);

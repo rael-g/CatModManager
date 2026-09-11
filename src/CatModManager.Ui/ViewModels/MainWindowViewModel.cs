@@ -179,7 +179,14 @@ public partial class MainWindowViewModel : ObservableObject
         ProfileManager.BuildSaveData  = () => Profiles.BuildCurrentProfile(ProfileManager.CurrentProfileName ?? "Untitled");
         ProfileManager.IsVfsMounted   = () => Vfs.IsVfsMounted;
         ProfileManager.CurrentGameId  = () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : null;
-        ProfileManager.ProfileLoaded += p => Profiles.ApplyLoadedProfile(p);
+        ProfileManager.ProfileLoaded += p =>
+        {
+            Profiles.ApplyLoadedProfile(p);
+
+            // Mounted is about a game and a profile, so switching either changes the answer. Nothing
+            // in the coordinator can see it happen.
+            Vfs.RefreshMountState();
+        };
 
         // Switching game is: show its configuration, then open its profiles. In that order — the
         // profile's mod list is read against the game's inventory, and applying it over the previous
@@ -191,6 +198,8 @@ public partial class MainWindowViewModel : ObservableObject
             await ProfileManager.OpenGameProfilesAsync(
                 game?.Id == _configService.Current.LastGameId
                     ? _configService.Current.LastProfileId : null);
+
+            Vfs.RefreshMountState();
         };
 
         GameConfig.SaveGame = () =>
@@ -217,17 +226,9 @@ public partial class MainWindowViewModel : ObservableObject
             OnPropertyChanged(nameof(SelectedModIsPinned));
         };
 
-        Tools.IsVfsMounted  = () => Vfs.IsVfsMounted;
-        Tools.EnsureMounted = async () =>
-        {
-            if (Vfs.IsVfsMounted) return OperationResult.Success();
-            return await Vfs.ToggleMountInternal();
-        };
-        Tools.RequestUnmount = async () =>
-        {
-            if (!Vfs.IsVfsMounted) return OperationResult.Success();
-            return await Vfs.ToggleMountInternal();
-        };
+        Tools.IsVfsMounted   = () => Vfs.IsVfsMounted;
+        Tools.EnsureMounted  = () => Vfs.HoldForLaunchAsync();
+        Tools.RequestUnmount = () => Vfs.ReleaseAfterLaunchAsync();
         // The game, not the profile: a tool describes the installation. Routed through SaveGame so
         // that editing one takes the same path as editing a folder, rather than becoming a second
         // way of writing the game that could disagree with the first.
@@ -237,7 +238,7 @@ public partial class MainWindowViewModel : ObservableObject
             Avalonia.Threading.Dispatcher.UIThread.Post(() => Installer.InstallModAtMountPointAsync(path, null));
 
         _logService.OnLog += AddLog;
-        _vfsOrchestrator.RecoverStaleMounts();
+        Vfs.AdoptWhatIsAlreadyMounted();
 
         // The game is what gets loaded now — selecting it is what opens its profiles, through
         // GameActivated above.
@@ -269,16 +270,10 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (GameConfig.ActiveGameSupport == null) { StatusMessage = "Select a game first."; return; }
 
-        // Only what this launch mounted gets unmounted afterwards. A mount you made yourself is a
-        // decision of yours, and outliving the game is the point of having made it.
-        bool mountedForThisLaunch = false;
-
-        if (!Vfs.IsVfsMounted)
-        {
-            var res = await Vfs.ToggleMountInternal();
-            if (!res.IsSuccess) { StatusMessage = $"Mount failed: {res.ErrorMessage}"; return; }
-            mountedForThisLaunch = true;
-        }
+        // The launch holds the mount rather than owning it: what it put up comes down when the game
+        // closes, and what was already the user's outlives it.
+        var held = await Vfs.HoldForLaunchAsync();
+        if (!held.IsSuccess) { StatusMessage = $"Mount failed: {held.ErrorMessage}"; return; }
 
         StatusMessage = "Launching game...";
         try
@@ -288,6 +283,9 @@ public partial class MainWindowViewModel : ObservableObject
 
             if (!result.IsSuccess)
             {
+                // Released first, and the message written after: nothing started, so nothing is
+                // relying on what this launch put up — and "Unmounted" is not what happened here.
+                await Vfs.ReleaseAfterLaunchAsync();
                 StatusMessage = $"Launch failed: {result.ErrorMessage}";
                 return;
             }
@@ -295,7 +293,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (result.Value)
             {
                 StatusMessage = "Game closed.";
-                if (mountedForThisLaunch) await UnmountAfterPlaying();
+                await UnmountAfterPlaying();
             }
             else
             {
@@ -311,17 +309,22 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Closes out a mount this launch opened. Best effort: the game is already gone, so failing to
-    /// unmount is worth reporting but not worth turning the launch into an error.
+    /// Gives up the hold the launch took. Best effort: the game is already gone, so failing to
+    /// unmount is worth reporting but not worth turning the launch into an error. Nothing is said
+    /// when something else is still relying on the mount — it is still up on purpose.
     /// </summary>
     private async Task UnmountAfterPlaying()
     {
-        if (!Vfs.IsVfsMounted) return;
+        bool wasMounted = Vfs.IsVfsMounted;
 
-        var res = await Vfs.ToggleMountInternal();
-        StatusMessage = res.IsSuccess
-            ? "Game closed — unmounted."
-            : $"Game closed, but unmounting failed: {res.ErrorMessage}";
+        var res = await Vfs.ReleaseAfterLaunchAsync();
+        if (!res.IsSuccess)
+        {
+            StatusMessage = $"Game closed, but unmounting failed: {res.ErrorMessage}";
+            return;
+        }
+
+        if (wasMounted && !Vfs.IsVfsMounted) StatusMessage = "Game closed — unmounted.";
     }
 
     [RelayCommand] private async Task AddMod(string? path = null) => await Installer.InstallModAtMountPointAsync(path ?? "", null);
@@ -676,13 +679,26 @@ public partial class MainWindowViewModel : ObservableObject
     private static ModSortColumn ParseSortColumn(string? stored) =>
         Enum.TryParse<ModSortColumn>(stored, ignoreCase: true, out var column) ? column : ModSortColumn.Priority;
 
+    /// <summary>
+    /// What is mounted, named the way the user named it. Falls back to whichever half is known: a
+    /// mount adopted from an earlier session can outlive the game that made it being open.
+    /// </summary>
+    private string WhatIsMounted()
+    {
+        string? game    = GameManager.CurrentGame?.DisplayName;
+        string? profile = ProfileManager.CurrentProfile?.Name;
+
+        if (game != null && profile != null) return $"{game} with the profile {profile}";
+        return game ?? profile ?? "A game";
+    }
+
     public async Task Shutdown()
     {
         _logService.Log("Shutdown detected...");
         await _pluginLoader.ShutdownAllAsync();
         Installer.CancelAll();
         await Installer.WaitForTasks();
-        await _vfsOrchestrator.ShutdownCleanupAsync();
+        await Vfs.CloseOutAsync(WhatIsMounted());
         Profiles.SaveLastOpened(GameManager.CurrentGame?.Id, ProfileManager.CurrentProfile?.Id);
     }
 }

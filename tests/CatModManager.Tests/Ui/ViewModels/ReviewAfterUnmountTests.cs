@@ -33,16 +33,19 @@ public class ReviewAfterUnmountTests
             () => { },
             Substitute.For<IFileDecisionMemory>(),
             () => gameId,
-            () => "/profiles/Default/overwrite");
+            () => "/profiles/Default/overwrite",
+            () => "Default");
 
-        coordinator.IsVfsMounted = true;
+        // Mounted, as far as the coordinator can tell: it reads what is mounted rather than being
+        // told, so the double has to answer for the game and profile it is built with.
+        _orchestrator.MountedOwners.Returns([(MountOwner?)new MountOwner(gameId, "Default")]);
         coordinator.ReviewAppearedFiles = r => { _asked.Add(r); return Task.CompletedTask; };
         return coordinator;
     }
 
     private void Unmounts(params MountAftermath[] pending)
     {
-        _orchestrator.UnmountAsync().Returns(Task.FromResult(OperationResult.Success()));
+        _orchestrator.UnmountAsync(Arg.Any<MountOwner?>()).Returns(Task.FromResult(OperationResult.Success()));
         _orchestrator.PendingReview.Returns(pending);
     }
 

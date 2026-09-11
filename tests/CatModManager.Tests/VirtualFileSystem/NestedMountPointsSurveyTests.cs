@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using CatModManager.Core.Services;
 using CatModManager.Tests.Support;
 using CatModManager.VirtualFileSystem;
@@ -41,7 +42,7 @@ public class NestedMountPointsSurveyTests : IDisposable
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
     private VfsOrchestrationService Service() => new(
-        Substitute.For<IConflictResolver>(), _store, new MockVfsStateService(), _log);
+        Substitute.For<IConflictResolver>(), _store, _log);
 
     private string AModCalled(string name)
     {
@@ -77,13 +78,24 @@ public class NestedMountPointsSurveyTests : IDisposable
             "FromData.esp", dataDest, null, FileFacts.Identity(dataDest))]);
     }
 
+    /// <summary>
+    /// Takes over the mount the dead session left standing and brings it down, which is what runs
+    /// the survey. Adopting on its own touches nothing.
+    /// </summary>
+    private async Task<VfsOrchestrationService> TakenOverAndBroughtDown()
+    {
+        var service = Service();
+        service.AdoptExistingMounts();
+        await service.UnmountAsync();
+        return service;
+    }
+
     [Fact]
-    public void OneMountPointsLinksAreNotReportedAsTheOthersLeftovers()
+    public async Task OneMountPointsLinksAreNotReportedAsTheOthersLeftovers()
     {
         BothMountPointsWereDeployed();
 
-        var service = Service();
-        service.RecoverStaleMounts();
+        var service = await TakenOverAndBroughtDown();
 
         Assert.Empty(service.PendingReview.SelectMany(m => m.Appeared));
     }
@@ -93,7 +105,7 @@ public class NestedMountPointsSurveyTests : IDisposable
     /// does not recognise CMM's own work.
     /// </summary>
     [Fact]
-    public void ABackupTakenByTheOuterMountPointIsNotReportedByTheInnerOne()
+    public async Task ABackupTakenByTheOuterMountPointIsNotReportedByTheInnerOne()
     {
         var vanilla = Path.Combine(_data, "Skyrim - Shaders.bsa");
         File.WriteAllText(vanilla, "the game's own file");
@@ -112,8 +124,7 @@ public class NestedMountPointsSurveyTests : IDisposable
             "Data/Skyrim - Shaders.bsa", vanilla, backup, FileFacts.Identity(vanilla))]);
         _store.Save(_data, []);
 
-        var service = Service();
-        service.RecoverStaleMounts();
+        var service = await TakenOverAndBroughtDown();
 
         Assert.DoesNotContain(
             service.PendingReview.SelectMany(m => m.Appeared),
@@ -125,13 +136,12 @@ public class NestedMountPointsSurveyTests : IDisposable
     /// the file back where it was found.
     /// </summary>
     [Fact]
-    public void AFileIsAttributedToTheDeepestMountPointHoldingIt()
+    public async Task AFileIsAttributedToTheDeepestMountPointHoldingIt()
     {
         BothMountPointsWereDeployed();
         File.WriteAllText(Path.Combine(_data, "tool.log"), "written while playing");
 
-        var service = Service();
-        service.RecoverStaleMounts();
+        var service = await TakenOverAndBroughtDown();
 
         var mount = Assert.Single(service.PendingReview);
         Assert.Equal(_data, mount.MountPoint);
@@ -140,13 +150,12 @@ public class NestedMountPointsSurveyTests : IDisposable
 
     /// <summary>What lands outside the inner mount point still belongs to the one above it.</summary>
     [Fact]
-    public void AFileOutsideTheInnerMountPointGoesToTheOuterOne()
+    public async Task AFileOutsideTheInnerMountPointGoesToTheOuterOne()
     {
         BothMountPointsWereDeployed();
         File.WriteAllText(Path.Combine(_root, "crash.log"), "written while playing");
 
-        var service = Service();
-        service.RecoverStaleMounts();
+        var service = await TakenOverAndBroughtDown();
 
         var mount = Assert.Single(service.PendingReview, m => m.MountPoint == _root);
         Assert.Equal("crash.log", Assert.Single(mount.Appeared).RelPath);
@@ -157,14 +166,13 @@ public class NestedMountPointsSurveyTests : IDisposable
     /// file and two answers decide the same path.
     /// </summary>
     [Fact]
-    public void NothingIsReportedUnderTwoMountPointsAtOnce()
+    public async Task NothingIsReportedUnderTwoMountPointsAtOnce()
     {
         BothMountPointsWereDeployed();
         File.WriteAllText(Path.Combine(_data, "tool.log"), "written while playing");
         File.WriteAllText(Path.Combine(_root, "crash.log"), "written while playing");
 
-        var service = Service();
-        service.RecoverStaleMounts();
+        var service = await TakenOverAndBroughtDown();
 
         var all = service.PendingReview
             .SelectMany(m => m.Appeared.Select(f => Path.Combine(m.MountPoint, f.RelPath)))

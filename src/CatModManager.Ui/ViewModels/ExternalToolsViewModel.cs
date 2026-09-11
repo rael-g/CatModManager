@@ -100,15 +100,13 @@ public partial class ExternalToolsViewModel : ViewModelBase
     {
         if (tool == null || string.IsNullOrEmpty(tool.ExecutablePath)) return;
 
-        // Only a mount this launch made gets undone afterwards. A mount you made yourself is a
-        // decision of yours, and outliving the tool is the point of having made it — the same rule
-        // the game's launch already follows.
-        bool mountedForThisLaunch = false;
+        // The tool holds the mount rather than owning it: it comes down when the last thing relying
+        // on it is gone, and never when the mount is the user's — the same rule the game's launch
+        // follows.
+        bool holding = false;
 
         if (tool.MountBeforeLaunch && EnsureMounted != null)
         {
-            bool wasMounted = IsVfsMounted?.Invoke() ?? false;
-
             var result = await EnsureMounted();
             if (!result.IsSuccess)
             {
@@ -116,7 +114,7 @@ public partial class ExternalToolsViewModel : ViewModelBase
                 return;
             }
 
-            mountedForThisLaunch = !wasMounted;
+            holding = true;
         }
 
         StatusMessage = $"Launching {tool.Name}…";
@@ -133,11 +131,14 @@ public partial class ExternalToolsViewModel : ViewModelBase
             // Not awaited: the tool is the user's now, and the wizard-style "Launching…" message
             // hanging around until they closed it was the whole complaint. The unmount rides along
             // in the background instead.
-            if (mountedForThisLaunch && launch.Exited != null)
+            if (holding && launch.Exited != null)
                 _ = UnmountWhenClosed(tool, launch.Exited);
 
             return;
         }
+
+        // The tool never started, so nothing is relying on the mount this call may have put up.
+        if (holding && RequestUnmount != null) await RequestUnmount();
 
         // Which of the two it is matters: "wine" not being installed and "/path/tool.exe" having
         // been moved are different problems, and the old wording only described the second.
@@ -152,12 +153,11 @@ public partial class ExternalToolsViewModel : ViewModelBase
     }
 
     /// <summary>
-    /// Undoes the mount this launch made, once the tool is gone.
+    /// Gives up the hold this launch took, once the tool is gone.
     ///
-    /// Deliberately tolerant: the user may have unmounted by hand, or launched the game in the
-    /// meantime and still be playing. Undoing a mount that is no longer ours to undo would pull the
-    /// files out from under whatever is using them, so the state is re-checked at the moment it
-    /// matters rather than assumed from when the tool started.
+    /// Giving up a hold is not the same as unmounting: the user may have unmounted by hand, or be
+    /// playing, or have a second tool open. What decides is who else is still relying on the mount
+    /// at this moment, not what was true when the tool started.
     /// </summary>
     private async Task UnmountWhenClosed(ExternalTool tool, Task exited)
     {
@@ -165,15 +165,21 @@ public partial class ExternalToolsViewModel : ViewModelBase
         {
             await exited;
 
-            if (IsVfsMounted?.Invoke() != true) return;
             if (RequestUnmount == null) return;
 
-            var result = await RequestUnmount();
-            StatusMessage = result.IsSuccess
-                ? ""
-                : $"{tool.Name} closed, but unmounting failed: {result.ErrorMessage}";
+            bool wasMounted = IsVfsMounted?.Invoke() ?? false;
 
-            _logService.Log($"[Tools] '{tool.Name}' closed — unmounted.");
+            var result = await RequestUnmount();
+            if (!result.IsSuccess)
+            {
+                StatusMessage = $"{tool.Name} closed, but unmounting failed: {result.ErrorMessage}";
+                return;
+            }
+
+            StatusMessage = "";
+
+            if (wasMounted && IsVfsMounted?.Invoke() != true)
+                _logService.Log($"[Tools] '{tool.Name}' closed — unmounted.");
         }
         catch (Exception ex)
         {

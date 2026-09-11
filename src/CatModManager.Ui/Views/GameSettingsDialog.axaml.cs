@@ -87,7 +87,8 @@ public partial class GameSettingsDialog : Window
                     "Adopt this mods folder?",
                     $"{proposed.Removed.Count} mod(s) will be dropped from the list because they are not in "
                     + $"this folder, and {proposed.Added.Count} found there will be added, disabled.\n\n"
-                    + "No files are moved or deleted — only the list changes.")
+                    + "No files are moved or deleted — only the list changes.",
+                    confirmLabel: "Adopt", destructive: false)
                     .ShowDialog<bool>(this);
 
                 if (!confirmed)

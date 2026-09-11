@@ -20,7 +20,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 {
     private readonly IConflictResolver               _resolver;
     private readonly IHardlinkStateStore             _stateStore;
-    private readonly IVfsStateService                _stateService;
     private readonly ILogService                     _logService;
     private readonly IReadOnlyList<IVfsLifecycleHook> _vfsHooks;
 
@@ -36,9 +35,25 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private readonly IDispositionApplier? _dispositions;
     private readonly IOverwriteRegistry?  _overwrites;
 
-    // Active VFS instances — one per mount point.
-    private readonly List<CatVirtualFileSystem> _mounted = new();
-    private string?  _lastGameFolderPath;
+    /// <summary>
+    /// One mount: every mount point deployed at once for one game and profile.
+    ///
+    /// Mount points within a deployment nest and are settled against each other. Two deployments are
+    /// two games' folders and share nothing, which is why more than one can stand at a time. Whether
+    /// that is allowed is a rule kept above this — a mechanism that cannot do it is a rule nobody
+    /// can change their mind about.
+    /// </summary>
+    private sealed class Deployment
+    {
+        public required MountOwner Owner          { get; init; }
+        public required string     GameFolderPath { get; init; }
+
+        public List<CatVirtualFileSystem> Points { get; } = new();
+    }
+
+    private readonly List<Deployment> _deployments = new();
+
+    private IEnumerable<CatVirtualFileSystem> AllPoints => _deployments.SelectMany(d => d.Points);
 
     /// <summary>
     /// What each mount point looked like once its links came out, collected as the drivers report it
@@ -46,14 +61,26 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// </summary>
     private readonly List<MountAftermath> _aftermath = new();
 
-    private long   _gameId;
-    private string _overwriteRoot = "";
+    /// <summary>
+    /// Mount points found already standing when the app opened. They have no
+    /// <see cref="CatVirtualFileSystem"/> behind them — nothing in this process deployed them — so
+    /// taking them down is driven from what was recorded.
+    /// </summary>
+    private readonly List<string> _adopted = new();
 
     /// <summary>
     /// Where captures out of each mounted target are kept, by resolved target path, along with the
     /// mount point the folder belongs to.
     /// </summary>
     private readonly Dictionary<string, (string Root, string MountPointId)> _captureRoots = new();
+
+    /// <summary>
+    /// Which game each mount point was deployed for, by resolved target path.
+    ///
+    /// The answers about what a session left belong to the game whose folder it was — so with more
+    /// than one deployment standing, a single current game is the wrong thing to apply them against.
+    /// </summary>
+    private readonly Dictionary<string, long> _gameIdByMountPoint = new(StringComparer.Ordinal);
 
     public IReadOnlyList<MountAftermath> PendingReview { get; private set; } = [];
 
@@ -68,12 +95,30 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// </summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    public bool IsMounted => _mounted.Count > 0 && _mounted.Any(v => v.IsMounted);
+    public bool IsMounted => _adopted.Count > 0 || AllPoints.Any(v => v.IsMounted);
+
+    public IReadOnlyList<MountOwner?> MountedOwners
+    {
+        get
+        {
+            var owners = new List<MountOwner?>();
+
+            foreach (var deployment in _deployments)
+                if (deployment.Points.Count > 0) owners.Add(deployment.Owner);
+
+            // Distinct: an adopted mount is a list of mount points, and every one of them carries
+            // the same owner. A null among them is one mount that cannot name itself, not one per
+            // folder it was deployed into.
+            foreach (var owner in _adopted.Select(_stateStore.OwnerOf).Distinct())
+                owners.Add(owner);
+
+            return owners;
+        }
+    }
 
     public VfsOrchestrationService(
         IConflictResolver                resolver,
         IHardlinkStateStore              stateStore,
-        IVfsStateService                 stateService,
         ILogService                      logService,
         IReadOnlyList<IVfsLifecycleHook>? vfsHooks = null,
         Func<string?, IFileSystemDriver>? driverFactory = null,
@@ -82,7 +127,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         _resolver        = resolver;
         _stateStore      = stateStore;
-        _stateService    = stateService;
         _logService      = logService;
         _vfsHooks        = vfsHooks ?? [];
         _dispositions    = dispositions;
@@ -95,6 +139,15 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         lock (_aftermath) _aftermath.Add(aftermath);
     }
+
+    /// <summary>
+    /// Which game a mount point was deployed for. Zero when nothing says — a mount point this
+    /// session did not deploy and whose row named no game — which leaves its answers unapplied
+    /// rather than applied against the wrong memory.
+    /// </summary>
+    private long GameIdOf(string mountPoint) =>
+        _gameIdByMountPoint.TryGetValue(mountPoint, out var id) ? id
+            : _stateStore.OwnerOf(mountPoint)?.GameId ?? 0;
 
     /// <summary>
     /// Carries out what the user decided in an earlier session, and leaves the rest for whoever can
@@ -113,7 +166,18 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             _aftermath.Clear();
         }
 
-        (PendingReview, _) = await ApplyToAsync(collected, _gameId, null);
+        // Applied against the game each mount point was deployed for, rather than against one
+        // current game: what a session left in a folder is that folder's game's to answer for, and
+        // with more than one deployment standing there is no single current game to speak for them.
+        var pending = new List<MountAftermath>();
+
+        foreach (var group in collected.GroupBy(m => GameIdOf(m.MountPoint)))
+        {
+            var (stillPending, _) = await ApplyToAsync([.. group], group.Key, null);
+            pending.AddRange(stillPending);
+        }
+
+        PendingReview = pending;
     }
 
     /// <summary>
@@ -177,63 +241,54 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     }
 
 
-    public void RecoverStaleMounts()
+    public IReadOnlyList<string> AdoptExistingMounts()
     {
-        // One driver per mount point, because a recovery that cannot name the folder it is cleaning
-        // cannot survey it either — and a session that died is exactly the one that left the most
-        // behind. Reverted first, all of them, then surveyed together: these mount points nest just
-        // as much as a live session's do.
-        var recovered = new List<RevertedMount>();
-        var ours      = new HashSet<string>();
+        _adopted.Clear();
+        _adopted.AddRange(_stateStore.StartedMounts());
 
-        foreach (var mountPoint in _stateStore.StartedMounts())
+        if (_adopted.Count > 0)
+            _logService.Log($"Still mounted from an earlier session: {string.Join(", ", _adopted)}");
+
+        return _adopted;
+    }
+
+    /// <summary>
+    /// Takes the links of mount points this instance did not deploy back out, and surveys what they
+    /// leave behind. Same work an unmount does, driven from what was recorded rather than from a
+    /// live <see cref="CatVirtualFileSystem"/> — which is all that separates a mount adopted from an
+    /// earlier session from one made in this one.
+    /// </summary>
+    private void RevertAdopted(IReadOnlyList<string> mountPoints)
+    {
+        if (mountPoints.Count == 0) return;
+
+        // One driver per mount point, because a revert that cannot name the folder it is clearing
+        // cannot survey it either. Reverted first, all of them, then surveyed together: these mount
+        // points nest just as much as a live session's do.
+        var reverted = new List<RevertedMount>();
+        var ours     = new HashSet<string>();
+
+        foreach (var mountPoint in mountPoints)
         {
+            // Read before the revert, which clears the row it is read from.
+            if (_stateStore.OwnerOf(mountPoint) is { } owner)
+                _gameIdByMountPoint[mountPoint] = owner.GameId;
+
             var since  = _stateStore.MountStart(mountPoint);
             var driver = FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log);
-            try { driver.Recover(mountPoint); } catch { }
+            driver.Recover(mountPoint);
 
             foreach (var path in driver.RevertedPaths) ours.Add(path);
             if (since != null)
-                recovered.Add(new RevertedMount(
+                reverted.Add(new RevertedMount(
                     mountPoint, since.Value, driver.RewrittenGameFiles,
                     _stateStore.WorkingFolders(mountPoint), _stateStore.Unanswered(mountPoint)));
+
+            _adopted.Remove(mountPoint);
         }
 
-        foreach (var aftermath in MountSurvey.Run(recovered, ours, _logService.Log))
+        foreach (var aftermath in MountSurvey.Run(reverted, ours, _logService.Log))
             Collect(aftermath);
-
-        // Whatever was recorded without a mount point to go with it — a row from a build that did
-        // not keep them, or one whose mount was cleared while its entries were not. Reverting it is
-        // still worth doing; there is just no folder to survey.
-        var leftovers = new CatVirtualFileSystem(
-            _resolver, FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log));
-        try { leftovers.Unmount(); } catch { }
-
-        // Held, not applied. This runs before a game is open, and the answers belong to a game —
-        // so what the dead session left waits here until something can say whose it is.
-        lock (_aftermath)
-        {
-            if (_aftermath.Count > 0)
-            {
-                PendingReview = [.. PendingReview, .. _aftermath];
-                _aftermath.Clear();
-            }
-        }
-
-        _stateService.RecoverStaleMounts();
-    }
-
-    public async Task ShutdownCleanupAsync()
-    {
-        await _gate.WaitAsync();
-        try
-        {
-            if (IsMounted)
-                try { await UnmountAllAsync(); } catch { }
-        }
-        finally { _gate.Release(); }
-
-        _stateService.RecoverStaleMounts();
     }
 
     public async Task<OperationResult> MountAsync(MountOptions options)
@@ -243,30 +298,31 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         finally { _gate.Release(); }
     }
 
-    public async Task<OperationResult> UnmountAsync()
+    public async Task<OperationResult> UnmountAsync(MountOwner? only = null)
     {
         await _gate.WaitAsync();
-        try { return await UnmountCoreAsync(); }
+        try { return await UnmountCoreAsync(only); }
         finally { _gate.Release(); }
     }
 
     private async Task<OperationResult> MountCoreAsync(MountOptions options)
     {
-        if (IsMounted)
-            return OperationResult.Failure("VFS is already mounted.");
+        var owner = new MountOwner(options.GameId, options.ProfileName);
+
+        // The only mount this refuses is one already standing: deploying the same files over
+        // themselves has nothing to mean. Whether a *different* game may be mounted alongside is a
+        // rule, and it is kept where rules can be argued with rather than here.
+        if (MountedOwners.Contains(owner))
+            return OperationResult.Failure("This game and profile are already mounted.");
 
         if (string.IsNullOrEmpty(options.GameFolderPath))
             return OperationResult.Failure("ERROR: No game folder path specified.");
 
+        var deployment = new Deployment { Owner = owner, GameFolderPath = options.GameFolderPath };
+
         try
         {
-            _lastGameFolderPath = options.GameFolderPath;
-            _gameId             = options.GameId;
-            _overwriteRoot      = options.OverwriteFolderPath;
-
-            lock (_aftermath) _aftermath.Clear();
-            _captureRoots.Clear();
-            PendingReview = [];
+            string overwriteRoot = options.OverwriteFolderPath;
 
             var mountPoints = options.MountPoints;
             if (mountPoints.Count == 0)
@@ -316,9 +372,11 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
                 // Recorded here because this is where a mount point id and the folder it resolved to
                 // are both in hand. What appears in that folder comes back knowing where it belongs.
-                if (_overwriteRoot.Length > 0)
+                if (overwriteRoot.Length > 0)
                     _captureRoots[targetPath] =
-                        (OverwriteFolder.PathFor(_overwriteRoot, options.ProfileName, mp.Id), mp.Id);
+                        (OverwriteFolder.PathFor(overwriteRoot, options.ProfileName, mp.Id), mp.Id);
+
+                _gameIdByMountPoint[targetPath] = options.GameId;
 
                 // Recorded against the mount point, not held in memory: crash recovery runs before
                 // any game is open and would otherwise survey with no idea which folders are ours.
@@ -334,10 +392,16 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 SettleOverlaps(planned, options.ActiveMods);
             });
 
+            _deployments.Add(deployment);
+
             foreach (var p in planned)
             {
                 await Task.Run(() => p.Vfs.MountPrepared(p.Target, p.Map));
-                _mounted.Add(p.Vfs);
+                deployment.Points.Add(p.Vfs);
+
+                // After mounting, not before: the row this writes into is the one the driver creates
+                // when the mount begins.
+                _stateStore.RecordOwner(p.Target, owner);
 
                 _logService.Log($"  [{p.Mp.Name}] → {p.Target} ({p.ModCount} mod(s), {p.Map.Count} file(s))");
             }
@@ -351,34 +415,40 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             // never carries the stack trace that says where the mount failed.
             _logService.LogError("Mount failed", ex);
 
-            _lastGameFolderPath = null;
-
-            // Guarded: UnmountAllAsync now reports failures by throwing, and letting that escape
-            // here would replace the exception that says why the mount failed with one that only
-            // says the cleanup did too.
-            try { await UnmountAllAsync(); }
+            // Only what this mount got as far as deploying. Rolling back everything would take down
+            // whatever else was standing, which had nothing to do with the failure.
+            try { await RevertAsync(deployment); }
             catch (Exception cleanupEx) { _logService.LogError("Rollback after failed mount", cleanupEx); }
 
             return OperationResult.Failure($"MOUNT ERROR: {ex.Message}", ex);
         }
     }
 
-    private async Task<OperationResult> UnmountCoreAsync()
+    private async Task<OperationResult> UnmountCoreAsync(MountOwner? only)
     {
-        if (!IsMounted) return OperationResult.Success();
+        var going = only == null
+            ? _deployments.ToList()
+            : _deployments.Where(d => d.Owner == only.Value).ToList();
+
+        var adopted = AdoptedFor(only);
+
+        if (going.Count == 0 && adopted.Count == 0) return OperationResult.Success();
 
         try
         {
-            string? mountedPath = _lastGameFolderPath;
+            var folders = going.Select(d => d.GameFolderPath).ToList();
 
-            await UnmountAllAsync();
-            _lastGameFolderPath = null;
+            foreach (var deployment in going) await RevertAsync(deployment);
+            RevertAdopted(adopted);
+
+            SurveyWhatCameDown();
             _logService.Log("Unmounted.");
 
             await ApplyDecisionsAsync();
 
             foreach (var hook in _vfsHooks)
-                await hook.OnAfterUnmountAsync(mountedPath ?? string.Empty);
+                foreach (var folder in folders.DefaultIfEmpty(string.Empty))
+                    await hook.OnAfterUnmountAsync(folder);
 
             return OperationResult.Success();
         }
@@ -388,6 +458,15 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             return OperationResult.Failure($"UNMOUNT ERROR: {ex.Message}", ex);
         }
     }
+
+    /// <summary>
+    /// Which adopted mount points answer to <paramref name="only"/>. Null takes all of them, and a
+    /// mount that names no owner answers to nothing but that.
+    /// </summary>
+    private List<string> AdoptedFor(MountOwner? only) =>
+        only == null
+            ? _adopted.ToList()
+            : _adopted.Where(mp => _stateStore.OwnerOf(mp) == only.Value).ToList();
 
     /// <summary>
     /// Gives every physical destination a single owner, so no two mount points deploy to the same
@@ -580,24 +659,39 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private static string ResolveMountPointPath(string gameFolder, string mpPath)
         => MountPointDef.Resolve(mpPath, gameFolder);
 
-    private async Task UnmountAllAsync()
+    /// <summary>
+    /// What came down and has not been surveyed yet, pooled across every deployment and adopted
+    /// mount point of one unmount.
+    ///
+    /// Pooled because mount points nest: a game root and its Data folder are two of them over one
+    /// tree, and a survey run per mount point reports the other's links as somebody's leftovers.
+    /// </summary>
+    private readonly List<CatVirtualFileSystem>   _cameDown          = new();
+    private readonly Dictionary<string, DateTime> _cameDownStartedAt = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Takes one deployment's links out, mount point by mount point, and leaves what came down for
+    /// the survey. Mount points that could not be reverted stay in the deployment: forgetting them
+    /// is what once made a failed unmount look like a successful one.
+    /// </summary>
+    /// <exception cref="IOException">When any mount point could not be reverted.</exception>
+    private async Task RevertAsync(Deployment deployment)
     {
         var stillMounted = new List<CatVirtualFileSystem>();
         Exception? firstFailure = null;
 
         // Read before the first revert: clearing a mount point's entries also drops the record of
-        // when it started, and the survey below needs that instant to tell what the session left
-        // from what was already there.
-        var startedAt = new Dictionary<string, DateTime>(StringComparer.Ordinal);
-        foreach (var vfs in _mounted)
+        // when it started, and the survey needs that instant to tell what the session left from what
+        // was already there.
+        foreach (var vfs in deployment.Points)
         {
             var mp = vfs.MountPoint;
             if (mp == null) continue;
             var since = _stateStore.MountStart(mp);
-            if (since != null) startedAt[mp] = since.Value;
+            if (since != null) _cameDownStartedAt[mp] = since.Value;
         }
 
-        foreach (var vfs in _mounted)
+        foreach (var vfs in deployment.Points)
         {
             bool reverted = await Task.Run(async () =>
             {
@@ -625,25 +719,33 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 }
             });
 
-            if (!reverted) stillMounted.Add(vfs);
+            if (reverted) _cameDown.Add(vfs);
+            else          stillMounted.Add(vfs);
         }
 
-        // Only now, with every mount point's links out of the way. One still deployed means its
-        // files are sitting in a folder about to be surveyed, and there is no answer worth giving
-        // about a folder half of which has not been put back yet.
-        if (stillMounted.Count == 0)
-            SurveyReverted(_mounted, startedAt);
+        deployment.Points.Clear();
+        deployment.Points.AddRange(stillMounted);
 
-        // Only forget the mount points that actually came back. Clearing the whole list regardless
-        // of the outcome is what made a failed unmount look like a successful one: IsMounted went
-        // false, the UI showed "unmounted", and the hard links stayed in the game folder.
-        _mounted.Clear();
-        _mounted.AddRange(stillMounted);
-
-        if (firstFailure != null)
+        if (stillMounted.Count == 0) _deployments.Remove(deployment);
+        else
             throw new IOException(
-                $"{stillMounted.Count} mount point(s) could not be reverted: {firstFailure.Message}",
+                $"{stillMounted.Count} mount point(s) could not be reverted: {firstFailure?.Message}",
                 firstFailure);
+    }
+
+    /// <summary>
+    /// Asks what is left in the folders everything that just came down was deployed into.
+    ///
+    /// Nothing is asked while a mount point is still deployed: its files are sitting in a folder
+    /// about to be walked, and there is no answer worth giving about a folder half of which has not
+    /// been put back yet. That is what the revert throwing guarantees — it never gets here.
+    /// </summary>
+    private void SurveyWhatCameDown()
+    {
+        if (_cameDown.Count > 0) SurveyReverted(_cameDown, _cameDownStartedAt);
+
+        _cameDown.Clear();
+        _cameDownStartedAt.Clear();
     }
 
     /// <summary>

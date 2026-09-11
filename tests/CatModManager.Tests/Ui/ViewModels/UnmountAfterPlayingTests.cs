@@ -142,7 +142,10 @@ public class UnmountAfterPlayingTests : IDisposable
 
     private sealed class FakeVfs : IVfsOrchestrationService
     {
-        public bool IsMounted { get; private set; }
+        private readonly List<MountOwner?> _owners = new();
+
+        public bool IsMounted => _owners.Count > 0;
+        public IReadOnlyList<MountOwner?> MountedOwners => _owners;
         public List<bool> Mounted { get; } = new();
 
         public IReadOnlyList<MountAftermath> PendingReview => [];
@@ -152,20 +155,21 @@ public class UnmountAfterPlayingTests : IDisposable
 
         public Task<OperationResult> MountAsync(MountOptions options)
         {
-            IsMounted = true;
+            _owners.Add(new MountOwner(options.GameId, options.ProfileName));
             Mounted.Add(true);
             return Task.FromResult(OperationResult.Success());
         }
 
-        public Task<OperationResult> UnmountAsync()
+        public Task<OperationResult> UnmountAsync(MountOwner? only = null)
         {
-            IsMounted = false;
+            if (only == null) _owners.Clear();
+            else              _owners.RemoveAll(o => o == only.Value);
+
             UnmountCount++;
             return Task.FromResult(OperationResult.Success());
         }
 
-        public void RecoverStaleMounts() { }
-        public Task ShutdownCleanupAsync() { IsMounted = false; return Task.CompletedTask; }
+        public IReadOnlyList<string> AdoptExistingMounts() => [];
     }
 
     private sealed class StubPaths : ICatPathService
@@ -173,7 +177,6 @@ public class UnmountAfterPlayingTests : IDisposable
         public string BaseDataPath { get; set; } = "";
         public string ProfilesPath => Path.Combine(BaseDataPath, "profiles");
         public string GameSupportsPath => Path.Combine(BaseDataPath, "game_definitions");
-        public string ActiveMountsFile => Path.Combine(BaseDataPath, "active_mounts.toml");
         public string DownloadsPath => Path.Combine(BaseDataPath, "downloads");
         public string GetProfilePath(string n) => Path.Combine(ProfilesPath, n + ".toml");
     }

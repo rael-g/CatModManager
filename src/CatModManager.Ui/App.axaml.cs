@@ -111,7 +111,6 @@ public partial class App : Application
         services.AddSingleton<TomlProfileService>();
         services.AddSingleton<ProfileImporter>();
         services.AddSingleton<IModManagementService, ModManagementService>();
-        services.AddSingleton<IVfsStateService, VfsStateService>();
 
         services.AddSingleton<IConflictResolver, SimpleConflictResolver>();
         services.AddSingleton<IHardlinkStateStore>(sp => new SqliteHardlinkStateStore(sp.GetRequiredService<AppDatabase>()));
@@ -130,7 +129,6 @@ public partial class App : Application
         services.AddSingleton<IVfsOrchestrationService>(sp => new VfsOrchestrationService(
             sp.GetRequiredService<IConflictResolver>(),
             sp.GetRequiredService<IHardlinkStateStore>(),
-            sp.GetRequiredService<IVfsStateService>(),
             sp.GetRequiredService<ILogService>(),
             sp.GetRequiredService<UiExtensionHost>().VfsHooks,
             driverFactory: null,

@@ -275,10 +275,35 @@ public class HardlinkDriverTests : IDisposable
         public string BaseDataPath { get; }
         public string ProfilesPath     => Path.Combine(BaseDataPath, "profiles");
         public string GameSupportsPath => Path.Combine(BaseDataPath, "game_definitions");
-        public string ActiveMountsFile => Path.Combine(BaseDataPath, "active_mounts.toml");
         public string DownloadsPath    => Path.Combine(BaseDataPath, "downloads");
         public MockCatPathService(string path) => BaseDataPath = path;
         public string GetProfilePath(string n) => Path.Combine(ProfilesPath, n + ".toml");
+    }
+
+    /// <summary>
+    /// The owner is written against the row the mount itself created, so it only sticks once the
+    /// mount has begun.
+    /// </summary>
+    [Fact]
+    public void AMountRemembersWhichGameAndProfileItWasMadeFor()
+    {
+        _store.BeginMount(_gameDir, DateTime.UtcNow);
+        _store.RecordOwner(_gameDir, new MountOwner(7, "Testing"));
+
+        Assert.Equal(new MountOwner(7, "Testing"), _store.OwnerOf(_gameDir));
+    }
+
+    /// <summary>
+    /// A mount from a version that recorded no owner answers nothing rather than answering with the
+    /// column default, which would read as "the game with id 0".
+    /// </summary>
+    [Fact]
+    public void AMountThatNobodyClaimedNamesNobody()
+    {
+        _store.BeginMount(_gameDir, DateTime.UtcNow);
+
+        Assert.Null(_store.OwnerOf(_gameDir));
+        Assert.Null(_store.OwnerOf(Path.Combine(_root, "never mounted")));
     }
 
     // ── stub ─────────────────────────────────────────────────────────────────

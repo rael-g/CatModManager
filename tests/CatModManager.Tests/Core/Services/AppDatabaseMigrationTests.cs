@@ -41,12 +41,18 @@ public class AppDatabaseMigrationTests : IDisposable
     {
         _ = new AppDatabase(_paths);
 
-        Assert.Equal(6, Scalar(
+        Assert.Equal(4, Scalar(
             """
             SELECT COUNT(*) FROM sqlite_master
             WHERE type = 'table' AND name IN
-                ('app_config', 'active_mounts', 'installed_plugins',
-                 'root_swap_entries', 'hardlink_entries', 'plugin_settings');
+                ('app_config', 'installed_plugins', 'hardlink_entries', 'plugin_settings');
+            """));
+
+        // Created by 001 and dropped by 017: what deploying by moving folders aside wrote down.
+        Assert.Equal(0, Scalar(
+            """
+            SELECT COUNT(*) FROM sqlite_master
+            WHERE type = 'table' AND name IN ('active_mounts', 'root_swap_entries');
             """));
 
         Assert.Equal(1, Scalar("SELECT COUNT(*) FROM Migrations WHERE Id = '001_initial.sql';"));

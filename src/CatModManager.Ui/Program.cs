@@ -75,7 +75,6 @@ sealed class Program
         var logger = new LogService();
         var paths  = new CatPathService();
         var db     = new AppDatabase(paths);
-        var state  = new VfsStateService(db, logger);
 
         GitHubUpdateChecker.CheckInBackground("rael-g", "CatModManager", logger);
 
@@ -86,7 +85,6 @@ sealed class Program
         catch (Exception ex)
         {
             logger.LogError("Fatal startup error", ex);
-            try { state.RecoverStaleMounts(); } catch { }
         }
     }
 

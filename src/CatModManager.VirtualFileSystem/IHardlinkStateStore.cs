@@ -28,6 +28,22 @@ public interface IHardlinkStateStore
     DateTime? MountStart(string mountPoint);
 
     /// <summary>
+    /// Which game and profile the mount at <paramref name="mountPoint"/> was deployed for.
+    ///
+    /// Recorded apart from <see cref="BeginMount"/> because the driver that begins a mount knows
+    /// the folder it is deploying into and nothing about games — the same reason
+    /// <see cref="RecordWorkingFolders"/> is written by the caller.
+    /// </summary>
+    void RecordOwner(string mountPoint, MountOwner owner);
+
+    /// <summary>
+    /// Whose the mount at <paramref name="mountPoint"/> is, or null when nothing says — a mount
+    /// left by a version that did not record it. Unknown is not "nobody's": it is a mount that
+    /// cannot answer for itself, and the user is the one who can.
+    /// </summary>
+    MountOwner? OwnerOf(string mountPoint);
+
+    /// <summary>
     /// Every mount point with a recorded start that was never cleared — the folders a session that
     /// never unmounted left behind.
     ///
@@ -70,6 +86,13 @@ public interface IHardlinkStateStore
     /// <inheritdoc cref="RecordWorkingFolders"/>
     IReadOnlyList<string> WorkingFolders(string mountPoint);
 }
+
+/// <summary>
+/// The game and profile a mount was deployed for. The profile is the name rather than the id: it is
+/// what the question about the mount shows, and a mount should still say what it said when it was
+/// made even if the profile has since been renamed.
+/// </summary>
+public readonly record struct MountOwner(long GameId, string ProfileName);
 
 /// <param name="Identity">
 /// Which file was actually deployed, per <see cref="FileFacts.Identity"/>. Null when it could not be

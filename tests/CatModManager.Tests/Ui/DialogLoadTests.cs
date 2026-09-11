@@ -31,6 +31,33 @@ public class DialogLoadTests
         Assert.Equal("This cannot be undone.", dialog.FindControl<TextBlock>("BodyText")!.Text);
     }
 
+    /// <summary>
+    /// The button says what pressing it does. Every confirmation used to say "Delete" in red,
+    /// including the ones that unmount, adopt a folder or quit the app.
+    /// </summary>
+    [AvaloniaFact]
+    public void ConfirmDialog_NamesItsButtonsAfterWhatTheyDo()
+    {
+        var dialog = new ConfirmDialog(
+            "Unmount before closing?", "Skyrim is still mounted.",
+            confirmLabel: "Unmount", cancelLabel: "Leave mounted", destructive: false);
+
+        Assert.Equal("Unmount",       dialog.FindControl<Button>("ConfirmBtn")!.Content);
+        Assert.Equal("Leave mounted", dialog.FindControl<Button>("CancelBtn")!.Content);
+    }
+
+    /// <summary>Red is for what cannot be undone, and is the default because most of these delete.</summary>
+    [AvaloniaFact]
+    public void ConfirmDialog_OnlyPaintsTheButtonRedWhenSomethingIsDestroyed()
+    {
+        var deletes   = new ConfirmDialog("Delete profile?", "This cannot be undone.");
+        var unmounts  = new ConfirmDialog("Unmount?", "", confirmLabel: "Unmount", destructive: false);
+
+        Assert.NotEqual(
+            deletes.FindControl<Button>("ConfirmBtn")!.Background,
+            unmounts.FindControl<Button>("ConfirmBtn")!.Background);
+    }
+
     [AvaloniaFact]
     public void MountPointEditorDialog_LoadsWithAllWiredControls()
     {

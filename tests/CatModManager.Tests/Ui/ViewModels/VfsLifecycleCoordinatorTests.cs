@@ -7,6 +7,7 @@ using NSubstitute;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
+using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
 
 namespace CatModManager.Tests.Ui.ViewModels;
@@ -17,7 +18,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 public class VfsLifecycleCoordinatorTests
 {
     private readonly VfsLifecycleCoordinator _coordinator;
-    private readonly IVfsOrchestrationService _orchestrator;
+    private readonly MockVfsOrchestrationService _orchestrator;
     private readonly GameConfigViewModel _gameConfig;
     private readonly ModListViewModel _modList;
     private bool _syncCalled;
@@ -25,7 +26,7 @@ public class VfsLifecycleCoordinatorTests
     public VfsLifecycleCoordinatorTests()
     {
         var logService = Substitute.For<ILogService>();
-        _orchestrator = Substitute.For<IVfsOrchestrationService>();
+        _orchestrator = new MockVfsOrchestrationService();
         
         var gameSupportService = Substitute.For<IGameSupportService>();
         var gameDiscovery = Substitute.For<IGameDiscoveryService>();
@@ -58,7 +59,7 @@ public class VfsLifecycleCoordinatorTests
         Assert.False(_coordinator.IsVfsMounted);
         
         // Ensure orchestrator was NEVER called
-        await _orchestrator.DidNotReceive().MountAsync(Arg.Any<MountOptions>());
+        Assert.Equal(0, _orchestrator.MountCount);
     }
 
     [Fact]
@@ -70,7 +71,6 @@ public class VfsLifecycleCoordinatorTests
         _gameConfig.ActiveGameSupport = mockGame;
         _gameConfig.BaseFolderPath = "C:\\Game";
         
-        _orchestrator.MountAsync(Arg.Any<MountOptions>()).Returns(OperationResult.Success());
 
         // ACT
         var result = await _coordinator.ToggleMountInternal();
@@ -81,7 +81,7 @@ public class VfsLifecycleCoordinatorTests
         Assert.True(_syncCalled);
         Assert.Contains("Mounted", _coordinator.StatusMessage);
         
-        await _orchestrator.Received(1).MountAsync(Arg.Is<MountOptions>(o => o.GameFolderPath == "C:\\Game"));
+        Assert.Equal(1, _orchestrator.MountCount);
     }
 
     [Fact]
@@ -91,12 +91,10 @@ public class VfsLifecycleCoordinatorTests
         var mockGame = Substitute.For<IGameSupport>();
         _gameConfig.ActiveGameSupport = mockGame;
         _gameConfig.BaseFolderPath = "C:\\Game";
-        _orchestrator.MountAsync(Arg.Any<MountOptions>()).Returns(OperationResult.Success());
         
         await _coordinator.ToggleMountInternal();
         Assert.True(_coordinator.IsVfsMounted);
 
-        _orchestrator.UnmountAsync().Returns(OperationResult.Success());
 
         // ACT: Toggle again to unmount
         var result = await _coordinator.ToggleMountInternal();
@@ -105,6 +103,6 @@ public class VfsLifecycleCoordinatorTests
         Assert.True(result.IsSuccess);
         Assert.False(_coordinator.IsVfsMounted);
         Assert.Contains("Unmounted", _coordinator.StatusMessage);
-        await _orchestrator.Received(1).UnmountAsync();
+        Assert.Equal(1, _orchestrator.UnmountCount);
     }
 }
