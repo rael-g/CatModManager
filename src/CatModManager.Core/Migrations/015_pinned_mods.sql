@@ -1,0 +1,1 @@
+ALTER TABLE profile_entries ADD COLUMN is_pinned INTEGER NOT NULL DEFAULT 0;

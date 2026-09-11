@@ -212,13 +212,14 @@ public class SqliteProfileService : IProfileService
 
             Db.Execute(conn, tx, """
                 INSERT INTO profile_entries (profile_id, position, game_mod_id, separator_name,
-                                             is_enabled, priority, mount_point_id)
-                VALUES (@p, @pos, @gm, @sep, @enabled, @prio, @mount)
+                                             is_enabled, priority, mount_point_id, is_pinned)
+                VALUES (@p, @pos, @gm, @sep, @enabled, @prio, @mount, @pinned)
                 """,
                 ("@p", profile.Id), ("@pos", i), ("@gm", gameModId),
                 ("@sep", m.IsSeparator ? (object)(m.Name ?? "") : DBNull.Value),
                 ("@enabled", m.IsEnabled ? 1 : 0), ("@prio", m.Priority),
-                ("@mount", (object?)m.MountPointId ?? DBNull.Value));
+                ("@mount", (object?)m.MountPointId ?? DBNull.Value),
+                ("@pinned", m.IsPinned ? 1 : 0));
         }
     }
 
@@ -268,7 +269,7 @@ public class SqliteProfileService : IProfileService
                 SELECT e.game_mod_id, e.separator_name, e.is_enabled, e.priority, e.mount_point_id,
                        COALESCE(m.name, ''), COALESCE(m.mod_root_path, ''),
                        COALESCE(m.category, 'Uncategorized'), COALESCE(m.version, '1.0.0'),
-                       COALESCE(m.is_archive, 0)
+                       COALESCE(m.is_archive, 0), e.is_pinned
                 FROM profile_entries e
                 LEFT JOIN game_mods m ON m.id = e.game_mod_id
                 WHERE e.profile_id = @p
@@ -293,6 +294,7 @@ public class SqliteProfileService : IProfileService
                     Category     = reader.GetString(7),
                     Version      = reader.GetString(8),
                     IsArchive    = reader.GetInt32(9) != 0,
+                    IsPinned     = reader.GetInt32(10) != 0,
                 });
             }
         }

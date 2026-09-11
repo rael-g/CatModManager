@@ -331,6 +331,26 @@ public class SqliteProfileServiceTests : IDisposable
     }
 
     /// <summary>
+    /// Being pinned is a property of the load order, so it has to come back with the load order.
+    /// It was held in memory only: the band worked all session and the mod was an ordinary one
+    /// again by the next launch, with the list silently reordered around it.
+    /// </summary>
+    [Fact]
+    public async Task APinnedModIsStillPinnedAfterAReload()
+    {
+        var profile = Sample("Pinned");
+        profile.Mods.Clear();
+        profile.Mods.Add(new Mod("Held",     "/mods/Held",     0) { IsPinned = true });
+        profile.Mods.Add(new Mod("Ordinary", "/mods/Ordinary", 1));
+
+        long id = await _service.SaveProfileAsync(profile);
+        var reloaded = (await _service.LoadProfileAsync(id))!;
+
+        Assert.True(reloaded.Mods.Single(m => m.Name == "Held").IsPinned);
+        Assert.False(reloaded.Mods.Single(m => m.Name == "Ordinary").IsPinned);
+    }
+
+    /// <summary>
     /// The other half of the rule: removing a mod really does uninstall it, and once nothing refers
     /// to it the inventory row has to go, or the list keeps showing a folder that is not there.
     /// </summary>

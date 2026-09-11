@@ -42,6 +42,7 @@ public static class ModFolderReconciler
                 if (overwrites.TryGetValue(PathKey(mod.ModRootPath), out var mountPointId))
                 {
                     mod.IsOverwrite   = true;
+                    mod.IsPinned      = true;
                     mod.MountPointId ??= mountPointId;
                 }
 
@@ -54,13 +55,11 @@ public static class ModFolderReconciler
         //
         // A capture folder is the exception, and it is not really one: its contents are files the
         // user asked to keep in the game folder, and a captured file that does not come back is a
-        // file they lost. It also arrives pinned, above the mods it captured from — deployed under
-        // one of them, a kept file would be buried by the mod it was kept from.
+        // file they lost. Its place in the pinned band is set above, with the rest of what being a
+        // capture folder means — deployed under a mod it captured from, a kept file would be buried
+        // by the mod it was kept from, and that has to hold on every load, not only on discovery.
         foreach (var mod in added)
-        {
             mod.IsEnabled = mod.IsOverwrite;
-            mod.IsPinned |= mod.IsOverwrite;
-        }
 
         var removedSet = new HashSet<Mod>(removed);
 
