@@ -81,6 +81,12 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         OnPropertyChanged(nameof(SafeSwapStatusColor));
     }
 
+    /// <summary>
+    /// Who the mount belongs to. A launch releasing its hold does not take down a mount the user
+    /// asked for, and the Unmount button ends every hold at once.
+    /// </summary>
+    public MountOwnership Ownership { get; } = new();
+
     [RelayCommand]
     public async Task ToggleMount()
     {
@@ -88,49 +94,93 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         if (!res.IsSuccess) StatusMessage = res.ErrorMessage;
     }
 
+    /// <summary>
+    /// The Mount / Unmount button. Mounting here makes the mount the user's, and unmounting here is
+    /// the last word — whatever is still holding it loses the hold.
+    /// </summary>
     public async Task<OperationResult> ToggleMountInternal()
     {
         if (IsVfsMounted)
         {
-            StatusMessage = "Unmounting...";
-            var res = await _vfsOrchestrator.UnmountAsync();
-            if (res.IsSuccess)
-            {
-                IsVfsMounted = false;
-                StatusMessage = "Unmounted successfully.";
-                await ReviewWhatAppearedAsync();
-            }
+            var res = await UnmountNowAsync();
+            if (res.IsSuccess) Ownership.Released();
             return res;
         }
-        else
+
+        var mounted = await MountNowAsync();
+        if (mounted.IsSuccess) Ownership.TakenByTheUser();
+        return mounted;
+    }
+
+    /// <summary>
+    /// Puts the mount up for something about to run, and records that it is relying on it. Mounting
+    /// for a launch does not make the mount the user's.
+    /// </summary>
+    public async Task<OperationResult> HoldForLaunchAsync()
+    {
+        if (!IsVfsMounted)
         {
-            var config = _gameConfigProvider();
-            var modList = _modListProvider();
-
-            if (config.ActiveGameSupport == null) return OperationResult.Failure("No game selected.");
-            if (string.IsNullOrEmpty(config.BaseFolderPath)) return OperationResult.Failure("Game folder not set.");
-
-            StatusMessage = "Mounting Virtual File System...";
-            _syncSessionState();
-            
-            var res = await _vfsOrchestrator.MountAsync(new MountOptions
-            {
-                GameFolderPath = config.BaseFolderPath,
-                ActiveMods     = modList.AllMods.Where(m => m.IsEnabled && m.IsUsable).ToList(),
-                MountPoints    = config.EffectiveMountPoints.ToList(),
-                WorkingFolders = new List<string> { config.ModsFolderPath ?? "", config.DownloadsFolderPath ?? "" },
-                GameId              = _currentGameId?.Invoke() ?? 0,
-                OverwriteFolderPath = _overwriteRoot?.Invoke() ?? "",
-                ProfileName         = _profileName?.Invoke() ?? "",
-            });
-            
-            if (res.IsSuccess)
-            {
-                IsVfsMounted = true;
-                StatusMessage = "VFS Mounted & Safe Swap Active.";
-            }
-            return res;
+            var res = await MountNowAsync();
+            if (!res.IsSuccess) return res;
         }
+
+        Ownership.HeldForALaunch();
+        return OperationResult.Success();
+    }
+
+    /// <summary>
+    /// Gives up a hold taken by <see cref="HoldForLaunchAsync"/>, and unmounts when that was the
+    /// last one and the mount is not the user's.
+    /// </summary>
+    public async Task<OperationResult> ReleaseAfterLaunchAsync()
+    {
+        if (!Ownership.ReleasedByALaunch()) return OperationResult.Success();
+        if (!IsVfsMounted) return OperationResult.Success();
+
+        return await UnmountNowAsync();
+    }
+
+    private async Task<OperationResult> UnmountNowAsync()
+    {
+        StatusMessage = "Unmounting...";
+        var res = await _vfsOrchestrator.UnmountAsync();
+        if (res.IsSuccess)
+        {
+            IsVfsMounted = false;
+            StatusMessage = "Unmounted successfully.";
+            await ReviewWhatAppearedAsync();
+        }
+        return res;
+    }
+
+    private async Task<OperationResult> MountNowAsync()
+    {
+        var config = _gameConfigProvider();
+        var modList = _modListProvider();
+
+        if (config.ActiveGameSupport == null) return OperationResult.Failure("No game selected.");
+        if (string.IsNullOrEmpty(config.BaseFolderPath)) return OperationResult.Failure("Game folder not set.");
+
+        StatusMessage = "Mounting Virtual File System...";
+        _syncSessionState();
+
+        var res = await _vfsOrchestrator.MountAsync(new MountOptions
+        {
+            GameFolderPath = config.BaseFolderPath,
+            ActiveMods     = modList.AllMods.Where(m => m.IsEnabled && m.IsUsable).ToList(),
+            MountPoints    = config.EffectiveMountPoints.ToList(),
+            WorkingFolders = new List<string> { config.ModsFolderPath ?? "", config.DownloadsFolderPath ?? "" },
+            GameId              = _currentGameId?.Invoke() ?? 0,
+            OverwriteFolderPath = _overwriteRoot?.Invoke() ?? "",
+            ProfileName         = _profileName?.Invoke() ?? "",
+        });
+
+        if (res.IsSuccess)
+        {
+            IsVfsMounted = true;
+            StatusMessage = "VFS Mounted & Safe Swap Active.";
+        }
+        return res;
     }
 
     /// <summary>
