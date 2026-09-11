@@ -130,4 +130,21 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
         }
         catch { return null; }
     }
+
+    public IReadOnlyList<string> StartedMounts()
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = "SELECT mount_point FROM mounts";
+
+            var points = new List<string>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read()) points.Add(reader.GetString(0));
+
+            return points;
+        }
+        catch { return []; }
+    }
 }

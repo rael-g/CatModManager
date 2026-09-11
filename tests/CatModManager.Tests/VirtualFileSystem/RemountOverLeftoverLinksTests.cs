@@ -43,11 +43,11 @@ public class RemountOverLeftoverLinksTests : IDisposable
     public void ALeftoverLinkIsAdoptedInsteadOfBackedUpAsIfItWereTheGameFile()
     {
         var fs = ModAdding("meshes.nif");
-        var store = new MemoryStore();
+        var store = new MemoryHardlinkStateStore();
 
         // First mount deploys the link; then the process "dies" without unmounting and without the
         // state store ever learning about it.
-        new LinkingDriver(new MemoryStore(), _links).Mount(_gameDir, fs);
+        new LinkingDriver(new MemoryHardlinkStateStore(), _links).Mount(_gameDir, fs);
         Assert.True(File.Exists(Path.Combine(_gameDir, "meshes.nif")));
 
         new LinkingDriver(store, _links).Mount(_gameDir, fs);
@@ -67,9 +67,9 @@ public class RemountOverLeftoverLinksTests : IDisposable
     public void AnAdoptedLeftoverIsRemovedByTheNextUnmount()
     {
         var fs = ModAdding("meshes.nif");
-        var store = new MemoryStore();
+        var store = new MemoryHardlinkStateStore();
 
-        new LinkingDriver(new MemoryStore(), _links).Mount(_gameDir, fs);
+        new LinkingDriver(new MemoryHardlinkStateStore(), _links).Mount(_gameDir, fs);
 
         var driver = new LinkingDriver(store, _links);
         driver.Mount(_gameDir, fs);
@@ -88,7 +88,7 @@ public class RemountOverLeftoverLinksTests : IDisposable
     {
         File.WriteAllText(Path.Combine(_gameDir, "meshes.nif"), "REAL GAME");
         var fs = ModAdding("meshes.nif");
-        var store = new MemoryStore();
+        var store = new MemoryHardlinkStateStore();
 
         var driver = new LinkingDriver(store, _links);
         driver.Mount(_gameDir, fs);
@@ -110,7 +110,7 @@ public class RemountOverLeftoverLinksTests : IDisposable
     public void WhatRollbackCannotUndoIsRecordedForTheNextUnmount()
     {
         var fs = ModAdding("a.esp", "b.esp");
-        var store = new MemoryStore();
+        var store = new MemoryHardlinkStateStore();
 
         // Deploys a.esp, then fails on b.esp — and the deployed a.esp refuses to be deleted.
         var driver = new UndeletableDeployDriver(store, failOnCall: 2, new IOException("errno 5"));
@@ -198,15 +198,6 @@ public class RemountOverLeftoverLinksTests : IDisposable
         }
     }
 
-    private class MemoryStore : IHardlinkStateStore
-    {
-        private readonly List<HardlinkStateEntry> _entries = new();
-        public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) => _entries.AddRange(entries);
-        public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => _entries.ToList();
-        public void Clear(string? mountPoint) => _entries.Clear();
-        public void BeginMount(string mountPoint, DateTime startedAtUtc) { }
-        public DateTime? MountStart(string mountPoint) => null;
-    }
 
     /// <summary>A flat set of files in the mount root, in a fixed order.</summary>
     private class FlatFs : IFileSystem

@@ -66,7 +66,7 @@ public class MountRollbackTests : IDisposable
     public void AFailedDeployRestoresEveryFileAlreadySwapped()
     {
         var fs = Overriding("a.esp", "b.esp", "c.esp", "d.esp");
-        var driver = new FailingDeployDriver(new MemoryStore(), failOnCall: 3, new IOException("link() failed: errno 5"));
+        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 3, new IOException("link() failed: errno 5"));
 
         Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
@@ -82,7 +82,7 @@ public class MountRollbackTests : IDisposable
     public void AFailureBetweenTheBackupAndTheLinkDoesNotStrandTheGameFile()
     {
         var fs = Overriding("Starfield.exe");
-        var driver = new FailingDeployDriver(new MemoryStore(), failOnCall: 1, new IOException("link() failed: errno 28"));
+        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 1, new IOException("link() failed: errno 28"));
 
         Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
@@ -126,7 +126,7 @@ public class MountRollbackTests : IDisposable
     public void TheOriginalFailureSurvivesTheRollback()
     {
         var fs = Overriding("a.esp", "b.esp");
-        var driver = new FailingDeployDriver(new MemoryStore(), failOnCall: 2, new IOException("errno 5 on the real device"));
+        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 2, new IOException("errno 5 on the real device"));
 
         var ex = Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
@@ -138,7 +138,7 @@ public class MountRollbackTests : IDisposable
     public void AFailedMountDoesNotClaimToBeMounted()
     {
         var fs = Overriding("a.esp");
-        var driver = new FailingDeployDriver(new MemoryStore(), failOnCall: 1, new IOException("nope"));
+        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 1, new IOException("nope"));
 
         Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
@@ -160,7 +160,7 @@ public class MountRollbackTests : IDisposable
             ["new2.esp"] = Path.Combine(_modDir, "new2.esp"),
         });
 
-        var driver = new FailingDeployDriver(new MemoryStore(), failOnCall: 2, new IOException("nope"));
+        var driver = new FailingDeployDriver(new MemoryHardlinkStateStore(), failOnCall: 2, new IOException("nope"));
         Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
 
         Assert.Empty(Directory.GetFiles(_gameDir));
@@ -190,25 +190,14 @@ public class MountRollbackTests : IDisposable
         }
     }
 
-    private class MemoryStore : IHardlinkStateStore
-    {
-        private readonly List<HardlinkStateEntry> _entries = new();
-        public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) => _entries.AddRange(entries);
-        public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => _entries;
-        public void Clear(string? mountPoint) => _entries.Clear();
-        public void BeginMount(string mountPoint, DateTime startedAtUtc) { }
-        public DateTime? MountStart(string mountPoint) => null;
-    }
 
-    private class ThrowingStore : IHardlinkStateStore
+    /// <summary>A store that cannot record what was deployed, which is what the rollback is for.</summary>
+    private sealed class ThrowingStore : NullHardlinkStateStore
     {
         private readonly Exception _failure;
         public ThrowingStore(Exception failure) => _failure = failure;
-        public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) => throw _failure;
-        public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => Array.Empty<HardlinkStateEntry>();
-        public void Clear(string? mountPoint) { }
-        public void BeginMount(string mountPoint, DateTime startedAtUtc) { }
-        public DateTime? MountStart(string mountPoint) => null;
+
+        public override void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) => throw _failure;
     }
 
     /// <summary>A flat set of files in the mount root, in a fixed order.</summary>

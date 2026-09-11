@@ -72,14 +72,6 @@ public class CriticalBugTests : IDisposable
         public string DownloadsPath => Path.Combine(BaseDataPath, "downloads");
         public string GetProfilePath(string n) => Path.Combine(ProfilesPath, n + ".toml");
     }
-    private sealed class NullHardlinkStateStore : IHardlinkStateStore
-    {
-        public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) { }
-        public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => Array.Empty<HardlinkStateEntry>();
-        public void Clear(string? mountPoint) { }
-        public void BeginMount(string mountPoint, DateTime startedAtUtc) { }
-        public DateTime? MountStart(string mountPoint) => null;
-    }
 
     public void Dispose()
     {

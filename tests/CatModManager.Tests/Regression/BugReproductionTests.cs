@@ -230,14 +230,6 @@ public class BugReproductionTests : IDisposable
         public override void WriteAllText(string path, string contents) => _fileContents[Path.GetFullPath(path)] = contents;
         public override string[] GetFiles(string path, string pattern, bool rec) => _paths.Where(p => p.StartsWith(Path.GetFullPath(path))).ToArray();
     }
-    private sealed class NullHardlinkStateStore : IHardlinkStateStore
-    {
-        public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) { }
-        public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => Array.Empty<HardlinkStateEntry>();
-        public void Clear(string? mountPoint) { }
-        public void BeginMount(string mountPoint, DateTime startedAtUtc) { }
-        public DateTime? MountStart(string mountPoint) => null;
-    }
 
     public void Dispose()
     {

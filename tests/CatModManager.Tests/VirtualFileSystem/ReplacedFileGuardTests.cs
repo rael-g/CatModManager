@@ -26,7 +26,7 @@ public class ReplacedFileGuardTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "CMM_Replaced_" + Guid.NewGuid().ToString("N"));
     private readonly string _gameDir;
     private readonly string _modDir;
-    private readonly MemoryStore _store = new();
+    private readonly MemoryHardlinkStateStore _store = new();
     private readonly List<string> _log = new();
 
     public ReplacedFileGuardTests()
@@ -235,17 +235,6 @@ public class ReplacedFileGuardTests : IDisposable
     private static string BackupOf(string path) =>
         Path.Combine(Path.GetDirectoryName(path)!, '.' + Path.GetFileName(path));
 
-    private class MemoryStore : IHardlinkStateStore
-    {
-        private readonly List<HardlinkStateEntry> _entries = new();
-        public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) => _entries.AddRange(entries);
-        public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => _entries.ToList();
-        public void Clear(string? mountPoint) { _entries.Clear(); _starts.Clear(); }
-
-        private readonly Dictionary<string, DateTime> _starts = new(StringComparer.Ordinal);
-        public void BeginMount(string mountPoint, DateTime startedAtUtc) => _starts[mountPoint] = startedAtUtc;
-        public DateTime? MountStart(string mountPoint) => _starts.TryGetValue(mountPoint, out var t) ? t : null;
-    }
 
     /// <summary>A flat set of files in the mount root.</summary>
     private class FlatFs : IFileSystem

@@ -23,7 +23,7 @@ public class VfsOrchestrationServiceTests
     {
         return new VfsOrchestrationService(
             _resolver,
-            new MockHardlinkStateStore(),
+            new NullHardlinkStateStore(),
             _stateService,
             _logService,
             hooks?.ToList(),
@@ -123,7 +123,7 @@ public class VfsOrchestrationServiceTests
             var maps = new Dictionary<string, List<string>>();
             var service = new VfsOrchestrationService(
                 new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
-                new MockHardlinkStateStore(), _stateService, _logService, null,
+                new NullHardlinkStateStore(), _stateService, _logService, null,
                 _ => new CapturingDriver(maps));
 
             await service.MountAsync(new MountOptions
@@ -219,14 +219,6 @@ public class VfsOrchestrationServiceTests
         public void RecoverStaleMounts() { }
     }
 
-    private class MockHardlinkStateStore : CatModManager.VirtualFileSystem.IHardlinkStateStore
-    {
-        public void Save(string mp, IReadOnlyList<CatModManager.VirtualFileSystem.HardlinkStateEntry> e) { }
-        public IReadOnlyList<CatModManager.VirtualFileSystem.HardlinkStateEntry> Load(string? mp) => Array.Empty<CatModManager.VirtualFileSystem.HardlinkStateEntry>();
-        public void Clear(string? mp) { }
-        public void BeginMount(string mp, DateTime startedAtUtc) { }
-        public DateTime? MountStart(string mp) => null;
-    }
 
     private class MockConflictResolver : IConflictResolver
     {

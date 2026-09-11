@@ -26,6 +26,17 @@ public interface IHardlinkStateStore
 
     /// <summary>When the mount at <paramref name="mountPoint"/> began, or null if nothing recorded it.</summary>
     DateTime? MountStart(string mountPoint);
+
+    /// <summary>
+    /// Every mount point with a recorded start that was never cleared — the folders a session that
+    /// never unmounted left behind.
+    ///
+    /// Recovery needs the names, not only the links. Taking the links out is done from the entries,
+    /// which carry their own destinations; working out what the dead session <em>left</em> in a game
+    /// folder needs a folder to walk and an instant to compare against, and both belong to a mount
+    /// point rather than to any one entry.
+    /// </summary>
+    IReadOnlyList<string> StartedMounts();
 }
 
 /// <param name="Identity">

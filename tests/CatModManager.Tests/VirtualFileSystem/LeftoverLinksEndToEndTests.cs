@@ -49,7 +49,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(leftover)!);
         Assert.True(CreateHardLinkW(leftover, modFile, IntPtr.Zero), "test setup: could not create the leftover link");
 
-        var store = new MemoryStore();
+        var store = new MemoryHardlinkStateStore();
         var vfs = new CatVirtualFileSystem(
             new SimpleConflictResolver(new SilentLog(), new SharpCompressArchiveExtractor()),
             new HardlinkDriver(store));
@@ -80,7 +80,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
 
         var vfs = new CatVirtualFileSystem(
             new SimpleConflictResolver(new SilentLog(), new SharpCompressArchiveExtractor()),
-            new HardlinkDriver(new MemoryStore()));
+            new HardlinkDriver(new MemoryHardlinkStateStore()));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };
 
@@ -103,7 +103,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
 
         var vfs = new CatVirtualFileSystem(
             new SimpleConflictResolver(new SilentLog(), new SharpCompressArchiveExtractor()),
-            new HardlinkDriver(new MemoryStore()));
+            new HardlinkDriver(new MemoryHardlinkStateStore()));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };
 
@@ -114,15 +114,6 @@ public class LeftoverLinksEndToEndTests : IDisposable
         Assert.Equal("REAL GAME", File.ReadAllText(gameFile));
     }
 
-    private class MemoryStore : IHardlinkStateStore
-    {
-        private readonly List<HardlinkStateEntry> _entries = new();
-        public void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) => _entries.AddRange(entries);
-        public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => _entries;
-        public void Clear(string? mountPoint) => _entries.Clear();
-        public void BeginMount(string mountPoint, DateTime startedAtUtc) { }
-        public DateTime? MountStart(string mountPoint) => null;
-    }
 
     private class SilentLog : ILogService
     {
