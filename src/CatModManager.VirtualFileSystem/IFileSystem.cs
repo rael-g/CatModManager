@@ -59,6 +59,23 @@ public interface IFileSystemDriver : IDisposable
 
     /// <summary>Whether a mount is currently published.</summary>
     bool IsMounted { get; }
+
+    /// <summary>
+    /// Absolute paths this driver put in the mount point and has since taken back out, backups
+    /// included. Read after <see cref="Unmount"/>, by whoever works out what in the folder is
+    /// <em>not</em> ours.
+    ///
+    /// Mount points nest — a game root contains its Data folder — so no single driver's answer is
+    /// the whole answer, and a driver surveying on its own way out calls the still-deployed links of
+    /// its neighbour foreign.
+    /// </summary>
+    IReadOnlyCollection<string> RevertedPaths => [];
+
+    /// <summary>Files of the game that something outside CMM replaced while this mount was up.</summary>
+    int RewrittenGameFiles => 0;
+
+    /// <summary>The mount point this driver last reverted, or null if it never held one.</summary>
+    string? RevertedMountPoint => null;
 }
 
 

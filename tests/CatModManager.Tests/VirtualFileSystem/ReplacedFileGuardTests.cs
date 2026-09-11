@@ -164,9 +164,10 @@ public class ReplacedFileGuardTests : IDisposable
         var log = Path.Combine(_gameDir, "d3d11.log");
         File.WriteAllText(log, "chatter");
 
-        driver.Unmount();
+        var found = UnmountAndSurvey(driver);
 
         Assert.True(File.Exists(log), "The survey took the file it was surveying.");
+        Assert.Equal("d3d11.log", Assert.Single(Assert.Single(found).Appeared).RelPath);
         Assert.Contains(_log, m => m.Contains("1 file(s) appeared"));
         Assert.Contains(_log, m => m.Contains("1 file(s), 7 B"));
     }
@@ -178,12 +179,30 @@ public class ReplacedFileGuardTests : IDisposable
     [Fact]
     public void TheDeployedLinksAreNotReportedAsHavingAppeared()
     {
-        Mounted("mod.esp").Unmount();
+        // A file the survey would have to actively recognise as ours, rather than an empty folder
+        // that reports nothing whatever the exclusion does.
+        var found = UnmountAndSurvey(Mounted("mod.esp"));
 
+        Assert.Empty(found);
         Assert.DoesNotContain(_log, m => m.Contains("appeared"));
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Reverts and then asks what is left, the way the orchestrator does: the driver takes its links
+    /// out, and the survey is a separate pass over every mount point that reverted. The mount's start
+    /// is read first because clearing a mount point's entries also drops the record of when it began.
+    /// </summary>
+    private List<MountAftermath> UnmountAndSurvey(HardlinkDriver driver)
+    {
+        var since = _store.MountStart(_gameDir)!.Value;
+        driver.Unmount();
+
+        return MountSurvey.Run(
+            [new RevertedMount(_gameDir, since, driver.RewrittenGameFiles)],
+            driver.RevertedPaths, _log.Add);
+    }
 
     /// <summary>
     /// Deploys the first file for real, then — standing in for the platform picking that moment to

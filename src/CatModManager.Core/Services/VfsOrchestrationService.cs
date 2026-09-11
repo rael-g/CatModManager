@@ -88,7 +88,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         _dispositions    = dispositions;
         _overwrites      = overwrites;
         _driverFactory   = driverFactory
-            ?? (target => FileSystemFactory.CreateDriver(stateStore, target, logService.Log, Collect));
+            ?? (target => FileSystemFactory.CreateDriver(stateStore, target, logService.Log));
     }
 
     private void Collect(MountAftermath aftermath)
@@ -167,14 +167,26 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
     public void RecoverStaleMounts()
     {
-        // One mount point at a time, because a recovery that cannot name the folder it is cleaning
+        // One driver per mount point, because a recovery that cannot name the folder it is cleaning
         // cannot survey it either — and a session that died is exactly the one that left the most
-        // behind. What each folder is holding goes onto the same review queue an unmount fills.
+        // behind. Reverted first, all of them, then surveyed together: these mount points nest just
+        // as much as a live session's do.
+        var recovered = new List<RevertedMount>();
+        var ours      = new HashSet<string>();
+
         foreach (var mountPoint in _stateStore.StartedMounts())
         {
-            var driver = FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log, Collect);
+            var since  = _stateStore.MountStart(mountPoint);
+            var driver = FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log);
             try { driver.Recover(mountPoint); } catch { }
+
+            foreach (var path in driver.RevertedPaths) ours.Add(path);
+            if (since != null)
+                recovered.Add(new RevertedMount(mountPoint, since.Value, driver.RewrittenGameFiles));
         }
+
+        foreach (var aftermath in MountSurvey.Run(recovered, ours, _logService.Log))
+            Collect(aftermath);
 
         // Whatever was recorded without a mount point to go with it — a row from a build that did
         // not keep them, or one whose mount was cleared while its entries were not. Reverting it is
@@ -555,6 +567,18 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         var stillMounted = new List<CatVirtualFileSystem>();
         Exception? firstFailure = null;
 
+        // Read before the first revert: clearing a mount point's entries also drops the record of
+        // when it started, and the survey below needs that instant to tell what the session left
+        // from what was already there.
+        var startedAt = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        foreach (var vfs in _mounted)
+        {
+            var mp = vfs.MountPoint;
+            if (mp == null) continue;
+            var since = _stateStore.MountStart(mp);
+            if (since != null) startedAt[mp] = since.Value;
+        }
+
         foreach (var vfs in _mounted)
         {
             bool reverted = await Task.Run(async () =>
@@ -586,6 +610,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             if (!reverted) stillMounted.Add(vfs);
         }
 
+        // Only now, with every mount point's links out of the way. One still deployed means its
+        // files are sitting in a folder about to be surveyed, and there is no answer worth giving
+        // about a folder half of which has not been put back yet.
+        if (stillMounted.Count == 0)
+            SurveyReverted(_mounted, startedAt);
+
         // Only forget the mount points that actually came back. Clearing the whole list regardless
         // of the outcome is what made a failed unmount look like a successful one: IsMounted went
         // false, the UI showed "unmounted", and the hard links stayed in the game folder.
@@ -596,5 +626,30 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             throw new IOException(
                 $"{stillMounted.Count} mount point(s) could not be reverted: {firstFailure.Message}",
                 firstFailure);
+    }
+
+    /// <summary>
+    /// Asks what is left in the folders the given mounts were deployed into, pooling what all of
+    /// them took out so no mount point's links are mistaken for somebody else's files.
+    /// </summary>
+    private void SurveyReverted(
+        IReadOnlyList<CatVirtualFileSystem> reverted, IReadOnlyDictionary<string, DateTime> startedAt)
+    {
+        var mounts = new List<RevertedMount>();
+        var ours   = new HashSet<string>();
+
+        foreach (var vfs in reverted)
+        {
+            foreach (var path in vfs.Driver.RevertedPaths) ours.Add(path);
+
+            var mp = vfs.Driver.RevertedMountPoint ?? vfs.MountPoint;
+            if (mp != null && startedAt.TryGetValue(mp, out var since))
+                mounts.Add(new RevertedMount(mp, since, vfs.Driver.RewrittenGameFiles));
+        }
+
+        if (mounts.Count == 0) return;
+
+        foreach (var aftermath in MountSurvey.Run(mounts, ours, _logService.Log))
+            Collect(aftermath);
     }
 }

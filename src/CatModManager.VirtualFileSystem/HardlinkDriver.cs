@@ -42,26 +42,24 @@ public class HardlinkDriver : IFileSystemDriver
     private readonly IHardlinkStateStore _store;
     private readonly Action<string>?     _log;
 
-    private readonly Action<MountAftermath>? _onAppeared;
-
     private int _rewrittenGameFiles;
 
+    private readonly HashSet<string> _reverted = new(PathComparer);
+
     private string? _mountPoint;
+    private string? _revertedMountPoint;
     private bool    _isMounted;
 
     public bool IsMounted => _isMounted;
 
-    /// <param name="onAppeared">
-    /// Handed what the session left in the mount point, once the links are gone. The driver does not
-    /// act on any of it — what becomes of a file somebody else put there is not a filesystem
-    /// question.
-    /// </param>
-    public HardlinkDriver(IHardlinkStateStore store, Action<string>? log = null,
-                          Action<MountAftermath>? onAppeared = null)
+    public IReadOnlyCollection<string> RevertedPaths  => _reverted;
+    public int                         RewrittenGameFiles => _rewrittenGameFiles;
+    public string?                     RevertedMountPoint => _revertedMountPoint;
+
+    public HardlinkDriver(IHardlinkStateStore store, Action<string>? log = null)
     {
-        _store      = store;
-        _log        = log;
-        _onAppeared = onAppeared;
+        _store = store;
+        _log   = log;
     }
 
     // ── IFileSystemDriver ────────────────────────────────────────────────────
@@ -222,9 +220,14 @@ public class HardlinkDriver : IFileSystemDriver
             }
         }
 
-        // Before the empty-directory sweep below, which would take away the folder a report is
-        // about, and only once the links are gone so what is left is what is not ours.
-        if (failed.Count == 0) ReportWhatAppeared(entries);
+        // Said, not surveyed. Working out what is left in the folder needs every mount point that
+        // reaches into it to have reverted first, and this driver only knows about one of them.
+        _revertedMountPoint = _mountPoint;
+        foreach (var e in entries)
+        {
+            _reverted.Add(e.DestPath);
+            if (e.BackupPath != null) _reverted.Add(e.BackupPath);
+        }
 
         // Remove empty directories that were created for mod files, deepest first
         foreach (var dir in dirsToCheck.OrderByDescending(d => d.Length))
@@ -300,49 +303,6 @@ public class HardlinkDriver : IFileSystemDriver
             ? $"[VFS] '{e.RelPath}' was rewritten by something outside CMM during this session — " +
               $"keeping it and dropping the backup of the older version."
             : $"[VFS] '{e.RelPath}' is no longer the file CMM deployed — leaving it in the game folder.");
-    }
-
-    /// <summary>
-    /// Says what the session left behind in the mount point, and hands it on. Says and hands on only
-    /// — what becomes of any of it is decided well above this driver.
-    ///
-    /// Skipped in crash recovery, where the entries span every mount point and none of them names
-    /// a folder to scan.
-    /// </summary>
-    private void ReportWhatAppeared(IReadOnlyList<HardlinkStateEntry> entries)
-    {
-        if (_mountPoint == null) return;
-
-        var since = _store.MountStart(_mountPoint);
-        if (since == null) return;
-
-        var ours = new HashSet<string>(PathComparer);
-        foreach (var e in entries)
-        {
-            ours.Add(e.DestPath);
-            if (e.BackupPath != null) ours.Add(e.BackupPath);
-        }
-
-        List<AppearedFile> found;
-        try { found = MountScan.Since(_mountPoint, since.Value, ours); }
-        catch (Exception ex)
-        {
-            _log?.Invoke($"[VFS] Could not survey '{_mountPoint}' after unmounting: {ex.Message}");
-            return;
-        }
-
-        if (found.Count == 0) return;
-
-        long total = 0;
-        foreach (var f in found) total += f.Size;
-
-        _log?.Invoke($"[VFS] {found.Count} file(s) appeared in '{_mountPoint}' during this session " +
-                     $"({MountScan.Bytes(total)}).");
-
-        foreach (var line in MountScan.Summarize(found))
-            _log?.Invoke($"[VFS]   {line}");
-
-        _onAppeared?.Invoke(new MountAftermath(_mountPoint, found, _rewrittenGameFiles));
     }
 
     public void Dispose() => Unmount();
@@ -526,7 +486,7 @@ public class HardlinkDriver : IFileSystemDriver
         ? StringComparison.OrdinalIgnoreCase
         : StringComparison.Ordinal;
 
-    private static StringComparer PathComparer => OperatingSystem.IsWindows()
+    internal static StringComparer PathComparer => OperatingSystem.IsWindows()
         ? StringComparer.OrdinalIgnoreCase
         : StringComparer.Ordinal;
 

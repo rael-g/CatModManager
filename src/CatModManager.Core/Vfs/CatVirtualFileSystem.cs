@@ -21,6 +21,16 @@ public class CatVirtualFileSystem : IVirtualFileSystem, IFileSystem
     private ModFileSystemBackend? _backend;
 
     public bool IsMounted => _driver.IsMounted;
+
+    /// <summary>
+    /// What actually touched the folder. Exposed for the survey that has to pool every mount point's
+    /// reverted paths before it can say which of what is left is not ours.
+    /// </summary>
+    public IFileSystemDriver Driver => _driver;
+
+    /// <summary>Where this instance was mounted, kept after unmounting so the survey can name it.</summary>
+    public string? MountPoint { get; private set; }
+
     public event EventHandler<string>? ErrorOccurred;
 
     public CatVirtualFileSystem(IConflictResolver resolver, IFileSystemDriver driver)
@@ -61,7 +71,8 @@ public class CatVirtualFileSystem : IVirtualFileSystem, IFileSystem
 
         try
         {
-            _backend = new ModFileSystemBackend(fileMap);
+            _backend    = new ModFileSystemBackend(fileMap);
+            MountPoint  = gameFolderPath;
             _driver.Mount(gameFolderPath, this);
         }
         catch (Exception ex)
