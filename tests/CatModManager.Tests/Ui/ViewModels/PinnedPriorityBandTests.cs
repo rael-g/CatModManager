@@ -113,6 +113,49 @@ public class PinnedPriorityBandTests
         Assert.Equal(["A", "Z", "B", "C"], Names(list));
     }
 
+    /// <summary>
+    /// Installing puts the new mod at the top, which is where the user is looking for it — but the
+    /// top of the unpinned part, not of the list.
+    /// </summary>
+    [Fact]
+    public void AFreshlyInstalledModLandsUnderTheBand()
+    {
+        var list = ListOf(Pinned("overwrite"), Pinned("A"), Loose("B"), Loose("C"));
+
+        list.InsertNewMod(Loose("New"));
+
+        Assert.Equal(["overwrite", "A", "New", "B", "C"], Names(list));
+    }
+
+    /// <summary>
+    /// The defect this pair exists for: installing placed the mod above the band and nothing put it
+    /// back, so the row moved on its own the next time the app opened. Whatever installing produces
+    /// has to survive a reload untouched.
+    /// </summary>
+    [Fact]
+    public void InstallingLeavesTheOrderAReloadWouldAlsoProduce()
+    {
+        var list = ListOf(Pinned("overwrite"), Loose("B"), Loose("C"));
+
+        list.InsertNewMod(Loose("New"));
+        var afterInstall = Names(list);
+
+        list.EnforcePinnedBand();
+
+        Assert.Equal(afterInstall, Names(list));
+    }
+
+    /// <summary>A mod installed already pinned belongs at the top of the band, not under it.</summary>
+    [Fact]
+    public void AFreshlyInstalledPinnedModLandsAtTheTop()
+    {
+        var list = ListOf(Pinned("A"), Loose("B"));
+
+        list.InsertNewMod(Pinned("New"));
+
+        Assert.Equal(["New", "A", "B"], Names(list));
+    }
+
     [Fact]
     public void AListWithNoPinnedModsIsOrderedFreely()
     {

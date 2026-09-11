@@ -205,7 +205,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             _sessionState.NotifyModInstalled(targetMod, sourcePath);
 
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
-                modList.AllMods.Insert(0, targetMod);
+                modList.InsertNewMod(targetMod);
                 modList.RebuildDisplayedMods();
             });
         }

@@ -325,6 +325,19 @@ public partial class ModListViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Adds a mod that was just installed at the top of the load order it is allowed to reach: above
+    /// every unpinned mod, and below the pinned band unless it is pinned itself.
+    ///
+    /// Use this rather than inserting at zero, which lands above the band and is undone by the next
+    /// load.
+    /// </summary>
+    public void InsertNewMod(Mod mod)
+    {
+        AllMods.Insert(mod.IsPinned ? 0 : PinnedCount, mod);
+        UpdatePriorities();
+    }
+
+    /// <summary>
     /// Where a mod may actually land when something asks to move it to <paramref name="to"/>.
     ///
     /// A pinned mod stays inside the band and an unpinned one stays out of it, so a drop past the
