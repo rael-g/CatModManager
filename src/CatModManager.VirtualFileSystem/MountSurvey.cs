@@ -6,7 +6,20 @@ namespace CatModManager.VirtualFileSystem;
 
 /// <param name="Since">When this mount began — anything that arrived at its name earlier was not left by it.</param>
 /// <param name="RewrittenGameFiles">Files of the game something outside CMM replaced while it was up.</param>
-public sealed record RevertedMount(string MountPoint, DateTime Since, int RewrittenGameFiles);
+/// <param name="Ours">
+/// Folders inside the mount point that belong to CMM — the mod library and the downloads, which
+/// default to living inside the game folder.
+/// </param>
+/// <param name="StillUnanswered">
+/// What earlier sessions found here and nobody answered. Carried forward so a row left blank is
+/// asked about again instead of quietly becoming a file of the game.
+/// </param>
+public sealed record RevertedMount(
+    string MountPoint,
+    DateTime Since,
+    int RewrittenGameFiles,
+    IReadOnlyList<string>? Ours = null,
+    IReadOnlyList<AppearedFile>? StillUnanswered = null);
 
 /// <summary>
 /// Works out what a session left in the folders it was deployed into, across every mount point at
@@ -41,12 +54,20 @@ public static class MountSurvey
         foreach (var mount in deepestFirst)
         {
             List<AppearedFile> found;
-            try { found = MountScan.Since(mount.MountPoint, mount.Since, spokenFor); }
+            try { found = MountScan.Since(mount.MountPoint, mount.Since, spokenFor, mount.Ours); }
             catch (Exception ex)
             {
                 log?.Invoke($"[VFS] Could not survey '{mount.MountPoint}' after unmounting: {ex.Message}");
                 continue;
             }
+
+            // What an earlier session found and nobody answered. Dropped if it is no longer on disk:
+            // the game deletes its own leftovers, and asking about a file that is gone is noise.
+            var alreadyFound = new HashSet<string>(found.Select(f => f.RelPath), HardlinkDriver.PathComparer);
+            foreach (var old in mount.StillUnanswered ?? [])
+                if (!alreadyFound.Contains(old.RelPath) &&
+                    File.Exists(Path.Combine(mount.MountPoint, old.RelPath)))
+                    found.Add(old);
 
             foreach (var f in found)
                 spokenFor.Add(Path.Combine(mount.MountPoint, f.RelPath));

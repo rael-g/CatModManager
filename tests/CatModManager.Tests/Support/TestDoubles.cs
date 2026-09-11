@@ -140,6 +140,10 @@ public class NullHardlinkStateStore : IHardlinkStateStore
     public virtual void BeginMount(string mountPoint, DateTime startedAtUtc) { }
     public virtual DateTime? MountStart(string mountPoint) => null;
     public virtual IReadOnlyList<string> StartedMounts() => Array.Empty<string>();
+    public virtual void SaveUnanswered(string mountPoint, IReadOnlyList<AppearedFile> files) { }
+    public virtual IReadOnlyList<AppearedFile> Unanswered(string mountPoint) => Array.Empty<AppearedFile>();
+    public virtual void RecordWorkingFolders(string mountPoint, IReadOnlyList<string> folders) { }
+    public virtual IReadOnlyList<string> WorkingFolders(string mountPoint) => Array.Empty<string>();
 }
 
 /// <summary>
@@ -179,4 +183,19 @@ public class MemoryHardlinkStateStore : IHardlinkStateStore
         _starts.TryGetValue(mountPoint, out var t) ? t : null;
 
     public IReadOnlyList<string> StartedMounts() => _starts.Keys.ToList();
+
+    private readonly Dictionary<string, List<AppearedFile>> _unanswered = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<string>>       _working    = new(StringComparer.Ordinal);
+
+    public void SaveUnanswered(string mountPoint, IReadOnlyList<AppearedFile> files) =>
+        _unanswered[mountPoint] = files.ToList();
+
+    public IReadOnlyList<AppearedFile> Unanswered(string mountPoint) =>
+        _unanswered.TryGetValue(mountPoint, out var f) ? f.ToList() : [];
+
+    public void RecordWorkingFolders(string mountPoint, IReadOnlyList<string> folders) =>
+        _working[mountPoint] = folders.ToList();
+
+    public IReadOnlyList<string> WorkingFolders(string mountPoint) =>
+        _working.TryGetValue(mountPoint, out var f) ? f.ToList() : [];
 }

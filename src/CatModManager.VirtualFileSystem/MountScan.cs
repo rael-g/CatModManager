@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 
 namespace CatModManager.VirtualFileSystem;
 
@@ -33,9 +34,20 @@ public static class MountScan
     /// its own.
     /// </summary>
     /// <param name="ours">Absolute paths CMM put there itself, links and backups alike.</param>
-    public static List<AppearedFile> Since(string mountPoint, DateTime since, ISet<string> ours)
+    /// <param name="skip">
+    /// Folders under the mount point that are CMM's own — the mod library and the downloads default
+    /// to living inside the game folder, and a scan that walks into them offers the whole library as
+    /// files somebody left behind.
+    /// </param>
+    public static List<AppearedFile> Since(
+        string mountPoint, DateTime since, ISet<string> ours, IReadOnlyList<string>? skip = null)
     {
         var found = new List<AppearedFile>();
+
+        var skipping = (skip ?? [])
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)) + Path.DirectorySeparatorChar)
+            .ToList();
 
         var options = new EnumerationOptions
         {
@@ -47,6 +59,7 @@ public static class MountScan
         foreach (var path in Directory.EnumerateFiles(mountPoint, "*", options))
         {
             if (ours.Contains(path)) continue;
+            if (skipping.Any(s => path.StartsWith(s, StringComparison.Ordinal))) continue;
 
             var arrived = FileFacts.ChangedAtUtc(path);
             if (arrived == null || arrived < since) continue;

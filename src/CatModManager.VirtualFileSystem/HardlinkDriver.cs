@@ -181,6 +181,10 @@ public class HardlinkDriver : IFileSystemDriver
         var dirsToCheck = new HashSet<string>(PathComparer);
         var failed      = new List<HardlinkStateEntry>();
 
+        // Deployed by us, and no longer what we deployed. The path is ours; the file sitting at it
+        // is not, so it does not belong in the set the survey treats as already accounted for.
+        var replaced = new HashSet<string>(PathComparer);
+
         foreach (var e in entries)
         {
             try
@@ -188,6 +192,7 @@ public class HardlinkDriver : IFileSystemDriver
                 if (WasReplaced(e))
                 {
                     LeaveInPlace(e);
+                    replaced.Add(e.DestPath);
                     continue;
                 }
 
@@ -225,7 +230,11 @@ public class HardlinkDriver : IFileSystemDriver
         _revertedMountPoint = _mountPoint;
         foreach (var e in entries)
         {
-            _reverted.Add(e.DestPath);
+            // A replaced destination is left out on purpose: it holds the newer version of a file
+            // the profile owns, and the survey is the only thing that can offer to keep it. Counting
+            // it as ours is how an edit made through the game's own settings screens ends up
+            // shadowed by the older copy on every following mount, without a word.
+            if (!replaced.Contains(e.DestPath)) _reverted.Add(e.DestPath);
             if (e.BackupPath != null) _reverted.Add(e.BackupPath);
         }
 

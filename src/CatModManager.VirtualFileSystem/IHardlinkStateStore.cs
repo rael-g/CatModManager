@@ -37,6 +37,38 @@ public interface IHardlinkStateStore
     /// point rather than to any one entry.
     /// </summary>
     IReadOnlyList<string> StartedMounts();
+
+    /// <summary>
+    /// What was found in <paramref name="mountPoint"/> and still has no answer, carried across
+    /// sessions.
+    ///
+    /// A survey that only reports what arrived since the mount began asks about a file exactly once:
+    /// leave the row blank, close the app, and by the next mount the file is older than the window
+    /// and is never mentioned again — silently treated as a file of the game.
+    ///
+    /// Kept as the files themselves rather than as a mark on the clock. A time range wide enough to
+    /// cover an unanswered file also covers every minute CMM was not running, and a platform update
+    /// in that gap would come back as the whole game having appeared. What a session did not answer
+    /// is a set that a session built; nothing enters it while nothing is mounted.
+    /// </summary>
+    void SaveUnanswered(string mountPoint, IReadOnlyList<AppearedFile> files);
+
+    /// <inheritdoc cref="SaveUnanswered"/>
+    IReadOnlyList<AppearedFile> Unanswered(string mountPoint);
+
+    /// <summary>
+    /// Folders inside <paramref name="mountPoint"/> that belong to CMM rather than to the game —
+    /// where the mods and downloads are kept.
+    ///
+    /// They default to living inside the game folder, so a survey that does not know about them
+    /// offers the entire mod library as files somebody left behind. Persisted because the session
+    /// that has to know is not always the session that mounted: crash recovery runs before any game
+    /// is open, with nothing in hand to say which folders were ours.
+    /// </summary>
+    void RecordWorkingFolders(string mountPoint, IReadOnlyList<string> folders);
+
+    /// <inheritdoc cref="RecordWorkingFolders"/>
+    IReadOnlyList<string> WorkingFolders(string mountPoint);
 }
 
 /// <param name="Identity">

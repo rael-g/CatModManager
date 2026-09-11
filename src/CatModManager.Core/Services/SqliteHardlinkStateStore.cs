@@ -147,4 +147,110 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
         }
         catch { return []; }
     }
+
+    public void SaveUnanswered(string mountPoint, IReadOnlyList<AppearedFile> files)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var tx   = conn.BeginTransaction();
+
+            using (var clear = conn.CreateCommand())
+            {
+                clear.Transaction = tx;
+                clear.CommandText = "DELETE FROM pending_review WHERE mount_point = @mp";
+                clear.Parameters.AddWithValue("@mp", mountPoint);
+                clear.ExecuteNonQuery();
+            }
+
+            foreach (var file in files)
+            {
+                using var cmd = conn.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = """
+                    INSERT OR REPLACE INTO pending_review (mount_point, rel_path, size_bytes)
+                    VALUES (@mp, @rel, @size)
+                    """;
+                cmd.Parameters.AddWithValue("@mp",   mountPoint);
+                cmd.Parameters.AddWithValue("@rel",  file.RelPath);
+                cmd.Parameters.AddWithValue("@size", file.Size);
+                cmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+        }
+        catch { }
+    }
+
+    public IReadOnlyList<AppearedFile> Unanswered(string mountPoint)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = "SELECT rel_path, size_bytes FROM pending_review WHERE mount_point = @mp";
+            cmd.Parameters.AddWithValue("@mp", mountPoint);
+
+            var files = new List<AppearedFile>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read())
+                files.Add(new AppearedFile(reader.GetString(0), reader.GetInt64(1)));
+
+            return files;
+        }
+        catch { return []; }
+    }
+
+    public void RecordWorkingFolders(string mountPoint, IReadOnlyList<string> folders)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var tx   = conn.BeginTransaction();
+
+            using (var clear = conn.CreateCommand())
+            {
+                clear.Transaction = tx;
+                clear.CommandText = "DELETE FROM mount_working_folders WHERE mount_point = @mp";
+                clear.Parameters.AddWithValue("@mp", mountPoint);
+                clear.ExecuteNonQuery();
+            }
+
+            foreach (var folder in folders)
+            {
+                if (string.IsNullOrWhiteSpace(folder)) continue;
+
+                using var cmd = conn.CreateCommand();
+                cmd.Transaction = tx;
+                cmd.CommandText = """
+                    INSERT OR IGNORE INTO mount_working_folders (mount_point, folder_path)
+                    VALUES (@mp, @path)
+                    """;
+                cmd.Parameters.AddWithValue("@mp", mountPoint);
+                cmd.Parameters.AddWithValue("@path", folder);
+                cmd.ExecuteNonQuery();
+            }
+
+            tx.Commit();
+        }
+        catch { }
+    }
+
+    public IReadOnlyList<string> WorkingFolders(string mountPoint)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = "SELECT folder_path FROM mount_working_folders WHERE mount_point = @mp";
+            cmd.Parameters.AddWithValue("@mp", mountPoint);
+
+            var folders = new List<string>();
+            using var reader = cmd.ExecuteReader();
+            while (reader.Read()) folders.Add(reader.GetString(0));
+
+            return folders;
+        }
+        catch { return []; }
+    }
 }

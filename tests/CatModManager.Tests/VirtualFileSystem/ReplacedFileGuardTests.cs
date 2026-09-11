@@ -187,6 +187,26 @@ public class ReplacedFileGuardTests : IDisposable
         Assert.DoesNotContain(_log, m => m.Contains("appeared"));
     }
 
+    /// <summary>
+    /// A settings screen inside the game writes a new file over a mod's and renames it into place.
+    /// The guard keeps it — but keeping it is only half the job: the profile's copy is still the old
+    /// one, so the next mount deploys that over the edit and the player is back to the old settings,
+    /// every session, in silence. It has to be offered.
+    /// </summary>
+    [Fact]
+    public void AFileReplacedDuringTheSessionIsOfferedRatherThanCountedAsOurs()
+    {
+        var driver = Mounted("settings.ini");
+        var dest   = Path.Combine(_gameDir, "settings.ini");
+
+        ReplaceFromOutside(dest, "what the player changed in the MCM");
+
+        var found = UnmountAndSurvey(driver);
+
+        Assert.Equal("what the player changed in the MCM", File.ReadAllText(dest));
+        Assert.Equal("settings.ini", Assert.Single(Assert.Single(found).Appeared).RelPath);
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     /// <summary>

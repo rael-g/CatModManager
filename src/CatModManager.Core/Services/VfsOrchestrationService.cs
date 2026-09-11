@@ -157,6 +157,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             if (known && outcome.Captured > 0 && _overwrites != null)
                 await _overwrites.RegisterAsync(gameId, capture.Root, capture.MountPointId);
 
+            // Written every time, emptied included: this is what makes "rows left blank are asked
+            // about again" true across a restart, and what stops an answered row coming back.
+            _stateStore.SaveUnanswered(mount.MountPoint, outcome.Undecided);
+
             if (outcome.Undecided.Count > 0)
                 pending.Add(mount with { Appeared = outcome.Undecided });
         }
@@ -182,7 +186,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
             foreach (var path in driver.RevertedPaths) ours.Add(path);
             if (since != null)
-                recovered.Add(new RevertedMount(mountPoint, since.Value, driver.RewrittenGameFiles));
+                recovered.Add(new RevertedMount(
+                    mountPoint, since.Value, driver.RewrittenGameFiles,
+                    _stateStore.WorkingFolders(mountPoint), _stateStore.Unanswered(mountPoint)));
         }
 
         foreach (var aftermath in MountSurvey.Run(recovered, ours, _logService.Log))
@@ -305,6 +311,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 if (_overwriteRoot.Length > 0)
                     _captureRoots[targetPath] =
                         (OverwriteFolder.PathFor(_overwriteRoot, options.ProfileName, mp.Id), mp.Id);
+
+                // Recorded against the mount point, not held in memory: crash recovery runs before
+                // any game is open and would otherwise survey with no idea which folders are ours.
+                _stateStore.RecordWorkingFolders(targetPath, workingFolders);
             }
 
             // Off the calling thread like the map building above, and for the same reason: settling
@@ -644,7 +654,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
             var mp = vfs.Driver.RevertedMountPoint ?? vfs.MountPoint;
             if (mp != null && startedAt.TryGetValue(mp, out var since))
-                mounts.Add(new RevertedMount(mp, since, vfs.Driver.RewrittenGameFiles));
+                mounts.Add(new RevertedMount(
+                    mp, since, vfs.Driver.RewrittenGameFiles,
+                    _stateStore.WorkingFolders(mp), _stateStore.Unanswered(mp)));
         }
 
         if (mounts.Count == 0) return;
