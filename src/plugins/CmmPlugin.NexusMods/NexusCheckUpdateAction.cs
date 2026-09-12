@@ -1,7 +1,5 @@
 using System;
-using System.Diagnostics;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
@@ -63,7 +61,7 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
             string nexusUrl = $"https://www.nexusmods.com/{entry.GameDomain}/mods/{entry.ModId}";
             _log.Log($"[Nexus] Update available for {mod.Name}: v{entry.Version} → v{mainFile.Version}");
 
-            await Dispatcher.UIThread.InvokeAsync(() => ShowUpdateDialog(mod.Name, entry.Version, mainFile.Version, nexusUrl));
+            await Dispatcher.UIThread.InvokeAsync(() => ShowUpdateDialog(mod.Name, entry.Version, mainFile.Version, nexusUrl, _log));
             return null;
         }
         catch (Exception ex)
@@ -73,7 +71,7 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
         }
     }
 
-    private static void ShowUpdateDialog(string modName, string currentVersion, string latestVersion, string nexusUrl)
+    private static void ShowUpdateDialog(string modName, string currentVersion, string latestVersion, string nexusUrl, IPluginLogger log)
     {
         var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
         if (mainWindow == null) return;
@@ -94,8 +92,7 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
 
         downloadBtn.Click += (_, _) =>
         {
-            try { Process.Start(new ProcessStartInfo(nexusUrl) { UseShellExecute = true }); }
-            catch { }
+            NexusPage.Open(nexusUrl, log);
             window.Close();
         };
         closeBtn.Click += (_, _) => window.Close();

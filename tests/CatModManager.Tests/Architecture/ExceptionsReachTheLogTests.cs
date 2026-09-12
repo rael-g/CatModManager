@@ -28,7 +28,6 @@ public class ExceptionsReachTheLogTests
         ["HardlinkDriver.cs"]      = "the message is the diagnosis being built for the log itself",
         ["MountSurvey.cs"]         = "takes an Action<string>, and the caller passes the log",
         ["CatVirtualFileSystem.cs"] = "rethrows, so the catch above it logs with the stack intact",
-        ["NexusModInspectorTab.cs"] = "no logger, and nothing constructs it — the plugin registers no inspector tab",
     };
 
     private static readonly Regex UserFacing = new(

@@ -138,6 +138,7 @@ public class NexusModsPlugin : ICmmPlugin
         ctx.Ui.RegisterInspectorTab(new NexusDownloadsTab(_downloadService, _api, InstallCallback, GetDownloadsFolder));
         ctx.Ui.RegisterSidebarAction(new NexusBrowseSidebarAction(_api, ctx.State, _downloadService, GetDownloadsFolder));
         ctx.Ui.RegisterModContextAction(new NexusCheckUpdateAction(_trackingService, _api, ctx.Log));
+        ctx.Ui.RegisterModContextAction(new NexusOpenPageAction(_trackingService, ctx.Log));
         ctx.Ui.RegisterModContextAction(new NexusReinstallAction(_trackingService, InstallCallback, ctx.Log));
 
         ctx.State.SetActiveDownloadCheck(() => _downloadService?.Downloads.Any(d => d.IsActive) ?? false);
