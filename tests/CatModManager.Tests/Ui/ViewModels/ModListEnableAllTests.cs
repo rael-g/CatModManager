@@ -6,8 +6,8 @@ using Xunit;
 namespace CatModManager.Tests.Ui.ViewModels;
 
 /// <summary>
-/// Enable/disable all acts on what is on screen. The whole point of the command is the filtered
-/// case: a mod hidden by a category or a search must come out of it untouched.
+/// The master checkbox of the ✓ column acts on what is on screen. The whole point of it is the
+/// filtered case: a mod hidden by a category or a search must come out of it untouched.
 /// </summary>
 public class ModListEnableAllTests
 {
@@ -28,7 +28,7 @@ public class ModListEnableAllTests
     {
         var vm = Filled();
 
-        vm.EnableAllDisplayedCommand.Execute(null);
+        vm.AllDisplayedEnabled = true;
 
         Assert.All(vm.AllMods, m => Assert.True(m.IsEnabled));
     }
@@ -39,7 +39,7 @@ public class ModListEnableAllTests
         var vm = Filled();
         vm.SelectedCategory = "Weapons";
 
-        vm.EnableAllDisplayedCommand.Execute(null);
+        vm.AllDisplayedEnabled = true;
 
         Assert.True(vm.AllMods.Single(m => m.Name == "Sword").IsEnabled);
         Assert.True(vm.AllMods.Single(m => m.Name == "Bow").IsEnabled);
@@ -53,7 +53,7 @@ public class ModListEnableAllTests
         foreach (var mod in vm.AllMods) mod.IsEnabled = true;
         vm.SearchText = "sw";
 
-        vm.DisableAllDisplayedCommand.Execute(null);
+        vm.AllDisplayedEnabled = false;
 
         Assert.False(vm.AllMods.Single(m => m.Name == "Sword").IsEnabled);
         Assert.True(vm.AllMods.Single(m => m.Name == "Helmet").IsEnabled);
@@ -68,7 +68,7 @@ public class ModListEnableAllTests
         vm.AutoSave = () => { if (held == 0) saves++; };
         vm.SuppressAutoSave = () => { held++; return new Release(() => held--); };
 
-        vm.EnableAllDisplayedCommand.Execute(null);
+        vm.AllDisplayedEnabled = true;
 
         Assert.Equal(1, saves);
     }
@@ -80,9 +80,26 @@ public class ModListEnableAllTests
         var vm = Filled();
         vm.AutoSave = () => saves++;
 
-        vm.DisableAllDisplayedCommand.Execute(null);
+        vm.AllDisplayedEnabled = false;
 
         Assert.Equal(0, saves);
+    }
+
+    /// <summary>
+    /// The third state is the one that carries information: it says the listed mods disagree, which
+    /// a plain checked/unchecked box would have to lie about.
+    /// </summary>
+    [Fact]
+    public void ItReadsBackAsMixedWhileTheListedModsDisagree()
+    {
+        var vm = Filled();
+        Assert.False(vm.AllDisplayedEnabled);
+
+        vm.DisplayedMods[0].IsEnabled = true;
+        Assert.Null(vm.AllDisplayedEnabled);
+
+        vm.AllDisplayedEnabled = true;
+        Assert.True(vm.AllDisplayedEnabled);
     }
 
     private sealed class Release(System.Action onDispose) : System.IDisposable

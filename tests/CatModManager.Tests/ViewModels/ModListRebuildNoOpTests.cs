@@ -52,11 +52,9 @@ public class ModListRebuildNoOpTests
     public void ARebuildThatDoesChangeTheContentsStillRebuilds()
     {
         var vm = WithMods(5);
-        vm.DisplayedMods[0].IsEnabled = false;
 
-        vm.ShowOnlyEnabled = true;
+        vm.SearchText = vm.DisplayedMods[0].Name;
 
-        Assert.Equal(4, vm.DisplayedMods.Count);
-        Assert.DoesNotContain(vm.DisplayedMods, m => !m.IsEnabled);
+        Assert.Single(vm.DisplayedMods);
     }
 }

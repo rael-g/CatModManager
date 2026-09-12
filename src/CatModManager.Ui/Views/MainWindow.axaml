@@ -353,20 +353,6 @@
                                 </StackPanel>
                             </ToggleButton>
 
-                            <Separator Width="1" Background="{DynamicResource BorderColor}" Margin="8,8"/>
-
-                            <!-- Acts on the rows on screen, so it sits next to the search and the
-                                 category filter that decide which those are. -->
-                            <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                                <Button Classes="sort-header" Command="{Binding ModList.EnableAllDisplayedCommand}"
-                                        ToolTip.Tip="Enable every mod currently listed">
-                                    <TextBlock Text="ENABLE ALL" FontSize="10" FontWeight="Bold"/>
-                                </Button>
-                                <Button Classes="sort-header" Command="{Binding ModList.DisableAllDisplayedCommand}"
-                                        ToolTip.Tip="Disable every mod currently listed">
-                                    <TextBlock Text="DISABLE ALL" FontSize="10" FontWeight="Bold"/>
-                                </Button>
-                            </StackPanel>
                         </StackPanel>
                     </Border>
                 </Border>
@@ -376,17 +362,11 @@
                 <Grid Grid.Row="1" RowDefinitions="32, *">
                     <Border Grid.Row="0" Background="{DynamicResource SidebarHeaderBg}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,0,1">
                         <Grid ColumnDefinitions="44, 32, *, 100, 70">
-                            <!-- Filters to enabled mods only. Not a sort: it hides rows, so the dot
-                                 indicator matters — a shorter list with no explanation reads as
-                                 mods having gone missing. -->
-                            <Button Grid.Column="0" Classes="sort-header" HorizontalAlignment="Center"
-                                    Command="{Binding ModList.ToggleEnabledFilterCommand}"
-                                    ToolTip.Tip="Show only enabled mods / show all">
-                                <StackPanel Orientation="Horizontal" Spacing="2">
-                                    <TextBlock Text="✓" Classes="col-header" VerticalAlignment="Center"/>
-                                    <TextBlock Text="{Binding ModList.EnabledFilterIndicator}" FontSize="9" VerticalAlignment="Center"/>
-                                </StackPanel>
-                            </Button>
+                            <CheckBox Grid.Column="0" x:Name="EnableAllDisplayed"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      IsThreeState="False"
+                                      IsChecked="{Binding ModList.AllDisplayedEnabled, Mode=TwoWay}"
+                                      ToolTip.Tip="Enable or disable every mod currently listed"/>
 
                             <!-- Sortable headers. Disabled while reordering: that mode owns the
                                  order, and letting a click re-sort mid-drag would move the rows

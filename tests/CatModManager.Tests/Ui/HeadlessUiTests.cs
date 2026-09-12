@@ -72,12 +72,36 @@ public class HeadlessUiTests
             .Where(tb => tb.Classes.Contains("col-header"))
             .ToList();
 
-        Assert.Equal(5, headers.Count);
-        Assert.Equal("✓", headers[0].Text);
-        Assert.Equal("#", headers[1].Text);
-        Assert.Equal("MOD NAME", headers[2].Text);
-        Assert.Equal("CATEGORY", headers[3].Text);
-        Assert.Equal("VERSION", headers[4].Text);
+        // The enabled column's header is the master checkbox itself, not a label.
+        Assert.Equal(4, headers.Count);
+        Assert.Equal("#", headers[0].Text);
+        Assert.Equal("MOD NAME", headers[1].Text);
+        Assert.Equal("CATEGORY", headers[2].Text);
+        Assert.Equal("VERSION", headers[3].Text);
+    }
+
+    /// <summary>
+    /// The master checkbox is the ✓ column's header, and a binding that silently fails to reach the
+    /// view model looks exactly like a list where nothing is enabled.
+    /// </summary>
+    [AvaloniaFact]
+    public void TheEnabledColumnHeaderIsBoundToTheWholeDisplayedList()
+    {
+        var window = new MainWindow();
+        var vm = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = vm;
+        window.Show();
+
+        var master = window.FindControl<CheckBox>("EnableAllDisplayed");
+        Assert.NotNull(master);
+
+        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Sword", "/mods/Sword", 0) { IsEnabled = false });
+        Dispatcher.UIThread.RunJobs();
+        Assert.False(master.IsChecked);
+
+        master.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+        Assert.True(vm.ModList.AllMods.Single(m => m.Name == "Sword").IsEnabled);
     }
 
     [AvaloniaFact]

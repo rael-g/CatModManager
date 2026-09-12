@@ -31,24 +31,6 @@ public partial class ModListViewModel : ObservableObject
     /// </summary>
     [ObservableProperty] private bool _isReorderEnabled;
 
-    /// <summary>
-    /// Hides disabled mods. A filter, not a sort — it changes which rows exist on screen, so the
-    /// row you drag past may not be the row directly below in the real load order.
-    /// </summary>
-    [ObservableProperty] private bool _showOnlyEnabled;
-
-    partial void OnShowOnlyEnabledChanged(bool value)
-    {
-        OnPropertyChanged(nameof(EnabledFilterIndicator));
-        RebuildDisplayedMods();
-    }
-
-    /// <summary>Marks the ✓ header while the list is filtered, so hidden rows are never a surprise.</summary>
-    public string EnabledFilterIndicator => ShowOnlyEnabled ? "•" : string.Empty;
-
-    [RelayCommand]
-    public void ToggleEnabledFilter() => ShowOnlyEnabled = !ShowOnlyEnabled;
-
     /// <summary>Which column the list is ordered by. Priority is the load order itself.</summary>
     [ObservableProperty] private ModSortColumn _sortColumn = ModSortColumn.Priority;
 
@@ -150,6 +132,24 @@ public partial class ModListViewModel : ObservableObject
     /// </summary>
     public string ModCountSummary => $"{AllMods.Count(m => m.IsEnabled)} / {AllMods.Count} Mods";
 
+    /// <summary>
+    /// The master of the ✓ column: true when every listed mod is enabled, false when none is, null
+    /// when the list is mixed. Setting it turns the whole listed set on or off.
+    /// </summary>
+    public bool? AllDisplayedEnabled
+    {
+        get
+        {
+            if (DisplayedMods.Count == 0) return false;
+            if (DisplayedMods.All(m => m.IsEnabled)) return true;
+            return DisplayedMods.Any(m => m.IsEnabled) ? null : false;
+        }
+        set
+        {
+            if (value is bool enabled) SetAllDisplayedEnabled(enabled);
+        }
+    }
+
     public System.Collections.Generic.List<Mod> SelectedMods { get; set; } = new();
 
     private bool _isRebuilding;
@@ -203,6 +203,7 @@ public partial class ModListViewModel : ObservableObject
         // Ahead of the early-outs below: enabling a mod while the filter is showing everything
         // leaves the displayed rows identical, and the count still changed.
         OnPropertyChanged(nameof(ModCountSummary));
+        OnPropertyChanged(nameof(AllDisplayedEnabled));
 
         var savedMod = SelectedMod;
         _isRebuilding = true;
@@ -213,8 +214,6 @@ public partial class ModListViewModel : ObservableObject
                 query = query.Where(m => m.Name.Contains(SearchText, System.StringComparison.OrdinalIgnoreCase));
             if (SelectedCategory != "All")
                 query = query.Where(m => m.Category == SelectedCategory);
-            if (ShowOnlyEnabled)
-                query = query.Where(m => m.IsEnabled);
             // Priority always breaks ties, so mods sharing a name or category keep a stable,
             // meaningful order instead of shuffling between rebuilds.
             IOrderedEnumerable<Mod> ordered = SortColumn switch
@@ -255,6 +254,10 @@ public partial class ModListViewModel : ObservableObject
         if (savedMod != null && DisplayedMods.Contains(savedMod))
             SelectedMod = savedMod;
         OnPropertyChanged(nameof(DisplayedMods));
+
+        // Again, now that the rows are the new ones: the master checkbox reads the displayed set, and
+        // above it was still reading the previous one.
+        OnPropertyChanged(nameof(AllDisplayedEnabled));
     }
 
     /// <summary>
@@ -481,10 +484,7 @@ public partial class ModListViewModel : ObservableObject
     /// means what the user can see. Reaching the hidden rows too would be a way to disable a mod
     /// without ever having laid eyes on it.
     /// </summary>
-    [RelayCommand] private void EnableAllDisplayed()  => SetAllDisplayedEnabled(true);
-    [RelayCommand] private void DisableAllDisplayed() => SetAllDisplayedEnabled(false);
-
-    private void SetAllDisplayedEnabled(bool enabled)
+    internal void SetAllDisplayedEnabled(bool enabled)
     {
         var affected = DisplayedMods.Where(m => m.IsEnabled != enabled).ToList();
         if (affected.Count == 0) return;
