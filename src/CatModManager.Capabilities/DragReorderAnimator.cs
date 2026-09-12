@@ -8,10 +8,8 @@ using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Media.Transformation;
 using Avalonia.Threading;
-using CatModManager.Core.Models;
-using CatModManager.Ui.ViewModels;
 
-namespace CatModManager.Ui.Views;
+namespace CatModManager.Capabilities;
 
 /// <summary>
 /// Drives the visuals of a drag-to-reorder: the held row follows the pointer continuously, and the
@@ -32,13 +30,13 @@ namespace CatModManager.Ui.Views;
 /// moving fast enough that one event spans several rows, would resolve alternately to one row and
 /// then the other and the pair would visibly oscillate.
 /// </summary>
-internal sealed class DragReorderAnimator
+internal sealed class DragReorderAnimator<T> where T : class
 {
     private const double SettleMilliseconds = 140;
 
     private ListBox? _list;
-    private ModListViewModel? _vm;
-    private Mod? _dragged;
+    private IReorderSource<T>? _source;
+    private T? _dragged;
 
     /// <summary>Where inside the row the pointer grabbed it, so it does not jump on pick-up.</summary>
     private double _grabOffset;
@@ -48,14 +46,14 @@ internal sealed class DragReorderAnimator
 
     public bool IsActive => _dragged != null;
 
-    public void Begin(ListBox list, ModListViewModel vm, Mod mod, double pointerY)
+    public void Begin(ListBox list, IReorderSource<T> source, T item, double pointerY)
     {
         _list = list;
-        _vm = vm;
-        _dragged = mod;
+        _source = source;
+        _dragged = item;
         _touched.Clear();
 
-        var container = ContainerOf(mod);
+        var container = ContainerOf(item);
         _grabOffset = container == null ? 0 : pointerY - LayoutTop(container);
 
         if (container != null)
@@ -70,7 +68,7 @@ internal sealed class DragReorderAnimator
     /// <summary>Reconciles the list and the held row's position with the pointer at <paramref name="pointerY"/>.</summary>
     public void Update(double pointerY)
     {
-        if (_list == null || _vm == null || _dragged == null) return;
+        if (_list == null || _source == null || _dragged == null) return;
 
         double desiredTop = pointerY - _grabOffset;
 
@@ -91,24 +89,24 @@ internal sealed class DragReorderAnimator
         var container = ContainerOf(_dragged!);
         if (container == null) return false;
 
-        int index = _vm!.DisplayedMods.IndexOf(_dragged!);
+        int index = IndexOf(_dragged!);
         if (index < 0) return false;
 
         double centre = desiredTop + container.Bounds.Height / 2;
 
-        if (index + 1 < _vm.DisplayedMods.Count &&
-            ContainerOf(_vm.DisplayedMods[index + 1]) is { } below &&
+        if (index + 1 < _source.Items.Count &&
+            ContainerOf(_source.Items[index + 1]) is { } below &&
             centre > LayoutTop(below) + below.Bounds.Height / 2)
         {
-            SwapWith(_vm.DisplayedMods[index + 1]);
+            SwapWith(_source.Items[index + 1]);
             return true;
         }
 
         if (index - 1 >= 0 &&
-            ContainerOf(_vm.DisplayedMods[index - 1]) is { } above &&
+            ContainerOf(_source.Items[index - 1]) is { } above &&
             centre < LayoutTop(above) + above.Bounds.Height / 2)
         {
-            SwapWith(_vm.DisplayedMods[index - 1]);
+            SwapWith(_source.Items[index - 1]);
             return true;
         }
 
@@ -116,12 +114,12 @@ internal sealed class DragReorderAnimator
     }
 
     /// <summary>Reorders past <paramref name="displaced"/> and slides it into the vacated slot.</summary>
-    private void SwapWith(Mod displaced)
+    private void SwapWith(T displaced)
     {
         var before = ContainerOf(displaced);
         double beforeTop = before == null ? double.NaN : LayoutTop(before);
 
-        _vm!.DragOver(displaced);
+        _source!.MovePast(_dragged!, displaced);
 
         // The transform has to be applied against the post-reorder layout, and reordering an
         // ItemsSource does not lay out synchronously.
@@ -188,14 +186,23 @@ internal sealed class DragReorderAnimator
 
         _touched.Clear();
         _dragged = null;
-        _vm = null;
+        _source = null;
         _list = null;
     }
 
-    private ListBoxItem? ContainerOf(Mod mod)
+    private int IndexOf(T item)
     {
-        if (_list == null || _vm == null) return null;
-        int index = _vm.DisplayedMods.IndexOf(mod);
+        var items = _source?.Items;
+        if (items == null) return -1;
+        for (int i = 0; i < items.Count; i++)
+            if (ReferenceEquals(items[i], item)) return i;
+        return -1;
+    }
+
+    private ListBoxItem? ContainerOf(T item)
+    {
+        if (_list == null) return null;
+        int index = IndexOf(item);
         return index < 0 ? null : _list.ContainerFromIndex(index) as ListBoxItem;
     }
 
@@ -209,21 +216,7 @@ internal sealed class DragReorderAnimator
     private double LayoutTop(ListBoxItem container) =>
         container.Bounds.Y - (_list?.Scroll?.Offset.Y ?? 0);
 
-    /// <summary>
-    /// Builds a vertical offset for <see cref="TransformOperations.Parse"/>.
-    ///
-    /// Fixed-point on purpose. The default double formatting switches to scientific notation for
-    /// very small magnitudes, and the offsets here are differences between two nearly equal
-    /// coordinates — a fast drag produces values like 1E-14 routinely. The parser has no notion of
-    /// an exponent and throws "Invalid unit: E-14px", which took the whole window down.
-    /// Sub-pixel precision is worthless for a translation anyway.
-    /// </summary>
-    internal static ITransform Translate(double y)
-    {
-        if (double.IsNaN(y) || double.IsInfinity(y)) y = 0;
-        return TransformOperations.Parse(
-            "translateY(" + y.ToString("0.###", CultureInfo.InvariantCulture) + "px)");
-    }
+    private static ITransform Translate(double y) => DragOffset.Translate(y);
 
     private static Transitions SettleTransition() => new()
     {

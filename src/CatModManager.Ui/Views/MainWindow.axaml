@@ -394,8 +394,7 @@
                         </Grid>
                     </Border>
 
-                    <ListBox Grid.Row="1" Name="ModsListBox" ItemsSource="{Binding ModList.DisplayedMods}" SelectedItem="{Binding ModList.SelectedMod}" SelectionMode="Single" DragDrop.AllowDrop="True"
-                             DragDrop.DragOver="OnDragOver" DragDrop.Drop="OnDrop">
+                    <ListBox Grid.Row="1" Name="ModsListBox" ItemsSource="{Binding ModList.DisplayedMods}" SelectedItem="{Binding ModList.SelectedMod}" SelectionMode="Single">
                         <ListBox.ItemContainerTheme>
                             <!-- Full custom template — no BasedOn so FluentTheme never interferes -->
                             <ControlTheme TargetType="ListBoxItem">

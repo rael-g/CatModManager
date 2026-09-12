@@ -6,6 +6,7 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CatModManager.Core.Models;
+using CatModManager.Capabilities;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
 using CatModManager.Ui.Plugins;
@@ -22,45 +23,15 @@ namespace CatModManager.Ui.Views;
 
 public partial class MainWindow : Window
 {
-    private Point _dragStartPoint;
-    private Mod?  _dragCandidate;
-
-    /// <summary>
-    /// The press that may become a drag. Kept because the drag starts on a later move — a press is
-    /// not a drag until the pointer has travelled — and DoDragDropAsync wants the press itself.
-    /// </summary>
-    private PointerPressedEventArgs? _dragPressedArgs;
-
-    /// <summary>The dragged row, carried in process: it never leaves the app, so it needs no
-    /// serialisation and no other application can read it.</summary>
-    private static readonly DataFormat<Mod> ModItemFormat =
-        DataFormat.CreateInProcessFormat<Mod>("ModItem");
-
-    /// <summary>
-    /// How far the pointer must travel before a press becomes a drag. Without a threshold every
-    /// click on a row would begin a drag and selection would stop working.
-    /// </summary>
-    private const double DragThreshold = 4;
-
-    private readonly DragReorderAnimator _dragAnimator = new();
-
     private bool _isShuttingDown;
 
     public MainWindow()
     {
         InitializeComponent();
 
-        // Registered here, tunnelling, rather than as PointerPressed="..." in XAML. ListBoxItem
-        // handles the bubbling PointerPressed to update selection and marks it handled, so a
-        // bubbling handler on the ListBox is never reached — which is why drag-to-reorder had
-        // never worked. Tunnelling sees the event on the way down, before the item consumes it.
         var modsList = this.FindControl<ListBox>("ModsListBox");
         if (modsList != null)
-        {
-            modsList.AddHandler(PointerPressedEvent,  OnPointerPressed,  RoutingStrategies.Tunnel);
-            modsList.AddHandler(PointerMovedEvent,    OnPointerMoved,    RoutingStrategies.Tunnel);
-            modsList.AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel);
-        }
+            ListReorder.Attach(modsList, () => ModListReorderSource.For(DataContext));
 
         DataContextChanged += OnDataContextChanged;
         
@@ -389,119 +360,6 @@ public partial class MainWindow : Window
 
         for (int i = 0; i < pluginTabItems.Count && i < pluginTabs.Count; i++)
             pluginTabItems[i].Content = pluginTabs[i].CreateView(modInfo);
-    }
-
-    /// <summary>Whether the mod list is currently armed for drag-to-reorder.</summary>
-    private bool ReorderArmed =>
-        DataContext is MainWindowViewModel vm && vm.ModList.IsReorderEnabled;
-
-    private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        _dragCandidate = null;
-
-        // Outside reorder mode a press is a selection, not the start of a load-order edit.
-        if (!ReorderArmed) return;
-        if (sender is not ListBox listBox) return;
-        if (!e.GetCurrentPoint(listBox).Properties.IsLeftButtonPressed) return;
-
-        // The checkbox is a control in its own right; dragging from it would mean enabling a mod
-        // and moving it at once.
-        var source = e.Source as Visual;
-        while (source != null)
-        {
-            if (source is CheckBox) return;
-            if (source is ListBoxItem) break;
-            source = source.GetVisualParent();
-        }
-
-        _dragStartPoint = e.GetPosition(listBox);
-
-        var item = listBox.InputHitTest(_dragStartPoint) as Visual;
-        while (item != null && item is not ListBoxItem) item = item.GetVisualParent();
-
-        // Only remember what could be dragged. Starting the drag here would swallow the click and
-        // make rows unselectable.
-        if (item is ListBoxItem listBoxItem && listBoxItem.Content is Mod mod)
-        {
-            _dragCandidate   = mod;
-            _dragPressedArgs = e;
-        }
-    }
-
-    private void OnPointerMoved(object? sender, PointerEventArgs e)
-    {
-        if (_dragCandidate is not { } mod || !ReorderArmed) return;
-        if (sender is not ListBox listBox) return;
-
-        if (!e.GetCurrentPoint(listBox).Properties.IsLeftButtonPressed)
-        {
-            _dragCandidate = null;
-            return;
-        }
-
-        var current = e.GetPosition(listBox);
-        if (Math.Abs(current.X - _dragStartPoint.X) < DragThreshold &&
-            Math.Abs(current.Y - _dragStartPoint.Y) < DragThreshold)
-            return;
-
-        _dragCandidate = null;
-        if (_dragPressedArgs is not { } pressed) return;
-
-        var data = new DataTransfer();
-        data.Add(DataTransferItem.Create(ModItemFormat, mod));
-
-        if (DataContext is MainWindowViewModel vm)
-        {
-            vm.ModList.BeginDragReorder(mod);
-            _dragAnimator.Begin(listBox, vm.ModList, mod, current.Y);
-        }
-
-        // The task completes when the drag does — however it ends, including a cancel or a drop
-        // outside the list — so this is the one place that has to clean up after it.
-        _ = DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Move)
-                    .ContinueWith(_ => Dispatcher.UIThread.Post(EndDrag));
-    }
-
-    private void EndDrag()
-    {
-        // Clear the transforms before the view model settles the list: EndDragReorder reapplies the
-        // filter and sort, which can rebuild containers out from under an animation in flight.
-        _dragAnimator.End();
-        if (DataContext is MainWindowViewModel vm) vm.ModList.EndDragReorder();
-    }
-
-    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        _dragCandidate   = null;
-        _dragPressedArgs = null;
-    }
-
-    private void OnDragOver(object? sender, DragEventArgs e)
-    {
-        if (!ReorderArmed || !e.DataTransfer.Contains(ModItemFormat))
-        {
-            e.DragEffects = DragDropEffects.None;
-            return;
-        }
-
-        e.DragEffects = DragDropEffects.Move;
-
-        // Reorder as the pointer passes each row rather than waiting for the drop. Holding the
-        // change back until release means no feedback during the drag at all: the list sits still
-        // and only jumps once the button comes up.
-        if (sender is ListBox listBox)
-            _dragAnimator.Update(e.GetPosition(listBox).Y);
-    }
-
-    private void OnDrop(object? sender, DragEventArgs e)
-    {
-        // One last reconcile against the release point. The animator derives the order from the
-        // absolute pointer position every time rather than from a per-event delta, so this both
-        // settles the drop and repairs anything a coalesced event skipped over.
-        if (ReorderArmed && sender is ListBox listBox)
-            _dragAnimator.Update(e.GetPosition(listBox).Y);
-
-        EndDrag();
     }
 
     private async void GameSettings_Click(object sender, RoutedEventArgs e)

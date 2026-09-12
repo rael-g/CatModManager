@@ -85,6 +85,20 @@ public partial class PluginsTabViewModel : ObservableObject
     }
 
 
+    /// <summary>
+    /// Moves <paramref name="held"/> into the place <paramref name="displaced"/> occupies. The same
+    /// reordering the arrow buttons do, driven by a drag instead.
+    /// </summary>
+    public void MovePast(EspEntry held, EspEntry displaced)
+    {
+        int from = Entries.IndexOf(held);
+        int to   = Entries.IndexOf(displaced);
+        if (from < 0 || to < 0 || from == to) return;
+
+        Entries.Move(from, to);
+        _loadOrder.RecalculateOrder();
+    }
+
     [RelayCommand]
     public void MoveUp(EspEntry? entry)
     {

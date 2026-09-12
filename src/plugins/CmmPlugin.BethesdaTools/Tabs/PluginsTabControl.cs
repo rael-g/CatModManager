@@ -5,6 +5,7 @@ using Avalonia.Data;
 using Avalonia.Layout;
 using System.Linq;
 using Avalonia.Media;
+using CatModManager.Capabilities;
 using CatModManager.Theme;
 using CmmPlugin.BethesdaTools.Models;
 
@@ -105,6 +106,8 @@ public class PluginsTabControl : UserControl
                 return grid;
             })
         };
+
+        ListReorder.Attach(listBox, () => new LoadOrderReorderSource(_vm));
         return listBox;
     }
 
