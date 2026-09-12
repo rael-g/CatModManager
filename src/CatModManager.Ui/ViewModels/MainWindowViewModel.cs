@@ -63,6 +63,7 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<IInspectorTab>   PluginInspectorTabs   { get; } = new();
     public ObservableCollection<ISidebarAction>  PluginSidebarActions  { get; } = new();
     public IReadOnlyList<IModContextAction>      PluginModContextActions => _uiExtensionHost?.ModContextActions ?? Array.Empty<IModContextAction>();
+    public IReadOnlyList<MenuGroup>              PluginMenuGroups        => _uiExtensionHost?.MenuActionsByMenu ?? Array.Empty<MenuGroup>();
 
     public event Action? RequestClearFocus;
 

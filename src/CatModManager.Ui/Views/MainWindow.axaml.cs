@@ -241,7 +241,69 @@ public partial class MainWindow : Window
 
         // Initial build (in case plugins were loaded before the window)
         RebuildPluginTabs(vm);
+        BuildPluginMenuActions(vm);
     }
+
+    private const string PluginMenuTag = "PluginMenuAction";
+
+    /// <summary>
+    /// Puts the contributed entries in the top menu: inside the menu they named when it already
+    /// exists, behind a separator so it is clear where ours end, and in a menu of their own when the
+    /// name is new.
+    /// </summary>
+    private void BuildPluginMenuActions(MainWindowViewModel vm)
+    {
+        var menu = this.FindControl<Menu>("TopMenu");
+        if (menu == null) return;
+
+        foreach (var group in vm.PluginMenuGroups)
+        {
+            var target = menu.Items.OfType<MenuItem>()
+                .FirstOrDefault(m => StripAccessKey(m.Header as string) == group.Menu);
+
+            if (target == null)
+            {
+                target = new MenuItem { Header = group.Menu, Tag = PluginMenuTag };
+                menu.Items.Add(target);
+            }
+            else if (target.Items.Count > 0)
+            {
+                target.Items.Add(new Separator { Tag = PluginMenuTag });
+            }
+
+            var contributed = group.Actions.Select(a => (Action: a, Item: BuildMenuItem(vm, a))).ToList();
+            foreach (var (_, item) in contributed) target.Items.Add(item);
+
+            // Asked when the menu is about to open, not when it was built: "back up the saves" is
+            // enabled by a game being open, and the menu is built at startup with none open.
+            target.SubmenuOpened += (_, _) =>
+            {
+                foreach (var (action, item) in contributed) item.IsEnabled = action.IsEnabled;
+            };
+        }
+    }
+
+    private MenuItem BuildMenuItem(MainWindowViewModel vm, IMenuAction action)
+    {
+        var item = new MenuItem { Header = action.Label, Tag = PluginMenuTag };
+
+        item.Click += async (_, _) =>
+        {
+            try
+            {
+                await action.ExecuteAsync();
+            }
+            catch (Exception ex)
+            {
+                vm.LogError($"Menu action '{action.Label}' failed", ex);
+                vm.StatusMessage = $"ERROR: {ex.Message}";
+            }
+        };
+        return item;
+    }
+
+    /// <summary>The header as the contribution spells it, without the underscore Avalonia reads.</summary>
+    private static string StripAccessKey(string? header) => header?.Replace("_", "") ?? "";
 
     private const string PluginContextMenuTag = "PluginContextAction";
 

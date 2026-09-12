@@ -32,6 +32,13 @@ public class SaveManagerPlugin : ICmmPlugin
         // the folder the user chose by hand when the pattern found nothing.
         context.Ui.RegisterFolderTarget(new FolderTarget("Saves", () => vm.SaveFolder, 55));
 
+        // A menu of its own, because managing saves is not something done while a mod is selected —
+        // and the inspector tab is reachable from nowhere else.
+        context.Ui.RegisterMenuAction(new SaveMenuAction(
+            "_Back Up Saves Now", 10, () => vm.SaveFolder != null, () => vm.SaveCommand.ExecuteAsync(null)));
+        context.Ui.RegisterMenuAction(new SaveMenuAction(
+            "_Rescan Save Folder", 20, () => true, () => { vm.Refresh(); return Task.CompletedTask; }));
+
         context.Log.Log($"[{DisplayName}] Initialized — {detector.Count} save-managed game(s) detected from definitions.");
     }
 }

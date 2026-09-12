@@ -1,8 +1,12 @@
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Linq;
 using CatModManager.PluginSdk;
 
 namespace CatModManager.Ui.Plugins;
+
+/// <summary>The entries contributed to one top-level menu, in the order they should appear.</summary>
+public sealed record MenuGroup(string Menu, IReadOnlyList<IMenuAction> Actions);
 
 /// <summary>
 /// Registry for all extensions contributed by plugins.
@@ -22,6 +26,7 @@ public class UiExtensionHost : IPluginRegistrar
     private readonly List<IGameLaunchHook>    _launchHooks    = new();
     private readonly List<ISidebarAction>     _sidebarActions = new();
     private readonly List<IModContextAction>  _modContextActions = new();
+    private readonly List<IMenuAction>        _menuActions    = new();
 
     public IReadOnlyList<IModInstaller>      ModInstallers      => _modInstallers;
     public IReadOnlyList<IPostInstallStage>  PostInstallStages  => _postInstallStages;
@@ -30,6 +35,16 @@ public class UiExtensionHost : IPluginRegistrar
     public IReadOnlyList<ISidebarAction>     SidebarActions     => _sidebarActions;
     public IReadOnlyList<IModContextAction>  ModContextActions  => _modContextActions;
 
+    /// <summary>
+    /// Menu entries grouped by the menu they asked for, each group sorted by
+    /// <see cref="IMenuAction.Order"/>. The groups themselves keep registration order, so a plugin's
+    /// own menu lands where the plugin loaded.
+    /// </summary>
+    public IReadOnlyList<MenuGroup> MenuActionsByMenu =>
+        _menuActions.GroupBy(a => a.Menu)
+                    .Select(g => new MenuGroup(g.Key, g.OrderBy(a => a.Order).ToList()))
+                    .ToList();
+
     // IPluginRegistrar
     public void RegisterInspectorTab(IInspectorTab tab)         => InspectorTabs.Add(tab);
     public void RegisterModInstaller(IModInstaller installer)    => _modInstallers.Add(installer);
@@ -37,6 +52,7 @@ public class UiExtensionHost : IPluginRegistrar
     public void RegisterVfsLifecycleHook(IVfsLifecycleHook hook) => _vfsHooks.Add(hook);
     public void RegisterGameLaunchHook(IGameLaunchHook hook)     => _launchHooks.Add(hook);
     public void RegisterModContextAction(IModContextAction action) => _modContextActions.Add(action);
+    public void RegisterMenuAction(IMenuAction action)             => _menuActions.Add(action);
     public void RegisterSidebarAction(ISidebarAction action)
     {
         _sidebarActions.Add(action);

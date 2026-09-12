@@ -11,5 +11,6 @@ public interface IPluginRegistrar
     void RegisterSidebarAction(ISidebarAction action);
     void RegisterModContextAction(IModContextAction action);
     void RegisterFolderTarget(IFolderTarget target);
+    void RegisterMenuAction(IMenuAction action);
 }
 

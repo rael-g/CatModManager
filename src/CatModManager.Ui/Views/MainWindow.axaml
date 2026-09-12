@@ -37,7 +37,7 @@
                 <TextBlock Text="CMM" Foreground="{DynamicResource AccentColor}" FontWeight="Black" FontSize="10"
                            Margin="12,0,10,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
 
-                <Menu VerticalAlignment="Center">
+                <Menu x:Name="TopMenu" VerticalAlignment="Center">
                     <MenuItem Header="_File">
                         <MenuItem Header="Add Mod">
                             <MenuItem Header="From _Archive…" Click="AddModFromArchive_Click"/>
