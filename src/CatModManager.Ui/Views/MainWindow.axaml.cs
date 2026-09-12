@@ -11,6 +11,7 @@ using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
+using CatModManager.Ui.Views.Inspector;
 using CatModManager.Ui.ViewModels;
 using System;
 using System.Collections.Generic;
@@ -75,38 +76,12 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// Keeps the LOG tab on the newest line, unless the user has scrolled away from the bottom. The
-    /// position is read before the row is added, while the extent still describes what was on screen
-    /// when they stopped scrolling.
-    /// </summary>
-    private void FollowTheLogTail(MainWindowViewModel vm)
-    {
-        var list = this.FindControl<ListBox>("LogList");
-        if (list == null) return;
-
-        vm.LogTab.Displayed.CollectionChanged += (_, e) =>
-        {
-            if (e.Action != NotifyCollectionChangedAction.Add &&
-                e.Action != NotifyCollectionChangedAction.Reset) return;
-
-            var scroll = list.FindDescendantOfType<ScrollViewer>();
-            if (scroll != null && scroll.Offset.Y < scroll.Extent.Height - scroll.Viewport.Height - 1)
-                return;
-
-            Dispatcher.UIThread.Post(
-                () => list.FindDescendantOfType<ScrollViewer>()?.ScrollToEnd(),
-                DispatcherPriority.Background);
-        };
-    }
-
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
         vm.RequestClearFocus += () => this.FocusManager?.Focus(null);
 
-        FollowTheLogTail(vm);
 
         vm.Vfs.ConfirmSwitchingMount = async whatIsMounted =>
             await new ConfirmDialog(
@@ -188,12 +163,21 @@ public partial class MainWindow : Window
                 : GameDeleteChoice.RecordOnly;
         };
 
-        // Build plugin tabs whenever the collection changes or SelectedMod changes
-        vm.PluginInspectorTabs.CollectionChanged += (_, _) => RebuildPluginTabs(vm);
+        // Ours go in front of whatever the plugins already registered, so that the tabs the
+        // inspector reaches by index stay where the view model expects them. Registered once even if
+        // the data context is set again: the views they cache are this window's.
+        if (!vm.InspectorTabs.OfType<BuiltinInspectorTab>().Any())
+        {
+            var builtins = BuiltinInspectorTab.Create();
+            for (int i = 0; i < builtins.Count; i++)
+                vm.InspectorTabs.Insert(i, builtins[i]);
+        }
+
+        vm.InspectorTabs.CollectionChanged += (_, _) => RebuildInspectorTabs(vm);
         vm.ModList.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(ModListViewModel.SelectedMod))
-                UpdatePluginTabContents(vm);
+                RebuildInspectorTabs(vm);
         };
 
         // Sync multi-selection to SelectedMods
@@ -211,7 +195,7 @@ public partial class MainWindow : Window
         }
 
         // Initial build (in case plugins were loaded before the window)
-        RebuildPluginTabs(vm);
+        RebuildInspectorTabs(vm);
         BuildPluginMenuActions(vm);
     }
 
@@ -322,44 +306,35 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Marks a tab as belonging to a plugin. The static tabs are declared in XAML and the plugin
-    /// ones are appended here; telling them apart by a count means every tab added to the XAML has
-    /// to remember to bump it, and forgetting makes a static tab get deleted as if it were a plugin.
+    /// Rebuilds the inspector strip from the registered tabs, dropping the ones that say they do not
+    /// apply to the selection. The whole strip is rebuilt rather than patched: a tab appearing or
+    /// disappearing moves the ones after it, and there is nothing here worth the bookkeeping to keep.
     /// </summary>
-    private const string PluginTabTag = "plugin-inspector-tab";
-
-    private static List<TabItem> PluginTabsOf(TabControl tc) =>
-        tc.Items.OfType<TabItem>().Where(t => (t.Tag as string) == PluginTabTag).ToList();
-
-    private void RebuildPluginTabs(MainWindowViewModel vm)
+    private void RebuildInspectorTabs(MainWindowViewModel vm)
     {
         var tc = this.FindControl<TabControl>("InspectorTabControl");
         if (tc == null) return;
 
-        foreach (var stale in PluginTabsOf(tc)) tc.Items.Remove(stale);
+        IModInfo? modInfo = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
+        int selected = tc.SelectedIndex;
 
-        foreach (var tab in vm.PluginInspectorTabs)
+        // Detached one by one first: a cached view still held by the old TabItem cannot be given a
+        // new parent, and clearing the collection alone does not let go of the selected one.
+        foreach (var stale in tc.Items.OfType<TabItem>()) stale.Content = null;
+        tc.Items.Clear();
+
+        foreach (var tab in vm.InspectorTabs)
         {
+            if (!tab.IsVisible(modInfo)) continue;
+
             tc.Items.Add(new TabItem
             {
-                Tag     = PluginTabTag,
                 Header  = tab.TabLabel,
-                Content = tab.CreateView(vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null)
+                Content = tab.CreateView(modInfo)
             });
         }
-    }
 
-    private void UpdatePluginTabContents(MainWindowViewModel vm)
-    {
-        var tc = this.FindControl<TabControl>("InspectorTabControl");
-        if (tc == null) return;
-
-        var pluginTabItems = PluginTabsOf(tc);
-        var pluginTabs     = vm.PluginInspectorTabs.ToList();
-        IModInfo? modInfo  = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
-
-        for (int i = 0; i < pluginTabItems.Count && i < pluginTabs.Count; i++)
-            pluginTabItems[i].Content = pluginTabs[i].CreateView(modInfo);
+        if (selected >= 0 && selected < tc.Items.Count) tc.SelectedIndex = selected;
     }
 
     private async void GameSettings_Click(object sender, RoutedEventArgs e)
@@ -486,19 +461,10 @@ public partial class MainWindow : Window
             await vm.AddModCommand.ExecuteAsync(folders[0].Path.LocalPath);
     }
 
-    private async void ChangeMountPoint_Click(object sender, RoutedEventArgs e)
+    private async void ChangeMountPoint_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel vm) return;
-        var selectedMod = vm.ModList.SelectedMod;
-        if (selectedMod == null) return;
-
-        var mountPoints = vm.GameConfig.EffectiveMountPoints;
-        if (mountPoints.Count <= 1) return; // nothing to change to
-
-        string? chosen = await MountPointPickerDialog.ShowAsync(this, mountPoints, selectedMod.MountPointId);
-        if (chosen == null) return;   // dismissed
-
-        vm.AssignMountPointToSelectedMod(chosen);
+        if (DataContext is MainWindowViewModel vm)
+            await MountPointPickerDialog.AskAndAssignAsync(this, vm);
     }
 
     private void OpenMountPointFolder_Click(object sender, RoutedEventArgs e)

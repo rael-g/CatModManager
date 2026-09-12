@@ -60,7 +60,11 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty] private string _statusMessage = "Ready";
     public LogTabViewModel LogTab { get; } = new();
-    public ObservableCollection<IInspectorTab>   PluginInspectorTabs   { get; } = new();
+    /// <summary>
+    /// Every inspector tab, ours and contributed, in the order they are shown. The application's own
+    /// are put in front by the window; a plugin's are appended as it loads.
+    /// </summary>
+    public ObservableCollection<IInspectorTab>   InspectorTabs         { get; } = new();
     public ObservableCollection<ISidebarAction>  PluginSidebarActions  { get; } = new();
     public IReadOnlyList<IModContextAction>      PluginModContextActions => _uiExtensionHost?.ModContextActions ?? Array.Empty<IModContextAction>();
     public IReadOnlyList<MenuGroup>              PluginMenuGroups        => _uiExtensionHost?.MenuActionsByMenu ?? Array.Empty<MenuGroup>();

@@ -61,7 +61,7 @@ public partial class App : Application
         loader.LoadFrom(Path.Combine(pathService.BaseDataPath, "plugins"));
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
-        foreach (var tab    in uiHost.InspectorTabs)           vm.PluginInspectorTabs.Add(tab);
+        foreach (var tab    in uiHost.InspectorTabs)           vm.InspectorTabs.Add(tab);
         foreach (var action in uiHost.SidebarActionsObservable) vm.PluginSidebarActions.Add(action);
 
         string? pendingNxm = Program.ConsumePendingNxmArg();

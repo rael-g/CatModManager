@@ -26,6 +26,21 @@ public partial class MountPointPickerDialog : Window
     }
 
     /// <summary>
+    /// Asks where the selected mod should go and moves it there. Does nothing when there is no
+    /// selection, when the game defines a single mount point, or when the picker is dismissed.
+    /// </summary>
+    public static async Task AskAndAssignAsync(Window owner, ViewModels.MainWindowViewModel vm)
+    {
+        if (vm.ModList.SelectedMod is not { } selected) return;
+
+        var mountPoints = vm.GameConfig.EffectiveMountPoints;
+        if (mountPoints.Count <= 1) return;
+
+        if (await ShowAsync(owner, mountPoints, selected.MountPointId) is { } chosen)
+            vm.AssignMountPointToSelectedMod(chosen);
+    }
+
+    /// <summary>
     /// Shows the picker and returns the chosen mount point id, or null if the user cancelled.
     /// </summary>
     public static Task<string?> ShowAsync(
