@@ -13,7 +13,7 @@ namespace CmmPlugin.BethesdaTools.Tabs;
 
 /// <summary>
 /// Code-only Avalonia UserControl for the PLUGINS inspector tab.
-/// Shows the ESP/ESM/ESL load order with enable/disable and reorder controls.
+/// Shows the ESP/ESM/ESL load order, which is enabled per row and reordered by dragging.
 /// </summary>
 public class PluginsTabControl : UserControl
 {
@@ -38,7 +38,7 @@ public class PluginsTabControl : UserControl
             new Binding(nameof(PluginsTabViewModel.Status)) { Source = _vm });
 
         var listBox = BuildListBox();
-        var buttonBar = BuildButtonBar(listBox);
+        var buttonBar = BuildButtonBar();
 
         var root = new DockPanel();
         DockPanel.SetDock(_statusText, Dock.Top);
@@ -111,21 +111,13 @@ public class PluginsTabControl : UserControl
         return listBox;
     }
 
-    private Panel BuildButtonBar(ListBox listBox)
+    private Panel BuildButtonBar()
     {
         var btnRefresh = CmmControls.Button("↺ Refresh", () => _vm.Refresh());
         var btnSave = CmmControls.Button("💾 Save", () => _vm.Save(), CmmButtonKind.Primary);
         var btnSort = CmmControls.Button("ESM first", () => _vm.SortMastersFirst());
         var btnEnableAll = CmmControls.Button("Enable all", () => _vm.EnableAll());
         var btnDisableAll = CmmControls.Button("Disable all", () => _vm.DisableAll());
-        var btnUp = CmmControls.Button("▲", () =>
-        {
-            if (listBox.SelectedItem is EspEntry e) _vm.MoveUp(e);
-        });
-        var btnDown = CmmControls.Button("▼", () =>
-        {
-            if (listBox.SelectedItem is EspEntry e) _vm.MoveDown(e);
-        });
 
         var bar = new StackPanel
         {
@@ -138,10 +130,8 @@ public class PluginsTabControl : UserControl
         bar.Children.Add(btnSort);
         bar.Children.Add(btnEnableAll);
         bar.Children.Add(btnDisableAll);
-        bar.Children.Add(btnUp);
-        bar.Children.Add(btnDown);
 
-        // Save/reorder are meaningless until a supported game with a locatable plugins.txt is active.
+        // Meaningless until a supported game with a locatable plugins.txt is active.
         // Refresh stays enabled — it's how the user re-checks after fixing the setup.
         foreach (var child in bar.Children.Where(c => c != btnRefresh))
             child.Bind(IsEnabledProperty, new Binding(nameof(PluginsTabViewModel.CanEdit)) { Source = _vm });

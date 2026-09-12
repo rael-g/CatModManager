@@ -86,8 +86,8 @@ public partial class PluginsTabViewModel : ObservableObject
 
 
     /// <summary>
-    /// Moves <paramref name="held"/> into the place <paramref name="displaced"/> occupies. The same
-    /// reordering the arrow buttons do, driven by a drag instead.
+    /// Moves <paramref name="held"/> into the place <paramref name="displaced"/> occupies, and
+    /// renumbers the load order to match. Saving it to plugins.txt is <see cref="Save"/>'s job.
     /// </summary>
     public void MovePast(EspEntry held, EspEntry displaced)
     {
@@ -96,28 +96,6 @@ public partial class PluginsTabViewModel : ObservableObject
         if (from < 0 || to < 0 || from == to) return;
 
         Entries.Move(from, to);
-        _loadOrder.RecalculateOrder();
-    }
-
-    [RelayCommand]
-    public void MoveUp(EspEntry? entry)
-    {
-        if (entry == null) return;
-        int idx = Entries.IndexOf(entry);
-        if (idx <= 0) return;
-
-        Entries.Move(idx, idx - 1);
-        _loadOrder.RecalculateOrder();
-    }
-
-    [RelayCommand]
-    public void MoveDown(EspEntry? entry)
-    {
-        if (entry == null) return;
-        int idx = Entries.IndexOf(entry);
-        if (idx < 0 || idx >= Entries.Count - 1) return;
-
-        Entries.Move(idx, idx + 1);
         _loadOrder.RecalculateOrder();
     }
 

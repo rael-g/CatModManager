@@ -24,7 +24,7 @@ internal sealed class LoadOrderReorderSource : IReorderSource<EspEntry>
 
     /// <summary>
     /// Nothing to settle: each step already renumbered the order, and writing plugins.txt is what
-    /// the Save button is for — the same deal the arrow buttons have always offered.
+    /// the Save button is for.
     /// </summary>
     public void End() { }
 }
