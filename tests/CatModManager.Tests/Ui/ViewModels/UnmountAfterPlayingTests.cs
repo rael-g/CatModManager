@@ -39,7 +39,6 @@ public class UnmountAfterPlayingTests : IDisposable
         string appData = Path.Combine(_tempDir, "AppData");
         Directory.CreateDirectory(appData);
         var paths = new StubPaths { BaseDataPath = appData };
-        Directory.CreateDirectory(paths.ProfilesPath);
 
         return new MainWindowViewModel(
             new StubScanner(), new Support.FakeProfileService(), new Support.FakeGameService(),
@@ -175,10 +174,8 @@ public class UnmountAfterPlayingTests : IDisposable
     private sealed class StubPaths : ICatPathService
     {
         public string BaseDataPath { get; set; } = "";
-        public string ProfilesPath => Path.Combine(BaseDataPath, "profiles");
         public string GameSupportsPath => Path.Combine(BaseDataPath, "game_definitions");
         public string DownloadsPath => Path.Combine(BaseDataPath, "downloads");
-        public string GetProfilePath(string n) => Path.Combine(ProfilesPath, n + ".toml");
     }
 
     private sealed class StubFiles : StubFileService

@@ -40,7 +40,6 @@ public class MainWindowViewModelTests : IDisposable
         string appData = Path.Combine(_tempDir, "AppData");
         Directory.CreateDirectory(appData);
         _pathService = new MockPathService { BaseDataPath = appData };
-        Directory.CreateDirectory(_pathService.ProfilesPath);
 
         _mockConfigService = new MockConfigService();
         _mockGameSupportService = new MockGameSupportService();

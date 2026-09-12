@@ -33,7 +33,6 @@ public class MountPointAssignmentTests : IDisposable
         string appData = Path.Combine(_tempDir, "AppData");
         Directory.CreateDirectory(appData);
         var pathService = new MockPathService { BaseDataPath = appData };
-        Directory.CreateDirectory(pathService.ProfilesPath);
 
         var log        = new LogService("");
         var processes  = new MockProcessService();

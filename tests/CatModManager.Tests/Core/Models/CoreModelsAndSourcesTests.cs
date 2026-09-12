@@ -25,8 +25,8 @@ public class CoreModelsAndSourcesTests : IDisposable
     public void CatPathService_Returns_Valid_Paths()
     {
         Assert.NotNull(_pathService.BaseDataPath);
-        Assert.NotNull(_pathService.ProfilesPath);
-        Assert.Contains(".toml", _pathService.GetProfilePath("test"));
+        Assert.NotNull(_pathService.GameSupportsPath);
+        Assert.NotNull(_pathService.DownloadsPath);
     }
 
     [Fact]

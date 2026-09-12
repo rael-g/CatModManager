@@ -29,7 +29,6 @@ public class BugReproductionTests : IDisposable
         _logService = new LogService("");
         _pathService = new MockPathService { BaseDataPath = Path.Combine(_tempDir, "AppData") };
         Directory.CreateDirectory(_pathService.BaseDataPath);
-        Directory.CreateDirectory(_pathService.ProfilesPath);
     }
 
     // AvaloniaFact, not Fact: the install path awaits Dispatcher.UIThread.InvokeAsync to insert the
@@ -173,10 +172,8 @@ public class BugReproductionTests : IDisposable
     private class MockPathService : ICatPathService
     {
         public string BaseDataPath { get; set; } = "";
-        public string ProfilesPath => Path.Combine(BaseDataPath, "profiles");
         public string GameSupportsPath => Path.Combine(BaseDataPath, "game_definitions");
         public string DownloadsPath => Path.Combine(BaseDataPath, "downloads");
-        public string GetProfilePath(string name) => Path.Combine(ProfilesPath, name + ".toml");
     }
 
     private class MockFileService : StubFileService {

@@ -23,7 +23,6 @@ public class MockLogService : ILogService
 public class MockCatPathService : ICatPathService
 {
     public string BaseDataPath { get; set; }
-    public string ProfilesPath => Path.Combine(BaseDataPath, "profiles");
     public string GameSupportsPath => Path.Combine(BaseDataPath, "game_definitions");
     public string DownloadsPath => Path.Combine(BaseDataPath, "downloads");
 
@@ -35,14 +34,7 @@ public class MockCatPathService : ICatPathService
 
         BaseDataPath = baseDataPath;
         Directory.CreateDirectory(BaseDataPath);
-        Directory.CreateDirectory(ProfilesPath);
         Directory.CreateDirectory(GameSupportsPath);
-    }
-
-    public string GetProfilePath(string profileName)
-    {
-        if (!profileName.EndsWith(".toml")) profileName += ".toml";
-        return Path.Combine(ProfilesPath, profileName);
     }
 }
 

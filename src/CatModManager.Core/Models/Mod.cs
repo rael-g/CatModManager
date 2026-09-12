@@ -3,14 +3,12 @@ using System.IO;
 using CatModManager.PluginSdk;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Nett;
 
 namespace CatModManager.Core.Models;
 
 /// <summary>
-/// Data model for a Mod. 
-/// Inherits from ObservableObject for UI binding, but uses manual properties
-/// to ensure compatibility with Nett's reflection-based serialization.
+/// One row of the mod list: what was installed, where it sits on disk, and where it stands in the
+/// order. It is also the bound UI item, so it carries the transient state of an install in progress.
 /// </summary>
 public class Mod : ObservableObject, IModInfo
 {
@@ -49,10 +47,8 @@ public class Mod : ObservableObject, IModInfo
         set => SetProperty(ref _isArchive, value); 
     }
 
-    [TomlIgnore]
     public bool IsDirectory => !IsArchive && Directory.Exists(ModRootPath);
     
-    [TomlIgnore]
     public bool IsPhysicalArchive => IsArchive && File.Exists(ModRootPath);
 
     private string _category = "Uncategorized";
@@ -96,7 +92,6 @@ public class Mod : ObservableObject, IModInfo
     }
 
     private string? _mountPointDisplayName;
-    [TomlIgnore]
     public string? MountPointDisplayName 
     { 
         get => _mountPointDisplayName; 
@@ -104,7 +99,6 @@ public class Mod : ObservableObject, IModInfo
     }
 
     private bool _isInstalling;
-    [TomlIgnore]
     public bool IsInstalling 
     { 
         get => _isInstalling; 
@@ -113,7 +107,6 @@ public class Mod : ObservableObject, IModInfo
 
     private bool _isDragging;
     /// <summary>True while this row is being dragged, so the list can show which one is moving.</summary>
-    [TomlIgnore]
     public bool IsDragging
     {
         get => _isDragging;
@@ -127,7 +120,6 @@ public class Mod : ObservableObject, IModInfo
     /// removing it leaves the user with a row that appeared and vanished. A mod carrying one is
     /// held out of the mount until someone looks at it.
     /// </summary>
-    [TomlIgnore]
     public string? InstallError
     {
         get => _installError;
@@ -138,11 +130,9 @@ public class Mod : ObservableObject, IModInfo
         }
     }
 
-    [TomlIgnore]
     public bool HasInstallError => !string.IsNullOrEmpty(_installError);
 
     /// <summary>Neither mountable nor countable as active.</summary>
-    [TomlIgnore]
     public bool IsUsable => !HasInstallError;
 
     private bool _isOverwrite;
@@ -153,7 +143,6 @@ public class Mod : ObservableObject, IModInfo
     ///
     /// Comes from the registry when the mods folder is scanned, so the name is free to be anything.
     /// </summary>
-    [TomlIgnore]
     public bool IsOverwrite
     {
         get => _isOverwrite;
@@ -161,7 +150,6 @@ public class Mod : ObservableObject, IModInfo
     }
 
     private double _installProgress;
-    [TomlIgnore]
     public double InstallProgress 
     { 
         get => _installProgress; 
@@ -177,7 +165,6 @@ public class Mod : ObservableObject, IModInfo
 
     private IRelayCommand? _cancelInstallCommand;
     
-    [TomlIgnore]
     public IRelayCommand CancelInstallCommand => _cancelInstallCommand ??= new RelayCommand(CancelInstall);
 
     public void CancelInstall()

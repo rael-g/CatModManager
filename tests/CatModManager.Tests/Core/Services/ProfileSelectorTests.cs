@@ -37,18 +37,11 @@ public class ProfileSelectorTests
         var window = new MainWindow();
         var app = (App)Application.Current!;
         var vm = app.Services!.GetRequiredService<MainWindowViewModel>();
-        var pathService = app.Services!.GetRequiredService<CatModManager.Core.Services.ICatPathService>();
         window.DataContext = vm;
         window.Show();
 
         var selector = window.FindControl<ComboBox>("ProfileSelector");
         Assert.NotNull(selector);
-
-        // Setup mock profiles on disk
-        var profilesDir = pathService.ProfilesPath;
-        if (!System.IO.Directory.Exists(profilesDir)) System.IO.Directory.CreateDirectory(profilesDir);
-        
-        System.IO.File.WriteAllText(System.IO.Path.Combine(profilesDir, "Modded.toml"), "Name = \"Modded\"");
 
         // Refresh available profiles
         vm.ProfileManager.AvailableProfiles.Clear();

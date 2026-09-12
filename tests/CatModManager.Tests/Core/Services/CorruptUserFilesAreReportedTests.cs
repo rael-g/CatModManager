@@ -50,19 +50,6 @@ public class CorruptUserFilesAreReportedTests
         Assert.Contains(lines, m => m.Contains("ERROR") && m.Contains("Config"));
     }
 
-    [Fact]
-    public async Task AProfileThatCannotBeParsedIsLoggedBeforeTheEmptyOneIsReturned()
-    {
-        var file = Path.Combine(TempDir(), "broken.toml");
-        File.WriteAllText(file, "Name = \"broken\"\n[[Mods]\nthis = ");
-
-        var (log, lines) = Listening();
-        var profile = await new TomlProfileService(new PhysicalFileService(), log).LoadProfileAsync(file);
-
-        Assert.Equal("broken", profile!.Name);
-        Assert.Contains(lines, m => m.Contains("ERROR") && m.Contains("broken.toml"));
-    }
-
     /// <summary>
     /// The definition throws rather than returning null, so the caller — which is the one holding
     /// the log — decides what to say. A missing file is still not an error.

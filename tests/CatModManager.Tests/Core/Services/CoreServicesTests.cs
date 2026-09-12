@@ -32,8 +32,8 @@ public class CoreServicesTests : IDisposable
         var pathService = new CatPathService(_tempDir);
         
         Assert.Equal(_tempDir, pathService.BaseDataPath);
-        Assert.Contains("profiles", pathService.ProfilesPath);
-        Assert.Equal(Path.Combine(pathService.ProfilesPath, "Test.toml"), pathService.GetProfilePath("Test"));
+        Assert.Equal(Path.Combine(_tempDir, "game_definitions"), pathService.GameSupportsPath);
+        Assert.Equal(Path.Combine(_tempDir, "downloads"), pathService.DownloadsPath);
     }
 
     [Fact]

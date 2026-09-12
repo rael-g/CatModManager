@@ -22,10 +22,8 @@ namespace CatModManager.Tests.Support;
 public class MockPathService : ICatPathService
 {
     public string BaseDataPath      { get; set; } = "";
-    public string ProfilesPath      => Path.Combine(BaseDataPath, "profiles");
     public string GameSupportsPath  => Path.Combine(BaseDataPath, "game_definitions");
     public string DownloadsPath     => Path.Combine(BaseDataPath, "downloads");
-    public string GetProfilePath(string name) => Path.Combine(ProfilesPath, name + ".toml");
 }
 
 public class MockModScanner : IModScanner

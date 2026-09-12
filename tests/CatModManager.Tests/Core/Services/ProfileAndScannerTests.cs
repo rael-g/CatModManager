@@ -36,19 +36,5 @@ public class ProfileAndScannerTests : IDisposable
         Assert.Equal("TestMod", mods.First().Name);
     }
 
-    [Fact]
-    public async Task TomlProfileService_Save_And_Load()
-    {
-        var service = new TomlProfileService(_fileService, new MockLogService());
-        string path = Path.Combine(_tempDir, "test.toml");
-        var profile = new LegacyTomlProfile { Name = "Test", Mods = new List<Mod>() };
-
-        await service.SaveProfileAsync(profile, path);
-        var loaded = await service.LoadProfileAsync(path);
-
-        Assert.NotNull(loaded);
-        Assert.Equal("Test", loaded.Name);
-    }
-
     public void Dispose() { if (Directory.Exists(_tempDir)) Directory.Delete(_tempDir, true); }
 }
