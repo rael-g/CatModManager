@@ -468,84 +468,39 @@ public class NexusDownloadsTabControl : UserControl
             : "nxm:// not registered — click to register");
     }
 
-    private static Task<(bool register, bool dontAsk)> ShowNxmPromptAsync(Avalonia.Controls.Window parent)
+    private static async Task<(bool register, bool dontAsk)> ShowNxmPromptAsync(Avalonia.Controls.Window parent)
     {
-        var tcs = new TaskCompletionSource<(bool, bool)>();
-
         var dontAskCheck = new CheckBox
         {
-            Content   = "Don't ask again",
-            FontSize  = 11,
+            Content    = "Don't ask again",
+            FontSize   = 11,
             Foreground = CmmPalette.Brushes.TextPrimary
         };
 
-        var yesBtn = new Button
+        var body = new StackPanel
         {
-            Content         = "Yes, register",
-            Padding         = new Thickness(16, 6),
-            Background      = CmmPalette.Brushes.StatusActive,
-            Foreground      = CmmPalette.Brushes.TextOnAccent,
-            BorderThickness = new Thickness(0),
-            CornerRadius    = new CornerRadius(3),
-            FontSize        = 11
-        };
-
-        var noBtn = new Button
-        {
-            Content         = "Not now",
-            Padding         = new Thickness(16, 6),
-            Background      = CmmPalette.Brushes.SurfaceSelected,
-            Foreground      = CmmPalette.Brushes.TextOnAccent,
-            BorderThickness = new Thickness(0),
-            CornerRadius    = new CornerRadius(3),
-            FontSize        = 11
-        };
-
-        var dialog = new Avalonia.Controls.Window
-        {
-            Title                   = "Register nxm:// protocol",
-            Width                   = 420,
-            SizeToContent           = SizeToContent.Height,
-            WindowStartupLocation   = WindowStartupLocation.CenterOwner,
-            CanResize               = false,
-            Background              = CmmPalette.Brushes.SidebarBg,
-            Content = new StackPanel
+            Spacing = 16,
+            Children =
             {
-                Margin  = new Thickness(24),
-                Spacing = 16,
-                Children =
+                new TextBlock
                 {
-                    new TextBlock
-                    {
-                        Text        = "Register CatModManager as the handler for nxm:// links so that \"Mod Manager Download\" buttons on Nexus Mods open directly in this app.",
-                        FontSize    = 12,
-                        Foreground  = CmmPalette.Brushes.TextPrimary,
-                        TextWrapping = Avalonia.Media.TextWrapping.Wrap
-                    },
-                    dontAskCheck,
-                    new StackPanel
-                    {
-                        Orientation         = Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Spacing             = 8,
-                        Children            = { noBtn, yesBtn }
-                    }
-                }
+                    Text         = "Register CatModManager as the handler for nxm:// links so that \"Mod Manager Download\" buttons on Nexus Mods open directly in this app.",
+                    FontSize     = 12,
+                    Foreground   = CmmPalette.Brushes.TextPrimary,
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                },
+                dontAskCheck,
             }
         };
 
-        void Complete(bool register)
-        {
-            tcs.TrySetResult((register, dontAskCheck.IsChecked == true));
-            dialog.Close();
-        }
+        bool register = await new CmmDialog<bool>("Register nxm:// protocol", body)
+            .Choice("Not now", false)
+            .Primary("Yes, register", true)
+            .ShowAsync(parent) == true;
 
-        yesBtn.Click += (_, _) => Complete(true);
-        noBtn.Click  += (_, _) => Complete(false);
-        dialog.Closed += (_, _) => tcs.TrySetResult((false, false));
-
-        dialog.ShowDialog(parent);
-        return tcs.Task;
+        // The checkbox answers even when the window is closed without an answer: "don't ask again"
+        // is about the question, not about this reply to it.
+        return (register, dontAskCheck.IsChecked == true);
     }
 
     private void OnCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
