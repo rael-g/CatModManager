@@ -351,6 +351,28 @@ public class HardlinkDriverTests : IDisposable
         Assert.Null(_store.OwnerOf(Path.Combine(_root, "never mounted")));
     }
 
+    /// <summary>
+    /// Where the mount captures into is kept with it, so the session that finds it standing can act
+    /// on a decision recorded as Capture without having resolved a folder itself.
+    /// </summary>
+    [Fact]
+    public void AMountRemembersWhereItCapturesInto()
+    {
+        _store.BeginMount(_gameDir, DateTime.UtcNow);
+        _store.RecordCaptureTarget(_gameDir, "/mods/[overwrite] Testing — Data", "Data");
+
+        Assert.Equal(("/mods/[overwrite] Testing — Data", "Data"), _store.CaptureTargetOf(_gameDir));
+    }
+
+    [Fact]
+    public void AMountWithNoCaptureFolderRecordedNamesNone()
+    {
+        _store.BeginMount(_gameDir, DateTime.UtcNow);
+
+        Assert.Null(_store.CaptureTargetOf(_gameDir));
+        Assert.Null(_store.CaptureTargetOf(Path.Combine(_root, "never mounted")));
+    }
+
     // ── stub ─────────────────────────────────────────────────────────────────
 
     private class StubFileSystem : IFileSystem

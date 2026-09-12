@@ -35,11 +35,13 @@ public class DispositionApplier : IDispositionApplier
 
             switch (decisions.For(file.RelPath))
             {
+                // An answer nobody can carry out is not an answer. Dropping the file here takes it
+                // off the pending list for good, and the next pass — which does know where the
+                // capture folder is — never hears about it again.
                 case FileDisposition.Capture when captureRoot.Length == 0:
-                    // Nowhere to capture to. Leaving the file in the game folder is the honest
-                    // outcome; moving it somewhere nobody named is not.
                     _log.Log($"[VFS] '{file.RelPath}' is recorded as Capture, but no overwrite folder " +
-                             $"is configured. Leaving it in the game folder.");
+                             $"is configured. Leaving it in the game folder, still pending.");
+                    undecided.Add(file);
                     break;
 
                 case FileDisposition.Capture:

@@ -85,6 +85,20 @@ public interface IHardlinkStateStore
 
     /// <inheritdoc cref="RecordWorkingFolders"/>
     IReadOnlyList<string> WorkingFolders(string mountPoint);
+
+    /// <summary>
+    /// Where files captured out of <paramref name="mountPoint"/> go, and which mount point they came
+    /// from.
+    ///
+    /// Written at mount time because that is where the mods folder, the profile name and the mount
+    /// point id are all in hand. A session that adopts a mount has none of the three, and a file it
+    /// finds already answered with Capture would arrive with nowhere to be put.
+    /// </summary>
+    void RecordCaptureTarget(string mountPoint, string root, string mountPointId);
+
+    /// <inheritdoc cref="RecordCaptureTarget"/>
+    /// <returns>Null when nothing recorded one, which is a mount made before this was kept.</returns>
+    (string Root, string MountPointId)? CaptureTargetOf(string mountPoint);
 }
 
 /// <summary>

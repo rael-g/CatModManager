@@ -165,6 +165,25 @@ public class DispositionApplierTests : IDisposable
         Assert.Contains(_logged, l => l.Contains("Could not capture"));
     }
 
+    /// <summary>
+    /// Capture with nowhere to capture to. The file stays put, which is the only honest thing to do
+    /// with it — and it comes back pending: what is handed back is what gets saved as still open,
+    /// so a file struck off here is never offered to the pass that does know the folder.
+    /// </summary>
+    [Fact]
+    public async Task CaptureWithNoFolderToCaptureIntoLeavesTheFilePending()
+    {
+        var file = Write(Path.Combine("enbcache", "a.bin"), "cache");
+        await _memory.RememberAsync(_gameId, "enbcache", FileDisposition.Capture);
+
+        var appeared = new List<AppearedFile> { new(Path.Combine("enbcache", "a.bin"), 5) };
+        var outcome  = await _applier.ApplyAsync(_gameId, _game, "", appeared);
+
+        Assert.True(File.Exists(file));
+        Assert.Equal(0, outcome.Captured);
+        Assert.Equal(Path.Combine("enbcache", "a.bin"), Assert.Single(outcome.Undecided).RelPath);
+    }
+
     private Task<DispositionOutcome> Apply(params (string Path, long Size)[] files)
     {
         var appeared = new List<AppearedFile>();

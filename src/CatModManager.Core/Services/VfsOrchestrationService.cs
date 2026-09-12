@@ -212,6 +212,14 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         {
             bool known = _captureRoots.TryGetValue(mount.MountPoint, out var capture);
 
+            // A mount this session adopted rather than made: the folder it captures into was
+            // resolved by the session that mounted it, and is the profile's that was mounted.
+            if (!known && _stateStore.CaptureTargetOf(mount.MountPoint) is { } recorded)
+            {
+                capture = recorded;
+                known   = true;
+            }
+
             // What the caller knows beats what a past mount left here: a folder resolved now is
             // resolved against the profile that is open now.
             if (captureRoots?.TryGetValue(mount.MountPoint, out var supplied) == true)
@@ -403,9 +411,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 await Task.Run(() => p.Vfs.MountPrepared(p.Target, p.Map));
                 deployment.Points.Add(p.Vfs);
 
-                // After mounting, not before: the row this writes into is the one the driver creates
+                // After mounting, not before: the row these write into is the one the driver creates
                 // when the mount begins.
                 _stateStore.RecordOwner(p.Target, owner);
+
+                if (_captureRoots.TryGetValue(p.Target, out var capture))
+                    _stateStore.RecordCaptureTarget(p.Target, capture.Root, capture.MountPointId);
 
                 _logService.Log($"  [{p.Mp.Name}] → {p.Target} ({p.ModCount} mod(s), {p.Map.Count} file(s))");
             }

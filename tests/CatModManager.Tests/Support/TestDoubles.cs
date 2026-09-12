@@ -183,6 +183,8 @@ public class NullHardlinkStateStore : IHardlinkStateStore
     public virtual IReadOnlyList<AppearedFile> Unanswered(string mountPoint) => Array.Empty<AppearedFile>();
     public virtual void RecordWorkingFolders(string mountPoint, IReadOnlyList<string> folders) { }
     public virtual IReadOnlyList<string> WorkingFolders(string mountPoint) => Array.Empty<string>();
+    public virtual void RecordCaptureTarget(string mountPoint, string root, string mountPointId) { }
+    public virtual (string Root, string MountPointId)? CaptureTargetOf(string mountPoint) => null;
 }
 
 /// <summary>
@@ -232,6 +234,7 @@ public class MemoryHardlinkStateStore : IHardlinkStateStore
 
     private readonly Dictionary<string, List<AppearedFile>> _unanswered = new(StringComparer.Ordinal);
     private readonly Dictionary<string, List<string>>       _working    = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, (string, string)>   _captureTargets = new(StringComparer.Ordinal);
 
     public void SaveUnanswered(string mountPoint, IReadOnlyList<AppearedFile> files) =>
         _unanswered[mountPoint] = files.ToList();
@@ -244,4 +247,10 @@ public class MemoryHardlinkStateStore : IHardlinkStateStore
 
     public IReadOnlyList<string> WorkingFolders(string mountPoint) =>
         _working.TryGetValue(mountPoint, out var f) ? f.ToList() : [];
+
+    public void RecordCaptureTarget(string mountPoint, string root, string mountPointId) =>
+        _captureTargets[mountPoint] = (root, mountPointId);
+
+    public (string Root, string MountPointId)? CaptureTargetOf(string mountPoint) =>
+        _captureTargets.TryGetValue(mountPoint, out var t) ? t : null;
 }

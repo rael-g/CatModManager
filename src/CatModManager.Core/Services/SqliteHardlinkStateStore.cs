@@ -292,4 +292,40 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
         }
         catch { return []; }
     }
+
+    public void RecordCaptureTarget(string mountPoint, string root, string mountPointId)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = """
+                UPDATE mounts SET capture_root = @root, mount_point_id = @id
+                WHERE mount_point = @mp
+                """;
+            cmd.Parameters.AddWithValue("@mp", mountPoint);
+            cmd.Parameters.AddWithValue("@root", root);
+            cmd.Parameters.AddWithValue("@id", mountPointId);
+            cmd.ExecuteNonQuery();
+        }
+        catch { }
+    }
+
+    public (string Root, string MountPointId)? CaptureTargetOf(string mountPoint)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = "SELECT capture_root, mount_point_id FROM mounts WHERE mount_point = @mp";
+            cmd.Parameters.AddWithValue("@mp", mountPoint);
+
+            using var reader = cmd.ExecuteReader();
+            if (!reader.Read()) return null;
+
+            string root = reader.GetString(0);
+            return root.Length == 0 ? null : (root, reader.GetString(1));
+        }
+        catch { return null; }
+    }
 }
