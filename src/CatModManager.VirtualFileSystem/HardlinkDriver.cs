@@ -44,7 +44,8 @@ public class HardlinkDriver : IFileSystemDriver
     private readonly Action<string>?     _log;
     private readonly string?             _backupRoot;
 
-    private int _rewrittenGameFiles;
+    private int  _rewrittenGameFiles;
+    private bool _reportedCopyFallback;
 
     private readonly HashSet<string> _reverted = new(PathComparer);
 
@@ -77,6 +78,7 @@ public class HardlinkDriver : IFileSystemDriver
         if (_isMounted) return;
 
         _mountPoint = mountPoint;
+        _reportedCopyFallback = false;
         var entries = new List<HardlinkStateEntry>();
 
         // Before the first link, not after the last: a file deployed early in a long mount would
@@ -504,7 +506,10 @@ public class HardlinkDriver : IFileSystemDriver
             int err = Marshal.GetLastWin32Error();
             const int ErrorNotSameDevice = 17;
             if (err == ErrorNotSameDevice)
+            {
+                ReportCopyFallback(sourcePath, destPath);
                 File.Copy(sourcePath, destPath, overwrite: true);
+            }
             else
                 throw new IOException($"CreateHardLink failed for '{relPath}': Win32 error {err}");
             return;
@@ -518,6 +523,7 @@ public class HardlinkDriver : IFileSystemDriver
 
         if (errno == EXDEV)
         {
+            ReportCopyFallback(sourcePath, destPath);
             File.Copy(sourcePath, destPath, overwrite: true);
             return;
         }
@@ -534,6 +540,25 @@ public class HardlinkDriver : IFileSystemDriver
                 Describe(destPath));
 
         throw new IOException($"link() failed for '{relPath}': errno {errno}");
+    }
+
+    /// <summary>
+    /// Says once per mount that the mod files and the game are on different filesystems, so they are
+    /// being copied instead of linked. Silent until now, and the difference is not cosmetic: a copy
+    /// costs the disk space of every deployed file, and an edit made to a deployed file no longer
+    /// reaches the mod, so it is lost at unmount.
+    /// </summary>
+    private void ReportCopyFallback(string sourcePath, string destPath)
+    {
+        if (_reportedCopyFallback) return;
+        _reportedCopyFallback = true;
+
+        _log?.Invoke(
+            $"[VFS] Cannot hardlink into '{_mountPoint}': the mods are on " +
+            $"{FileSystemFactory.DescribeFilesystem(Path.GetDirectoryName(sourcePath))} and the game is on " +
+            $"{FileSystemFactory.DescribeFilesystem(Path.GetDirectoryName(destPath))}. " +
+            $"Copying instead — this mount takes disk space, and edits made to the deployed files do " +
+            $"not reach the mods and are lost on unmount.");
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────
