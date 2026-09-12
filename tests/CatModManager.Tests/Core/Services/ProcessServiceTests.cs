@@ -51,19 +51,27 @@ public class ProcessServiceTests
     [Fact]
     public async Task StartProcessAsync_DoesNotSpawnOnTheCallingThread()
     {
-        int callingThread = Environment.CurrentManagedThreadId;
-        int spawnedOn = 0;
+        // Comparing thread ids was the obvious test and it flaked: the pool is free to hand Task.Run
+        // the very thread that queued it. What the caller cares about is not being held, so hold the
+        // spawn and check the call came back anyway.
+        using var spawning = new System.Threading.ManualResetEventSlim();
+        using var release  = new System.Threading.ManualResetEventSlim();
 
         _mockRunner.Start(Arg.Any<ProcessStartInfo>()).Returns(_ =>
         {
-            spawnedOn = Environment.CurrentManagedThreadId;
+            spawning.Set();
+            release.Wait(TimeSpan.FromSeconds(5));
             return new Process();
         });
         var service = new ProcessService(_logService, _mockRunner);
 
-        await service.StartProcessAsync("test.exe", "", false, false);
+        var call = service.StartProcessAsync("test.exe", "", false, false);
 
-        Assert.NotEqual(callingThread, spawnedOn);
+        Assert.True(spawning.Wait(TimeSpan.FromSeconds(5)), "The spawn never started.");
+        Assert.False(call.IsCompleted);
+
+        release.Set();
+        Assert.True(await call);
     }
 
     /// <summary>
