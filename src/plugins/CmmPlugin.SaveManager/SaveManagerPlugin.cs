@@ -27,6 +27,11 @@ public class SaveManagerPlugin : ICmmPlugin
         context.Ui.RegisterInspectorTab(tab);
         context.Ui.RegisterGameLaunchHook(hook);
 
+        // Between Downloads and App data, which is where a user looks for it. Read through the view
+        // model rather than resolved here: it already answers for the game that is open, including
+        // the folder the user chose by hand when the pattern found nothing.
+        context.Ui.RegisterFolderTarget(new FolderTarget("Saves", () => vm.SaveFolder, 55));
+
         context.Log.Log($"[{DisplayName}] Initialized — {detector.Count} save-managed game(s) detected from definitions.");
     }
 }

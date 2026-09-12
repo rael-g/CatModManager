@@ -45,14 +45,16 @@
                         </MenuItem>
                         <MenuItem Header="_Rescan Mods Folder" Command="{Binding RefreshCommand}"/>
                         <Separator/>
-                        <MenuItem Header="Open Folder">
-                            <MenuItem Header="_Mods"      Command="{Binding OpenModsFolderCommand}"/>
-                            <MenuItem Header="_Backup"    Command="{Binding OpenBackupFolderCommand}"/>
-                            <MenuItem Header="_Downloads" Command="{Binding OpenDownloadsFolderCommand}"/>
-                            <MenuItem Header="_Game"      Command="{Binding OpenGameFolderCommand}"/>
-                            <MenuItem Header="Game D_ata" Command="{Binding OpenGameDataFolderCommand}"/>
-                            <MenuItem Header="App Data"   Command="{Binding OpenAppDataFolderCommand}"/>
-                            <MenuItem Header="_Logs"      Command="{Binding OpenLogFolderCommand}"/>
+                        <MenuItem Header="Open Folder" ItemsSource="{Binding FolderTargets}">
+                            <MenuItem.ItemContainerTheme>
+                                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"
+                                              x:DataType="pluginSdk:IFolderTarget">
+                                    <Setter Property="Header"           Value="{Binding Label}"/>
+                                    <Setter Property="CommandParameter" Value="{Binding}"/>
+                                    <Setter Property="Command"
+                                            Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenFolderTargetCommand}"/>
+                                </ControlTheme>
+                            </MenuItem.ItemContainerTheme>
                         </MenuItem>
                         <Separator/>
                         <MenuItem Header="E_xit" Click="Exit_Click"/>
@@ -224,26 +226,18 @@
                             <TextBlock Text="OPEN FOLDER" Classes="sidebar-section-header"/>
                             <Border Padding="12,4,12,10">
                                 <StackPanel Spacing="4">
-                                    <Button Command="{Binding OpenGameFolderCommand}" Classes="folder-link"
-                                            HorizontalAlignment="Stretch"
-                                            ToolTip.Tip="{Binding GameConfig.BaseFolderPath}">
-                                        <TextBlock Text="↗  Game folder" FontSize="11"/>
-                                    </Button>
-                                    <Button Command="{Binding OpenModsFolderCommand}" Classes="folder-link"
-                                            HorizontalAlignment="Stretch"
-                                            ToolTip.Tip="{Binding GameConfig.ModsFolderPath}">
-                                        <TextBlock Text="↗  Mods" FontSize="11"/>
-                                    </Button>
-                                    <Button Command="{Binding OpenBackupFolderCommand}" Classes="folder-link"
-                                            HorizontalAlignment="Stretch"
-                                            ToolTip.Tip="{Binding GameConfig.BackupFolderPath}">
-                                        <TextBlock Text="↗  Backup" FontSize="11"/>
-                                    </Button>
-                                    <Button Command="{Binding OpenDownloadsFolderCommand}" Classes="folder-link"
-                                            HorizontalAlignment="Stretch"
-                                            ToolTip.Tip="{Binding GameConfig.DownloadsFolderPath}">
-                                        <TextBlock Text="↗  Downloads" FontSize="11"/>
-                                    </Button>
+                                    <ItemsControl x:Name="FolderTargetList" ItemsSource="{Binding FolderTargets}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="pluginSdk:IFolderTarget">
+                                                <Button Classes="folder-link" HorizontalAlignment="Stretch"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenFolderTargetCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip.Tip="{Binding Path}">
+                                                    <TextBlock Text="{Binding Label, StringFormat='↗  {0}'}" FontSize="11"/>
+                                                </Button>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
 
                                     <!-- Every mount point the game has, resolved to a real path. -->
                                     <ItemsControl ItemsSource="{Binding GameConfig.ResolvedGameDefinedMountPoints}">
@@ -268,12 +262,6 @@
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
-
-                                    <Button Command="{Binding OpenAppDataFolderCommand}" Classes="folder-link"
-                                            HorizontalAlignment="Stretch" Margin="0,4,0,0"
-                                            ToolTip.Tip="{Binding AppDataPath}">
-                                        <TextBlock Text="↗  CMM data" FontSize="11"/>
-                                    </Button>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
@@ -816,7 +804,7 @@
                                         HorizontalAlignment="Right">
                                 <CheckBox Content="Errors only" IsChecked="{Binding LogTab.ShowOnlyErrors}"
                                           FontSize="10" VerticalAlignment="Center"/>
-                                <Button Content="Open log folder" Command="{Binding OpenLogFolderCommand}"
+                                <Button Content="Open log folder" Command="{Binding OpenPathCommand}" CommandParameter="{Binding LogFilePath}"
                                         IsVisible="{Binding HasLogFile}" FontSize="10"/>
                                 <Button Content="Clear" Command="{Binding ClearLogCommand}" FontSize="10"/>
                             </StackPanel>

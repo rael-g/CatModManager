@@ -10,5 +10,6 @@ public interface IPluginRegistrar
     void RegisterGameLaunchHook(IGameLaunchHook hook);
     void RegisterSidebarAction(ISidebarAction action);
     void RegisterModContextAction(IModContextAction action);
+    void RegisterFolderTarget(IFolderTarget target);
 }
 

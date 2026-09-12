@@ -60,7 +60,7 @@
                         <TextBox Grid.Column="0" Text="{Binding GameConfig.BaseFolderPath}"
                                  IsReadOnly="True" Classes="path-field"/>
                         <Button Grid.Column="1" Click="SelectBaseFolder_Click" Content="..." Classes="small-icon"/>
-                        <Button Grid.Column="2" Command="{Binding OpenGameFolderCommand}" Content="↗"
+                        <Button Grid.Column="2" Command="{Binding OpenPathCommand}" CommandParameter="{Binding GameConfig.BaseFolderPath}" Content="↗"
                                 Classes="small-icon" ToolTip.Tip="Open folder"/>
                     </Grid>
                 </StackPanel>
@@ -71,7 +71,7 @@
                         <TextBox Grid.Column="0" Text="{Binding GameConfig.ModsFolderPath}"
                                  IsReadOnly="True" Classes="path-field"/>
                         <Button Grid.Column="1" Click="SelectFolder_Click" Content="..." Classes="small-icon"/>
-                        <Button Grid.Column="2" Command="{Binding OpenModsFolderCommand}" Content="↗"
+                        <Button Grid.Column="2" Command="{Binding OpenPathCommand}" CommandParameter="{Binding GameConfig.ModsFolderPath}" Content="↗"
                                 Classes="small-icon" ToolTip.Tip="Open folder"/>
                     </Grid>
                 </StackPanel>
@@ -82,7 +82,7 @@
                         <TextBox Grid.Column="0" Text="{Binding GameConfig.DownloadsFolderPath}"
                                  IsReadOnly="True" Classes="path-field"/>
                         <Button Grid.Column="1" Click="SelectDownloadsFolder_Click" Content="..." Classes="small-icon"/>
-                        <Button Grid.Column="2" Command="{Binding OpenDownloadsFolderCommand}" Content="↗"
+                        <Button Grid.Column="2" Command="{Binding OpenPathCommand}" CommandParameter="{Binding GameConfig.DownloadsFolderPath}" Content="↗"
                                 Classes="small-icon" ToolTip.Tip="Open folder"/>
                     </Grid>
                 </StackPanel>

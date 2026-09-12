@@ -238,6 +238,7 @@ public partial class MainWindowViewModel : ObservableObject
             Avalonia.Threading.Dispatcher.UIThread.Post(() => Installer.InstallModAtMountPointAsync(path, null));
 
         _logService.OnLog += AddLog;
+        RegisterOwnFolderTargets();
         Vfs.AdoptWhatIsAlreadyMounted();
 
         // The game is what gets loaded now — selecting it is what opens its profiles, through
@@ -500,10 +501,59 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand] private void ExecuteSidebarAction(ISidebarAction? a) => a?.Execute();
 
     public Task OpenFolder(string path) => _processService.OpenFolderAsync(path);
-    [RelayCommand] private async Task OpenModsFolder() => await _processService.OpenFolderAsync(GameConfig.ModsFolderPath ?? "");
-    [RelayCommand] private async Task OpenBackupFolder() => await _processService.OpenFolderAsync(GameConfig.BackupFolderPath);
-    [RelayCommand] private async Task OpenDownloadsFolder() => await _processService.OpenFolderAsync(GameConfig.DownloadsFolderPath ?? "");
-    [RelayCommand] private async Task OpenGameFolder() => await _processService.OpenFolderAsync(GameConfig.BaseFolderPath ?? "");
+
+    /// <summary>Every folder worth offering, ours and the plugins', in the order they asked for.</summary>
+    public ObservableCollection<IFolderTarget> FolderTargets =>
+        _uiExtensionHost?.FolderTargets ?? _noFolderTargets;
+
+    private readonly ObservableCollection<IFolderTarget> _noFolderTargets = new();
+
+    /// <summary>Opens a path a control already has in hand, such as the field it sits beside.</summary>
+    [RelayCommand]
+    private async Task OpenPath(string? path)
+    {
+        if (!string.IsNullOrEmpty(path)) await _processService.OpenFolderAsync(path);
+    }
+
+    [RelayCommand]
+    private async Task OpenFolderTarget(IFolderTarget? target)
+    {
+        if (target?.Path is not { Length: > 0 } path)
+        {
+            StatusMessage = $"{target?.Label ?? "That folder"} has no path yet.";
+            return;
+        }
+        await _processService.OpenFolderAsync(path);
+    }
+
+    /// <summary>
+    /// CMM's own folders, registered through the same registrar a plugin uses. The shell has no
+    /// second way in: a folder nobody contributed does not appear, ours included.
+    /// </summary>
+    private void RegisterOwnFolderTargets()
+    {
+        if (_uiExtensionHost is not { } host) return;
+
+        host.RegisterFolderTarget(new FolderTarget("Game folder", () => GameConfig.BaseFolderPath, 10));
+        host.RegisterFolderTarget(new FolderTarget("Game data",   ResolveGameDataFolder,            20));
+        host.RegisterFolderTarget(new FolderTarget("Mods",        () => GameConfig.ModsFolderPath,  30));
+        host.RegisterFolderTarget(new FolderTarget("Backup",      () => GameConfig.BackupFolderPath, 40));
+        host.RegisterFolderTarget(new FolderTarget("Downloads",   () => GameConfig.DownloadsFolderPath, 50));
+        host.RegisterFolderTarget(new FolderTarget("App data",    () => _pathService.BaseDataPath,  60));
+
+        // The folder rather than the file itself: the previous session's rotated copy sits next to
+        // it, and that is usually the one being asked for.
+        host.RegisterFolderTarget(new FolderTarget("Logs",        () => _logService.LogFilePath,    70));
+    }
+
+    private string? ResolveGameDataFolder()
+    {
+        var points = GameConfig.EffectiveMountPoints;
+        return points.Count == 0
+            ? GameConfig.BaseFolderPath
+            : points[0].ResolveAbsolute(GameConfig.BaseFolderPath);
+    }
+
     [RelayCommand] private async Task OpenGameExecutableFolder() =>
         await _processService.OpenFolderAsync(!string.IsNullOrEmpty(GameConfig.GameExecutablePath)
             ? Path.GetDirectoryName(GameConfig.GameExecutablePath) ?? "" : "");
@@ -514,14 +564,6 @@ public partial class MainWindowViewModel : ObservableObject
         if (File.Exists(path)) path = Path.GetDirectoryName(path)!;
         await _processService.OpenFolderAsync(path);
     }
-    [RelayCommand] private async Task OpenGameDataFolder()
-    {
-        var points = GameConfig.EffectiveMountPoints;
-        if (points.Count == 0) { await _processService.OpenFolderAsync(GameConfig.BaseFolderPath ?? ""); return; }
-        
-        await _processService.OpenFolderAsync(points[0].ResolveAbsolute(GameConfig.BaseFolderPath));
-    }
-    [RelayCommand] private void OpenAppDataFolder() => _processService.OpenFolderAsync(_pathService.BaseDataPath);
 
     // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -654,7 +696,8 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>Whether there is a file on disk behind the LOG tab to open.</summary>
-    public bool HasLogFile => !string.IsNullOrEmpty(_logService.LogFilePath);
+    public bool    HasLogFile  => !string.IsNullOrEmpty(_logService.LogFilePath);
+    public string? LogFilePath => _logService.LogFilePath;
 
     /// <summary>
     /// Records a failure raised by code that only has the view model to hand — the plugin context
@@ -662,13 +705,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// the next action erases it.
     /// </summary>
     public void LogError(string message, Exception ex) => _logService.LogError(message, ex);
-
-    /// <summary>
-    /// Opens the folder holding the log file. The folder rather than the file itself: the previous
-    /// session's rotated copy sits next to it, and that is usually the one being asked for.
-    /// </summary>
-    [RelayCommand]
-    private async Task OpenLogFolder() => await _processService.OpenFolderAsync(_logService.LogFilePath ?? "");
 
     [RelayCommand]
     private void ClearLog() => LogTab.Clear();

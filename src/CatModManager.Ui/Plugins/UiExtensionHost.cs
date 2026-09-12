@@ -13,6 +13,7 @@ public class UiExtensionHost : IPluginRegistrar
     // Observable collections watched directly by the ViewModel.
     public ObservableCollection<IInspectorTab>  InspectorTabs            { get; } = new();
     public ObservableCollection<ISidebarAction> SidebarActionsObservable { get; } = new();
+    public ObservableCollection<IFolderTarget>  FolderTargets            { get; } = new();
 
     // Internal lists queried by the host (game launch, VFS hooks, etc.).
     private readonly List<IModInstaller>      _modInstallers  = new();
@@ -40,5 +41,16 @@ public class UiExtensionHost : IPluginRegistrar
     {
         _sidebarActions.Add(action);
         SidebarActionsObservable.Add(action);
+    }
+
+    /// <summary>
+    /// Inserts by <see cref="IFolderTarget.Order"/> so a plugin lands where it asked to, and not at
+    /// the end because it loaded last. Equal orders keep registration order.
+    /// </summary>
+    public void RegisterFolderTarget(IFolderTarget target)
+    {
+        int at = 0;
+        while (at < FolderTargets.Count && FolderTargets[at].Order <= target.Order) at++;
+        FolderTargets.Insert(at, target);
     }
 }
