@@ -501,6 +501,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     public Task OpenFolder(string path) => _processService.OpenFolderAsync(path);
     [RelayCommand] private async Task OpenModsFolder() => await _processService.OpenFolderAsync(GameConfig.ModsFolderPath ?? "");
+    [RelayCommand] private async Task OpenBackupFolder() => await _processService.OpenFolderAsync(GameConfig.BackupFolderPath);
     [RelayCommand] private async Task OpenDownloadsFolder() => await _processService.OpenFolderAsync(GameConfig.DownloadsFolderPath ?? "");
     [RelayCommand] private async Task OpenGameFolder() => await _processService.OpenFolderAsync(GameConfig.BaseFolderPath ?? "");
     [RelayCommand] private async Task OpenGameExecutableFolder() =>

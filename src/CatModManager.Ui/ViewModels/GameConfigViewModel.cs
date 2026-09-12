@@ -76,6 +76,10 @@ public partial class GameConfigViewModel : ViewModelBase
     public IReadOnlyList<MountPointDef> GameDefinedMountPoints
         => ActiveGameSupport?.GameDefinedMountPoints ?? [];
 
+    /// <summary>Where the game's own files wait out a mount. Empty until a game folder is set.</summary>
+    public string BackupFolderPath
+        => string.IsNullOrEmpty(BaseFolderPath) ? "" : BackupFolder.RootOf(BaseFolderPath);
+
     /// <summary>
     /// Game-defined mount points with Path resolved to absolute for display purposes.
     /// </summary>
@@ -222,7 +226,7 @@ public partial class GameConfigViewModel : ViewModelBase
     partial void OnGameExecutablePathChanged(string? value) { Save(); DetectSupport(value); OnPropertyChanged(nameof(WinePrefixUserDirectoryInUse)); }
     partial void OnModsFolderPathChanged(string? value)     => Save();
     partial void OnDownloadsFolderPathChanged(string? value) => Save();
-    partial void OnBaseFolderPathChanged(string? value)     { Save(); OnPropertyChanged(nameof(ResolvedGameDefinedMountPoints)); OnPropertyChanged(nameof(WinePrefixUserDirectoryInUse)); }
+    partial void OnBaseFolderPathChanged(string? value)     { Save(); OnPropertyChanged(nameof(ResolvedGameDefinedMountPoints)); OnPropertyChanged(nameof(WinePrefixUserDirectoryInUse)); OnPropertyChanged(nameof(BackupFolderPath)); }
     partial void OnLaunchArgumentsChanged(string? value)    => Save();
     partial void OnWinePrefixPathChanged(string? value)     { Save(); OnPropertyChanged(nameof(WinePrefixUserDirectoryInUse)); }
     partial void OnActiveGameSupportChanged(IGameSupport value) { Save(); OnPropertyChanged(nameof(EffectiveMountPoints)); OnPropertyChanged(nameof(GameDefinedMountPoints)); OnPropertyChanged(nameof(ResolvedGameDefinedMountPoints)); }

@@ -47,6 +47,7 @@
                         <Separator/>
                         <MenuItem Header="Open Folder">
                             <MenuItem Header="_Mods"      Command="{Binding OpenModsFolderCommand}"/>
+                            <MenuItem Header="_Backup"    Command="{Binding OpenBackupFolderCommand}"/>
                             <MenuItem Header="_Downloads" Command="{Binding OpenDownloadsFolderCommand}"/>
                             <MenuItem Header="_Game"      Command="{Binding OpenGameFolderCommand}"/>
                             <MenuItem Header="Game D_ata" Command="{Binding OpenGameDataFolderCommand}"/>
@@ -232,6 +233,11 @@
                                             HorizontalAlignment="Stretch"
                                             ToolTip.Tip="{Binding GameConfig.ModsFolderPath}">
                                         <TextBlock Text="↗  Mods" FontSize="11"/>
+                                    </Button>
+                                    <Button Command="{Binding OpenBackupFolderCommand}" Classes="folder-link"
+                                            HorizontalAlignment="Stretch"
+                                            ToolTip.Tip="{Binding GameConfig.BackupFolderPath}">
+                                        <TextBlock Text="↗  Backup" FontSize="11"/>
                                     </Button>
                                     <Button Command="{Binding OpenDownloadsFolderCommand}" Classes="folder-link"
                                             HorizontalAlignment="Stretch"
