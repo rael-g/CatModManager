@@ -295,6 +295,42 @@ public class HardlinkDriverTests : IDisposable
         Assert.Empty(_store.Load(_gameDir));
     }
 
+    /// <summary>
+    /// The drive the game lives on goes away between mounting and unmounting. Every probe the revert
+    /// makes answers as if the files had already been taken back out, so the pass "succeeds" and the
+    /// record is cleared — leaving the links deployed and the originals in the backup tree, with
+    /// nothing left saying so.
+    /// </summary>
+    [Fact]
+    public void Unmount_WhenTheMountPointCannotBeReached_Throws_AndKeepsTheState()
+    {
+        var sourceFile = Path.Combine(_modDir, "pak.pak");
+        File.WriteAllText(sourceFile, "mod content");
+
+        var gameFile = Path.Combine(_gameDir, "pak.pak");
+        File.WriteAllText(gameFile, "the game's own");
+
+        var driver = NewDriver();
+        driver.Mount(_gameDir, SingleFileFs("pak.pak", sourceFile));
+
+        // Standing in for the filesystem being unmounted: the path stops resolving while everything
+        // under it is intact and will come back.
+        var parked = Path.Combine(_root, "Parked");
+        Directory.Move(_gameDir, parked);
+
+        var recovery = FileSystemFactory.CreateCrashRecoveryDriver(_store);
+        Assert.Throws<IOException>(() => recovery.Recover(_gameDir));
+
+        Assert.Single(_store.Load(_gameDir));
+
+        Directory.Move(parked, _gameDir);
+
+        // Back, and the retry does the whole job: the link out, the game's own file returned.
+        FileSystemFactory.CreateCrashRecoveryDriver(_store).Recover(_gameDir);
+        Assert.Equal("the game's own", File.ReadAllText(gameFile));
+        Assert.Empty(_store.Load(_gameDir));
+    }
+
     public void Dispose()
     {
         try { Directory.Delete(_root, true); } catch { }

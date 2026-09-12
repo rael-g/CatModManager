@@ -184,6 +184,18 @@ public class HardlinkDriver : IFileSystemDriver
             entries = _store.Load(_mountPoint);
         }
 
+        // "Gone" and "cannot be reached" arrive here as the same answer: File.Delete is silent about
+        // a missing file and about a missing tree, File.Exists says false for both, and Identify
+        // returns null either way. Judged per entry they all look reverted, the state is cleared, and
+        // the links and backups on the drive that is not plugged in stop being anybody's to undo.
+        //
+        // The mount point is where the difference is still visible.
+        if (entries.Count > 0 && _mountPoint != null && !Directory.Exists(_mountPoint))
+            throw new IOException(
+                $"'{_mountPoint}' cannot be reached, so the {entries.Count} file(s) deployed there " +
+                $"cannot be taken back out. The record of them is kept: reconnect the drive or mount " +
+                $"the filesystem and unmount again.");
+
         // Unordered: the deepest-first pass below sorts by length anyway, and a sorted set pays a
         // comparison per insert for every ancestor of every entry.
         var dirsToCheck = new HashSet<string>(PathComparer);
