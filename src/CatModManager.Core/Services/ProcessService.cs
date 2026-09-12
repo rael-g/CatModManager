@@ -53,7 +53,7 @@ public class ProcessService : IProcessService
             // An external tool is handed over and left alone. Waiting for it held the caller for as
             // long as the user kept the tool open, which is why "Launching BodySlide…" stayed on
             // screen for the entire session.
-            if (!waitForChildren) return new ProcessRunResult(true, false, _runner.WaitForExitAsync(started));
+            if (!waitForChildren) return new ProcessRunResult(true, false, WatchHandedOver(started, filePath));
 
             // A game launcher is different: it is a means, not the thing being run. `steam
             // -applaunch` hands off and exits in a moment, while `distrobox-enter -n steam -- steam
@@ -68,6 +68,22 @@ public class ProcessService : IProcessService
             _logService.LogError($"Failed to start process: {filePath}", ex);
             return new ProcessRunResult(false, false);
         }
+    }
+
+    /// <summary>
+    /// Waits on a process that was handed over to the user, and writes the exit code to the log when
+    /// it is not zero.
+    ///
+    /// Starting a program is not running it: a tool that dies on its own a moment later — a missing
+    /// library, an argument it will not take, a Wine prefix it cannot reach — started successfully
+    /// and is not on screen, and the exit code is the only thing that ever said so.
+    /// </summary>
+    private async Task WatchHandedOver(Process process, string filePath)
+    {
+        await _runner.WaitForExitAsync(process);
+
+        if (_runner.GetExitCode(process) is int code && code != 0)
+            _logService.LogError($"'{filePath}' exited with code {code}.");
     }
 
     /// <summary>

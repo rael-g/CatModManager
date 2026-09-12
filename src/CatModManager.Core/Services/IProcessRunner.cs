@@ -23,6 +23,9 @@ public interface IProcessRunner
     Process[] GetProcesses();
     Task WaitForExitAsync(Process process);
     string? GetMainModuleFileName(Process process);
+
+    /// <summary>The process's exit code, or null when it cannot be read.</summary>
+    int? GetExitCode(Process process);
 }
 
 public class DefaultProcessRunner : IProcessRunner
@@ -36,6 +39,12 @@ public class DefaultProcessRunner : IProcessRunner
     public string? GetMainModuleFileName(Process process)
     {
         try { return process.MainModule?.FileName; }
+        catch { return null; }
+    }
+
+    public int? GetExitCode(Process process)
+    {
+        try { return process.ExitCode; }
         catch { return null; }
     }
 }

@@ -719,6 +719,14 @@
                             <Border Grid.Row="1" Padding="12" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0">
                                 <StackPanel Spacing="8">
 
+                                    <!-- Outside the editor below: launching is done from the ▶ in the
+                                         list, which selects nothing, so a failure reported in there
+                                         was written where no one had the panel open to read it. -->
+                                    <TextBlock x:Name="ToolStatusMessage"
+                                               Text="{Binding Tools.StatusMessage}" FontSize="10"
+                                               Foreground="{DynamicResource StatusDanger}" TextWrapping="Wrap"
+                                               IsVisible="{Binding Tools.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
                                     <!-- Editor for the selected tool. Everything the game's own launch
                                          line has: a command, arguments, and whether to mount first.
                                          Until now a tool could only be created from a file dialog,
@@ -770,10 +778,6 @@
                                                     BorderBrush="{DynamicResource StatusDanger}" BorderThickness="1"
                                                     Foreground="{DynamicResource StatusDanger}"/>
                                         </Grid>
-
-                                        <TextBlock Text="{Binding Tools.StatusMessage}" FontSize="10"
-                                                   Foreground="{DynamicResource StatusDanger}" TextWrapping="Wrap"
-                                                   IsVisible="{Binding Tools.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
                                         <Border Height="1" Background="{DynamicResource BorderColor}" Margin="0,4"/>
                                     </StackPanel>

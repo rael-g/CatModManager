@@ -81,6 +81,31 @@ public class HeadlessUiTests
     }
 
     /// <summary>
+    /// Tools are launched from the ▶ in the list, which selects nothing. A failure reported inside
+    /// the editor panel — visible only while a tool is selected — is a failure reported nowhere.
+    /// </summary>
+    [AvaloniaFact]
+    public void AToolsFailureIsReadableWithoutSelectingTheTool()
+    {
+        var window = new MainWindow();
+        var vm = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = vm;
+        window.Show();
+
+        vm.Tools.SelectedTool = null;
+        vm.Tools.StatusMessage = "Could not launch BodySlide";
+        Dispatcher.UIThread.RunJobs();
+
+        var status = window.FindControl<TextBlock>("ToolStatusMessage");
+        Assert.NotNull(status);
+
+        // Effectively, not IsVisible: the message's own flag stayed true all along inside the
+        // collapsed panel, which is exactly how nobody noticed.
+        Assert.True(status.IsEffectivelyVisible);
+        Assert.Equal("Could not launch BodySlide", status.Text);
+    }
+
+    /// <summary>
     /// The master checkbox is the ✓ column's header, and a binding that silently fails to reach the
     /// view model looks exactly like a list where nothing is enabled.
     /// </summary>
