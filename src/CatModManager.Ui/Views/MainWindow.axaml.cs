@@ -502,33 +502,5 @@ public partial class MainWindow : Window
         if (DataContext is MainWindowViewModel vm) vm.Tools.AddBlankTool();
     }
 
-    /// <summary>Fills the selected tool's command from a file dialog, for the tools that are files.</summary>
-    private async void BrowseTool_Click(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm) return;
-
-        var files = await GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Select Tool Executable",
-            AllowMultiple = false,
-            FileTypeFilter = new[]
-            {
-                new FilePickerFileType("Executables") { Patterns = new[] { "*.exe" } },
-                new FilePickerFileType("All Files")   { Patterns = new[] { "*.*"   } }
-            }
-        });
-        if (files.Count >= 1)
-            vm.Tools.SetExecutable(files[0].Path.LocalPath);
-    }
-
-    /// <summary>
-    /// A field in the tool editor was left, or the checkbox toggled. The bindings already wrote the
-    /// value into the tool — this is what persists it, and clears any stale launch error.
-    /// </summary>
-    private void ToolField_Changed(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm) vm.Tools.NotifyEdited();
-    }
-
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 }
