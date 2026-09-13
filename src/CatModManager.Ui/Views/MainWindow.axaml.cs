@@ -9,6 +9,7 @@ using CatModManager.Core.Models;
 using CatModManager.Capabilities;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
+using CatModManager.Theme;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
 using CatModManager.Ui.Views.Inspector;
@@ -47,12 +48,11 @@ public partial class MainWindow : Window
                 // resume, so whatever was partly downloaded has to start over.
                 if (vm.HasActiveDownloads)
                 {
-                    var confirm = new ConfirmDialog(
-                        "Quit CatModManager?",
-                        "Downloads still in progress will be cancelled, and start over next time.",
-                        confirmLabel: "Quit", cancelLabel: "Stay", destructive: false);
-
-                    if (!await confirm.ShowDialog<bool>(this)) return;
+                    if (!await CmmAsk.ConfirmAsync(this,
+                            "Quit CatModManager?",
+                            "Downloads still in progress will be cancelled, and start over next time.",
+                            confirmLabel: "Quit", cancelLabel: "Stay", destructive: false))
+                        return;
                 }
 
                 _isShuttingDown = true;
@@ -83,39 +83,32 @@ public partial class MainWindow : Window
         vm.RequestClearFocus += () => this.FocusManager?.Focus(null);
 
 
-        vm.Vfs.ConfirmSwitchingMount = async whatIsMounted =>
-            await new ConfirmDialog(
-                "Something else is mounted", whatIsMounted,
-                confirmLabel: "Unmount it", destructive: false)
-                .ShowDialog<bool>(this);
+        vm.Vfs.ConfirmSwitchingMount = whatIsMounted =>
+            CmmAsk.ConfirmAsync(this, "Something else is mounted", whatIsMounted,
+                                confirmLabel: "Unmount it", destructive: false);
 
-        vm.Vfs.ConfirmUnmountOnClose = async whatIsMounted =>
+        vm.Vfs.ConfirmUnmountOnClose = whatIsMounted =>
             // Both buttons name what they do. "Cancel" here reads as cancelling the close, which is
             // the one thing neither button does. The recommendation is which button is the loud one.
-            await new ConfirmDialog(
-                "Unmount before closing?", $"{whatIsMounted} is still mounted.",
-                confirmLabel: "Unmount", cancelLabel: "Leave mounted", destructive: false)
-                .ShowDialog<bool>(this);
+            CmmAsk.ConfirmAsync(this, "Unmount before closing?", $"{whatIsMounted} is still mounted.",
+                                confirmLabel: "Unmount", cancelLabel: "Leave mounted",
+                                destructive: false);
 
-        GitHubUpdateChecker.UpdateAvailable += (tag, url) =>
-            _ = new UpdateDialog(tag, url).ShowDialog(this);
+        GitHubUpdateChecker.UpdateAvailable += (tag, url) => _ = OfferUpdateAsync(tag, url);
 
         // The update check runs at startup before the window exists; show dialog if it already fired.
         if (GitHubUpdateChecker.PendingUpdate is { } pending)
-            _ = new UpdateDialog(pending.Tag, pending.Url).ShowDialog(this);
+            _ = OfferUpdateAsync(pending.Tag, pending.Url);
 
-        vm.ProfileManager.ConfirmDelete = async profileName =>
-        {
-            var dialog = new ConfirmDialog($"Delete profile \"{profileName}\"?", "This cannot be undone.");
-            return await dialog.ShowDialog<bool>(this);
-        };
+        vm.ProfileManager.ConfirmDelete = profileName =>
+            CmmAsk.ConfirmAsync(this, $"Delete profile \"{profileName}\"?", "This cannot be undone.");
 
         // ConfirmProfileChange is deliberately left unset: switching profile does not interrupt a
         // download. A transfer runs on its own task holding its entry, which stays visible until it
         // finishes, so there is nothing to warn about.
 
-        vm.ProfileManager.RequestRename = async currentName =>
-            await TextInputDialog.ShowAsync(this, $"Rename profile \"{currentName}\"", currentName);
+        vm.ProfileManager.RequestRename = currentName =>
+            CmmAsk.ForTextAsync(this, $"Rename profile \"{currentName}\"", currentName);
 
         vm.GameManager.RequestNewGame = method => method switch
         {
@@ -148,7 +141,7 @@ public partial class MainWindow : Window
 
         vm.GameManager.ConfirmDelete = async (game, profileCount) =>
         {
-            var dialog = new ConfirmDialog(
+            var (remove, withFiles) = await CmmAsk.ConfirmWithOptionAsync(this,
                 $"Remove \"{game.DisplayName}\" from CatModManager?",
                 $"Its {profileCount} profile(s) and its record of installed mods go with it.\n\n"
                 + "By default nothing on disk is touched — the mods stay in their folder, and adding "
@@ -156,11 +149,9 @@ public partial class MainWindow : Window
                 optionLabel: "Also delete its mods and downloads folders",
                 confirmLabel: "Remove");
 
-            if (!await dialog.ShowDialog<bool>(this)) return GameDeleteChoice.Cancel;
+            if (!remove) return GameDeleteChoice.Cancel;
 
-            return dialog.IsOptionChecked
-                ? GameDeleteChoice.WithFiles
-                : GameDeleteChoice.RecordOnly;
+            return withFiles ? GameDeleteChoice.WithFiles : GameDeleteChoice.RecordOnly;
         };
 
         // Ours go in front of whatever the plugins already registered, so that the tabs the
@@ -503,4 +494,26 @@ public partial class MainWindow : Window
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
+
+    private async Task OfferUpdateAsync(string latestTag, string downloadUrl)
+    {
+        bool download = await CmmAsk.ConfirmAsync(this,
+            $"A new version is available: {latestTag}",
+            "Click Download to open the release page and get the latest version.",
+            confirmLabel: "Download", cancelLabel: "Later", destructive: false,
+            windowTitle: "Update Available");
+
+        if (!download || string.IsNullOrEmpty(downloadUrl)) return;
+
+        try
+        {
+            if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
+                    System.Runtime.InteropServices.OSPlatform.Windows))
+                System.Diagnostics.Process.Start(
+                    new System.Diagnostics.ProcessStartInfo(downloadUrl) { UseShellExecute = true });
+            else
+                System.Diagnostics.Process.Start("xdg-open", downloadUrl);
+        }
+        catch { }
+    }
 }

@@ -4,8 +4,6 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Threading;
 using CatModManager.PluginSdk;
 using CatModManager.Theme;
@@ -77,21 +75,11 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
         var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
         if (mainWindow == null) return;
 
-        var body = new StackPanel { Spacing = 6 };
-        body.Children.Add(new TextBlock
-        {
-            Text         = $"Update available for {modName}",
-            FontSize     = 14,
-            FontWeight   = FontWeight.SemiBold,
-            Foreground   = CmmPalette.Brushes.TextPrimary,
-            TextWrapping = TextWrapping.Wrap,
-        });
-        body.Children.Add(CmmControls.Muted($"Installed: v{currentVersion}    →    Latest: v{latestVersion}", 12));
-
-        bool download = await new CmmDialog<bool>("Update Available", body)
-            .Choice("Close", false)
-            .Primary("Download", true)
-            .ShowAsync(mainWindow) == true;
+        bool download = await CmmAsk.ConfirmAsync(mainWindow,
+            $"Update available for {modName}",
+            $"Installed: v{currentVersion}    →    Latest: v{latestVersion}",
+            confirmLabel: "Download", cancelLabel: "Close", destructive: false,
+            windowTitle: "Update Available");
 
         if (download) NexusPage.Open(nexusUrl, log);
     }

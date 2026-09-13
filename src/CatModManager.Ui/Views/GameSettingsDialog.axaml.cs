@@ -7,6 +7,7 @@ using Avalonia.Markup.Xaml;
 using Avalonia.Platform.Storage;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
+using CatModManager.Theme;
 using CatModManager.Ui.ViewModels;
 
 namespace CatModManager.Ui.Views;
@@ -83,13 +84,12 @@ public partial class GameSettingsDialog : Window
             if (scan is not { } proposed) { vm.GameConfig.ModsFolderPath = opened.ModsFolderPath; modsFolderMoved = false; }
             else if (proposed.Added.Count > 0 || proposed.Removed.Count > 0)
             {
-                bool confirmed = await new ConfirmDialog(
+                bool confirmed = await CmmAsk.ConfirmAsync(this,
                     "Adopt this mods folder?",
                     $"{proposed.Removed.Count} mod(s) will be dropped from the list because they are not in "
                     + $"this folder, and {proposed.Added.Count} found there will be added, disabled.\n\n"
                     + "No files are moved or deleted — only the list changes.",
-                    confirmLabel: "Adopt", destructive: false)
-                    .ShowDialog<bool>(this);
+                    confirmLabel: "Adopt", destructive: false);
 
                 if (!confirmed)
                 {
