@@ -43,7 +43,11 @@
 
     <Application.Styles>
         <FluentTheme />
-        
+
+        <!-- The button kinds, defined once in the theme kit. A plugin building one in code gets the
+             same classes through CmmControls, so there is no second definition to drift from. -->
+        <StyleInclude Source="avares://CatModManager.Theme/CmmButtons.axaml"/>
+
         <Style Selector="Button, ComboBox, TextBox">
             <Setter Property="Transitions">
                 <Transitions>
@@ -81,25 +85,18 @@
             <Setter Property="VerticalContentAlignment" Value="Center"/>
         </Style>
 
+        <!-- Worn on top of cmm-primary: the one button in the window that has to be seen from
+             across the room, so it is the accent button at a larger size. -->
         <Style Selector="Button.launch-btn">
-            <Setter Property="Background" Value="{DynamicResource AccentColor}"/>
-            <Setter Property="Foreground" Value="White"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="CornerRadius" Value="3"/>
             <Setter Property="Padding" Value="16,8"/>
         </Style>
-        <Style Selector="Button.launch-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource AccentHover}"/>
-            <Setter Property="TextBlock.Foreground" Value="White"/>
-        </Style>
 
-        <!-- The secondary button look: outlined, never accent. Purely visual, so anything can wear
-             it. `mount-btn` stays a separate marker class carrying no style of its own — it says
-             *which* button this is, which is how the mount button is found by name elsewhere. -->
+        <!-- Worn on top of cmm-outline, for a button that spans the sidebar: only the padding
+             differs. `mount-btn` stays a separate marker class carrying no style of its own — it
+             says *which* button this is, which is how the mount button is found by name elsewhere. -->
         <Style Selector="Button.outline-btn">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
-            <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="12,8"/>
         </Style>
 
@@ -165,18 +162,6 @@
             <Setter Property="Background" Value="{DynamicResource AccentColor}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentColor}"/>
             <Setter Property="Foreground" Value="{DynamicResource AppBackground}"/>
-        </Style>
-
-        <Style Selector="Button.danger-btn">
-            <Setter Property="Background" Value="Transparent"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource StatusDangerBorder}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="Foreground" Value="{DynamicResource StatusDanger}"/>
-        </Style>
-        <Style Selector="Button.danger-btn:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-            <Setter Property="Background" Value="{DynamicResource StatusDangerTint}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource StatusDanger}"/>
-            <Setter Property="TextBlock.Foreground" Value="{DynamicResource StatusDanger}"/>
         </Style>
 
         <Style Selector="TextBlock.inspector-field-label">

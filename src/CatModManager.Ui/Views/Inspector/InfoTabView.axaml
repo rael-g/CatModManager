@@ -57,7 +57,7 @@
                         <TextBlock Text="OPEN FOLDER" FontSize="11" FontWeight="Bold"/>
                     </StackPanel>
                 </Button>
-                <Button Command="{Binding RemoveModCommand}" Classes="danger-btn" HorizontalAlignment="Stretch" Padding="8">
+                <Button Command="{Binding RemoveModCommand}" Classes="cmm-danger-outline" HorizontalAlignment="Stretch" Padding="8">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
                         <TextBlock Text="✕"/>
                         <TextBlock Text="REMOVE MOD" FontSize="11" FontWeight="Bold"/>

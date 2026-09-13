@@ -187,7 +187,7 @@
                             <Border Padding="12,4">
                                 <StackPanel Spacing="6">
                                     <Button HorizontalAlignment="Stretch" Padding="8,6"
-                                            Classes="outline-btn"
+                                            Classes="cmm-outline outline-btn"
                                             ToolTip.Tip="Install a mod from an archive or a folder">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
                                             <TextBlock Text="+" Foreground="{DynamicResource AccentColor}" VerticalAlignment="Center"/>
@@ -203,7 +203,7 @@
 
                                     <Button Command="{Binding Vfs.ToggleMountCommand}"
                                             HorizontalAlignment="Stretch" Padding="8,6"
-                                            Classes="outline-btn mount-btn">
+                                            Classes="cmm-outline outline-btn mount-btn">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
                                             <TextBlock Text="{Binding Vfs.MountButtonIcon}" Foreground="{Binding Vfs.MountButtonColor}" VerticalAlignment="Center"/>
                                             <TextBlock Text="{Binding Vfs.MountButtonText}" FontSize="11" FontWeight="Bold" VerticalAlignment="Center"/>
@@ -212,7 +212,7 @@
 
                                     <Button Command="{Binding LaunchGameCommand}"
                                             HorizontalAlignment="Stretch" Padding="8,6"
-                                            Classes="launch-btn">
+                                            Classes="cmm-primary launch-btn">
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
                                             <TextBlock Text="▶"/>
                                             <TextBlock Text="LAUNCH" VerticalAlignment="Center"/>

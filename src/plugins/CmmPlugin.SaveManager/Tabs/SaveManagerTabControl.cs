@@ -172,8 +172,8 @@ public class SaveManagerTabControl : UserControl
     private Panel BuildSlotActions(SaveSlot slot)
     {
         var load   = CmmControls.ConfirmButton("Load", "Load — sure?",   async () => await _vm.Load(slot));
-        var delete = CmmControls.ConfirmButton("✕",    "Delete — sure?", () => _vm.Delete(slot));
-        delete.Foreground = CmmPalette.Brushes.StatusDanger;
+        var delete = CmmControls.ConfirmButton("✕",    "Delete — sure?", () => _vm.Delete(slot),
+                                               CmmButtonKind.DangerOutline);
 
         var stack = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
         stack.Children.Add(load);

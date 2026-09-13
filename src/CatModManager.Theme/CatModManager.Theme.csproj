@@ -10,4 +10,8 @@
     <PackageReference Include="Avalonia" Version="12.1.2" />
   </ItemGroup>
 
+  <ItemGroup>
+    <AvaloniaResource Include="**\*.axaml" />
+  </ItemGroup>
+
 </Project>

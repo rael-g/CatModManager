@@ -2,7 +2,6 @@ using System;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -17,8 +16,16 @@ public enum CmmButtonKind
     /// <summary>An ordinary action. Outlined, no fill.</summary>
     Outline,
 
-    /// <summary>Destructive and hard to undo. Reads red before it is read at all.</summary>
+    /// <summary>
+    /// Carries out something destructive, as the answer a confirmation exists to get. Filled red.
+    /// </summary>
     Danger,
+
+    /// <summary>
+    /// Offers something destructive among other actions. Outlined red: a panel that can delete is
+    /// not a panel that should shout, and red on everything is red nobody reads.
+    /// </summary>
+    DangerOutline,
 
     /// <summary>Present but not competing for attention — "cancel", "not now".</summary>
     Subtle,
@@ -32,9 +39,9 @@ public enum CmmButtonKind
 /// padding, corner radius and cursor, and four plugins could not even reach the palette — so they
 /// reached for <c>Brushes.Gray</c> and drifted away from the theme one control at a time.
 ///
-/// XAML is not an option here on purpose: plugin controls are built imperatively so the host never
-/// has to load XAML out of an external assembly. This is the shared vocabulary that gives them the
-/// same result anyway.
+/// Plugin controls are built imperatively so the host never has to load XAML out of an external
+/// assembly. This is the shared vocabulary that gives them the same result anyway: the look itself
+/// lives in <c>CmmButtons.axaml</c>, and what is built here only asks for it by class.
 /// </summary>
 public static class CmmControls
 {
@@ -99,16 +106,14 @@ public static class CmmControls
         bool     armed   = false;
         DateTime armedAt = DateTime.MinValue;
 
-        // Read when the button first arms rather than here, so a caller that recolours the button
-        // after building it gets that colour back on disarm — the delete button in the save list is
-        // handed danger red, and capturing at construction would quietly repaint it on first use.
-        IBrush? resting = null;
-
         void Disarm()
         {
-            armed             = false;
-            button.Content    = label;
-            button.Foreground = resting;
+            armed          = false;
+            button.Content = label;
+
+            // Cleared rather than reassigned: the resting colour belongs to the kind's style class,
+            // and a caller that wants a different one says so with the kind.
+            button.ClearValue(Avalonia.Controls.Button.ForegroundProperty);
         }
 
         button.Click += async (_, _) =>
@@ -117,7 +122,6 @@ public static class CmmControls
             {
                 armed             = true;
                 armedAt           = DateTime.UtcNow;
-                resting         ??= button.Foreground;
                 button.Content    = confirmLabel;
                 button.Foreground = CmmPalette.Brushes.StatusDanger;
                 return;
@@ -164,39 +168,25 @@ public static class CmmControls
         Margin              = new Thickness(24),
     };
 
+    /// <summary>
+    /// The style class each kind wears. Public because a control written in XAML asks for the same
+    /// look by name, and the name has to come from one place.
+    /// </summary>
+    public static string ClassOf(CmmButtonKind kind) => kind switch
+    {
+        CmmButtonKind.Primary       => "cmm-primary",
+        CmmButtonKind.Danger        => "cmm-danger",
+        CmmButtonKind.DangerOutline => "cmm-danger-outline",
+        CmmButtonKind.Subtle        => "cmm-subtle",
+        _                           => "cmm-outline",
+    };
+
+    // Classes rather than properties: CmmButtons.axaml is the one definition, and a button set up
+    // here is the same button as one written in XAML — including hover, which properties set from
+    // code cannot express at all.
     private static Button Styled(Button button, CmmButtonKind kind)
     {
-        button.Padding         = new Thickness(10, 5);
-        button.FontSize        = 11;
-        button.CornerRadius    = new CornerRadius(4);
-        button.VerticalAlignment = VerticalAlignment.Center;
-        button.Cursor          = new Cursor(StandardCursorType.Hand);
-        button.BorderThickness = new Thickness(kind == CmmButtonKind.Outline ? 1 : 0);
-
-        switch (kind)
-        {
-            case CmmButtonKind.Primary:
-                button.Background = CmmPalette.Brushes.Accent;
-                button.Foreground = CmmPalette.Brushes.TextOnAccent;
-                break;
-
-            case CmmButtonKind.Danger:
-                button.Background = CmmPalette.Brushes.StatusDangerStrong;
-                button.Foreground = CmmPalette.Brushes.TextOnAccent;
-                break;
-
-            case CmmButtonKind.Subtle:
-                button.Background = CmmPalette.Brushes.SurfaceSelected;
-                button.Foreground = CmmPalette.Brushes.TextPrimary;
-                break;
-
-            default:
-                button.Background  = Brushes.Transparent;
-                button.BorderBrush = CmmPalette.Brushes.Border;
-                button.Foreground  = CmmPalette.Brushes.TextPrimary;
-                break;
-        }
-
+        button.Classes.Add(ClassOf(kind));
         return button;
     }
 }
