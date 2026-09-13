@@ -38,6 +38,7 @@ public class MockProcessService : IProcessService
         => Task.FromResult(new ProcessRunResult(true, false));
 
     public Task OpenFolderAsync(string path) => Task.CompletedTask;
+    public Task OpenUrlAsync(string url)      => Task.CompletedTask;
 }
 
 public class MockModManagementService : IModManagementService

@@ -503,17 +503,6 @@ public partial class MainWindow : Window
             confirmLabel: "Download", cancelLabel: "Later", destructive: false,
             windowTitle: "Update Available");
 
-        if (!download || string.IsNullOrEmpty(downloadUrl)) return;
-
-        try
-        {
-            if (System.Runtime.InteropServices.RuntimeInformation.IsOSPlatform(
-                    System.Runtime.InteropServices.OSPlatform.Windows))
-                System.Diagnostics.Process.Start(
-                    new System.Diagnostics.ProcessStartInfo(downloadUrl) { UseShellExecute = true });
-            else
-                System.Diagnostics.Process.Start("xdg-open", downloadUrl);
-        }
-        catch { }
+        if (download) DesktopOpen.Try(downloadUrl);
     }
 }

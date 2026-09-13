@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using CatModManager.PluginSdk;
 
@@ -145,7 +144,7 @@ public class NexusCollectionQueue
 
     private void OpenInSystemBrowser(string url)
     {
-        try { Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true }); }
-        catch (Exception ex) { _log.LogError("[NexusMods] Failed to open browser", ex); }
+        if (DesktopOpen.Try(url) is { } failure)
+            _log.LogError($"[NexusMods] Failed to open browser: {failure}");
     }
 }

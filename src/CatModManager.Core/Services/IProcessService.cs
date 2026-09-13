@@ -36,4 +36,10 @@ public interface IProcessService
     /// </param>
     Task<ProcessRunResult> StartProcessAsync(string fileName, string arguments, bool runAsAdmin = false, bool waitForChildren = true, string? watchFolder = null);
     Task OpenFolderAsync(string folderPath);
+
+    /// <summary>
+    /// Opens a link in the user's browser. Not <c>Process.Start</c> with shell execute: that one
+    /// opens nothing at all from inside a container, and says nothing about it.
+    /// </summary>
+    Task OpenUrlAsync(string url);
 }

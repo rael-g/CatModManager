@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -548,7 +547,7 @@ public class NexusDownloadService
 
     private void OpenUrl(string target)
     {
-        try { Process.Start(new ProcessStartInfo { FileName = target, UseShellExecute = true }); }
-        catch (Exception ex) { _log.LogError($"[NexusMods] Failed to open {target}", ex); }
+        if (DesktopOpen.Try(target) is { } failure)
+            _log.LogError($"[NexusMods] Failed to open {target}: {failure}");
     }
 }

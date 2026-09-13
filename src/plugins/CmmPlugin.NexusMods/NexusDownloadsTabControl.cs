@@ -136,8 +136,7 @@ public class NexusDownloadsTabControl : UserControl
         ToolTip.SetTip(nexusLinkBtn, "Open Nexus Mods in your browser");
         nexusLinkBtn.Click += (_, _) =>
         {
-            try { Process.Start(new ProcessStartInfo { FileName = "https://www.nexusmods.com", UseShellExecute = true }); }
-            catch { }
+            DesktopOpen.Try("https://www.nexusmods.com");
         };
 
         var openFolderBtn = new Button
@@ -154,16 +153,11 @@ public class NexusDownloadsTabControl : UserControl
         };
         openFolderBtn.Click += (_, _) =>
         {
-            try
-            {
-                var folder = _getDownloadsFolder?.Invoke() ?? string.Empty;
-                if (!string.IsNullOrEmpty(folder))
-                {
-                    Directory.CreateDirectory(folder);
-                    Process.Start(new ProcessStartInfo { FileName = folder, UseShellExecute = true });
-                }
-            }
-            catch { }
+            var folder = _getDownloadsFolder?.Invoke() ?? string.Empty;
+            if (string.IsNullOrEmpty(folder)) return;
+
+            try { Directory.CreateDirectory(folder); } catch { return; }
+            DesktopOpen.Try(folder);
         };
 
         var authIndicator = BuildAuthIndicator();
@@ -397,8 +391,7 @@ public class NexusDownloadsTabControl : UserControl
         };
         getLinkBtn.Click += (_, _) =>
         {
-            try { Process.Start(new ProcessStartInfo { FileName = "https://www.nexusmods.com/settings/api-keys", UseShellExecute = true }); }
-            catch { }
+            DesktopOpen.Try("https://www.nexusmods.com/settings/api-keys");
         };
 
         var saveBtn = new Button
