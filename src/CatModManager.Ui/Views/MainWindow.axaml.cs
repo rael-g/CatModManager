@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CatModManager.Core.Models;
@@ -365,15 +364,10 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task<Game?> PickGameExecutableAsync(MainWindowViewModel vm)
     {
-        var files = await GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Select the game's executable",
-            AllowMultiple = false,
-            FileTypeFilter = new[] { new FilePickerFileType("Executables") { Patterns = new[] { "*.exe" } } }
-        });
-        if (files.Count < 1) return null;
+        if (await CmmPick.FileAsync(this, "Select the game's executable", [CmmPick.Executables])
+            is not { } picked) return null;
 
-        var game = new Game { GameExecutablePath = files[0].Path.LocalPath };
+        var game = new Game { GameExecutablePath = picked };
         game.GameSupportId = vm.GameConfig.DetectSupportId(game.GameExecutablePath);
         GameFolderDefaults.Fill(game);
         return game;
@@ -387,30 +381,13 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task<Game?> PickGameFolderAsync()
     {
-        var folders = await GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Select the folder holding the game's files",
-            AllowMultiple = false
-        });
-        if (folders.Count < 1) return null;
+        if (await CmmPick.FolderAsync(this, "Select the folder holding the game's files")
+            is not { } picked) return null;
 
-        var game = new Game { BaseDataPath = folders[0].Path.LocalPath };
+        var game = new Game { BaseDataPath = picked };
         GameFolderDefaults.Fill(game);
         return game;
     }
-
-    private async Task<IStorageFolder?> GetStartFolderAsync(string? preferredPath, string? fallbackPath = null)
-    {
-        var topLevel = GetTopLevel(this);
-        if (topLevel == null) return null;
-        foreach (var path in new[] { preferredPath, fallbackPath })
-        {
-            if (!string.IsNullOrEmpty(path) && System.IO.Directory.Exists(path))
-                return await topLevel.StorageProvider.TryGetFolderFromPathAsync(path);
-        }
-        return null;
-    }
-
 
     /// <summary>
     /// Archive and folder are separate menu entries rather than one picker falling back to the
@@ -421,35 +398,21 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        var files = await GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Select Mod Archive",
-            AllowMultiple = true,
-            SuggestedStartLocation = await GetStartFolderAsync(vm.GameConfig.DownloadsFolderPath),
-            FileTypeFilter = new[]
-            {
-                new FilePickerFileType("Mod Archives") { Patterns = new[] { "*.zip", "*.7z", "*.rar", "*.tar" } },
-                new FilePickerFileType("All Files")    { Patterns = new[] { "*.*" } }
-            }
-        });
+        var files = await CmmPick.FilesAsync(this, "Select Mod Archive",
+            [CmmPick.Kind("Mod Archives", "*.zip", "*.7z", "*.rar", "*.tar"), CmmPick.AnyFile],
+            startIn: vm.GameConfig.DownloadsFolderPath);
 
         foreach (var file in files)
-            await vm.AddModCommand.ExecuteAsync(file.Path.LocalPath);
+            await vm.AddModCommand.ExecuteAsync(file);
     }
 
     private async void AddModFromFolder_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        var folders = await GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Select Mod Folder",
-            AllowMultiple = false,
-            SuggestedStartLocation = await GetStartFolderAsync(vm.GameConfig.DownloadsFolderPath)
-        });
-
-        if (folders.Count >= 1)
-            await vm.AddModCommand.ExecuteAsync(folders[0].Path.LocalPath);
+        if (await CmmPick.FolderAsync(this, "Select Mod Folder", vm.GameConfig.DownloadsFolderPath)
+            is { } picked)
+            await vm.AddModCommand.ExecuteAsync(picked);
     }
 
     private async void ChangeMountPoint_Click(object? sender, RoutedEventArgs e)

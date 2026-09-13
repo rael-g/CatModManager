@@ -1,7 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using CatModManager.Ui.ViewModels;
+using CatModManager.Theme;
 
 namespace CatModManager.Ui.Views.Inspector;
 
@@ -25,20 +25,10 @@ public partial class ToolsTabView : UserControl
     private async void BrowseTool_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
-        if (TopLevel.GetTopLevel(this) is not { } top) return;
 
-        var files = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Select Tool Executable",
-            AllowMultiple = false,
-            FileTypeFilter = new[]
-            {
-                new FilePickerFileType("Executables") { Patterns = new[] { "*.exe" } },
-                new FilePickerFileType("All Files")   { Patterns = new[] { "*.*"   } }
-            }
-        });
-        if (files.Count >= 1)
-            vm.Tools.SetExecutable(files[0].Path.LocalPath);
+        if (await CmmPick.FileAsync(this, "Select Tool Executable",
+                [CmmPick.Executables, CmmPick.AnyFile]) is { } picked)
+            vm.Tools.SetExecutable(picked);
     }
 
     /// <summary>

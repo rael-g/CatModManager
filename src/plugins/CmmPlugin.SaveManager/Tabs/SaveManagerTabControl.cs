@@ -4,7 +4,6 @@ using Avalonia.Controls.Templates;
 using Avalonia.Layout;
 using Avalonia.Media;
 using CatModManager.Theme;
-using Avalonia.Platform.Storage;
 using CmmPlugin.SaveManager.Services;
 
 namespace CmmPlugin.SaveManager.Tabs;
@@ -279,17 +278,9 @@ public class SaveManagerTabControl : UserControl
 
         var choose = CmmControls.Button("📁 Save folder…", async () =>
         {
-            var top = TopLevel.GetTopLevel(this);
-            if (top == null) return;
-
-            var picked = await top.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-            {
-                Title = "Where does this game keep its saves?",
-                AllowMultiple = false
-            });
-
-            var path = picked.FirstOrDefault()?.TryGetLocalPath();
-            if (!string.IsNullOrEmpty(path)) _vm.SetSaveFolder(path);
+            if (await CmmPick.FolderAsync(this, "Where does this game keep its saves?",
+                    _vm.SaveFolder) is { } path)
+                _vm.SetSaveFolder(path);
         });
         ToolTip.SetTip(choose, "Point CMM at this game's save folder — for games we don't detect, " +
                                "custom Wine prefixes, or saves on another disk.");

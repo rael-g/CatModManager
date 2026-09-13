@@ -4,7 +4,6 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
-using Avalonia.Platform.Storage;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Theme;
@@ -140,18 +139,6 @@ public partial class GameSettingsDialog : Window
 
     // ── Folder pickers ────────────────────────────────────────────────────────
 
-    private async Task<IStorageFolder?> StartFolderAsync(string? preferred, string? fallback = null)
-    {
-        var topLevel = GetTopLevel(this);
-        if (topLevel == null) return null;
-        foreach (var path in new[] { preferred, fallback })
-        {
-            if (!string.IsNullOrEmpty(path) && Directory.Exists(path))
-                return await topLevel.StorageProvider.TryGetFolderFromPathAsync(path);
-        }
-        return null;
-    }
-
     private async void SelectGame_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
@@ -159,77 +146,51 @@ public partial class GameSettingsDialog : Window
         var startDir = !string.IsNullOrEmpty(vm.GameConfig.GameExecutablePath)
             ? Path.GetDirectoryName(vm.GameConfig.GameExecutablePath) : vm.GameConfig.BaseFolderPath;
 
-        var files = await GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Select Game Executable",
-            AllowMultiple = false,
-            SuggestedStartLocation = await StartFolderAsync(startDir),
-            FileTypeFilter = new[] { new FilePickerFileType("Executables") { Patterns = new[] { "*.exe" } } }
-        });
-        if (files.Count < 1) return;
+        if (await CmmPick.FileAsync(this, "Select Game Executable", [CmmPick.Executables], startDir)
+            is not { } picked) return;
 
         // Only the field. Adopting the folders it implies is part of Save, so that cancelling after
         // browsing around leaves the game exactly as it was found.
-        vm.GameConfig.GameExecutablePath = files[0].Path.LocalPath;
+        vm.GameConfig.GameExecutablePath = picked;
     }
 
     private async void SelectBaseFolder_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        var folders = await GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Select Base Game Folder",
-            AllowMultiple = false,
-            SuggestedStartLocation = await StartFolderAsync(vm.GameConfig.BaseFolderPath)
-        });
-        if (folders.Count >= 1)
-            vm.GameConfig.BaseFolderPath = folders[0].Path.LocalPath;
+        if (await CmmPick.FolderAsync(this, "Select Base Game Folder", vm.GameConfig.BaseFolderPath)
+            is { } picked)
+            vm.GameConfig.BaseFolderPath = picked;
     }
 
     private async void SelectFolder_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        var folders = await GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Select Mods Folder",
-            AllowMultiple = false,
-            SuggestedStartLocation = await StartFolderAsync(vm.GameConfig.ModsFolderPath, vm.GameConfig.BaseFolderPath)
-        });
-        if (folders.Count < 1) return;
+        if (await CmmPick.FolderAsync(this, "Select Mods Folder",
+                vm.GameConfig.ModsFolderPath, vm.GameConfig.BaseFolderPath) is not { } picked) return;
 
         // Just the field: the scan, its confirmation and its rollback belong to the dialog's Save
         // and Cancel, not to one picker.
-        vm.GameConfig.ModsFolderPath = folders[0].Path.LocalPath;
+        vm.GameConfig.ModsFolderPath = picked;
     }
 
     private async void SelectWinePrefix_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        var folders = await GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Select Wine Prefix (the folder holding drive_c)",
-            AllowMultiple = false,
-            SuggestedStartLocation = await StartFolderAsync(vm.GameConfig.WinePrefixPath, vm.GameConfig.BaseFolderPath)
-        });
-        if (folders.Count >= 1)
-            vm.GameConfig.WinePrefixPath = folders[0].Path.LocalPath;
+        if (await CmmPick.FolderAsync(this, "Select Wine Prefix (the folder holding drive_c)",
+                vm.GameConfig.WinePrefixPath, vm.GameConfig.BaseFolderPath) is { } picked)
+            vm.GameConfig.WinePrefixPath = picked;
     }
 
     private async void SelectDownloadsFolder_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        var folders = await GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Select Downloads Folder",
-            AllowMultiple = false,
-            SuggestedStartLocation = await StartFolderAsync(vm.GameConfig.DownloadsFolderPath, vm.GameConfig.BaseFolderPath)
-        });
-        if (folders.Count >= 1)
-            vm.GameConfig.DownloadsFolderPath = folders[0].Path.LocalPath;
+        if (await CmmPick.FolderAsync(this, "Select Downloads Folder",
+                vm.GameConfig.DownloadsFolderPath, vm.GameConfig.BaseFolderPath) is { } picked)
+            vm.GameConfig.DownloadsFolderPath = picked;
     }
 
     // ── Mount points ──────────────────────────────────────────────────────────
