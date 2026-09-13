@@ -239,29 +239,6 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
 
-                                    <!-- Every mount point the game has, resolved to a real path. -->
-                                    <ItemsControl ItemsSource="{Binding GameConfig.ResolvedGameDefinedMountPoints}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="models:MountPointDef">
-                                                <Button Tag="{Binding}" Click="OpenMountPointFolder_Click"
-                                                        Classes="folder-link" HorizontalAlignment="Stretch"
-                                                        Margin="0,4,0,0" ToolTip.Tip="{Binding Path}">
-                                                    <TextBlock Text="{Binding Name, StringFormat='↗  {0}'}" FontSize="11"/>
-                                                </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                    <ItemsControl ItemsSource="{Binding GameConfig.UserMountPoints}">
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="models:MountPointDef">
-                                                <Button Tag="{Binding}" Click="OpenMountPointFolder_Click"
-                                                        Classes="folder-link" HorizontalAlignment="Stretch"
-                                                        Margin="0,4,0,0" ToolTip.Tip="{Binding Path}">
-                                                    <TextBlock Text="{Binding Name, StringFormat='↗  {0}'}" FontSize="11"/>
-                                                </Button>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
                                 </StackPanel>
                             </Border>
                         </StackPanel>

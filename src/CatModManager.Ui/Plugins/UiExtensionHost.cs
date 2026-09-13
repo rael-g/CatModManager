@@ -59,6 +59,8 @@ public class UiExtensionHost : IPluginRegistrar
         SidebarActionsObservable.Add(action);
     }
 
+    private readonly Dictionary<string, List<IFolderTarget>> _folderGroups = new();
+
     /// <summary>
     /// Inserts by <see cref="IFolderTarget.Order"/> so a plugin lands where it asked to, and not at
     /// the end because it loaded last. Equal orders keep registration order.
@@ -68,5 +70,16 @@ public class UiExtensionHost : IPluginRegistrar
         int at = 0;
         while (at < FolderTargets.Count && FolderTargets[at].Order <= target.Order) at++;
         FolderTargets.Insert(at, target);
+    }
+
+    public void SetFolderTargetGroup(string groupId, IEnumerable<IFolderTarget> targets)
+    {
+        if (_folderGroups.TryGetValue(groupId, out var previous))
+            foreach (var stale in previous) FolderTargets.Remove(stale);
+
+        var replacement = targets.ToList();
+        foreach (var target in replacement) RegisterFolderTarget(target);
+
+        _folderGroups[groupId] = replacement;
     }
 }

@@ -549,6 +549,31 @@ public partial class MainWindowViewModel : ObservableObject
         // The folder rather than the file itself: the previous session's rotated copy sits next to
         // it, and that is usually the one being asked for.
         host.RegisterFolderTarget(new FolderTarget("Logs",        () => _logService.LogFilePath,    70));
+
+        GameConfig.UserMountPoints.CollectionChanged += (_, _) => RefreshMountPointFolderTargets();
+        GameConfig.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(GameConfigViewModel.ResolvedGameDefinedMountPoints)
+                              or nameof(GameConfigViewModel.BaseFolderPath))
+                RefreshMountPointFolderTargets();
+        };
+
+        RefreshMountPointFolderTargets();
+    }
+
+    /// <summary>
+    /// The game's mount points as folders to open. A group rather than seven registrations: which
+    /// ones exist is the game's answer, and it changes when the game does.
+    /// </summary>
+    private void RefreshMountPointFolderTargets()
+    {
+        if (_uiExtensionHost is not { } host) return;
+
+        var points = GameConfig.ResolvedGameDefinedMountPoints.Concat(GameConfig.UserMountPoints);
+
+        host.SetFolderTargetGroup("mount-points", points
+            .Select(mp => new FolderTarget(mp.Name, () => mp.ResolveAbsolute(GameConfig.BaseFolderPath), 80))
+            .ToList());
     }
 
     private string? ResolveGameDataFolder()

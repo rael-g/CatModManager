@@ -189,8 +189,6 @@ public partial class MainWindow : Window
         BuildPluginMenuActions(vm);
     }
 
-    private const string PluginMenuTag = "PluginMenuAction";
-
     /// <summary>
     /// Puts the contributed entries in the top menu: inside the menu they named when it already
     /// exists, behind a separator so it is clear where ours end, and in a menu of their own when the
@@ -208,92 +206,37 @@ public partial class MainWindow : Window
 
             if (target == null)
             {
-                target = new MenuItem { Header = group.Menu, Tag = PluginMenuTag };
+                target = new MenuItem { Header = group.Menu };
                 menu.Items.Add(target);
             }
-            else if (target.Items.Count > 0)
-            {
-                target.Items.Add(new Separator { Tag = PluginMenuTag });
-            }
 
-            var contributed = group.Actions.Select(a => (Action: a, Item: BuildMenuItem(vm, a))).ToList();
-            foreach (var (_, item) in contributed) target.Items.Add(item);
+            var entries = group.Actions
+                .Select(a => new MenuEntry(a.Label, () => a.IsEnabled, a.ExecuteAsync))
+                .ToList();
 
-            // Asked when the menu is about to open, not when it was built: "back up the saves" is
-            // enabled by a game being open, and the menu is built at startup with none open.
-            target.SubmenuOpened += (_, _) =>
-            {
-                foreach (var (action, item) in contributed) item.IsEnabled = action.IsEnabled;
-            };
+            var refresh = Fill(vm, target, entries);
+            target.SubmenuOpened += (_, _) => refresh();
         }
-    }
-
-    private MenuItem BuildMenuItem(MainWindowViewModel vm, IMenuAction action)
-    {
-        var item = new MenuItem { Header = action.Label, Tag = PluginMenuTag };
-
-        item.Click += async (_, _) =>
-        {
-            try
-            {
-                await action.ExecuteAsync();
-            }
-            catch (Exception ex)
-            {
-                vm.LogError($"Menu action '{action.Label}' failed", ex);
-                vm.StatusMessage = $"ERROR: {ex.Message}";
-            }
-        };
-        return item;
     }
 
     /// <summary>The header as the contribution spells it, without the underscore Avalonia reads.</summary>
     private static string StripAccessKey(string? header) => header?.Replace("_", "") ?? "";
 
-    private const string PluginContextMenuTag = "PluginContextAction";
-
     private void RebuildPluginContextMenuItems(MainWindowViewModel vm, ContextMenu menu)
     {
-        // Remove previously injected plugin items and separators (both are Controls with the tag)
-        var toRemove = menu.Items.OfType<Control>()
-            .Where(i => i.Tag?.ToString() == PluginContextMenuTag)
-            .ToList();
-        foreach (var item in toRemove) menu.Items.Remove(item);
+        IModInfo? mod = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
 
-        var pluginActions = vm.PluginModContextActions;
-        if (pluginActions.Count == 0) return;
-
-        IModInfo? modInfo = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
-
-        bool addedSeparator = false;
-        foreach (var action in pluginActions)
-        {
-            if (modInfo == null || !action.IsVisible(modInfo)) continue;
-            if (!addedSeparator)
-            {
-                var sep = new Separator { Tag = PluginContextMenuTag };
-                menu.Items.Add(sep);
-                addedSeparator = true;
-            }
-            var captured = action;
-            var capturedMod = modInfo;
-            var item = new MenuItem { Header = captured.Label, Tag = PluginContextMenuTag };
-            item.Click += async (_, _) =>
-            {
-                try
-                {
-                    var msg = await captured.ExecuteAsync(capturedMod);
-                    if (!string.IsNullOrEmpty(msg)) vm.StatusMessage = msg;
-                }
-                catch (Exception ex)
-                {
-                    vm.LogError($"Plugin action '{captured.Label}' failed", ex);
-                    vm.StatusMessage = $"ERROR: {ex.Message}";
-                }
-            };
-            menu.Items.Add(item);
-        }
+        _ = Fill(vm, menu, mod == null
+            ? []
+            : vm.PluginModContextActions
+                .Where(a => a.IsVisible(mod))
+                .Select(a => new MenuEntry(a.Label, () => true, () => a.ExecuteAsync(mod))));
     }
+
+    private static Action Fill(MainWindowViewModel vm, ItemsControl menu, IEnumerable<MenuEntry> entries) =>
+        ContributedMenu.Fill(menu, entries,
+            message      => vm.StatusMessage = message,
+            (label, ex)  => vm.LogError($"Menu action '{label}' failed", ex));
 
     /// <summary>
     /// Rebuilds the inspector strip from the registered tabs, dropping the ones that say they do not
@@ -419,14 +362,6 @@ public partial class MainWindow : Window
     {
         if (DataContext is MainWindowViewModel vm)
             await MountPointPickerDialog.AskAndAssignAsync(this, vm);
-    }
-
-    private void OpenMountPointFolder_Click(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm) return;
-        if (sender is not Button btn || btn.Tag is not CatModManager.Core.Models.MountPointDef mp) return;
-
-        _ = vm.OpenFolder(mp.ResolveAbsolute(vm.GameConfig.BaseFolderPath));
     }
 
     /// <summary>
