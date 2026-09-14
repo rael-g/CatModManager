@@ -299,18 +299,27 @@ public class NexusDownloadService
         // Prefer the file-specific version over the mod-page version: authors sometimes upload
         // "v1.2.1" as a new file but forget to bump the mod page, which would still say "1.2".
         string version = details.Version;
+        NexusModFile? matched = null;
         try
         {
             var files = await _api.GetFilesAsync(entry.GameDomain, entry.ModId, ct);
-            var matched = files.Files.FirstOrDefault(f => f.FileId == entry.FileId);
+            matched = files.Files.FirstOrDefault(f => f.FileId == entry.FileId);
             if (matched != null && !string.IsNullOrEmpty(matched.Version)) version = matched.Version;
         }
         catch (OperationCanceledException) { throw; }
         catch { /* best-effort; fall back to mod-page version */ }
 
+        // The file's display name, not the page's: a page names every file on it the same, and two
+        // installed mods spelled alike are two rows the user cannot tell apart. Not the archive's
+        // name either — that is the display name with the ids and the version glued on the end.
+        //
+        // Deliberately not keyed off the MAIN/OPTIONAL categories: a page may carry several main
+        // files meant to be installed side by side, and plenty of authors never set the category.
+        string name = string.IsNullOrWhiteSpace(matched?.Name) ? details.Name : matched!.Name;
+
         Dispatcher.UIThread.Post(() =>
         {
-            if (adoptApiModName) entry.ModName = details.Name;
+            if (adoptApiModName) entry.ModName = name;
             // A caller-supplied version is authoritative (e.g. the pin recorded in a collection).
             if (adoptApiModName || string.IsNullOrEmpty(entry.Version)) entry.Version = version;
             if (!string.IsNullOrEmpty(resolvedCategory)) entry.Category = resolvedCategory;
