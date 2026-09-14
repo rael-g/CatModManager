@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -121,13 +122,17 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         if (!IsVfsMounted || ConfirmUnmountOnClose == null) return;
         if (!await ConfirmUnmountOnClose(whatIsMounted)) return;
 
-        var res = await _vfsOrchestrator.UnmountAsync();
-        if (res.IsSuccess)
+        await OneAtATimeAsync<object?>(async () =>
         {
-            RefreshMountState();
-            Ownership.Released();
-        }
-        else _logService.LogError($"[VFS] Could not unmount while closing: {res.ErrorMessage}");
+            var res = await _vfsOrchestrator.UnmountAsync();
+            if (res.IsSuccess)
+            {
+                RefreshMountState();
+                Ownership.Released();
+            }
+            else _logService.LogError($"[VFS] Could not unmount while closing: {res.ErrorMessage}");
+            return null;
+        });
     }
 
     /// <summary>
@@ -150,6 +155,23 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// </summary>
     public MountOwnership Ownership { get; } = new();
 
+    private readonly SemaphoreSlim _gate = new(1, 1);
+
+    /// <summary>
+    /// Runs one change of the mounted state at a time, and makes the next one read the state it is
+    /// left in.
+    ///
+    /// The unmount that follows a tool closing runs on its own, unwatched. Without this a Launch
+    /// pressed while it is running asks "is it mounted?", is told yes because the teardown has not
+    /// finished, takes that as nothing to do — and the game starts on a mount that is going away.
+    /// </summary>
+    private async Task<T> OneAtATimeAsync<T>(Func<Task<T>> change)
+    {
+        await _gate.WaitAsync();
+        try { return await change(); }
+        finally { _gate.Release(); }
+    }
+
     [RelayCommand]
     public async Task ToggleMount()
     {
@@ -161,7 +183,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// The Mount / Unmount button. Mounting here makes the mount the user's, and unmounting here is
     /// the last word — whatever is still holding it loses the hold.
     /// </summary>
-    public async Task<OperationResult> ToggleMountInternal()
+    public Task<OperationResult> ToggleMountInternal() => OneAtATimeAsync(async () =>
     {
         if (IsVfsMounted)
         {
@@ -173,7 +195,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         var mounted = await MountNowAsync();
         if (mounted.IsSuccess) Ownership.TakenByTheUser();
         return mounted;
-    }
+    });
 
     /// <summary>
     /// Asks whether to take down a mount that belongs to something other than what is being
@@ -186,7 +208,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Puts the mount up for something about to run, and records that it is relying on it. Mounting
     /// for a launch does not make the mount the user's.
     /// </summary>
-    public async Task<OperationResult> HoldForLaunchAsync()
+    public Task<OperationResult> HoldForLaunchAsync() => OneAtATimeAsync(async () =>
     {
         if (!IsVfsMounted)
         {
@@ -196,7 +218,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         Ownership.HeldForALaunch();
         return OperationResult.Success();
-    }
+    });
 
     /// <summary>
     /// Clears the way for a mount, by asking about whatever is standing that is not it.
@@ -260,13 +282,13 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Gives up a hold taken by <see cref="HoldForLaunchAsync"/>, and unmounts when that was the
     /// last one and the mount is not the user's.
     /// </summary>
-    public async Task<OperationResult> ReleaseAfterLaunchAsync()
+    public Task<OperationResult> ReleaseAfterLaunchAsync() => OneAtATimeAsync(async () =>
     {
         if (!Ownership.ReleasedByALaunch()) return OperationResult.Success();
         if (!IsVfsMounted) return OperationResult.Success();
 
         return await UnmountNowAsync(CurrentOwner);
-    }
+    });
 
     private async Task<OperationResult> UnmountNowAsync(MountOwner? only = null)
     {
