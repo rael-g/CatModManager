@@ -44,21 +44,27 @@ public sealed class AppSessionState
         return p;
     }
 
-    /// <summary>
-    /// Temporarily holds an install folder override so the next install overwrites an
-    /// existing mod folder instead of creating a new one. Consumed after use.
-    /// </summary>
-    internal string? PendingInstallFolderHint { get; private set; }
+    private bool _hasInstallFolderHint;
+    private string? _pendingInstallFolderHint;
 
-    internal string? ConsumeInstallFolderHint()
+    /// <summary>
+    /// A plugin's answer for where the next install belongs, or none when no plugin recognised it.
+    /// The inner value is the folder to overwrite, and null inside an answer means "a new mod".
+    /// Consumed after use.
+    /// </summary>
+    internal (bool Answered, string? Folder) ConsumeInstallFolderHint()
     {
-        var h = PendingInstallFolderHint;
-        PendingInstallFolderHint = null;
-        return h;
+        var answer = (_hasInstallFolderHint, _pendingInstallFolderHint);
+        _hasInstallFolderHint = false;
+        _pendingInstallFolderHint = null;
+        return answer;
     }
 
-    public void SetInstallFolderHint(string existingFolderPath) =>
-        PendingInstallFolderHint = existingFolderPath;
+    public void SetInstallFolderHint(string? existingFolderPath)
+    {
+        _hasInstallFolderHint = true;
+        _pendingInstallFolderHint = existingFolderPath;
+    }
 
     /// <summary>Registered by a plugin (NexusMods) to report whether downloads are active.</summary>
     public Func<bool>? CheckHasActiveDownloads { get; private set; }

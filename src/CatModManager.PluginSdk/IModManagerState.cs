@@ -47,11 +47,14 @@ public interface IModManagerState
     void RequestInstallMod(string archivePath, FomodPreset? fomodPreset);
 
     /// <summary>
-    /// Hints to CMM that the next install should overwrite the given existing folder instead of
-    /// creating a new one. Used by the NexusMods plugin to reinstall into the same folder when
-    /// a mod with the same Nexus mod ID is already installed. Consumed (cleared) after use.
+    /// Answers, for the next install, which folder it belongs in. A path means overwrite that mod;
+    /// null means this is a new mod, however its name reads. Consumed (cleared) after use.
+    ///
+    /// Answering at all is what matters: without one, CMM falls back to matching the suggested name
+    /// against the installed mods, and one Nexus page's main and optional files are spelled the same.
+    /// A plugin that recognises the archive knows better and must say so either way.
     /// </summary>
-    void SetInstallFolderHint(string existingFolderPath);
+    void SetInstallFolderHint(string? existingFolderPath);
 
     /// <summary>
     /// Registers a callback that returns true when there are active downloads in progress.

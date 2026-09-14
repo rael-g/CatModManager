@@ -123,6 +123,27 @@ public partial class ModInstallationCoordinator : ObservableObject
         return string.IsNullOrWhiteSpace(suggested) ? DeriveModName(sourcePath) : suggested;
     }
 
+    /// <summary>
+    /// The mod this install replaces, or null to make a new one.
+    ///
+    /// A plugin that recognised the archive decides, because it knows the file's identity and the
+    /// name does not: one Nexus page spells its main file and its optional files the same, and
+    /// matching on the name alone turns "install the optional patch" into "overwrite the mod".
+    /// </summary>
+    private static Mod? ExistingModFor(ModListViewModel modList, string baseName,
+                                       (bool Answered, string? Folder) hint)
+    {
+        var (answered, folder) = hint;
+
+        if (answered)
+            return folder == null ? null : modList.AllMods.FirstOrDefault(m =>
+                string.Equals(m.ModRootPath, folder, StringComparison.OrdinalIgnoreCase));
+
+        return modList.AllMods.FirstOrDefault(m =>
+            string.Equals(Path.GetFileName(m.ModRootPath), baseName, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(m.Name, baseName, StringComparison.OrdinalIgnoreCase));
+    }
+
     public async Task InstallModAtMountPointAsync(string sourcePath, string? mountPointId)
     {
         var config = _gameConfigProvider();
@@ -135,11 +156,12 @@ public partial class ModInstallationCoordinator : ObservableObject
 
         var chosenInstaller = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(sourcePath));
         string suggestedName = SuggestedName(sourcePath);
+        var hint = _sessionState.ConsumeInstallFolderHint();
 
         // A FOMOD wizard already asks both questions, so asking again is the user answering twice.
         if (chosenInstaller != null || AskInstallLayout == null)
         {
-            await InstallOneAsync(sourcePath, suggestedName, null, mountPointId, chosenInstaller);
+            await InstallOneAsync(sourcePath, suggestedName, null, mountPointId, chosenInstaller, hint);
             return;
         }
 
@@ -150,9 +172,13 @@ public partial class ModInstallationCoordinator : ObservableObject
 
         if (answer == null || answer.Roots.Count == 0) { StatusMessage = "Install cancelled."; return; }
 
+        // Only the first root can be the mod the plugin pointed at; the others are new by definition.
         foreach (var root in answer.Roots)
+        {
             await InstallOneAsync(sourcePath, root.Name,
-                                  ArchiveNode.MappingForRoot(root.Path, entries), root.MountPointId, null);
+                                  ArchiveNode.MappingForRoot(root.Path, entries), root.MountPointId, null, hint);
+            hint = default;
+        }
     }
 
     /// <summary>
@@ -164,7 +190,8 @@ public partial class ModInstallationCoordinator : ObservableObject
         string baseName,
         Dictionary<string, string>? layoutMapping,
         string? mountPointId,
-        IModInstaller? chosenInstaller)
+        IModInstaller? chosenInstaller,
+        (bool Answered, string? Folder) hint)
     {
         var config  = _gameConfigProvider();
         var modList = _modListProvider();
@@ -173,9 +200,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         var mountPoint = config.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == mountPointId)
                          ?? config.EffectiveMountPoints.FirstOrDefault();
 
-        var existingMod = modList.AllMods.FirstOrDefault(m => 
-            string.Equals(Path.GetFileName(m.ModRootPath), baseName, StringComparison.OrdinalIgnoreCase) ||
-            string.Equals(m.Name, baseName, StringComparison.OrdinalIgnoreCase));
+        var existingMod = ExistingModFor(modList, baseName, hint);
 
         Mod targetMod;
         bool isUpdate = existingMod != null;
