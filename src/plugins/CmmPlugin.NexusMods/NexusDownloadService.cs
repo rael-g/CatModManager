@@ -173,8 +173,6 @@ public class NexusDownloadService
         entry.NxmExpires = link.Expires;
 
         StartModDownload(entry, downloadsFolder,
-            // The nxm:// handler only knows the name the browser passed; the API name is better.
-            adoptApiModName: true,
             // A collection mod that finishes (or fails) must release the browser slot, or the
             // rest of the collection never opens.
             onFinished: collectionEntry != null ? _collection.OpenNext : null);
@@ -186,6 +184,8 @@ public class NexusDownloadService
         var entry = new DownloadEntry
         {
             ModName     = modName,
+            // Named by whoever queued it, and the API does not get to argue.
+            MayAdoptApiModName = false,
             FileName    = $"mod_{modId}_file_{fileId}",
             Status      = "Queued",
             ModId       = modId,
@@ -199,7 +199,7 @@ public class NexusDownloadService
         // Always marshal to UI thread — this method may be called from background threads.
         AddEntry(entry);
 
-        StartModDownload(entry, downloadsFolder, adoptApiModName: false);
+        StartModDownload(entry, downloadsFolder);
     }
 
     /// <summary>Re-queues a failed entry, keeping the credentials and options of the first attempt.</summary>
@@ -226,7 +226,7 @@ public class NexusDownloadService
             Downloads.Add(entry);
         });
 
-        StartModDownload(entry, downloadsFolder, adoptApiModName: false);
+        StartModDownload(entry, downloadsFolder);
     }
 
     /// <summary>Queues a collection archive download given a pre-resolved download URL.</summary>
@@ -260,7 +260,7 @@ public class NexusDownloadService
     /// version and category are filled in.
     /// </summary>
     private void StartModDownload(
-        DownloadEntry entry, string downloadsFolder, bool adoptApiModName, Action? onFinished = null)
+        DownloadEntry entry, string downloadsFolder, Action? onFinished = null)
     {
         RunAsync(entry, async ct =>
         {
@@ -271,7 +271,7 @@ public class NexusDownloadService
             }
 
             entry.Begin("Getting download link...");
-            await EnrichMetadataAsync(entry, adoptApiModName, ct);
+            await EnrichMetadataAsync(entry, ct);
 
             var links = await _api.GetDownloadLinksAsync(
                 entry.GameDomain, entry.ModId, entry.FileId, entry.NxmKey, entry.NxmExpires, ct);
@@ -289,7 +289,7 @@ public class NexusDownloadService
     /// Fills in the mod's display name, version and category from the API. Best-effort — a failure
     /// here must not stop the download, since the link request is what actually matters.
     /// </summary>
-    private async Task EnrichMetadataAsync(DownloadEntry entry, bool adoptApiModName, CancellationToken ct)
+    private async Task EnrichMetadataAsync(DownloadEntry entry, CancellationToken ct)
     {
         var details = await _api.GetModDetailsAsync(entry.GameDomain, entry.ModId, ct);
         if (details == null) return;
@@ -319,9 +319,9 @@ public class NexusDownloadService
 
         Dispatcher.UIThread.Post(() =>
         {
-            if (adoptApiModName) entry.ModName = name;
+            if (entry.MayAdoptApiModName) entry.ModName = name;
             // A caller-supplied version is authoritative (e.g. the pin recorded in a collection).
-            if (adoptApiModName || string.IsNullOrEmpty(entry.Version)) entry.Version = version;
+            if (entry.MayAdoptApiModName || string.IsNullOrEmpty(entry.Version)) entry.Version = version;
             if (!string.IsNullOrEmpty(resolvedCategory)) entry.Category = resolvedCategory;
         });
     }
