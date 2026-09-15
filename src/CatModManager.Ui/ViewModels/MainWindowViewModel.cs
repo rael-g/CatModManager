@@ -759,14 +759,23 @@ public partial class MainWindowViewModel : ObservableObject
         return game ?? profile ?? "A game";
     }
 
+    /// <summary>
+    /// Everything that has to happen before the window goes. Never throws: the caller is a window
+    /// event handler, which is void, so an exception escaping here ends the process rather than
+    /// reaching anyone — the window disappears and the log's last line is whatever came before.
+    /// </summary>
     public async Task Shutdown()
     {
         _logService.Log("Shutdown detected...");
-        await _pluginLoader.ShutdownAllAsync();
-        Installer.CancelAll();
-        await Installer.WaitForTasks();
-        await Vfs.CloseOutAsync(WhatIsMounted());
-        Profiles.SaveLastOpened(GameManager.CurrentGame?.Id, ProfileManager.CurrentProfile?.Id);
+        try
+        {
+            await _pluginLoader.ShutdownAllAsync();
+            Installer.CancelAll();
+            await Installer.WaitForTasks();
+            await Vfs.CloseOutAsync(WhatIsMounted());
+            Profiles.SaveLastOpened(GameManager.CurrentGame?.Id, ProfileManager.CurrentProfile?.Id);
+        }
+        catch (Exception ex) { _logService.LogError("Shutdown did not finish", ex); }
     }
 }
 

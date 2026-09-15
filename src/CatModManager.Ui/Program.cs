@@ -5,6 +5,7 @@ using System.IO;
 using System.IO.Pipes;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using CatModManager.Core.Services;
 using CatModManager.Ui.Services;
 
@@ -76,6 +77,8 @@ sealed class Program
         var paths  = new CatPathService();
         var db     = new AppDatabase(paths);
 
+        RecordCrashes(logger);
+
         GitHubUpdateChecker.CheckInBackground("rael-g", "CatModManager", logger);
 
         try
@@ -86,6 +89,23 @@ sealed class Program
         {
             logger.LogError("Fatal startup error", ex);
         }
+    }
+
+    /// <summary>
+    /// Writes to the log the failures that kill the process without passing through any catch.
+    ///
+    /// The try around the message loop below only sees what unwinds out of it, and an exception
+    /// thrown after an await never does: it is raised on the thread pool, ends the process, and the
+    /// last thing in cmm.log is whatever happened to be logged before it. The user sees the window
+    /// vanish and there is nothing to read afterwards.
+    /// </summary>
+    private static void RecordCrashes(ILogService logger)
+    {
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            logger.LogError("Unhandled exception", e.ExceptionObject as Exception);
+
+        TaskScheduler.UnobservedTaskException += (_, e) =>
+            logger.LogError("Faulted task nobody awaited", e.Exception);
     }
 
     public static AppBuilder BuildAvaloniaApp()
