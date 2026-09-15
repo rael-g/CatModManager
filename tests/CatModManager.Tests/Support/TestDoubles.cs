@@ -132,14 +132,22 @@ public class MockVfsOrchestrationService : IVfsOrchestrationService
         if (value) _owners.Add(new MountOwner(gameId, profileName));
     }
 
-    public Task<OperationResult> MountAsync(MountOptions options)
+    /// <summary>
+    /// Held partway through a mount, the way <see cref="HoldUnmountOpen"/> holds an unmount. Null
+    /// means mount without pausing.
+    /// </summary>
+    public TaskCompletionSource? HoldMountOpen { get; set; }
+
+    public async Task<OperationResult> MountAsync(MountOptions options)
     {
         var result = MountResult?.Invoke(options) ?? OperationResult.Success();
-        if (!result.IsSuccess) return Task.FromResult(result);
+        if (!result.IsSuccess) return result;
+
+        if (HoldMountOpen is { } held) await held.Task;
 
         MountCount++;
         _owners.Add(new MountOwner(options.GameId, options.ProfileName));
-        return Task.FromResult(result);
+        return result;
     }
 
     /// <summary>

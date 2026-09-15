@@ -64,4 +64,31 @@ public class MountChangesQueueTests
         // one that was on its way down.
         Assert.Equal(2, _orchestrator.MountCount);
     }
+
+    /// <summary>
+    /// Closing the window while a mount is still deploying left the app free to go: nothing was
+    /// mounted yet, so it asked nothing, and the mount finished into a process that had exited.
+    /// </summary>
+    [Fact]
+    public async Task ClosingDuringAMountStillFindsItMountedAndAsks()
+    {
+        bool asked = false;
+        _coordinator.ConfirmUnmountOnClose = _ => { asked = true; return Task.FromResult(true); };
+
+        _orchestrator.HoldMountOpen = new TaskCompletionSource();
+        var mounting = _coordinator.ToggleMountInternal();
+
+        var closing = _coordinator.CloseOutAsync("Skyrim");
+        Assert.False(closing.IsCompleted);
+
+        _orchestrator.HoldMountOpen.SetResult();
+        _orchestrator.HoldMountOpen = null;
+
+        await mounting;
+        await closing;
+
+        Assert.True(asked);
+        Assert.Equal(1, _orchestrator.UnmountCount);
+        Assert.False(_coordinator.IsVfsMounted);
+    }
 }

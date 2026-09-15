@@ -119,11 +119,17 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// <param name="whatIsMounted">The game and profile, named for the question.</param>
     public async Task CloseOutAsync(string whatIsMounted)
     {
-        if (!IsVfsMounted || ConfirmUnmountOnClose == null) return;
-        if (!await ConfirmUnmountOnClose(whatIsMounted)) return;
+        if (ConfirmUnmountOnClose == null) return;
 
+        // "Is anything mounted?" is asked inside the queue, after whatever is running has finished.
+        // Asked outside it, a mount still deploying answers no, and the app walks out on it: the
+        // window goes without asking anything, the mount finishes into a dead process, and the next
+        // session finds the game folder full of files nobody took down.
         await OneAtATimeAsync<object?>(async () =>
         {
+            if (!IsVfsMounted) return null;
+            if (!await ConfirmUnmountOnClose(whatIsMounted)) return null;
+
             var res = await _vfsOrchestrator.UnmountAsync();
             if (res.IsSuccess)
             {
