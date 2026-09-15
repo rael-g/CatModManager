@@ -198,6 +198,24 @@ public class InstallLayoutDialogTests
         Assert.Equal(["Mod"], dialog.SelectedRootPaths);
     }
 
+    /// <summary>
+    /// Reading the archive to build the tree is the first thing an install does, and it happens
+    /// before any row exists to carry a failure. Thrown from there, the exception reached a void
+    /// event handler and ended the process — the window went, and the mod had never been touched.
+    /// </summary>
+    [AvaloniaFact]
+    public async Task AnArchiveThatCannotBeReadIsReportedRatherThanThrown()
+    {
+        await using var world = new InstallWorld();
+        world.DamageTheArchive();
+        world.Answer = _ => new InstallLayoutChoice("", "WrappedMod");
+
+        await world.InstallAsync();
+
+        Assert.Empty(world.ModList.AllMods);
+        Assert.Contains("WrappedMod.zip", world.Installer.StatusMessage);
+    }
+
     private sealed class ClaimsEverything : IModInstaller
     {
         public string Name => "claims-everything";
@@ -220,6 +238,8 @@ public class InstallLayoutDialogTests
 
         private readonly string _archivePath;
         private readonly ModInstallationCoordinator _installer;
+
+        public ModInstallationCoordinator Installer => _installer;
 
         /// <param name="entries">
         /// Archive-relative paths to put in the zip. The default is the wrapped mod: an archive whose
@@ -270,6 +290,9 @@ public class InstallLayoutDialogTests
                 AskInstallLayout = request => Task.FromResult(Answer(request))
             };
         }
+
+        /// <summary>Leaves the archive unreadable, the way a bad upload arrives.</summary>
+        public void DamageTheArchive() => File.WriteAllText(_archivePath, "not a zip");
 
         public Task InstallAsync(string? mountPointId = null) =>
             _installer.InstallModAtMountPointAsync(_archivePath, mountPointId);

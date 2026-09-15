@@ -166,7 +166,15 @@ public partial class ModInstallationCoordinator : ObservableObject
         }
 
         // Asked before any row exists, so cancelling leaves the list exactly as it was.
-        var entries = Entries(sourcePath);
+        IReadOnlyList<string> entries;
+        try { entries = Entries(sourcePath); }
+        catch (Exception ex)
+        {
+            _logService.LogError($"Could not read '{Path.GetFileName(sourcePath)}'", ex);
+            StatusMessage = $"Could not read '{Path.GetFileName(sourcePath)}' — {ex.Message}";
+            return;
+        }
+
         var answer  = await AskInstallLayout(new InstallLayoutRequest(
             sourcePath, ArchiveNode.Build(entries), config.EffectiveMountPoints, mountPointId, suggestedName));
 

@@ -239,8 +239,15 @@ public partial class MainWindowViewModel : ObservableObject
         // way of writing the game that could disagree with the first.
         Tools.AutoSave = () => GameConfig.SaveGame?.Invoke();
 
-        _sessionState.RequestInstallModAction = (path, _) => 
-            Avalonia.Threading.Dispatcher.UIThread.Post(() => Installer.InstallModAtMountPointAsync(path, null));
+        // The plugin's contract is void, so the install runs unawaited. Whatever escapes it has
+        // nobody to reach: dropped here, it surfaces whenever the finalizer happens to collect the
+        // task, which is minutes later and reads as the install having done nothing at all.
+        _sessionState.RequestInstallModAction = (path, _) =>
+            Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
+            {
+                try { await Installer.InstallModAtMountPointAsync(path, null); }
+                catch (Exception ex) { _logService.LogError($"Install of '{path}' failed", ex); }
+            });
 
         _logService.OnLog += AddLog;
         RegisterOwnFolderTargets();
