@@ -1,4 +1,4 @@
-using CatModManager.Ui.Views;
+using CatModManager.Capabilities;
 using Xunit;
 
 namespace CatModManager.Tests.ViewModels;
@@ -21,7 +21,7 @@ public class DragTranslateFormattingTests
     [InlineData(double.PositiveInfinity)]
     public void AnyOffsetProducesATransformTheParserAccepts(double offset)
     {
-        Assert.NotNull(DragReorderAnimator.Translate(offset));
+        Assert.NotNull(DragOffset.Translate(offset));
     }
 
     [Fact]
@@ -29,7 +29,7 @@ public class DragTranslateFormattingTests
     {
         // Guards against "fix the crash by always translating by zero", which would pass the
         // theory above while silently removing the animation.
-        var transform = DragReorderAnimator.Translate(-40);
+        var transform = DragOffset.Translate(-40);
         Assert.Equal(-40, transform.Value.M32, precision: 3);
     }
 }

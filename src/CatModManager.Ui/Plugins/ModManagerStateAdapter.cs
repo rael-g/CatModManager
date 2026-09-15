@@ -39,7 +39,7 @@ public class ModManagerStateAdapter : IModManagerState
     public void RequestInstallMod(string archivePath, FomodPreset? fomodPreset) =>
         _state.RequestInstall(archivePath, fomodPreset);
 
-    public void SetInstallFolderHint(string existingFolderPath) =>
+    public void SetInstallFolderHint(string? existingFolderPath) =>
         _state.SetInstallFolderHint(existingFolderPath);
 
     public void SetActiveDownloadCheck(Func<bool> check) =>

@@ -2,14 +2,16 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CatModManager.Core.Models;
+using CatModManager.Capabilities;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
+using CatModManager.Theme;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
+using CatModManager.Ui.Views.Inspector;
 using CatModManager.Ui.ViewModels;
 using System;
 using System.Collections.Generic;
@@ -22,45 +24,15 @@ namespace CatModManager.Ui.Views;
 
 public partial class MainWindow : Window
 {
-    private Point _dragStartPoint;
-    private Mod?  _dragCandidate;
-
-    /// <summary>
-    /// The press that may become a drag. Kept because the drag starts on a later move — a press is
-    /// not a drag until the pointer has travelled — and DoDragDropAsync wants the press itself.
-    /// </summary>
-    private PointerPressedEventArgs? _dragPressedArgs;
-
-    /// <summary>The dragged row, carried in process: it never leaves the app, so it needs no
-    /// serialisation and no other application can read it.</summary>
-    private static readonly DataFormat<Mod> ModItemFormat =
-        DataFormat.CreateInProcessFormat<Mod>("ModItem");
-
-    /// <summary>
-    /// How far the pointer must travel before a press becomes a drag. Without a threshold every
-    /// click on a row would begin a drag and selection would stop working.
-    /// </summary>
-    private const double DragThreshold = 4;
-
-    private readonly DragReorderAnimator _dragAnimator = new();
-
     private bool _isShuttingDown;
 
     public MainWindow()
     {
         InitializeComponent();
 
-        // Registered here, tunnelling, rather than as PointerPressed="..." in XAML. ListBoxItem
-        // handles the bubbling PointerPressed to update selection and marks it handled, so a
-        // bubbling handler on the ListBox is never reached — which is why drag-to-reorder had
-        // never worked. Tunnelling sees the event on the way down, before the item consumes it.
         var modsList = this.FindControl<ListBox>("ModsListBox");
         if (modsList != null)
-        {
-            modsList.AddHandler(PointerPressedEvent,  OnPointerPressed,  RoutingStrategies.Tunnel);
-            modsList.AddHandler(PointerMovedEvent,    OnPointerMoved,    RoutingStrategies.Tunnel);
-            modsList.AddHandler(PointerReleasedEvent, OnPointerReleased, RoutingStrategies.Tunnel);
-        }
+            ListReorder.Attach(modsList, () => ModListReorderSource.For(DataContext));
 
         DataContextChanged += OnDataContextChanged;
         
@@ -75,12 +47,11 @@ public partial class MainWindow : Window
                 // resume, so whatever was partly downloaded has to start over.
                 if (vm.HasActiveDownloads)
                 {
-                    var confirm = new ConfirmDialog(
-                        "Quit CatModManager?",
-                        "Downloads still in progress will be cancelled, and start over next time.",
-                        confirmLabel: "Quit", cancelLabel: "Stay", destructive: false);
-
-                    if (!await confirm.ShowDialog<bool>(this)) return;
+                    if (!await CmmAsk.ConfirmAsync(this,
+                            "Quit CatModManager?",
+                            "Downloads still in progress will be cancelled, and start over next time.",
+                            confirmLabel: "Quit", cancelLabel: "Stay", destructive: false))
+                        return;
                 }
 
                 _isShuttingDown = true;
@@ -104,72 +75,39 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>
-    /// Keeps the LOG tab on the newest line, unless the user has scrolled away from the bottom. The
-    /// position is read before the row is added, while the extent still describes what was on screen
-    /// when they stopped scrolling.
-    /// </summary>
-    private void FollowTheLogTail(MainWindowViewModel vm)
-    {
-        var list = this.FindControl<ListBox>("LogList");
-        if (list == null) return;
-
-        vm.LogTab.Displayed.CollectionChanged += (_, e) =>
-        {
-            if (e.Action != NotifyCollectionChangedAction.Add &&
-                e.Action != NotifyCollectionChangedAction.Reset) return;
-
-            var scroll = list.FindDescendantOfType<ScrollViewer>();
-            if (scroll != null && scroll.Offset.Y < scroll.Extent.Height - scroll.Viewport.Height - 1)
-                return;
-
-            Dispatcher.UIThread.Post(
-                () => list.FindDescendantOfType<ScrollViewer>()?.ScrollToEnd(),
-                DispatcherPriority.Background);
-        };
-    }
-
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
         vm.RequestClearFocus += () => this.FocusManager?.Focus(null);
 
-        FollowTheLogTail(vm);
 
-        vm.Vfs.ConfirmSwitchingMount = async whatIsMounted =>
-            await new ConfirmDialog(
-                "Something else is mounted", whatIsMounted,
-                confirmLabel: "Unmount it", destructive: false)
-                .ShowDialog<bool>(this);
+        vm.Vfs.ConfirmSwitchingMount = whatIsMounted =>
+            CmmAsk.ConfirmAsync(this, "Something else is mounted", whatIsMounted,
+                                confirmLabel: "Unmount it", destructive: false);
 
-        vm.Vfs.ConfirmUnmountOnClose = async whatIsMounted =>
+        vm.Vfs.ConfirmUnmountOnClose = whatIsMounted =>
             // Both buttons name what they do. "Cancel" here reads as cancelling the close, which is
             // the one thing neither button does. The recommendation is which button is the loud one.
-            await new ConfirmDialog(
-                "Unmount before closing?", $"{whatIsMounted} is still mounted.",
-                confirmLabel: "Unmount", cancelLabel: "Leave mounted", destructive: false)
-                .ShowDialog<bool>(this);
+            CmmAsk.ConfirmAsync(this, "Unmount before closing?", $"{whatIsMounted} is still mounted.",
+                                confirmLabel: "Unmount", cancelLabel: "Leave mounted",
+                                destructive: false);
 
-        GitHubUpdateChecker.UpdateAvailable += (tag, url) =>
-            _ = new UpdateDialog(tag, url).ShowDialog(this);
+        GitHubUpdateChecker.UpdateAvailable += (tag, url) => _ = OfferUpdateAsync(tag, url);
 
         // The update check runs at startup before the window exists; show dialog if it already fired.
         if (GitHubUpdateChecker.PendingUpdate is { } pending)
-            _ = new UpdateDialog(pending.Tag, pending.Url).ShowDialog(this);
+            _ = OfferUpdateAsync(pending.Tag, pending.Url);
 
-        vm.ProfileManager.ConfirmDelete = async profileName =>
-        {
-            var dialog = new ConfirmDialog($"Delete profile \"{profileName}\"?", "This cannot be undone.");
-            return await dialog.ShowDialog<bool>(this);
-        };
+        vm.ProfileManager.ConfirmDelete = profileName =>
+            CmmAsk.ConfirmAsync(this, $"Delete profile \"{profileName}\"?", "This cannot be undone.");
 
         // ConfirmProfileChange is deliberately left unset: switching profile does not interrupt a
         // download. A transfer runs on its own task holding its entry, which stays visible until it
         // finishes, so there is nothing to warn about.
 
-        vm.ProfileManager.RequestRename = async currentName =>
-            await TextInputDialog.ShowAsync(this, $"Rename profile \"{currentName}\"", currentName);
+        vm.ProfileManager.RequestRename = currentName =>
+            CmmAsk.ForTextAsync(this, $"Rename profile \"{currentName}\"", currentName);
 
         vm.GameManager.RequestNewGame = method => method switch
         {
@@ -202,7 +140,7 @@ public partial class MainWindow : Window
 
         vm.GameManager.ConfirmDelete = async (game, profileCount) =>
         {
-            var dialog = new ConfirmDialog(
+            var (remove, withFiles) = await CmmAsk.ConfirmWithOptionAsync(this,
                 $"Remove \"{game.DisplayName}\" from CatModManager?",
                 $"Its {profileCount} profile(s) and its record of installed mods go with it.\n\n"
                 + "By default nothing on disk is touched — the mods stay in their folder, and adding "
@@ -210,19 +148,26 @@ public partial class MainWindow : Window
                 optionLabel: "Also delete its mods and downloads folders",
                 confirmLabel: "Remove");
 
-            if (!await dialog.ShowDialog<bool>(this)) return GameDeleteChoice.Cancel;
+            if (!remove) return GameDeleteChoice.Cancel;
 
-            return dialog.IsOptionChecked
-                ? GameDeleteChoice.WithFiles
-                : GameDeleteChoice.RecordOnly;
+            return withFiles ? GameDeleteChoice.WithFiles : GameDeleteChoice.RecordOnly;
         };
 
-        // Build plugin tabs whenever the collection changes or SelectedMod changes
-        vm.PluginInspectorTabs.CollectionChanged += (_, _) => RebuildPluginTabs(vm);
+        // Ours go in front of whatever the plugins already registered, so that the tabs the
+        // inspector reaches by index stay where the view model expects them. Registered once even if
+        // the data context is set again: the views they cache are this window's.
+        if (!vm.InspectorTabs.OfType<BuiltinInspectorTab>().Any())
+        {
+            var builtins = BuiltinInspectorTab.Create();
+            for (int i = 0; i < builtins.Count; i++)
+                vm.InspectorTabs.Insert(i, builtins[i]);
+        }
+
+        vm.InspectorTabs.CollectionChanged += (_, _) => RebuildInspectorTabs(vm);
         vm.ModList.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName == nameof(ModListViewModel.SelectedMod))
-                UpdatePluginTabContents(vm);
+                RebuildInspectorTabs(vm);
         };
 
         // Sync multi-selection to SelectedMods
@@ -240,206 +185,89 @@ public partial class MainWindow : Window
         }
 
         // Initial build (in case plugins were loaded before the window)
-        RebuildPluginTabs(vm);
-    }
-
-    private const string PluginContextMenuTag = "PluginContextAction";
-
-    private void RebuildPluginContextMenuItems(MainWindowViewModel vm, ContextMenu menu)
-    {
-        // Remove previously injected plugin items and separators (both are Controls with the tag)
-        var toRemove = menu.Items.OfType<Control>()
-            .Where(i => i.Tag?.ToString() == PluginContextMenuTag)
-            .ToList();
-        foreach (var item in toRemove) menu.Items.Remove(item);
-
-        var pluginActions = vm.PluginModContextActions;
-        if (pluginActions.Count == 0) return;
-
-        IModInfo? modInfo = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
-
-        bool addedSeparator = false;
-        foreach (var action in pluginActions)
-        {
-            if (modInfo == null || !action.IsVisible(modInfo)) continue;
-            if (!addedSeparator)
-            {
-                var sep = new Separator { Tag = PluginContextMenuTag };
-                menu.Items.Add(sep);
-                addedSeparator = true;
-            }
-            var captured = action;
-            var capturedMod = modInfo;
-            var item = new MenuItem { Header = captured.Label, Tag = PluginContextMenuTag };
-            item.Click += async (_, _) =>
-            {
-                try
-                {
-                    var msg = await captured.ExecuteAsync(capturedMod);
-                    if (!string.IsNullOrEmpty(msg)) vm.StatusMessage = msg;
-                }
-                catch (Exception ex)
-                {
-                    vm.LogError($"Plugin action '{captured.Label}' failed", ex);
-                    vm.StatusMessage = $"ERROR: {ex.Message}";
-                }
-            };
-            menu.Items.Add(item);
-        }
+        RebuildInspectorTabs(vm);
+        BuildPluginMenuActions(vm);
     }
 
     /// <summary>
-    /// Marks a tab as belonging to a plugin. The static tabs are declared in XAML and the plugin
-    /// ones are appended here; telling them apart by a count means every tab added to the XAML has
-    /// to remember to bump it, and forgetting makes a static tab get deleted as if it were a plugin.
+    /// Puts the contributed entries in the top menu: inside the menu they named when it already
+    /// exists, behind a separator so it is clear where ours end, and in a menu of their own when the
+    /// name is new.
     /// </summary>
-    private const string PluginTabTag = "plugin-inspector-tab";
+    private void BuildPluginMenuActions(MainWindowViewModel vm)
+    {
+        var menu = this.FindControl<Menu>("TopMenu");
+        if (menu == null) return;
 
-    private static List<TabItem> PluginTabsOf(TabControl tc) =>
-        tc.Items.OfType<TabItem>().Where(t => (t.Tag as string) == PluginTabTag).ToList();
+        foreach (var group in vm.PluginMenuGroups)
+        {
+            var target = menu.Items.OfType<MenuItem>()
+                .FirstOrDefault(m => StripAccessKey(m.Header as string) == group.Menu);
 
-    private void RebuildPluginTabs(MainWindowViewModel vm)
+            if (target == null)
+            {
+                target = new MenuItem { Header = group.Menu };
+                menu.Items.Add(target);
+            }
+
+            var entries = group.Actions
+                .Select(a => new MenuEntry(a.Label, () => a.IsEnabled, a.ExecuteAsync))
+                .ToList();
+
+            var refresh = Fill(vm, target, entries);
+            target.SubmenuOpened += (_, _) => refresh();
+        }
+    }
+
+    /// <summary>The header as the contribution spells it, without the underscore Avalonia reads.</summary>
+    private static string StripAccessKey(string? header) => header?.Replace("_", "") ?? "";
+
+    private void RebuildPluginContextMenuItems(MainWindowViewModel vm, ContextMenu menu)
+    {
+        IModInfo? mod = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
+
+        _ = Fill(vm, menu, mod == null
+            ? []
+            : vm.PluginModContextActions
+                .Where(a => a.IsVisible(mod))
+                .Select(a => new MenuEntry(a.Label, () => true, () => a.ExecuteAsync(mod))));
+    }
+
+    private static Action Fill(MainWindowViewModel vm, ItemsControl menu, IEnumerable<MenuEntry> entries) =>
+        ContributedMenu.Fill(menu, entries,
+            message      => vm.StatusMessage = message,
+            (label, ex)  => vm.LogError($"Menu action '{label}' failed", ex));
+
+    /// <summary>
+    /// Rebuilds the inspector strip from the registered tabs, dropping the ones that say they do not
+    /// apply to the selection. The whole strip is rebuilt rather than patched: a tab appearing or
+    /// disappearing moves the ones after it, and there is nothing here worth the bookkeeping to keep.
+    /// </summary>
+    private void RebuildInspectorTabs(MainWindowViewModel vm)
     {
         var tc = this.FindControl<TabControl>("InspectorTabControl");
         if (tc == null) return;
 
-        foreach (var stale in PluginTabsOf(tc)) tc.Items.Remove(stale);
+        IModInfo? modInfo = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
+        int selected = tc.SelectedIndex;
 
-        foreach (var tab in vm.PluginInspectorTabs)
+        // Detached one by one first: a cached view still held by the old TabItem cannot be given a
+        // new parent, and clearing the collection alone does not let go of the selected one.
+        foreach (var stale in tc.Items.OfType<TabItem>()) stale.Content = null;
+        tc.Items.Clear();
+
+        foreach (var tab in vm.InspectorTabs)
         {
+            if (!tab.IsVisible(modInfo)) continue;
+
             tc.Items.Add(new TabItem
             {
-                Tag     = PluginTabTag,
                 Header  = tab.TabLabel,
-                Content = tab.CreateView(vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null)
+                Content = tab.CreateView(modInfo)
             });
         }
-    }
 
-    private void UpdatePluginTabContents(MainWindowViewModel vm)
-    {
-        var tc = this.FindControl<TabControl>("InspectorTabControl");
-        if (tc == null) return;
-
-        var pluginTabItems = PluginTabsOf(tc);
-        var pluginTabs     = vm.PluginInspectorTabs.ToList();
-        IModInfo? modInfo  = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
-
-        for (int i = 0; i < pluginTabItems.Count && i < pluginTabs.Count; i++)
-            pluginTabItems[i].Content = pluginTabs[i].CreateView(modInfo);
-    }
-
-    /// <summary>Whether the mod list is currently armed for drag-to-reorder.</summary>
-    private bool ReorderArmed =>
-        DataContext is MainWindowViewModel vm && vm.ModList.IsReorderEnabled;
-
-    private void OnPointerPressed(object? sender, PointerPressedEventArgs e)
-    {
-        _dragCandidate = null;
-
-        // Outside reorder mode a press is a selection, not the start of a load-order edit.
-        if (!ReorderArmed) return;
-        if (sender is not ListBox listBox) return;
-        if (!e.GetCurrentPoint(listBox).Properties.IsLeftButtonPressed) return;
-
-        // The checkbox is a control in its own right; dragging from it would mean enabling a mod
-        // and moving it at once.
-        var source = e.Source as Visual;
-        while (source != null)
-        {
-            if (source is CheckBox) return;
-            if (source is ListBoxItem) break;
-            source = source.GetVisualParent();
-        }
-
-        _dragStartPoint = e.GetPosition(listBox);
-
-        var item = listBox.InputHitTest(_dragStartPoint) as Visual;
-        while (item != null && item is not ListBoxItem) item = item.GetVisualParent();
-
-        // Only remember what could be dragged. Starting the drag here would swallow the click and
-        // make rows unselectable.
-        if (item is ListBoxItem listBoxItem && listBoxItem.Content is Mod mod)
-        {
-            _dragCandidate   = mod;
-            _dragPressedArgs = e;
-        }
-    }
-
-    private void OnPointerMoved(object? sender, PointerEventArgs e)
-    {
-        if (_dragCandidate is not { } mod || !ReorderArmed) return;
-        if (sender is not ListBox listBox) return;
-
-        if (!e.GetCurrentPoint(listBox).Properties.IsLeftButtonPressed)
-        {
-            _dragCandidate = null;
-            return;
-        }
-
-        var current = e.GetPosition(listBox);
-        if (Math.Abs(current.X - _dragStartPoint.X) < DragThreshold &&
-            Math.Abs(current.Y - _dragStartPoint.Y) < DragThreshold)
-            return;
-
-        _dragCandidate = null;
-        if (_dragPressedArgs is not { } pressed) return;
-
-        var data = new DataTransfer();
-        data.Add(DataTransferItem.Create(ModItemFormat, mod));
-
-        if (DataContext is MainWindowViewModel vm)
-        {
-            vm.ModList.BeginDragReorder(mod);
-            _dragAnimator.Begin(listBox, vm.ModList, mod, current.Y);
-        }
-
-        // The task completes when the drag does — however it ends, including a cancel or a drop
-        // outside the list — so this is the one place that has to clean up after it.
-        _ = DragDrop.DoDragDropAsync(pressed, data, DragDropEffects.Move)
-                    .ContinueWith(_ => Dispatcher.UIThread.Post(EndDrag));
-    }
-
-    private void EndDrag()
-    {
-        // Clear the transforms before the view model settles the list: EndDragReorder reapplies the
-        // filter and sort, which can rebuild containers out from under an animation in flight.
-        _dragAnimator.End();
-        if (DataContext is MainWindowViewModel vm) vm.ModList.EndDragReorder();
-    }
-
-    private void OnPointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        _dragCandidate   = null;
-        _dragPressedArgs = null;
-    }
-
-    private void OnDragOver(object? sender, DragEventArgs e)
-    {
-        if (!ReorderArmed || !e.DataTransfer.Contains(ModItemFormat))
-        {
-            e.DragEffects = DragDropEffects.None;
-            return;
-        }
-
-        e.DragEffects = DragDropEffects.Move;
-
-        // Reorder as the pointer passes each row rather than waiting for the drop. Holding the
-        // change back until release means no feedback during the drag at all: the list sits still
-        // and only jumps once the button comes up.
-        if (sender is ListBox listBox)
-            _dragAnimator.Update(e.GetPosition(listBox).Y);
-    }
-
-    private void OnDrop(object? sender, DragEventArgs e)
-    {
-        // One last reconcile against the release point. The animator derives the order from the
-        // absolute pointer position every time rather than from a per-event delta, so this both
-        // settles the drop and repairs anything a coalesced event skipped over.
-        if (ReorderArmed && sender is ListBox listBox)
-            _dragAnimator.Update(e.GetPosition(listBox).Y);
-
-        EndDrag();
+        if (selected >= 0 && selected < tc.Items.Count) tc.SelectedIndex = selected;
     }
 
     private async void GameSettings_Click(object sender, RoutedEventArgs e)
@@ -479,15 +307,10 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task<Game?> PickGameExecutableAsync(MainWindowViewModel vm)
     {
-        var files = await GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Select the game's executable",
-            AllowMultiple = false,
-            FileTypeFilter = new[] { new FilePickerFileType("Executables") { Patterns = new[] { "*.exe" } } }
-        });
-        if (files.Count < 1) return null;
+        if (await CmmPick.FileAsync(this, "Select the game's executable", [CmmPick.Executables])
+            is not { } picked) return null;
 
-        var game = new Game { GameExecutablePath = files[0].Path.LocalPath };
+        var game = new Game { GameExecutablePath = picked };
         game.GameSupportId = vm.GameConfig.DetectSupportId(game.GameExecutablePath);
         GameFolderDefaults.Fill(game);
         return game;
@@ -501,30 +324,13 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task<Game?> PickGameFolderAsync()
     {
-        var folders = await GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Select the folder holding the game's files",
-            AllowMultiple = false
-        });
-        if (folders.Count < 1) return null;
+        if (await CmmPick.FolderAsync(this, "Select the folder holding the game's files")
+            is not { } picked) return null;
 
-        var game = new Game { BaseDataPath = folders[0].Path.LocalPath };
+        var game = new Game { BaseDataPath = picked };
         GameFolderDefaults.Fill(game);
         return game;
     }
-
-    private async Task<IStorageFolder?> GetStartFolderAsync(string? preferredPath, string? fallbackPath = null)
-    {
-        var topLevel = GetTopLevel(this);
-        if (topLevel == null) return null;
-        foreach (var path in new[] { preferredPath, fallbackPath })
-        {
-            if (!string.IsNullOrEmpty(path) && System.IO.Directory.Exists(path))
-                return await topLevel.StorageProvider.TryGetFolderFromPathAsync(path);
-        }
-        return null;
-    }
-
 
     /// <summary>
     /// Archive and folder are separate menu entries rather than one picker falling back to the
@@ -535,58 +341,27 @@ public partial class MainWindow : Window
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        var files = await GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Select Mod Archive",
-            AllowMultiple = true,
-            SuggestedStartLocation = await GetStartFolderAsync(vm.GameConfig.DownloadsFolderPath),
-            FileTypeFilter = new[]
-            {
-                new FilePickerFileType("Mod Archives") { Patterns = new[] { "*.zip", "*.7z", "*.rar", "*.tar" } },
-                new FilePickerFileType("All Files")    { Patterns = new[] { "*.*" } }
-            }
-        });
+        var files = await CmmPick.FilesAsync(this, "Select Mod Archive",
+            [CmmPick.Kind("Mod Archives", "*.zip", "*.7z", "*.rar", "*.tar"), CmmPick.AnyFile],
+            startIn: vm.GameConfig.DownloadsFolderPath);
 
         foreach (var file in files)
-            await vm.AddModCommand.ExecuteAsync(file.Path.LocalPath);
+            await vm.AddModCommand.ExecuteAsync(file);
     }
 
     private async void AddModFromFolder_Click(object sender, RoutedEventArgs e)
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        var folders = await GetTopLevel(this)!.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Select Mod Folder",
-            AllowMultiple = false,
-            SuggestedStartLocation = await GetStartFolderAsync(vm.GameConfig.DownloadsFolderPath)
-        });
-
-        if (folders.Count >= 1)
-            await vm.AddModCommand.ExecuteAsync(folders[0].Path.LocalPath);
+        if (await CmmPick.FolderAsync(this, "Select Mod Folder", vm.GameConfig.DownloadsFolderPath)
+            is { } picked)
+            await vm.AddModCommand.ExecuteAsync(picked);
     }
 
-    private async void ChangeMountPoint_Click(object sender, RoutedEventArgs e)
+    private async void ChangeMountPoint_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is not MainWindowViewModel vm) return;
-        var selectedMod = vm.ModList.SelectedMod;
-        if (selectedMod == null) return;
-
-        var mountPoints = vm.GameConfig.EffectiveMountPoints;
-        if (mountPoints.Count <= 1) return; // nothing to change to
-
-        string? chosen = await MountPointPickerDialog.ShowAsync(this, mountPoints, selectedMod.MountPointId);
-        if (chosen == null) return;   // dismissed
-
-        vm.AssignMountPointToSelectedMod(chosen);
-    }
-
-    private void OpenMountPointFolder_Click(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm) return;
-        if (sender is not Button btn || btn.Tag is not CatModManager.Core.Models.MountPointDef mp) return;
-
-        _ = vm.OpenFolder(mp.ResolveAbsolute(vm.GameConfig.BaseFolderPath));
+        if (DataContext is MainWindowViewModel vm)
+            await MountPointPickerDialog.AskAndAssignAsync(this, vm);
     }
 
     /// <summary>
@@ -616,33 +391,16 @@ public partial class MainWindow : Window
         if (DataContext is MainWindowViewModel vm) vm.Tools.AddBlankTool();
     }
 
-    /// <summary>Fills the selected tool's command from a file dialog, for the tools that are files.</summary>
-    private async void BrowseTool_Click(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm) return;
-
-        var files = await GetTopLevel(this)!.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Select Tool Executable",
-            AllowMultiple = false,
-            FileTypeFilter = new[]
-            {
-                new FilePickerFileType("Executables") { Patterns = new[] { "*.exe" } },
-                new FilePickerFileType("All Files")   { Patterns = new[] { "*.*"   } }
-            }
-        });
-        if (files.Count >= 1)
-            vm.Tools.SetExecutable(files[0].Path.LocalPath);
-    }
-
-    /// <summary>
-    /// A field in the tool editor was left, or the checkbox toggled. The bindings already wrote the
-    /// value into the tool — this is what persists it, and clears any stale launch error.
-    /// </summary>
-    private void ToolField_Changed(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm) vm.Tools.NotifyEdited();
-    }
-
     private void Exit_Click(object sender, RoutedEventArgs e) => Close();
+
+    private async Task OfferUpdateAsync(string latestTag, string downloadUrl)
+    {
+        bool download = await CmmAsk.ConfirmAsync(this,
+            $"A new version is available: {latestTag}",
+            "Click Download to open the release page and get the latest version.",
+            confirmLabel: "Download", cancelLabel: "Later", destructive: false,
+            windowTitle: "Update Available");
+
+        if (download) DesktopOpen.Try(downloadUrl);
+    }
 }

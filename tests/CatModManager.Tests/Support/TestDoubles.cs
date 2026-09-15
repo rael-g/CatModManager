@@ -38,6 +38,7 @@ public class MockProcessService : IProcessService
         => Task.FromResult(new ProcessRunResult(true, false));
 
     public Task OpenFolderAsync(string path) => Task.CompletedTask;
+    public Task OpenUrlAsync(string url)      => Task.CompletedTask;
 }
 
 public class MockModManagementService : IModManagementService
@@ -141,15 +142,23 @@ public class MockVfsOrchestrationService : IVfsOrchestrationService
         return Task.FromResult(result);
     }
 
-    public Task<OperationResult> UnmountAsync(MountOwner? only = null)
+    /// <summary>
+    /// Held partway through an unmount, so a test can see what the rest of the app makes of a
+    /// teardown that has started and not finished. Null means unmount without pausing.
+    /// </summary>
+    public TaskCompletionSource? HoldUnmountOpen { get; set; }
+
+    public async Task<OperationResult> UnmountAsync(MountOwner? only = null)
     {
         UnmountCount++;
         LastUnmountAskedFor = only;
 
+        if (HoldUnmountOpen is { } held) await held.Task;
+
         if (only == null) _owners.Clear();
         else              _owners.RemoveAll(o => o == only.Value);
 
-        return Task.FromResult(OperationResult.Success());
+        return OperationResult.Success();
     }
 
     public IReadOnlyList<string> AdoptExistingMounts()

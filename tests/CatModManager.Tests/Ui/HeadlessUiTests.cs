@@ -17,6 +17,14 @@ namespace CatModManager.Tests.Ui;
 
 public class HeadlessUiTests
 {
+    /// <summary>
+    /// Finds a named control anywhere below <paramref name="root"/>. FindControl only reaches the
+    /// window's own name scope, and the inspector tabs are separate views with scopes of their own.
+    /// </summary>
+    private static T Descendant<T>(Visual root, string name) where T : Control =>
+        root.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.Name == name)
+        ?? throw new Xunit.Sdk.XunitException($"No {typeof(T).Name} named '{name}' is on screen.");
+
     [AvaloniaFact]
     public void MainWindow_ShouldInitWithCorrectTitle()
     {
@@ -41,8 +49,7 @@ public class HeadlessUiTests
         window.Show();
         vm.ModList.SelectedMod = null; // Ensure it's null
 
-        var inspectorContent = window.FindControl<StackPanel>("InspectorContent");
-        Assert.NotNull(inspectorContent);
+        var inspectorContent = Descendant<StackPanel>(window, "InspectorContent");
 
         // Wait for layout/bindings
         Dispatcher.UIThread.RunJobs();
@@ -94,10 +101,11 @@ public class HeadlessUiTests
 
         vm.Tools.SelectedTool = null;
         vm.Tools.StatusMessage = "Could not launch BodySlide";
+        // Only the selected tab is built, and the message is unreadable from any other one anyway.
+        vm.Inspector.SelectedTab = 2;
         Dispatcher.UIThread.RunJobs();
 
-        var status = window.FindControl<TextBlock>("ToolStatusMessage");
-        Assert.NotNull(status);
+        var status = Descendant<TextBlock>(window, "ToolStatusMessage");
 
         // Effectively, not IsVisible: the message's own flag stayed true all along inside the
         // collapsed panel, which is exactly how nobody noticed.

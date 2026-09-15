@@ -124,6 +124,7 @@ public class XamlStructureTests
         var unreachable = hidden
             .Where(name => !inTheMenu.Any(m => m.Contains(name!)))
             .Where(name => !ActsOnWhateverIsSelected.Contains(name!))
+            .Where(name => name != OpensAContributedFolder)
             .ToList();
 
         Assert.True(unreachable.Count == 0,
@@ -138,6 +139,12 @@ public class XamlStructureTests
     /// A command with no subject does not belong here. "Open the log folder" needs nothing selected,
     /// and it sat behind a panel until this test said so.
     /// </summary>
+    /// <summary>
+    /// Opens a path the control beside it already carries. The folders themselves are in the menu —
+    /// as the contributed <c>FolderTargets</c> list, which names no command for this test to find.
+    /// </summary>
+    private const string OpensAContributedFolder = "OpenPathCommand";
+
     private static readonly string[] ActsOnWhateverIsSelected =
     [
         "CancelInstallCommand",

@@ -85,25 +85,17 @@ public partial class PluginsTabViewModel : ObservableObject
     }
 
 
-    [RelayCommand]
-    public void MoveUp(EspEntry? entry)
+    /// <summary>
+    /// Moves <paramref name="held"/> into the place <paramref name="displaced"/> occupies, and
+    /// renumbers the load order to match. Saving it to plugins.txt is <see cref="Save"/>'s job.
+    /// </summary>
+    public void MovePast(EspEntry held, EspEntry displaced)
     {
-        if (entry == null) return;
-        int idx = Entries.IndexOf(entry);
-        if (idx <= 0) return;
+        int from = Entries.IndexOf(held);
+        int to   = Entries.IndexOf(displaced);
+        if (from < 0 || to < 0 || from == to) return;
 
-        Entries.Move(idx, idx - 1);
-        _loadOrder.RecalculateOrder();
-    }
-
-    [RelayCommand]
-    public void MoveDown(EspEntry? entry)
-    {
-        if (entry == null) return;
-        int idx = Entries.IndexOf(entry);
-        if (idx < 0 || idx >= Entries.Count - 1) return;
-
-        Entries.Move(idx, idx + 1);
+        Entries.Move(from, to);
         _loadOrder.RecalculateOrder();
     }
 

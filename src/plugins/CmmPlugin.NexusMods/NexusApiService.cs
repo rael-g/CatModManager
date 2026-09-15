@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -756,7 +755,8 @@ public class NexusApiService
         var payload = JsonSerializer.Serialize(new { id = uuid, token = (string?)null });
         await ws.SendAsync(Encoding.UTF8.GetBytes(payload), WebSocketMessageType.Text, true, ct);
 
-        Process.Start(new ProcessStartInfo { FileName = ssoUrl, UseShellExecute = true });
+        if (DesktopOpen.Try(ssoUrl) is { } failure)
+            _log.LogError($"[NexusMods] Could not open the Nexus sign-in page: {failure}");
 
         var buffer = new byte[4096];
         while (ws.State == WebSocketState.Open && !ct.IsCancellationRequested)

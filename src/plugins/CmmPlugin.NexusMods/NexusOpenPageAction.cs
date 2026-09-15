@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using CatModManager.PluginSdk;
 
@@ -43,15 +42,9 @@ internal static class NexusPage
 
     public static string? Open(string url, IPluginLogger log)
     {
-        try
-        {
-            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
-            return null;
-        }
-        catch (Exception ex)
-        {
-            log.LogError($"[Nexus] Could not open {url}", ex);
-            return $"Could not open the browser: {ex.Message}";
-        }
+        if (DesktopOpen.Try(url) is not { } failure) return null;
+
+        log.LogError($"[Nexus] Could not open {url}: {failure}");
+        return $"Could not open the browser: {failure}";
     }
 }

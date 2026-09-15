@@ -103,36 +103,29 @@ public class NexusModsPlugin : ICmmPlugin
 
         void InstallCallback(string archivePath, CatModManager.PluginSdk.FomodPreset? preset)
         {
-            // Match on ModId + FileId: same file = update in place.
-            // Different FileId = separate variant (e.g. different race body), install as new mod.
+            // Match on ModId + FileId: same file = update in place. Different FileId = a different
+            // file of the same page — an optional plugin, a variant body — and that is another mod,
+            // however alike the two are spelled.
             var downloadEntry = FindDownload(archivePath);
+            var trackEntry    = downloadEntry != null
+                ? null
+                : _trackingService?.GetEntryBySourcePath(archivePath);
 
-            int modId  = downloadEntry?.ModId  ?? 0;
-            int fileId = downloadEntry?.FileId ?? 0;
+            int modId  = downloadEntry?.ModId  ?? trackEntry?.ModId  ?? 0;
+            int fileId = downloadEntry?.FileId ?? trackEntry?.FileId ?? 0;
 
             if (modId > 0 && fileId > 0)
             {
                 var existing = _trackingService?.GetEntryByModIdAndFileId(modId, fileId);
-                if (existing != null && System.IO.Directory.Exists(existing.ModFolderPath))
-                {
-                    ctx.Log.Log($"[Nexus] Updating '{System.IO.Path.GetFileName(existing.ModFolderPath)}' (ModId {modId}, FileId {fileId}) in place.");
-                    ctx.State.SetInstallFolderHint(existing.ModFolderPath);
-                }
+                bool inPlace = existing != null && System.IO.Directory.Exists(existing.ModFolderPath);
+
+                ctx.Log.Log(inPlace
+                    ? $"[Nexus] Updating '{System.IO.Path.GetFileName(existing!.ModFolderPath)}' (ModId {modId}, FileId {fileId}) in place."
+                    : $"[Nexus] Installing ModId {modId}, FileId {fileId} as a new mod.");
+
+                ctx.State.SetInstallFolderHint(inPlace ? existing!.ModFolderPath : null);
             }
-            else
-            {
-                // Fallback: look up by the archive path recorded at download time
-                var trackEntry = _trackingService?.GetEntryBySourcePath(archivePath);
-                if (trackEntry != null)
-                {
-                    var existing = _trackingService?.GetEntryByModIdAndFileId(trackEntry.ModId, trackEntry.FileId);
-                    if (existing != null && System.IO.Directory.Exists(existing.ModFolderPath))
-                    {
-                        ctx.Log.Log($"[Nexus] Reinstalling '{System.IO.Path.GetFileName(existing.ModFolderPath)}' (ModId {trackEntry.ModId}, FileId {trackEntry.FileId}) in place.");
-                        ctx.State.SetInstallFolderHint(existing.ModFolderPath);
-                    }
-                }
-            }
+
             ctx.State.RequestInstallMod(archivePath, preset);
         }
         ctx.Ui.RegisterInspectorTab(new NexusDownloadsTab(_downloadService, _api, InstallCallback, GetDownloadsFolder));

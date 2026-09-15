@@ -1,7 +1,6 @@
-using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Platform.Storage;
+using CatModManager.Theme;
 
 namespace CatModManager.Ui.Views;
 
@@ -50,21 +49,9 @@ public partial class MountPointEditorDialog : Window
 
     private async Task BrowseAsync()
     {
-        var storage = GetTopLevel(this)?.StorageProvider;
-        if (storage == null) return;
-
         // Start where the mount point already points, else next to the game.
-        string? start = Directory.Exists(PathBox.Text) ? PathBox.Text
-            : Directory.Exists(_fallbackStartFolder) ? _fallbackStartFolder
-            : null;
-
-        var folders = await storage.OpenFolderPickerAsync(new FolderPickerOpenOptions
-        {
-            Title = "Select Mount Point Folder",
-            AllowMultiple = false,
-            SuggestedStartLocation = start == null ? null : await storage.TryGetFolderFromPathAsync(start)
-        });
-
-        if (folders.Count >= 1) PathBox.Text = folders[0].Path.LocalPath;
+        if (await CmmPick.FolderAsync(this, "Select Mount Point Folder",
+                PathBox.Text, _fallbackStartFolder) is { } picked)
+            PathBox.Text = picked;
     }
 }

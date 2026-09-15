@@ -82,21 +82,22 @@ public class ConfirmButtonTests
     }
 
     /// <summary>
-    /// The save list hands its delete button danger red after building it. Disarming has to give
-    /// that back, not the kit's default — otherwise the button quietly loses its colour the first
-    /// time anyone thinks about pressing it.
+    /// Arming recolours the button, so disarming has to hand the colour back to the kind's style
+    /// rather than leave a value of its own behind — otherwise a button quietly loses its colour the
+    /// first time anyone thinks about pressing it.
     /// </summary>
     [AvaloniaFact]
-    public void ACustomColourSurvivesBeingArmedAndDisarmed()
+    public void TheKindsColourComesBackAfterBeingArmedAndDisarmed()
     {
-        var button = CmmControls.ConfirmButton("✕", "Sure?", () => { }, guard: TimeSpan.Zero);
-        button.Foreground = CmmPalette.Brushes.StatusDanger;
+        var button = CmmControls.ConfirmButton("✕", "Sure?", () => { },
+                                               CmmButtonKind.Primary, guard: TimeSpan.Zero);
 
         Click(button);
         Assert.Equal("Sure?", button.Content);
+        Assert.Equal(CmmPalette.Brushes.StatusDanger, button.Foreground);
 
         Click(button);   // answered, so the button goes back to how it was handed over
 
-        Assert.Equal(CmmPalette.Brushes.StatusDanger, button.Foreground);
+        Assert.NotEqual(CmmPalette.Brushes.StatusDanger, button.Foreground);
     }
 }

@@ -1,0 +1,29 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CatModManager.Ui.ViewModels"
+             xmlns:models="using:CatModManager.Core.Models"
+             xmlns:conv="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
+             x:Class="CatModManager.Ui.Views.Inspector.LogTabView"
+             x:DataType="vm:MainWindowViewModel">
+    <Grid RowDefinitions="*, Auto">
+        <ListBox Grid.Row="0" Name="LogList" ItemsSource="{Binding LogTab.Displayed}"
+                 Background="Transparent"
+                 BorderThickness="0" FontFamily="Cascadia Mono,Consolas,Menlo,monospace" FontSize="10">
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap"
+                               Foreground="{DynamicResource TextMuted}"/>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="8" Margin="12,8"
+                    HorizontalAlignment="Right">
+            <CheckBox Content="Errors only" IsChecked="{Binding LogTab.ShowOnlyErrors}"
+                      FontSize="10" VerticalAlignment="Center"/>
+            <Button Content="Open log folder" Command="{Binding OpenPathCommand}" CommandParameter="{Binding LogFilePath}"
+                    IsVisible="{Binding HasLogFile}" FontSize="10"/>
+            <Button Content="Clear" Command="{Binding ClearLogCommand}" FontSize="10"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

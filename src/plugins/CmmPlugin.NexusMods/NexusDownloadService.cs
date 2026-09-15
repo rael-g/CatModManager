@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -174,8 +173,6 @@ public class NexusDownloadService
         entry.NxmExpires = link.Expires;
 
         StartModDownload(entry, downloadsFolder,
-            // The nxm:// handler only knows the name the browser passed; the API name is better.
-            adoptApiModName: true,
             // A collection mod that finishes (or fails) must release the browser slot, or the
             // rest of the collection never opens.
             onFinished: collectionEntry != null ? _collection.OpenNext : null);
@@ -187,6 +184,8 @@ public class NexusDownloadService
         var entry = new DownloadEntry
         {
             ModName     = modName,
+            // Named by whoever queued it, and the API does not get to argue.
+            MayAdoptApiModName = false,
             FileName    = $"mod_{modId}_file_{fileId}",
             Status      = "Queued",
             ModId       = modId,
@@ -200,7 +199,7 @@ public class NexusDownloadService
         // Always marshal to UI thread — this method may be called from background threads.
         AddEntry(entry);
 
-        StartModDownload(entry, downloadsFolder, adoptApiModName: false);
+        StartModDownload(entry, downloadsFolder);
     }
 
     /// <summary>Re-queues a failed entry, keeping the credentials and options of the first attempt.</summary>
@@ -227,7 +226,7 @@ public class NexusDownloadService
             Downloads.Add(entry);
         });
 
-        StartModDownload(entry, downloadsFolder, adoptApiModName: false);
+        StartModDownload(entry, downloadsFolder);
     }
 
     /// <summary>Queues a collection archive download given a pre-resolved download URL.</summary>
@@ -261,7 +260,7 @@ public class NexusDownloadService
     /// version and category are filled in.
     /// </summary>
     private void StartModDownload(
-        DownloadEntry entry, string downloadsFolder, bool adoptApiModName, Action? onFinished = null)
+        DownloadEntry entry, string downloadsFolder, Action? onFinished = null)
     {
         RunAsync(entry, async ct =>
         {
@@ -272,7 +271,7 @@ public class NexusDownloadService
             }
 
             entry.Begin("Getting download link...");
-            await EnrichMetadataAsync(entry, adoptApiModName, ct);
+            await EnrichMetadataAsync(entry, ct);
 
             var links = await _api.GetDownloadLinksAsync(
                 entry.GameDomain, entry.ModId, entry.FileId, entry.NxmKey, entry.NxmExpires, ct);
@@ -290,7 +289,7 @@ public class NexusDownloadService
     /// Fills in the mod's display name, version and category from the API. Best-effort — a failure
     /// here must not stop the download, since the link request is what actually matters.
     /// </summary>
-    private async Task EnrichMetadataAsync(DownloadEntry entry, bool adoptApiModName, CancellationToken ct)
+    private async Task EnrichMetadataAsync(DownloadEntry entry, CancellationToken ct)
     {
         var details = await _api.GetModDetailsAsync(entry.GameDomain, entry.ModId, ct);
         if (details == null) return;
@@ -300,20 +299,29 @@ public class NexusDownloadService
         // Prefer the file-specific version over the mod-page version: authors sometimes upload
         // "v1.2.1" as a new file but forget to bump the mod page, which would still say "1.2".
         string version = details.Version;
+        NexusModFile? matched = null;
         try
         {
             var files = await _api.GetFilesAsync(entry.GameDomain, entry.ModId, ct);
-            var matched = files.Files.FirstOrDefault(f => f.FileId == entry.FileId);
+            matched = files.Files.FirstOrDefault(f => f.FileId == entry.FileId);
             if (matched != null && !string.IsNullOrEmpty(matched.Version)) version = matched.Version;
         }
         catch (OperationCanceledException) { throw; }
         catch { /* best-effort; fall back to mod-page version */ }
 
+        // The file's display name, not the page's: a page names every file on it the same, and two
+        // installed mods spelled alike are two rows the user cannot tell apart. Not the archive's
+        // name either — that is the display name with the ids and the version glued on the end.
+        //
+        // Deliberately not keyed off the MAIN/OPTIONAL categories: a page may carry several main
+        // files meant to be installed side by side, and plenty of authors never set the category.
+        string name = string.IsNullOrWhiteSpace(matched?.Name) ? details.Name : matched!.Name;
+
         Dispatcher.UIThread.Post(() =>
         {
-            if (adoptApiModName) entry.ModName = details.Name;
+            if (entry.MayAdoptApiModName) entry.ModName = name;
             // A caller-supplied version is authoritative (e.g. the pin recorded in a collection).
-            if (adoptApiModName || string.IsNullOrEmpty(entry.Version)) entry.Version = version;
+            if (entry.MayAdoptApiModName || string.IsNullOrEmpty(entry.Version)) entry.Version = version;
             if (!string.IsNullOrEmpty(resolvedCategory)) entry.Category = resolvedCategory;
         });
     }
@@ -548,7 +556,7 @@ public class NexusDownloadService
 
     private void OpenUrl(string target)
     {
-        try { Process.Start(new ProcessStartInfo { FileName = target, UseShellExecute = true }); }
-        catch (Exception ex) { _log.LogError($"[NexusMods] Failed to open {target}", ex); }
+        if (DesktopOpen.Try(target) is { } failure)
+            _log.LogError($"[NexusMods] Failed to open {target}: {failure}");
     }
 }

@@ -71,16 +71,28 @@ public class PaletteConsistencyTests
     }
 
     [Fact]
-    public void AppAxamlBrushesAllResolveFromThePalette()
+    public void EveryBrushDeclaredInXamlResolvesFromThePalette()
     {
-        var axaml = File.ReadAllText(Path.Combine(ProjectRoot(), "src/CatModManager.Ui/App.axaml"));
-        var brushes = Regex.Matches(axaml, @"<SolidColorBrush[^>]*Color=""([^""]+)""");
+        var declared = new Regex(@"<SolidColorBrush[^>]*Color=""([^""]+)""", RegexOptions.Compiled);
 
-        Assert.NotEmpty(brushes);
-        foreach (Match brush in brushes)
+        var found     = 0;
+        var offenders = new System.Collections.Generic.List<string>();
+
+        foreach (var file in Directory.EnumerateFiles(
+                     Path.Combine(ProjectRoot(), "src"), "*.axaml", SearchOption.AllDirectories))
         {
-            Assert.StartsWith("{x:Static theme:CmmPalette.", brush.Groups[1].Value);
+            foreach (Match brush in declared.Matches(File.ReadAllText(file)))
+            {
+                found++;
+                if (!brush.Groups[1].Value.StartsWith("{x:Static theme:CmmPalette.", StringComparison.Ordinal))
+                    offenders.Add($"{Path.GetRelativePath(ProjectRoot(), file)}: {brush.Groups[1].Value}");
+            }
         }
+
+        Assert.NotEqual(0, found);
+        Assert.True(offenders.Count == 0,
+            "A brush declared in XAML must take its colour from CmmPalette. Offenders:\n  " +
+            string.Join("\n  ", offenders));
     }
 
     /// <summary>

@@ -221,6 +221,16 @@ public partial class DownloadEntry : ObservableObject
     /// <summary>Status text for an entry waiting its turn. Also set by Retry when it re-queues.</summary>
     public const string QueuedStatus = "Queued";
 
+    /// <summary>
+    /// Whether the name may be replaced by the one Nexus gives the file. False only where the
+    /// caller picked the name on purpose — a collection's pin, a row queued from Browse.
+    ///
+    /// On the entry rather than on the call that starts the transfer: a download that is started
+    /// again — retried, or re-sent by a second nxm:// link — must make the same choice as the first
+    /// attempt, and the site's own "Mod manager download" button is how a finished row gets re-run.
+    /// </summary>
+    public bool MayAdoptApiModName { get; set; } = true;
+
     public string? LocalPath { get; set; }
     public int ModId { get; set; }
     public int FileId { get; set; }

@@ -71,23 +71,15 @@ public class ReEngineModInstaller : IModInstaller
             return InstallResult.Success(new Dictionary<string, string> { [sourceKey] = "" });
         }
 
-        // Show variant picker
-        IReadOnlyList<string> chosenVariants = [];
-        ReEngineVariantPickerWindow? picker = null;
-        bool picked = false;
-
-        await Dispatcher.UIThread.InvokeAsync(async () =>
+        var chosenVariants = await Dispatcher.UIThread.InvokeAsync(async () =>
         {
             var mainWindow = (Application.Current?.ApplicationLifetime
                 as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-            picker = new ReEngineVariantPickerWindow(variantFolders);
-            picked = await picker.ShowDialog<bool?>(mainWindow!) == true;
+            return await ReEngineVariantPicker.AskAsync(mainWindow!, variantFolders);
         });
 
-        if (!picked || picker == null || picker.SelectedVariants.Count == 0)
+        if (chosenVariants.Count == 0)
             return InstallResult.Failure("Installation cancelled.");
-
-        chosenVariants = picker.SelectedVariants;
 
         var mapping = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var variant in chosenVariants)

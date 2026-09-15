@@ -4,10 +4,9 @@ using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
-using Avalonia.Layout;
-using Avalonia.Media;
 using Avalonia.Threading;
 using CatModManager.PluginSdk;
+using CatModManager.Theme;
 
 namespace CmmPlugin.NexusMods;
 
@@ -61,7 +60,7 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
             string nexusUrl = $"https://www.nexusmods.com/{entry.GameDomain}/mods/{entry.ModId}";
             _log.Log($"[Nexus] Update available for {mod.Name}: v{entry.Version} → v{mainFile.Version}");
 
-            await Dispatcher.UIThread.InvokeAsync(() => ShowUpdateDialog(mod.Name, entry.Version, mainFile.Version, nexusUrl, _log));
+            await Dispatcher.UIThread.InvokeAsync(() => ShowUpdateDialogAsync(mod.Name, entry.Version, mainFile.Version, nexusUrl, _log));
             return null;
         }
         catch (Exception ex)
@@ -71,49 +70,18 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
         }
     }
 
-    private static void ShowUpdateDialog(string modName, string currentVersion, string latestVersion, string nexusUrl, IPluginLogger log)
+    private static async Task ShowUpdateDialogAsync(string modName, string currentVersion, string latestVersion, string nexusUrl, IPluginLogger log)
     {
         var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
         if (mainWindow == null) return;
 
-        var window = new Window
-        {
-            Title          = "Update Available",
-            Width          = 420,
-            Height         = 170,
-            CanResize      = false,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            Background     = mainWindow.Background,
-            Foreground     = mainWindow.Foreground,
-        };
+        bool download = await CmmAsk.ConfirmAsync(mainWindow,
+            $"Update available for {modName}",
+            $"Installed: v{currentVersion}    →    Latest: v{latestVersion}",
+            confirmLabel: "Download", cancelLabel: "Close", destructive: false,
+            windowTitle: "Update Available");
 
-        var downloadBtn = new Button { Content = "Download", Padding = new Avalonia.Thickness(16, 6), FontWeight = FontWeight.SemiBold };
-        var closeBtn    = new Button { Content = "Close",    Padding = new Avalonia.Thickness(16, 6) };
-
-        downloadBtn.Click += (_, _) =>
-        {
-            NexusPage.Open(nexusUrl, log);
-            window.Close();
-        };
-        closeBtn.Click += (_, _) => window.Close();
-
-        var btnRow = new StackPanel
-        {
-            Orientation         = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing             = 8,
-            Margin              = new Avalonia.Thickness(0, 12, 0, 0)
-        };
-        btnRow.Children.Add(closeBtn);
-        btnRow.Children.Add(downloadBtn);
-
-        var body = new StackPanel { Margin = new Avalonia.Thickness(24), Spacing = 6 };
-        body.Children.Add(new TextBlock { Text = $"Update available for {modName}", FontSize = 14, FontWeight = FontWeight.SemiBold, TextWrapping = TextWrapping.Wrap });
-        body.Children.Add(new TextBlock { Text = $"Installed: v{currentVersion}    →    Latest: v{latestVersion}", FontSize = 12, Opacity = 0.7 });
-        body.Children.Add(btnRow);
-
-        window.Content = body;
-        window.ShowDialog(mainWindow);
+        if (download) NexusPage.Open(nexusUrl, log);
     }
 }
 

@@ -209,6 +209,7 @@ public class UnmountAfterPlayingTests : IDisposable
         public Task<ProcessRunResult> StartProcessAsync(string f, string a, bool admin = false, bool wait = true, string? watch = null)
             => Task.FromResult(new ProcessRunResult(true, false));
         public Task OpenFolderAsync(string p) => Task.CompletedTask;
+        public Task OpenUrlAsync(string u)    => Task.CompletedTask;
     }
 
     private sealed class StubManagement : IModManagementService

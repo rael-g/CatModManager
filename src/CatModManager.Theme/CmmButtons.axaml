@@ -1,0 +1,103 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:theme="using:CatModManager.Theme">
+
+    <!-- One definition per button kind, named by what the button does. CmmControls applies these
+         classes rather than setting the same properties again, so a button built in code and one
+         written in XAML cannot end up looking different. -->
+
+    <Style Selector="Button.cmm-primary, Button.cmm-outline, Button.cmm-danger,
+                     Button.cmm-danger-outline, Button.cmm-subtle">
+        <Setter Property="Padding" Value="10,5"/>
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+
+    <Style Selector="Button.cmm-primary">
+        <Setter Property="Background">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.Accent}"/>
+        </Setter>
+        <Setter Property="Foreground">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.TextOnAccent}"/>
+        </Setter>
+    </Style>
+    <Style Selector="Button.cmm-primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.AccentHover}"/>
+        </Setter>
+    </Style>
+
+    <Style Selector="Button.cmm-outline">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.Border}"/>
+        </Setter>
+        <Setter Property="Foreground">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.TextPrimary}"/>
+        </Setter>
+    </Style>
+    <Style Selector="Button.cmm-outline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.SurfaceHover}"/>
+        </Setter>
+    </Style>
+
+    <!-- Carries out the destruction: it is the answer the dialog exists to get, and it is red so
+         that being the loud button does not read as being the safe one. -->
+    <Style Selector="Button.cmm-danger">
+        <Setter Property="Background">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.StatusDangerStrong}"/>
+        </Setter>
+        <Setter Property="Foreground">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.TextOnAccent}"/>
+        </Setter>
+    </Style>
+    <Style Selector="Button.cmm-danger:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.StatusDanger}"/>
+        </Setter>
+    </Style>
+
+    <!-- Offers a destructive action among others. Filled red here would make every panel that can
+         delete something shout, and red on everything is red nobody reads. -->
+    <Style Selector="Button.cmm-danger-outline">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="BorderBrush">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.StatusDangerBorder}"/>
+        </Setter>
+        <Setter Property="Foreground">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.StatusDanger}"/>
+        </Setter>
+    </Style>
+    <Style Selector="Button.cmm-danger-outline:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.StatusDangerTint}"/>
+        </Setter>
+        <Setter Property="BorderBrush">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.StatusDanger}"/>
+        </Setter>
+        <Setter Property="TextBlock.Foreground">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.StatusDanger}"/>
+        </Setter>
+    </Style>
+
+    <Style Selector="Button.cmm-subtle">
+        <Setter Property="Background">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.SurfaceSelected}"/>
+        </Setter>
+        <Setter Property="Foreground">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.TextPrimary}"/>
+        </Setter>
+    </Style>
+    <Style Selector="Button.cmm-subtle:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background">
+            <SolidColorBrush Color="{x:Static theme:CmmPalette.SurfaceSelectedHover}"/>
+        </Setter>
+    </Style>
+
+</Styles>

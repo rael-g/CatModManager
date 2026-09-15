@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/CatModManager.Capabilities/CatModManager.Capabilities.csproj" />
     <Project Path="src/CatModManager.Core/CatModManager.Core.csproj" />
     <Project Path="src/CatModManager.PluginSdk/CatModManager.PluginSdk.csproj" />
     <Project Path="src/CatModManager.Theme/CatModManager.Theme.csproj" />

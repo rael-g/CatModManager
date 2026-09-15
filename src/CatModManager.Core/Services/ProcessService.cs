@@ -152,33 +152,21 @@ public class ProcessService : IProcessService
             candidate = Path.GetDirectoryName(candidate) ?? "";
         if (string.IsNullOrEmpty(candidate)) return Task.CompletedTask;
 
-        try
-        {
-            var info = new ProcessStartInfo { FileName = candidate, UseShellExecute = true };
-            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            {
-                info.FileName = "explorer.exe";
-                info.ArgumentList.Add(candidate);
-            }
-            else if (RuntimeInformation.IsOSPlatform(OSPlatform.Linux))
-            {
-                info.FileName = "xdg-open";
-                info.ArgumentList.Add(candidate);
+        return HandToDesktop(candidate, $"Failed to open folder: {candidate}");
+    }
 
-                // A distrobox container has no desktop session, so xdg-open there resolves to
-                // nothing and the folder silently never opens. Hand the call to the host instead.
-                if (ContainerEnvironment.IsInsideContainer)
-                {
-                    info.ArgumentList.Insert(0, info.FileName);
-                    info.FileName = ContainerEnvironment.HostExecCommand;
-                }
-            }
-            _runner.Start(info);
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError($"Failed to open folder: {candidate}", ex);
-        }
+    public Task OpenUrlAsync(string url)
+    {
+        if (string.IsNullOrEmpty(url)) return Task.CompletedTask;
+
+        return HandToDesktop(url, $"Failed to open: {url}");
+    }
+
+    private Task HandToDesktop(string target, string whatFailed)
+    {
+        try { _runner.Start(DesktopOpen.CommandFor(target)); }
+        catch (Exception ex) { _logService.LogError(whatFailed, ex); }
+
         return Task.CompletedTask;
     }
 }

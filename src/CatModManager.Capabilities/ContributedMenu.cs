@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using Avalonia;
+using Avalonia.Controls;
+
+namespace CatModManager.Capabilities;
+
+/// <summary>
+/// One entry somebody else wants in a menu we own.
+/// </summary>
+/// <param name="Label">As the user reads it.</param>
+/// <param name="IsEnabled">
+/// Asked as the menu opens, not when it was built: "back up the saves" needs a game open, and menus
+/// are built at startup with none.
+/// </param>
+/// <param name="RunAsync">
+/// What it does, and optionally a line for the status bar. A thrown exception is caught and
+/// reported rather than reaching the UI thread.
+/// </param>
+public sealed record MenuEntry(string Label, Func<bool> IsEnabled, Func<Task<string?>> RunAsync)
+{
+    public MenuEntry(string label, Func<bool> isEnabled, Func<Task> run)
+        : this(label, isEnabled, async () => { await run(); return null; }) { }
+}
+
+/// <summary>
+/// Putting contributed entries into a menu that already has entries of its own, and taking them back
+/// out again on the next open.
+///
+/// Call <see cref="Fill"/> every time the menu is about to open. Rebuilding is cheaper than keeping
+/// track: which entries apply depends on what is selected, and by the time that has changed the
+/// bookkeeping to patch the difference costs more than the handful of <c>MenuItem</c>s.
+/// </summary>
+public static class ContributedMenu
+{
+    private static readonly AttachedProperty<bool> ContributedProperty =
+        AvaloniaProperty.RegisterAttached<Control, bool>("Contributed", typeof(ContributedMenu));
+
+    /// <param name="into">The menu or submenu receiving the entries.</param>
+    /// <param name="status">Given the line an entry wants in the status bar, and the failures.</param>
+    /// <param name="logError">Given the label that failed and why.</param>
+    /// <returns>
+    /// Re-asks the entries whether they can be used, without replacing them. For a menu whose
+    /// entries are fixed but whose answers are not: hook it to the menu opening, rather than filling
+    /// again while the menu is on its way up.
+    /// </returns>
+    public static Action Fill(ItemsControl into, IEnumerable<MenuEntry> entries,
+                              Action<string> status, Action<string, Exception> logError)
+    {
+        foreach (var stale in into.Items.OfType<Control>()
+                                  .Where(c => c.GetValue(ContributedProperty)).ToList())
+            into.Items.Remove(stale);
+
+        var wanted = entries.ToList();
+        if (wanted.Count == 0) return static () => { };
+
+        // A separator only where there is something to separate from.
+        if (into.Items.Count > 0) into.Items.Add(Mark(new Separator()));
+
+        var built = wanted.Select(e => (Entry: e, Item: Build(e, status, logError))).ToList();
+        foreach (var (_, item) in built) into.Items.Add(item);
+
+        return () =>
+        {
+            foreach (var (entry, item) in built) item.IsEnabled = entry.IsEnabled();
+        };
+    }
+
+    private static MenuItem Build(MenuEntry entry, Action<string> status,
+                                  Action<string, Exception> logError)
+    {
+        var item = Mark(new MenuItem { Header = entry.Label, IsEnabled = entry.IsEnabled() });
+
+        item.Click += async (_, _) =>
+        {
+            try
+            {
+                if (await entry.RunAsync() is { Length: > 0 } message) status(message);
+            }
+            catch (Exception ex)
+            {
+                logError(entry.Label, ex);
+                status($"ERROR: {ex.Message}");
+            }
+        };
+
+        return item;
+    }
+
+    private static T Mark<T>(T control) where T : Control
+    {
+        control.SetValue(ContributedProperty, true);
+        return control;
+    }
+}

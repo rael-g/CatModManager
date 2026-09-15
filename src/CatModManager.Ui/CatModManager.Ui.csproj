@@ -42,6 +42,7 @@
   <ItemGroup>
     <ProjectReference Include="..\CatModManager.Core\CatModManager.Core.csproj" />
     <ProjectReference Include="..\CatModManager.PluginSdk\CatModManager.PluginSdk.csproj" />
+    <ProjectReference Include="..\CatModManager.Capabilities\CatModManager.Capabilities.csproj" />
     <ProjectReference Include="..\CatModManager.Theme\CatModManager.Theme.csproj" />
     <ProjectReference Include="..\CatModManager.VirtualFileSystem\CatModManager.VirtualFileSystem.csproj" />
     <!-- Build-order-only: ensures plugins are built and copied before Ui runs -->

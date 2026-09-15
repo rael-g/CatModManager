@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -11,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Threading;
+using CatModManager.PluginSdk;
 using CatModManager.Theme;
 
 namespace CmmPlugin.NexusMods;
@@ -948,8 +948,7 @@ public class NexusBrowseWindow : Window
 
     private static void OpenUrl(string url)
     {
-        try { Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true }); }
-        catch { }
+        DesktopOpen.Try(url);
     }
 }
 

@@ -1,7 +1,7 @@
 # Design principles
 
 Rules the application is held to. Mostly about what the user is allowed to do rather than how the
-code is arranged — the one exception is at the bottom, and it earns its place by being the rule
+code is arranged — the last two are the exceptions, and they earn their place by being the rules
 most often broken with the best intentions.
 
 ## The manual path is the real path
@@ -39,6 +39,34 @@ For the user it is the same rule wearing different clothes. A mount that quietly
 folder, a launch that quietly repairs a config, a detection that quietly replaces the path that was
 typed in — each of them is control flow the user cannot see and cannot predict. Do the thing that
 was asked, and say what was done.
+
+## The kit comes first
+
+**A capability is built generic before it has a second user, not after.**
+
+The UI is assembled out of kits: the plugin SDK for contribution points, the theme kit for how
+things look, the capability kit for behaviour worth sharing. Everything that draws — ours and a
+plugin's alike — is built out of the same ones. There is no such thing as a control the host is
+allowed to make differently.
+
+Waiting for the second copy does not work. By the time it appears, the first one has grown a shape
+nobody wants to disturb, and the cheapest move is always to write the second one too. That is how a
+list gets two reorder implementations, a button two definitions, a file picker thirteen. The
+duplication is not the failure; it is the symptom of a generic that was skipped when it was cheap.
+
+- **Search before building.** Before writing something new, look for code that already does it. The
+  likely find is not a kit member but a one-off buried in a panel — that is the same discovery, and
+  the work is to lift it into the kit, then use it.
+- **A second copy is not a fork in the road.** Needing a variant is a reason to widen the generic,
+  not to write a rival. If it genuinely cannot be widened, the two are different things and must be
+  named differently — a shared name over diverged behaviour is worse than either.
+- **The host eats its own cooking.** A capability only plugins use is untested by the people who own
+  it and drifts out from under them. If ours is the one place that bypasses the contract, the
+  contract is wrong.
+- **One definition, asked for by name.** The same look written twice — once in XAML, once as
+  properties assigned in code — has already parted; it is only a question of when someone notices.
+
+The test: *when the next feature needs this, will it find it, or reinvent it?*
 
 ## A comment is the last resort
 
