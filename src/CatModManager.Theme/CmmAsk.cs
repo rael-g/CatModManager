@@ -114,6 +114,19 @@ public static class CmmAsk
             .ShowAsync(owner);
     }
 
+    /// <summary>
+    /// Says something and waits to be dismissed. One button, because a refusal has no second answer
+    /// — offering "Cancel" next to it asks the user to choose between two words for the same thing.
+    /// </summary>
+    public static Task TellAsync(Window owner, string title, string? detail = null,
+                                 string dismissLabel = "OK",
+                                 string windowTitle  = "")
+        => new CmmDialog<bool>(string.IsNullOrEmpty(windowTitle) ? title : windowTitle,
+                               Heading(title, detail))
+            .Primary(dismissLabel, true)
+            .Size(360)
+            .ShowAsync(owner);
+
     private static CmmDialog<bool> Dialog(string title, Control body, string confirmLabel,
                                           string cancelLabel, bool destructive)
     {

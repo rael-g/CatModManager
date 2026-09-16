@@ -499,35 +499,19 @@ public class HardlinkDriver : IFileSystemDriver
 
     internal virtual void DeployFile(string sourcePath, string destPath, string relPath)
     {
-        if (OperatingSystem.IsWindows())
-        {
-            if (CreateHardLinkW(destPath, sourcePath, IntPtr.Zero)) return;
+        if (Hardlinks.TryLink(sourcePath, destPath, out int errno)) return;
 
-            int err = Marshal.GetLastWin32Error();
-            const int ErrorNotSameDevice = 17;
-            if (err == ErrorNotSameDevice)
-            {
-                ReportCopyFallback(sourcePath, destPath);
-                File.Copy(sourcePath, destPath, overwrite: true);
-            }
-            else
-                throw new IOException($"CreateHardLink failed for '{relPath}': Win32 error {err}");
-            return;
-        }
-
-        if (link(sourcePath, destPath) == 0) return;
-
-        int errno = Marshal.GetLastWin32Error();
-        const int EXDEV = 18;  // cross-device link — mods on a different filesystem
-        const int EEXIST = 17;
-
-        if (errno == EXDEV)
+        if (Hardlinks.IsCrossDevice(errno))
         {
             ReportCopyFallback(sourcePath, destPath);
             File.Copy(sourcePath, destPath, overwrite: true);
             return;
         }
 
+        if (OperatingSystem.IsWindows())
+            throw new IOException($"CreateHardLink failed for '{relPath}': Win32 error {errno}");
+
+        const int EEXIST = 17;
         if (errno == EEXIST)
             // The caller only reaches here after File.Exists(destPath) came back false, so something
             // is at that name that File.Exists does not count: a directory, a dangling symlink, or
@@ -672,16 +656,4 @@ public class HardlinkDriver : IFileSystemDriver
         catch { }
     }
 
-    // ── P/Invoke ─────────────────────────────────────────────────────────────
-
-    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern bool CreateHardLinkW(
-        string lpFileName,
-        string lpExistingFileName,
-        IntPtr lpSecurityAttributes);
-
-    /// <summary>POSIX hard link. Note the argument order is (existing, new) — the
-    /// opposite of CreateHardLinkW.</summary>
-    [DllImport("libc", EntryPoint = "link", SetLastError = true, CharSet = CharSet.Ansi)]
-    private static extern int link(string oldpath, string newpath);
 }

@@ -8,6 +8,7 @@ using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Theme;
 using CatModManager.Ui.ViewModels;
+using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Ui.Views;
 
@@ -200,9 +201,33 @@ public partial class GameSettingsDialog : Window
         if (DataContext is not MainWindowViewModel vm) return;
 
         var result = await MountPointEditorDialog.ShowAsync(this, "", "", vm.GameConfig.BaseFolderPath);
-        if (result.HasValue)
-            vm.GameConfig.AddUserMountPoint(result.Value.Name, result.Value.Path);
+        if (!result.HasValue) return;
+        if (!await AcceptsMods(vm, result.Value.Path)) return;
+
+        vm.GameConfig.AddUserMountPoint(result.Value.Name, result.Value.Path);
     });
+
+    /// <summary>
+    /// Whether mods can be mounted at this path, telling the user when they cannot.
+    ///
+    /// Deploying across filesystems falls back to copying, and a copy shares no inode — which is how
+    /// CMM recognises what it mounted. Without that, an edit made to a deployed file is lost at
+    /// unmount and a copied file cannot be told from one that was always there, so this is refused
+    /// rather than warned about. Refusing here is the only place the user can still act on it.
+    /// </summary>
+    private async Task<bool> AcceptsMods(MainWindowViewModel vm, string path)
+    {
+        var target = new MountPointDef("", "", path).ResolveAbsolute(vm.GameConfig.BaseFolderPath);
+        if (Hardlinks.CanLinkBetween(vm.GameConfig.ModsFolderPath, target)) return true;
+
+        await CmmAsk.TellAsync(this, "That folder is on another filesystem",
+            $"Mods live in '{vm.GameConfig.ModsFolderPath}' and this points at '{target}'. " +
+            "Mounting between the two would copy every file instead of linking it, and CMM would " +
+            "no longer recognise what it deployed.\n\n" +
+            "Move the mod folder onto the same filesystem as the game.");
+
+        return false;
+    }
 
     private void EditMountPoint_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
@@ -211,6 +236,7 @@ public partial class GameSettingsDialog : Window
 
         var result = await MountPointEditorDialog.ShowAsync(this, mp.Name, mp.Path, vm.GameConfig.BaseFolderPath);
         if (!result.HasValue) return;
+        if (!await AcceptsMods(vm, result.Value.Path)) return;
 
         if (mp.IsGameDefined)
         {
