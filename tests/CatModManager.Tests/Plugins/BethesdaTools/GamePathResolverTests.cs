@@ -141,6 +141,37 @@ public class GamePathResolverTests
         Assert.Equal($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt", result);
     }
 
+    [Fact]
+    public void AManualPrefixIsUsedEvenWhenNothingWouldHaveBeenDetected()
+    {
+        // No steamapps ancestor anywhere: a Heroic or Lutris install, where the sweep finds nothing.
+        _tree.AddDirectory("/opt/games/Starfield");
+        _tree.AddFile("/home/u/prefixes/sf/drive_c/users/raelg/AppData/Local/Starfield/Plugins.txt");
+
+        var result = _resolver.GetPluginsTextPath(
+            Starfield, "/opt/games/Starfield/Starfield.exe",
+            winePrefixPath: "/home/u/prefixes/sf");
+
+        Assert.Equal("/home/u/prefixes/sf/drive_c/users/raelg/AppData/Local/Starfield/Plugins.txt", result);
+    }
+
+    /// <summary>
+    /// The dialog shows the user directory it settled on, so that is the path the user has in front
+    /// of them to paste back. Naming it must mean the same as naming the prefix above it.
+    /// </summary>
+    [Fact]
+    public void AManualPrefixMayNameTheUserFolderInsteadOfThePrefix()
+    {
+        _tree.AddDirectory("/opt/games/Starfield");
+        _tree.AddFile("/home/u/prefixes/sf/drive_c/users/raelg/AppData/Local/Starfield/Plugins.txt");
+
+        var result = _resolver.GetPluginsTextPath(
+            Starfield, "/opt/games/Starfield/Starfield.exe",
+            winePrefixPath: "/home/u/prefixes/sf/drive_c/users/raelg");
+
+        Assert.Equal("/home/u/prefixes/sf/drive_c/users/raelg/AppData/Local/Starfield/Plugins.txt", result);
+    }
+
     /// <summary>Minimal in-memory filesystem; only the members GamePathResolver touches do anything.</summary>
     private sealed class FakeTree : IFileService
     {

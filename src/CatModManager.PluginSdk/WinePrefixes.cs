@@ -132,9 +132,14 @@ public class WinePrefixes
     /// <summary>
     /// <c>&lt;prefix&gt;/drive_c/users/&lt;user&gt;</c>. Proton always uses "steamuser"; hand-rolled
     /// Wine prefixes use the real login name.
+    ///
+    /// A path already inside <c>users</c> is taken as the answer itself, so naming either the prefix
+    /// or the user folder inside it works.
     /// </summary>
     private string? GetUserDirectory(string prefix)
     {
+        if (IsInsideUsers(prefix)) return prefix;
+
         string users = DescendCaseInsensitively(prefix, ["drive_c", "users"]);
         if (!_fileService.DirectoryExists(users)) return null;
 
@@ -145,5 +150,11 @@ public class WinePrefixes
         return candidates.FirstOrDefault(d =>
                    string.Equals(Path.GetFileName(d), "steamuser", StringComparison.OrdinalIgnoreCase))
             ?? candidates.FirstOrDefault();
+    }
+
+    private static bool IsInsideUsers(string path)
+    {
+        string? parent = Path.GetDirectoryName(path.TrimEnd(Path.DirectorySeparatorChar));
+        return string.Equals(Path.GetFileName(parent), "users", StringComparison.OrdinalIgnoreCase);
     }
 }

@@ -96,14 +96,17 @@
 
                 <StackPanel Spacing="2">
                     <TextBlock Text="WINE PREFIX" FontSize="9" Foreground="{DynamicResource TextSubtle}"
-                               ToolTip.Tip="Leave empty to use the detected prefix. Set, it is the only one used."/>
+                               ToolTip.Tip="The folder holding drive_c, or the user folder inside it — either works. Leave empty to use the detected prefix. Set, it is the only one used."/>
                     <Grid ColumnDefinitions="*, Auto">
                         <TextBox Grid.Column="0" Text="{Binding GameConfig.WinePrefixPath}"
                                  PlaceholderText="detected" Classes="path-field"/>
                         <Button Grid.Column="1" Click="SelectWinePrefix_Click" Content="..." Classes="small-icon"/>
                     </Grid>
-                    <TextBlock Text="{Binding GameConfig.WinePrefixUserDirectoryInUse}" FontSize="9"
-                               Foreground="{DynamicResource TextSubtle}" TextWrapping="Wrap"/>
+                    <TextBlock FontSize="9" Foreground="{DynamicResource TextSubtle}" TextWrapping="Wrap"
+                               Text="{Binding GameConfig.WinePrefixUserDirectoryInUse,
+                                              StringFormat='Reading and writing in {0}'}"
+                               IsVisible="{Binding GameConfig.WinePrefixUserDirectoryInUse,
+                                                   Converter={x:Static ObjectConverters.IsNotNull}}"/>
                 </StackPanel>
 
                 <!-- MOUNT POINTS -->
