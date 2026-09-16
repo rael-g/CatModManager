@@ -125,8 +125,7 @@ public class ProcessService : IProcessService
                 try
                 {
                     if (proc.SessionId != userSession) continue;
-                    var exe = _runner.GetMainModuleFileName(proc);
-                    if (exe != null && exe.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                    if (RunsFrom(prefix, _runner.GetMainModuleFileName(proc), _runner.GetLaunchPath(proc)))
                         children.Add(proc);
                 }
                 catch { }
@@ -143,6 +142,24 @@ public class ProcessService : IProcessService
         _logService.Log($"No game process appeared under '{gameDir}' within the wait window.");
         return false;
     }
+
+    /// <summary>
+    /// Whether a process is the game, given where its main module lives and the path it was launched
+    /// with.
+    ///
+    /// Under Wine the main module is the loader, shared by every Wine process on the machine, so the
+    /// launch path is the only thing that tells two games apart — and Wine reports it as a path on
+    /// its <c>Z:</c> drive even when it was handed a host path.
+    /// </summary>
+    internal static bool RunsFrom(string prefix, string? mainModule, string? launchPath)
+    {
+        if (Under(prefix, mainModule)) return true;
+
+        return Under(prefix, WinePath.ToHostPath(launchPath));
+    }
+
+    private static bool Under(string prefix, string? path) =>
+        path != null && path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
 
     public Task OpenFolderAsync(string path)
     {
