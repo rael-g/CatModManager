@@ -27,18 +27,37 @@ public class ReEngineModInstaller : IModInstaller
         _log = log;
     }
 
-    public bool CanInstall(string archivePath) =>
-        ReEngineDetector.Detect(_state.GameExecutablePath, _state.DataFolderPath) != null &&
-        IsArchive(archivePath);
+    /// <summary>
+    /// Only an archive holding several variants of the same mod, because that is the only one this
+    /// plugin can answer better than the install dialog.
+    ///
+    /// Claiming an archive takes the dialog away from the user, and with it the chance to say which
+    /// folder is the mod root. Every other layout — packed in a folder, loose at the root, a readme
+    /// sitting next to the mod — is that question, and guessing at it here is guessing where the app
+    /// already knows how to ask.
+    /// </summary>
+    public bool CanInstall(string archivePath)
+    {
+        if (ReEngineDetector.Detect(_state.GameExecutablePath, _state.DataFolderPath) == null) return false;
+        if (!IsArchive(archivePath)) return false;
+
+        try
+        {
+            return ReEngineVariants.IsVariantArchive(_extractor.GetFileList(archivePath));
+        }
+        catch (Exception ex)
+        {
+            _log.LogError($"[RE Engine] Could not read the archive '{archivePath}'", ex);
+            return false;
+        }
+    }
 
     public async Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx)
     {
-        List<string> entries;
+        List<string> variantFolders;
         try
         {
-            entries = _extractor.GetFileList(archivePath)
-                .Select(e => e.Replace('\\', '/').Trim('/'))
-                .ToList();
+            variantFolders = ReEngineVariants.FoldersIn(_extractor.GetFileList(archivePath));
         }
         catch (Exception ex)
         {
@@ -46,30 +65,10 @@ public class ReEngineModInstaller : IModInstaller
             return InstallResult.Failure($"[RE Engine] Failed to read archive: {ex.Message}");
         }
 
-        // Top-level names (first path segment of every entry)
-        var topFolders = entries
-            .Select(e => e.Split('/')[0])
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
-
-        // Variant zip: ≥2 top-level folders each containing a modinfo.ini
-        var variantFolders = topFolders
-            .Where(f => entries.Any(e =>
-                e.StartsWith(f + "/", StringComparison.OrdinalIgnoreCase) &&
-                Path.GetFileName(e).Equals("modinfo.ini", StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(f => f)
-            .ToList();
-
-        bool isVariantZip = variantFolders.Count >= 2;
-
-        if (!isVariantZip)
-        {
-            // Single wrapper folder? All entries share the same top-level directory prefix.
-            bool isWrapper = topFolders.Count == 1
-                && entries.All(e => e.StartsWith(topFolders[0] + "/", StringComparison.OrdinalIgnoreCase));
-            string sourceKey = isWrapper ? topFolders[0] + "/" : "";
-            return InstallResult.Success(new Dictionary<string, string> { [sourceKey] = "" });
-        }
+        // Nothing to choose between: install the archive as it is rather than opening a picker with
+        // one entry. CanInstall declines these, so reaching here means something called in directly.
+        if (variantFolders.Count < 2)
+            return InstallResult.Success(new Dictionary<string, string> { [""] = "" });
 
         var chosenVariants = await Dispatcher.UIThread.InvokeAsync(async () =>
         {

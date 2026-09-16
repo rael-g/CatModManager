@@ -12,38 +12,25 @@ namespace CatModManager.Tests.Plugins;
 
 public class PluginTests
 {
+    /// <summary>
+    /// Called directly, with an archive holding nothing to choose between, the installer returns the
+    /// archive as it is. It must not open a picker with one entry — and on a thread with no
+    /// dispatcher, trying to would hang rather than fail.
+    /// </summary>
     [Fact]
-    public void ReEngineModInstaller_CanInstall_ReturnsTrue_ForValidArchiveAndGame()
+    public async Task ReEngineModInstaller_InstallsVerbatim_WhenThereIsNoVariantToChoose()
     {
         var mockState = new MockModManagerState { GameExecutablePath = "re2.exe" };
         var mockExtractor = new MockArchiveExtractor();
-        var installer = new ReEngineModInstaller(mockState, mockExtractor, new SilentLogger());
-
-        // ACT
-        bool can = installer.CanInstall("mod.zip");
-
-        // ASSERT
-        Assert.True(can);
-    }
-
-    [Fact]
-    public async Task ReEngineModInstaller_Install_DetectsWrapperFolder()
-    {
-        var mockState = new MockModManagerState { GameExecutablePath = "re2.exe" };
-        var mockExtractor = new MockArchiveExtractor();
-        // Setup archive entries with a wrapper folder
         mockExtractor.FileList.Add("MyCoolMod/modinfo.ini");
         mockExtractor.FileList.Add("MyCoolMod/natives/stm/test.pak");
-        
+
         var installer = new ReEngineModInstaller(mockState, mockExtractor, new SilentLogger());
 
-        // ACT
         var result = await installer.InstallAsync("mod.zip", new MockInstallContext());
 
-        // ASSERT
         Assert.True(result.IsSuccess);
-        Assert.True(result.FileMapping.ContainsKey("MyCoolMod/"));
-        Assert.Equal("", result.FileMapping["MyCoolMod/"]);
+        Assert.Equal("", Assert.Single(result.FileMapping).Key);
     }
 
     private class MockModManagerState : IModManagerState {
