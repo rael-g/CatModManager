@@ -35,7 +35,7 @@ public partial class ReEngineTabViewModel : ObservableObject
 
         GameName = game.DisplayName;
 
-        if (!game.HasReFrameworkSupport)
+        if (game.HasReFrameworkSupport == false)
         {
             ReFrameworkLabel = "N/A";
             ScriptCount      = "—";
@@ -45,7 +45,7 @@ public partial class ReEngineTabViewModel : ObservableObject
         var installed = ReEngineDetector.IsReFrameworkInstalled(gameFolder);
         if (!installed)
         {
-            ReFrameworkLabel = "Not installed ✗";
+            ReFrameworkLabel = game.HasReFrameworkSupport == true ? "Not installed ✗" : "Not installed";
             ScriptCount      = "—";
             return;
         }

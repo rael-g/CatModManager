@@ -73,6 +73,48 @@ public class ReEngineDetectorTests : IDisposable
         Assert.Equal("re_village", game?.GameId);
     }
 
+    /// <summary>
+    /// Capcom ships a new RE Engine title and the plugin has never heard of it. Everything the
+    /// plugin does works on loose files, so the game is recognised by the archive the engine always
+    /// ships, and waiting for a release to add a name to a list is not a cost the user should pay.
+    /// </summary>
+    [Fact]
+    public void AnUnknownTitleIsStillAnReEngineGame()
+    {
+        File.WriteAllText(Path.Combine(_gameDir, "re_chunk_000.pak"), "");
+
+        var game = ReEngineDetector.Detect(Install("re10.exe"), _gameDir);
+
+        Assert.NotNull(game);
+        Assert.Equal("re10", game.DisplayName);
+    }
+
+    /// <summary>
+    /// Nothing is known about REFramework on a title nobody has looked at, and null says exactly
+    /// that. Street Fighter 6 is the reason it cannot be assumed: there the answer is a real no.
+    /// </summary>
+    [Fact]
+    public void AnUnknownTitleClaimsNothingAboutReFramework()
+    {
+        File.WriteAllText(Path.Combine(_gameDir, "re_chunk_000.pak"), "");
+
+        Assert.Null(ReEngineDetector.Detect(Install("re10.exe"), _gameDir)?.HasReFrameworkSupport);
+        Assert.False(ReEngineDetector.Detect(Install("StreetFighter6.exe"))?.HasReFrameworkSupport);
+    }
+
+    /// <summary>
+    /// Resident Evil Revelations 2 is MT Framework, not RE Engine, and shares the series name with
+    /// half the table. Detecting by the engine's own archive is what tells them apart.
+    /// </summary>
+    [Fact]
+    public void AGameFromAnotherEngineIsNotDetected()
+    {
+        Install("rerev2.exe");
+        Directory.CreateDirectory(Path.Combine(_gameDir, "nativePCNext"));
+
+        Assert.Null(ReEngineDetector.Detect(Path.Combine(_gameDir, "rerev2.exe"), _gameDir));
+    }
+
     [Fact]
     public void AFolderWithNoKnownGameDetectsNothing()
     {

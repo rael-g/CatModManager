@@ -33,7 +33,7 @@ public class REEngineLaunchHook : IGameLaunchHook
 
         _log.Log($"[RE Engine] Launching {game.DisplayName}.");
 
-        if (game.HasReFrameworkSupport && !hasReFramework)
+        if (game.HasReFrameworkSupport == true && !hasReFramework)
             _log.Log("[RE Engine] WARNING: REFramework not detected — Lua script mods will not run.");
         else if (hasReFramework)
             _log.Log($"[RE Engine] REFramework detected ({ReEngineDetector.GetReFrameworkVersion(gameFolder)}), {scriptCount} autorun script(s).");
