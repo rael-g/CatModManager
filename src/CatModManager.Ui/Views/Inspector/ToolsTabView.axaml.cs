@@ -22,14 +22,14 @@ public partial class ToolsTabView : UserControl
     }
 
     /// <summary>Fills the selected tool's command from a file dialog, for the tools that are files.</summary>
-    private async void BrowseTool_Click(object? sender, RoutedEventArgs e)
+    private void BrowseTool_Click(object? sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
         if (await CmmPick.FileAsync(this, "Select Tool Executable",
                 [CmmPick.Executables, CmmPick.AnyFile]) is { } picked)
             vm.Tools.SetExecutable(picked);
-    }
+    });
 
     /// <summary>
     /// A field in the tool editor was left, or the checkbox toggled. The bindings already wrote the

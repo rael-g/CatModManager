@@ -139,7 +139,7 @@ public partial class GameSettingsDialog : Window
 
     // ── Folder pickers ────────────────────────────────────────────────────────
 
-    private async void SelectGame_Click(object sender, RoutedEventArgs e)
+    private void SelectGame_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
@@ -152,18 +152,18 @@ public partial class GameSettingsDialog : Window
         // Only the field. Adopting the folders it implies is part of Save, so that cancelling after
         // browsing around leaves the game exactly as it was found.
         vm.GameConfig.GameExecutablePath = picked;
-    }
+    });
 
-    private async void SelectBaseFolder_Click(object sender, RoutedEventArgs e)
+    private void SelectBaseFolder_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
         if (await CmmPick.FolderAsync(this, "Select Base Game Folder", vm.GameConfig.BaseFolderPath)
             is { } picked)
             vm.GameConfig.BaseFolderPath = picked;
-    }
+    });
 
-    private async void SelectFolder_Click(object sender, RoutedEventArgs e)
+    private void SelectFolder_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
@@ -173,38 +173,38 @@ public partial class GameSettingsDialog : Window
         // Just the field: the scan, its confirmation and its rollback belong to the dialog's Save
         // and Cancel, not to one picker.
         vm.GameConfig.ModsFolderPath = picked;
-    }
+    });
 
-    private async void SelectWinePrefix_Click(object sender, RoutedEventArgs e)
+    private void SelectWinePrefix_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
         if (await CmmPick.FolderAsync(this, "Select Wine Prefix (the folder holding drive_c)",
                 vm.GameConfig.WinePrefixPath, vm.GameConfig.BaseFolderPath) is { } picked)
             vm.GameConfig.WinePrefixPath = picked;
-    }
+    });
 
-    private async void SelectDownloadsFolder_Click(object sender, RoutedEventArgs e)
+    private void SelectDownloadsFolder_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
         if (await CmmPick.FolderAsync(this, "Select Downloads Folder",
                 vm.GameConfig.DownloadsFolderPath, vm.GameConfig.BaseFolderPath) is { } picked)
             vm.GameConfig.DownloadsFolderPath = picked;
-    }
+    });
 
     // ── Mount points ──────────────────────────────────────────────────────────
 
-    private async void AddMountPoint_Click(object sender, RoutedEventArgs e)
+    private void AddMountPoint_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
         var result = await MountPointEditorDialog.ShowAsync(this, "", "", vm.GameConfig.BaseFolderPath);
         if (result.HasValue)
             vm.GameConfig.AddUserMountPoint(result.Value.Name, result.Value.Path);
-    }
+    });
 
-    private async void EditMountPoint_Click(object sender, RoutedEventArgs e)
+    private void EditMountPoint_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
         if (sender is not Button btn || btn.Tag is not MountPointDef mp) return;
@@ -223,7 +223,7 @@ public partial class GameSettingsDialog : Window
             mp.Path = result.Value.Path;
             vm.GameConfig.NotifyMountPointsChanged();
         }
-    }
+    });
 
     private void OpenMountPointFolder_Click(object sender, RoutedEventArgs e)
     {

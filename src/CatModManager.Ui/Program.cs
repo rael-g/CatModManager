@@ -101,6 +101,9 @@ sealed class Program
     /// </summary>
     private static void RecordCrashes(ILogService logger)
     {
+        CatModManager.Theme.CmmHandler.Report += (handler, ex) =>
+            logger.LogError($"'{handler}' failed", ex);
+
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
             logger.LogError("Unhandled exception", e.ExceptionObject as Exception);
 

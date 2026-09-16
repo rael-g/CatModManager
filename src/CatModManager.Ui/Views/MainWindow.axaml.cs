@@ -270,13 +270,13 @@ public partial class MainWindow : Window
         if (selected >= 0 && selected < tc.Items.Count) tc.SelectedIndex = selected;
     }
 
-    private async void GameSettings_Click(object sender, RoutedEventArgs e)
+    private void GameSettings_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
         if (vm.GameManager.CurrentGame is not { Id: > 0 }) return;
 
         await GameSettingsDialog.ShowAsync(this, vm);
-    }
+    });
 
     /// <summary>
     /// Runs the store scan and turns the pick into an unsaved game, or returns null when the user
@@ -337,7 +337,7 @@ public partial class MainWindow : Window
     /// other. The fallback made cancelling the file dialog open a folder dialog, so backing out of
     /// "add a mod" took two dismissals and looked like the app had ignored the first one.
     /// </summary>
-    private async void AddModFromArchive_Click(object sender, RoutedEventArgs e)
+    private void AddModFromArchive_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
@@ -347,28 +347,28 @@ public partial class MainWindow : Window
 
         foreach (var file in files)
             await vm.AddModCommand.ExecuteAsync(file);
-    }
+    });
 
-    private async void AddModFromFolder_Click(object sender, RoutedEventArgs e)
+    private void AddModFromFolder_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
         if (await CmmPick.FolderAsync(this, "Select Mod Folder", vm.GameConfig.DownloadsFolderPath)
             is { } picked)
             await vm.AddModCommand.ExecuteAsync(picked);
-    }
+    });
 
-    private async void ChangeMountPoint_Click(object? sender, RoutedEventArgs e)
+    private void ChangeMountPoint_Click(object? sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is MainWindowViewModel vm)
             await MountPointPickerDialog.AskAndAssignAsync(this, vm);
-    }
+    });
 
     /// <summary>
     /// Opened from the code-behind rather than through a command: showing a window needs an owner,
     /// and the view model has no business knowing about one. Every other dialog here works the same.
     /// </summary>
-    private async void BrowsePlugins_Click(object sender, RoutedEventArgs e)
+    private void BrowsePlugins_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if ((DataContext as MainWindowViewModel)?.PluginBrowser is not { } vm) return;
 
@@ -377,7 +377,7 @@ public partial class MainWindow : Window
         // Installing or removing a plugin only takes effect on restart, but the installed list is
         // shared state — re-read it so reopening the window does not show a stale snapshot.
         vm.RefreshInstalledPlugins();
-    }
+    });
 
     /// <summary>
     /// Adds an empty tool for the editor to fill in, rather than opening a file dialog.
