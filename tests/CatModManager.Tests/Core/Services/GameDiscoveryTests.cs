@@ -183,8 +183,13 @@ public class GameDiscoveryTests : IDisposable
         Assert.Equal(binary, results[0].ExecutablePath);
     }
 
+    /// <summary>
+    /// Size ranks the candidates and never removes one: with a launcher and a game binary side by
+    /// side the bigger is the better guess, but a game whose only executable is small is still
+    /// listed with it.
+    /// </summary>
     [Fact]
-    public async Task ScanAsync_FiltersOut_SmallExecutables()
+    public async Task TheLargerExecutableIsPreferredWhenSeveralAreOffered()
     {
         string gamePath = Path.Combine(_tempDir, "SmallExeGame");
         Directory.CreateDirectory(gamePath);
@@ -205,5 +210,32 @@ public class GameDiscoveryTests : IDisposable
 
         Assert.Single(results);
         Assert.Equal(realExe, results[0].ExecutablePath);
+    }
+
+    /// <summary>
+    /// The other half of the rule above: size ranks, so when every candidate is below the threshold
+    /// the ranking has nobody to prefer and all of them stay. A game whose executables are all small
+    /// is still a game.
+    /// </summary>
+    [Fact]
+    public async Task EveryCandidateBeingSmallDoesNotEmptyTheList()
+    {
+        string gamePath = Path.Combine(_tempDir, "TinyGame");
+        Directory.CreateDirectory(gamePath);
+
+        string onlyExe = Path.Combine(gamePath, "TinyGame.exe");
+        File.WriteAllBytes(onlyExe, new byte[10 * 1024]);
+        File.WriteAllBytes(Path.Combine(gamePath, "config.exe"), new byte[4 * 1024]);
+
+        var scanner = Substitute.For<IGameScanner>();
+        scanner.Scan(Arg.Any<CancellationToken>()).Returns(new[] {
+            new GameInstallationInfo("Tiny Game", "", gamePath, "Test")
+        });
+
+        var service = new GameDiscoveryService(_supportService, new[] { scanner });
+        var results = await service.ScanAsync();
+
+        Assert.Single(results);
+        Assert.Equal(onlyExe, results[0].ExecutablePath);
     }
 }
