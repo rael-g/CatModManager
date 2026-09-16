@@ -285,7 +285,7 @@ public partial class MainWindow : Window
     private async Task<Game?> DetectGameAsync(MainWindowViewModel vm)
     {
         var dialogVm = new GameDetectionDialogViewModel(
-            vm.GameConfig.GameDiscoveryService, vm.GameConfig.AvailableGameSupports);
+            vm.GameConfig.GameDiscoveryService, vm.GameConfig.AvailableGameSupports, vm.ConfigService);
         await new GameDetectionDialog(dialogVm).ShowDialog(this);
 
         if (dialogVm.Result is not { } result) return null;

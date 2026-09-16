@@ -28,6 +28,9 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly ILogService              _logService;
     private readonly IConfigService           _configService;
 
+    /// <summary>Exposed for the dialogs that let the user edit a setting directly.</summary>
+    public IConfigService ConfigService => _configService;
+
     /// <summary>Held for uninstall, which is a change to the game's inventory and not to a profile.</summary>
     private readonly IProfileService          _profileService;
     private readonly AppSessionState          _sessionState;

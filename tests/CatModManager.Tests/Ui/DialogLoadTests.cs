@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
+using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
 using System.Threading;
 using System.Threading.Tasks;
@@ -61,7 +62,8 @@ public class DialogLoadTests
             new StubDiscovery(
                 new GameInstallation("Skyrim SE", "/g/skyrim/S.exe", "/g/skyrim", "Steam", new GenericGameSupport()),
                 new GameInstallation("Cyberpunk",  "/g/cp/C.exe",     "/g/cp",     "GOG",   null)),
-            new[] { (IGameSupport)new GenericGameSupport() });
+            new[] { (IGameSupport)new GenericGameSupport() },
+            new MockConfigService());
 
         var dialog = new GameDetectionDialog(vm);
         dialog.Show();

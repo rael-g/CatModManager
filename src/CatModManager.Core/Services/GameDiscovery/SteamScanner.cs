@@ -13,11 +13,14 @@ public class SteamScanner : IGameScanner
 {
     private readonly IFileService _fileService;
     private readonly IRegistryService _registryService;
+    private readonly IConfigService? _configService;
 
-    public SteamScanner(IFileService fileService, IRegistryService registryService)
+    public SteamScanner(IFileService fileService, IRegistryService registryService,
+                        IConfigService? configService = null)
     {
         _fileService = fileService;
         _registryService = registryService;
+        _configService = configService;
     }
 
     public string PlatformName => "Steam";
@@ -125,6 +128,13 @@ public class SteamScanner : IGameScanner
     /// </summary>
     private IEnumerable<string?> GetSteamInstallCandidates()
     {
+        // A folder the user pointed at is treated as any other candidate: kept when it holds a
+        // steamapps folder, and its own libraryfolders.vdf followed from there. This is what reaches
+        // a library registered by a Steam client we have no way of finding — another user, a
+        // container, a drive whose client is not installed here.
+        foreach (var declared in _configService?.Current.GameSearchFolders ?? [])
+            yield return declared;
+
         if (OperatingSystem.IsWindows())
         {
             yield return _registryService.GetCurrentUserValue(@"Software\Valve\Steam", "SteamPath");

@@ -127,6 +127,85 @@ public class PlatformScannerTests
         Assert.Empty(results);
     }
 
+    /// <summary>
+    /// A library registered by a Steam client we cannot reach — one inside a container, one
+    /// belonging to another user — is invisible no matter how ordinary its path looks. The user
+    /// naming the folder is the way in, and from there it is read like any other library.
+    /// </summary>
+    [Fact]
+    public void SteamScanner_ReadsALibraryTheUserDeclared()
+    {
+        var fileService = Substitute.For<IFileService>();
+        var registry = Substitute.For<IRegistryService>();
+        var config = new MockConfigService();
+
+        string declared = P("/mnt", "games", "SteamLibraryGreen");
+        config.Current.GameSearchFolders.Add(declared);
+
+        registry.GetCurrentUserValue(Arg.Any<string>(), Arg.Any<string>()).Returns((string?)null);
+        fileService.DirectoryExists(P(declared, "steamapps")).Returns(true);
+        fileService.GetFiles(P(declared, "steamapps"), "appmanifest_*.acf")
+            .Returns(new[] { P(declared, "steamapps", "appmanifest_1634080.acf") });
+        fileService.ReadAllText(P(declared, "steamapps", "appmanifest_1634080.acf")).Returns(@"
+""AppState""
+{
+    ""appid"" ""1634080""
+    ""name"" ""Nocturnal""
+    ""installdir"" ""Nocturnal""
+    ""StateFlags"" ""4""
+}");
+
+        var results = new SteamScanner(fileService, registry, config).Scan(CancellationToken.None).ToList();
+
+        Assert.Single(results);
+        Assert.Equal("Nocturnal", results[0].Name);
+        Assert.Equal(P(declared, "steamapps", "common", "Nocturnal"), results[0].InstallDir);
+    }
+
+    /// <summary>
+    /// A folder of games no store knows about: every subfolder is a game, because the user said so.
+    /// </summary>
+    [Fact]
+    public void DeclaredFolderScanner_ReportsEachSubfolderAsAGame()
+    {
+        var fileService = Substitute.For<IFileService>();
+        var config = new MockConfigService();
+
+        string declared = P("/mnt", "games", "loose");
+        config.Current.GameSearchFolders.Add(declared);
+
+        fileService.DirectoryExists(declared).Returns(true);
+        fileService.GetDirectories(declared).Returns(new[] { P(declared, "Some Game"), P(declared, "Another") });
+
+        var results = new DeclaredFolderScanner(fileService, config).Scan(CancellationToken.None).ToList();
+
+        Assert.Equal(2, results.Count);
+        Assert.Contains(results, r => r.Name == "Some Game" && r.StoreName == "Folder");
+        Assert.Contains(results, r => r.Name == "Another");
+    }
+
+    /// <summary>
+    /// A declared Steam library belongs to <see cref="SteamScanner"/>, which knows the real names.
+    /// Reporting its <c>steamapps</c> folder as a game would be the same library listed twice, once
+    /// wrongly.
+    /// </summary>
+    [Fact]
+    public void DeclaredFolderScanner_LeavesSteamLibrariesToTheSteamScanner()
+    {
+        var fileService = Substitute.For<IFileService>();
+        var config = new MockConfigService();
+
+        string declared = P("/mnt", "games", "SteamLibraryGreen");
+        config.Current.GameSearchFolders.Add(declared);
+
+        fileService.DirectoryExists(declared).Returns(true);
+        fileService.DirectoryExists(P(declared, "steamapps")).Returns(true);
+
+        var results = new DeclaredFolderScanner(fileService, config).Scan(CancellationToken.None).ToList();
+
+        Assert.Empty(results);
+    }
+
     [UnixFact("looks for the Steam root in the known Linux locations")]
     public void SteamScanner_ScansLinuxSteamRoots_WithoutRegistry()
     {

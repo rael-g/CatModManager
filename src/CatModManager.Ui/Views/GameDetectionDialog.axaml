@@ -7,7 +7,7 @@
         x:Class="CatModManager.Ui.Views.GameDetectionDialog"
         x:DataType="vm:GameDetectionDialogViewModel"
         Title="Detect Installed Games"
-        Width="640" Height="500"
+        Width="640" Height="540"
         CanResize="False"
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource SidebarBg}"
@@ -23,6 +23,21 @@
 
         <StackPanel DockPanel.Dock="Bottom">
             <Border Height="1" Background="{DynamicResource BorderColor}" Margin="0,4,0,0"/>
+
+            <StackPanel Orientation="Horizontal" Margin="12,6,12,0">
+                <TextBlock Text="SEARCH ALSO IN" FontSize="9" FontWeight="Bold"
+                           Foreground="{DynamicResource TextSubtle}"
+                           VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox Name="SearchFoldersBox" MinWidth="240" Padding="6,4"
+                          VerticalAlignment="Center"
+                          PlaceholderText="No folders added"
+                          ItemsSource="{Binding SearchFolders}"
+                          SelectedItem="{Binding SelectedSearchFolder, Mode=TwoWay}"/>
+                <Button Name="AddFolderBtn" Content="+ Add…" Padding="10,4" Margin="6,0,0,0"
+                        ToolTip.Tip="Search a folder the stores do not know about"/>
+                <Button Name="RemoveFolderBtn" Content="Remove" Padding="10,4" Margin="6,0,0,0"
+                        IsEnabled="{Binding SelectedSearchFolder, Converter={x:Static ObjectConverters.IsNotNull}}"/>
+            </StackPanel>
 
             <StackPanel Orientation="Horizontal" Margin="12,6">
                 <TextBlock Text="GAME MODE" FontSize="9" FontWeight="Bold"

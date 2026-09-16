@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace CatModManager.Core.Models;
 
 public class AppConfig
@@ -29,4 +31,11 @@ public class AppConfig
     /// Direction is presentation only: the mount reads the priority, never the order of the rows.
     /// </summary>
     public bool ModSortAscending { get; set; } = true;
+
+    /// <summary>
+    /// Folders the user pointed at, searched in addition to the locations the stores are known to
+    /// use. One holding a <c>steamapps</c> folder is read as a Steam library; any other is read as a
+    /// folder whose subfolders are games.
+    /// </summary>
+    public List<string> GameSearchFolders { get; set; } = new();
 }
