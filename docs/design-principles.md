@@ -28,6 +28,33 @@ The test: *if the app only works when it guesses right, it is broken.*
 The other half is also true — where we **can** discover something for the user, we should. The
 principle is not a preference for manual work. It is a refusal to make automation load-bearing.
 
+## Detection errs towards showing too much
+
+**Listing something that is not a game is a nuisance. Omitting a game is a failure.**
+
+The two mistakes are not symmetric, and the design is not allowed to treat them as if they were. A
+redistributable in the list costs the user one glance. A missing game costs them the belief that the
+app supports their setup at all — and they have no way to tell an unsupported game from an
+undetected one.
+
+So detection is **permissive by default**, and every filter has to earn its place against that:
+
+- **A game is never dropped for something we failed to find.** Not finding its executable narrows
+  what we can offer, and the user fills the field — it does not remove the entry.
+- **No filtering by proxy.** Install size, file count, folder shape: these stand in for "is this
+  real?" and they are wrong about the small game, not about the large one.
+- **A store's own statement is not a proxy.** Excluding what the store itself declares is not a
+  game — Steam marking a compatibility tool, a store reporting an app as not installed — is reading
+  a fact, not inferring one. It is allowed exactly as far as the declaration reaches, and no
+  further.
+- **Telling a game from a non-game is not built** until nothing can fall through it. That certainty
+  is rarely available, and a filter that is right 99% of the time hides the entry 1% of the time,
+  silently.
+
+Prefer the error of simplicity to the error of cleverness. A filter that is missing is a list that is
+too long; a filter that is subtly wrong is a bug nobody reports, because the user assumes the answer
+is no.
+
 ## No hidden control flow
 
 Named after Zig's rule, and meant the same way: nothing important should happen at a distance.

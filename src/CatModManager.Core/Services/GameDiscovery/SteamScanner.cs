@@ -40,25 +40,40 @@ public class SteamScanner : IGameScanner
                 var name       = Extract(content, "name") ?? "Unknown";
                 var installDir = Extract(content, "installdir");
                 var stateFlags = Extract(content, "StateFlags");
-                var sizeOnDisk = Extract(content, "SizeOnDisk");
 
                 if (appIdStr == null || installDir == null) continue;
                 if (!uint.TryParse(appIdStr, out var appId)) continue;
 
+                // Steam stating the app is not fully installed, which is not a guess about its size
+                // or shape. Nothing else here may exclude an entry.
                 if (stateFlags != null && int.TryParse(stateFlags, out var flags) && (flags & 4) == 0)
-                    continue;
-
-                if (sizeOnDisk != null && long.TryParse(sizeOnDisk, out var size) && size < 50L * 1024 * 1024)
                     continue;
 
                 var commonPath = Path.Combine(libraryRoot, "steamapps", "common");
                 var gameFolder = Path.GetFullPath(Path.Combine(commonPath, installDir));
-                
+
+                if (IsSteamRuntimeApp(appId, gameFolder)) continue;
+
                 results.Add(new GameInstallationInfo(name, string.Empty, gameFolder, "Steam", appId));
             }
         }
         return results;
     }
+
+    private const uint SteamworksCommonRedistributablesAppId = 228980;
+
+    /// <summary>
+    /// Whether the app is part of Steam's own plumbing rather than something the user plays: a
+    /// compatibility tool (every Proton, every Steam Linux Runtime) or the shared redistributables.
+    /// </summary>
+    /// <remarks>
+    /// A compat tool is identified by the <c>toolmanifest.vdf</c> Steam itself requires of one, so a
+    /// Proton that does not exist yet is covered without naming it. The redistributables carry no
+    /// such marker and are excluded by their single, fixed app id.
+    /// </remarks>
+    private bool IsSteamRuntimeApp(uint appId, string gameFolder)
+        => appId == SteamworksCommonRedistributablesAppId
+           || _fileService.FileExists(Path.Combine(gameFolder, "toolmanifest.vdf"));
 
     private IEnumerable<string> GetLibraryRoots()
     {

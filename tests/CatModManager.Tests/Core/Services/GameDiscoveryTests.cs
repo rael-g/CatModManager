@@ -83,6 +83,106 @@ public class GameDiscoveryTests : IDisposable
         Assert.Equal(gameExe, results[0].ExecutablePath);
     }
 
+    /// <summary>
+    /// Listing a redistributable is a nuisance; omitting a game is a failure. A folder we cannot
+    /// find a launch target in is still the user's game, and the field they fill is the real path.
+    /// </summary>
+    [Fact]
+    public async Task AGameWithNoExecutableWeRecogniseIsStillListed()
+    {
+        string gamePath = Path.Combine(_tempDir, "OpaqueGame");
+        Directory.CreateDirectory(gamePath);
+        File.WriteAllBytes(Path.Combine(gamePath, "data.pak"), new byte[1024]);
+
+        var scanner = Substitute.For<IGameScanner>();
+        scanner.Scan(Arg.Any<CancellationToken>()).Returns(new[] {
+            new GameInstallationInfo("Opaque Game", "", gamePath, "Test")
+        });
+
+        var service = new GameDiscoveryService(_supportService, new[] { scanner });
+        var results = await service.ScanAsync();
+
+        Assert.Single(results);
+        Assert.Equal("Opaque Game", results[0].DisplayName);
+        Assert.Equal("", results[0].ExecutablePath);
+    }
+
+    /// <summary>Two folders with nothing to offer are two games, not one.</summary>
+    [Fact]
+    public async Task GamesWithoutExecutablesDoNotCollapseIntoEachOther()
+    {
+        var scanner = Substitute.For<IGameScanner>();
+        var infos = new List<GameInstallationInfo>();
+        foreach (var name in new[] { "First", "Second" })
+        {
+            string path = Path.Combine(_tempDir, name);
+            Directory.CreateDirectory(path);
+            infos.Add(new GameInstallationInfo(name, "", path, "Test"));
+        }
+        scanner.Scan(Arg.Any<CancellationToken>()).Returns(infos);
+
+        var service = new GameDiscoveryService(_supportService, new[] { scanner });
+        var results = await service.ScanAsync();
+
+        Assert.Equal(2, results.Count);
+    }
+
+    /// <summary>
+    /// Unreal keeps the executable in <c>Binaries/Win64</c>, and the top-level folder holds nothing
+    /// but the launcher shell.
+    /// </summary>
+    [Fact]
+    public async Task AnExecutableNestedInSubfoldersIsFound()
+    {
+        string gamePath = Path.Combine(_tempDir, "NestedGame");
+        string binaries = Path.Combine(gamePath, "Binaries", "Win64");
+        Directory.CreateDirectory(binaries);
+        string exe = Path.Combine(binaries, "NestedGame-Win64-Shipping.exe");
+        File.WriteAllBytes(exe, new byte[1024 * 1024]);
+
+        var scanner = Substitute.For<IGameScanner>();
+        scanner.Scan(Arg.Any<CancellationToken>()).Returns(new[] {
+            new GameInstallationInfo("NestedGame", "", gamePath, "Test")
+        });
+
+        var service = new GameDiscoveryService(_supportService, new[] { scanner });
+        var results = await service.ScanAsync();
+
+        Assert.Single(results);
+        Assert.Equal(exe, results[0].ExecutablePath);
+    }
+
+    /// <summary>
+    /// A native Linux game ships no <c>.exe</c> at all — Wasteland 3 launches
+    /// <c>Wasteland 3.x86_64</c>, Blender launches <c>blender</c>. Looking only for the Windows
+    /// extension made the detector blind to every one of them.
+    /// </summary>
+    [UnixFact("the execute bit is what marks a native binary")]
+    public async Task ANativeBinaryIsFoundWhenThereIsNoExe()
+    {
+        string gamePath = Path.Combine(_tempDir, "NativeGame");
+        Directory.CreateDirectory(gamePath);
+
+        string binary = Path.Combine(gamePath, "Native Game.x86_64");
+        File.WriteAllBytes(binary, new byte[1024 * 1024]);
+        File.SetUnixFileMode(binary, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        string data = Path.Combine(gamePath, "UnityPlayer.so");
+        File.WriteAllBytes(data, new byte[4 * 1024 * 1024]);
+        File.SetUnixFileMode(data, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        var scanner = Substitute.For<IGameScanner>();
+        scanner.Scan(Arg.Any<CancellationToken>()).Returns(new[] {
+            new GameInstallationInfo("Native Game", "", gamePath, "Test")
+        });
+
+        var service = new GameDiscoveryService(_supportService, new[] { scanner });
+        var results = await service.ScanAsync();
+
+        Assert.Single(results);
+        Assert.Equal(binary, results[0].ExecutablePath);
+    }
+
     [Fact]
     public async Task ScanAsync_FiltersOut_SmallExecutables()
     {

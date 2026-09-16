@@ -53,6 +53,80 @@ public class PlatformScannerTests
         Assert.Equal(123u, results[0].AppId);
     }
 
+    /// <summary>
+    /// Proton and the Steam Linux Runtimes install beside the games and are not games. Steam marks
+    /// each one with the <c>toolmanifest.vdf</c> it requires of a compatibility tool, so a Proton
+    /// released after this test was written is excluded without anyone updating a list.
+    /// </summary>
+    [Fact]
+    public void SteamScanner_SkipsCompatibilityTools()
+    {
+        var fileService = Substitute.For<IFileService>();
+        var registry = Substitute.For<IRegistryService>();
+
+        registry.GetCurrentUserValue(Arg.Any<string>(), "SteamPath").Returns(SteamRoot);
+        fileService.DirectoryExists(P(SteamRoot, "steamapps")).Returns(true);
+        fileService.GetFiles(P(SteamRoot, "steamapps"), "appmanifest_*.acf")
+            .Returns(new[]
+            {
+                P(SteamRoot, "steamapps", "appmanifest_4628710.acf"),
+                P(SteamRoot, "steamapps", "appmanifest_365670.acf"),
+            });
+
+        fileService.ReadAllText(P(SteamRoot, "steamapps", "appmanifest_4628710.acf")).Returns(@"
+""AppState""
+{
+    ""appid"" ""4628710""
+    ""name"" ""Proton 11.0""
+    ""installdir"" ""Proton 11.0""
+    ""StateFlags"" ""4""
+}");
+        fileService.ReadAllText(P(SteamRoot, "steamapps", "appmanifest_365670.acf")).Returns(@"
+""AppState""
+{
+    ""appid"" ""365670""
+    ""name"" ""Blender""
+    ""installdir"" ""Blender""
+    ""StateFlags"" ""4""
+}");
+        fileService.FileExists(P(SteamRoot, "steamapps", "common", "Proton 11.0", "toolmanifest.vdf"))
+            .Returns(true);
+
+        var results = new SteamScanner(fileService, registry).Scan(CancellationToken.None).ToList();
+
+        Assert.Single(results);
+        Assert.Equal("Blender", results[0].Name);
+    }
+
+    /// <summary>
+    /// The shared redistributables carry no tool manifest and are excluded by the one fixed app id
+    /// Steam has always given them.
+    /// </summary>
+    [Fact]
+    public void SteamScanner_SkipsSteamworksCommonRedistributables()
+    {
+        var fileService = Substitute.For<IFileService>();
+        var registry = Substitute.For<IRegistryService>();
+
+        registry.GetCurrentUserValue(Arg.Any<string>(), "SteamPath").Returns(SteamRoot);
+        fileService.DirectoryExists(P(SteamRoot, "steamapps")).Returns(true);
+        fileService.GetFiles(P(SteamRoot, "steamapps"), "appmanifest_*.acf")
+            .Returns(new[] { P(SteamRoot, "steamapps", "appmanifest_228980.acf") });
+
+        fileService.ReadAllText(P(SteamRoot, "steamapps", "appmanifest_228980.acf")).Returns(@"
+""AppState""
+{
+    ""appid"" ""228980""
+    ""name"" ""Steamworks Common Redistributables""
+    ""installdir"" ""Steamworks Shared""
+    ""StateFlags"" ""4""
+}");
+
+        var results = new SteamScanner(fileService, registry).Scan(CancellationToken.None).ToList();
+
+        Assert.Empty(results);
+    }
+
     [UnixFact("looks for the Steam root in the known Linux locations")]
     public void SteamScanner_ScansLinuxSteamRoots_WithoutRegistry()
     {

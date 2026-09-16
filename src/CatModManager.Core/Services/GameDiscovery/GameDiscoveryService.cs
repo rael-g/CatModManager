@@ -26,6 +26,12 @@ public class GameDiscoveryService : IGameDiscoveryService
         "installerw.exe", "unins000.exe",
     };
 
+    private static readonly HashSet<string> _notExecutableContent = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ".so", ".dll", ".dat", ".bin", ".pak", ".debug", ".txt", ".md", ".html", ".htm",
+        ".svg", ".png", ".jpg", ".ico", ".json", ".ini", ".cfg", ".xml", ".vdf", ".log",
+    };
+
     private readonly IGameSupportService _gameSupportService;
     private readonly IEnumerable<IGameScanner> _scanners;
 
@@ -70,12 +76,17 @@ public class GameDiscoveryService : IGameDiscoveryService
 
                     var exe = info.ExePath;
                     if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
-                        exe = FindExe(info.InstallDir, knownSupport, info.Name);
+                        exe = FindExecutable(info.InstallDir, knownSupport, info.Name);
 
-                    if (string.IsNullOrEmpty(exe) || !seenExes.Add(exe)) continue;
+                    // Not finding one narrows what we can offer; it does not remove the game. The
+                    // user fills the field, exactly as they do for a game no store knows about.
+                    if (!string.IsNullOrEmpty(exe) && !seenExes.Add(exe)) continue;
 
-                    var detected = knownSupport ?? supports.FirstOrDefault(s => s.CanSupport(exe));
-                    results.Add(new GameInstallation(info.Name, exe, info.InstallDir, info.StoreName, detected));
+                    var detected = knownSupport
+                        ?? (string.IsNullOrEmpty(exe) ? null : supports.FirstOrDefault(s => s.CanSupport(exe)));
+
+                    results.Add(new GameInstallation(
+                        info.Name, exe ?? string.Empty, info.InstallDir, info.StoreName, detected));
                 }
             }
             catch (OperationCanceledException) { throw; }
@@ -85,7 +96,11 @@ public class GameDiscoveryService : IGameDiscoveryService
         return results.OrderBy(r => r.DisplayName).ToList();
     }
 
-    private static string? FindExe(string gameFolder, IGameSupport? knownSupport, string gameName)
+    /// <summary>
+    /// A suggestion for the game's launch target, or null when nothing plausible is in the folder.
+    /// Null is an ordinary outcome: the caller still lists the game and the user fills the field.
+    /// </summary>
+    private static string? FindExecutable(string gameFolder, IGameSupport? knownSupport, string gameName)
     {
         if (knownSupport != null)
         {
@@ -98,32 +113,84 @@ public class GameDiscoveryService : IGameDiscoveryService
             }
         }
 
-        string[] candidates;
-        try { candidates = Directory.GetFiles(gameFolder, "*.exe", SearchOption.TopDirectoryOnly); }
-        catch { return null; }
-
-        var nonExcluded = candidates
+        var pool = Candidates(gameFolder)
             .Where(e => !_excluded.Contains(Path.GetFileName(e)))
             .ToList();
 
-        var valid = nonExcluded
-            .Where(e => new FileInfo(e).Length >= MinExeSizeBytes)
-            .ToList();
-
-        var pool = valid.Count > 0 ? valid : nonExcluded;
         if (pool.Count == 0) return null;
         if (pool.Count == 1) return pool[0];
 
-        var nameToken = Path.GetFileNameWithoutExtension(
-            gameName.Replace(" ", "").Replace(":", "").Replace("'", ""));
+        // Size only ranks candidates here; it never decides whether one is offered at all.
+        var bySize = pool.Where(e => Length(e) >= MinExeSizeBytes).ToList();
+        if (bySize.Count > 0) pool = bySize;
 
+        var wanted = Squash(gameName);
         var byName = pool.FirstOrDefault(e =>
-            Path.GetFileNameWithoutExtension(e)
-                .Contains(nameToken, StringComparison.OrdinalIgnoreCase));
-        if (byName != null) return byName;
+            Squash(Path.GetFileNameWithoutExtension(e)).Contains(wanted, StringComparison.OrdinalIgnoreCase));
 
-        return pool
-            .OrderByDescending(e => new FileInfo(e).Length)
-            .First();
+        return byName ?? pool.OrderByDescending(Length).First();
     }
+
+    /// <summary>
+    /// Windows executables first, then the same search one level down for the layouts that nest them
+    /// (Unreal's <c>Binaries/Win64</c>), then native binaries for games that ship no <c>.exe</c> at
+    /// all.
+    /// </summary>
+    private static List<string> Candidates(string gameFolder)
+    {
+        var top = Files(gameFolder, "*.exe");
+        if (top.Count > 0) return top;
+
+        var nested = new List<string>();
+        foreach (var sub in Directories(gameFolder))
+        {
+            nested.AddRange(Files(sub, "*.exe"));
+            foreach (var deeper in Directories(sub))
+                nested.AddRange(Files(deeper, "*.exe"));
+        }
+        if (nested.Count > 0) return nested;
+
+        return OperatingSystem.IsWindows() ? [] : NativeBinaries(gameFolder);
+    }
+
+    /// <summary>Top-level files carrying the execute bit, minus the data that also carries it.</summary>
+    private static List<string> NativeBinaries(string gameFolder)
+    {
+        var found = new List<string>();
+        if (OperatingSystem.IsWindows()) return found;
+
+        foreach (var file in Files(gameFolder, "*"))
+        {
+            if (_notExecutableContent.Contains(Path.GetExtension(file))) continue;
+            try
+            {
+                if ((File.GetUnixFileMode(file) & UnixFileMode.UserExecute) != 0)
+                    found.Add(file);
+            }
+            catch { }
+        }
+        return found;
+    }
+
+    private static List<string> Files(string dir, string pattern)
+    {
+        try { return Directory.GetFiles(dir, pattern, SearchOption.TopDirectoryOnly).ToList(); }
+        catch { return []; }
+    }
+
+    private static List<string> Directories(string dir)
+    {
+        try { return Directory.GetDirectories(dir).ToList(); }
+        catch { return []; }
+    }
+
+    private static long Length(string path)
+    {
+        try { return new FileInfo(path).Length; }
+        catch { return 0; }
+    }
+
+    /// <summary>Letters and digits only, so "Wasteland 3" can match "Wasteland 3.x86_64".</summary>
+    private static string Squash(string text) =>
+        new(text.Where(char.IsLetterOrDigit).ToArray());
 }
