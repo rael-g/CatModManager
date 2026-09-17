@@ -17,7 +17,7 @@ namespace CmmPlugin.REEngine.Services;
 /// Other engines also ship .pak, and for them this folder means nothing — so nothing is rewritten
 /// until the mount is known to be an RE Engine game.
 /// </summary>
-public sealed class PakOrderRewriter : IDeployPathRewriter, IVfsLifecycleHook
+public sealed class PakOrderRewriter(IPluginLogger log) : IDeployPathRewriter, IVfsLifecycleHook
 {
     private const string PakFolder = @"pak_mods\";
     private const int    MinWidth  = 3;
@@ -50,7 +50,11 @@ public sealed class PakOrderRewriter : IDeployPathRewriter, IVfsLifecycleHook
             ? destination[PakFolder.Length..]
             : destination;
 
-        if (name.Length == 0 || name.Contains('\\')) return null;
+        if (name.Length == 0 || name.Contains('\\'))
+        {
+            log.Log($"[REEngine] Could not order pak '{destination}'.");
+            return null;
+        }
 
         return PakFolder + owner.Priority.ToString("D" + _width, CultureInfo.InvariantCulture)
                          + "_" + name;

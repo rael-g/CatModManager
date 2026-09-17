@@ -18,6 +18,7 @@ namespace CatModManager.Tests.Plugins.REEngine;
 public class PakOrderRewriterTests : IDisposable
 {
     private readonly string _gameFolder;
+    private readonly RecordingLogger _log = new();
 
     public PakOrderRewriterTests()
     {
@@ -33,9 +34,9 @@ public class PakOrderRewriterTests : IDisposable
 
     private PakOrderRewriter Rewriter(params int[] priorities) => MountedOn(_gameFolder, priorities);
 
-    private static PakOrderRewriter MountedOn(string gameFolder, params int[] priorities)
+    private PakOrderRewriter MountedOn(string gameFolder, params int[] priorities)
     {
-        var rewriter = new PakOrderRewriter();
+        var rewriter = new PakOrderRewriter(_log);
         Mount(rewriter, gameFolder, priorities);
         return rewriter;
     }
@@ -128,6 +129,36 @@ public class PakOrderRewriterTests : IDisposable
         Mount(rewriter, _gameFolder, 1);
 
         Assert.Equal(@"pak_mods\001_a.pak", rewriter.Rewrite(@"pak_mods\a.pak", new StubMod(1))!);
+    }
+
+    /// <summary>
+    /// A pak deployed anywhere but the folder the loader enumerates takes no slot, and nothing in
+    /// the game folder afterwards says so. The user has to be told which pak it was.
+    /// </summary>
+    [Theory]
+    [InlineData(@"natives\stm\deep.pak")]
+    [InlineData(@"pak_mods\nested\deep.pak")]
+    public void APakTheLoaderWillNotReadIsNamedInTheLog(string destination)
+    {
+        Rewriter(1).Rewrite(destination, new StubMod(1));
+
+        Assert.Contains(_log.Messages, m => m.Contains(destination, StringComparison.Ordinal));
+    }
+
+    /// <summary>Ordering a pak is the ordinary case, and says nothing.</summary>
+    [Fact]
+    public void AnOrderedPakIsNotWorthALine()
+    {
+        Rewriter(1).Rewrite(@"pak_mods\a.pak", new StubMod(1));
+
+        Assert.Empty(_log.Messages);
+    }
+
+    private sealed class RecordingLogger : IPluginLogger
+    {
+        public List<string> Messages { get; } = [];
+        public void Log(string message) => Messages.Add(message);
+        public void LogError(string message, Exception? ex = null) => Messages.Add(message);
     }
 
     private sealed class StubMod(int priority) : IModInfo

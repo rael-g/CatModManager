@@ -12,7 +12,7 @@ public class REEnginePlugin : ICmmPlugin
 
     public void Initialize(IPluginContext ctx)
     {
-        var pakOrder = new PakOrderRewriter();
+        var pakOrder = new PakOrderRewriter(ctx.Log);
         ctx.Ui.RegisterDeployPathRewriter(pakOrder);
         ctx.Ui.RegisterVfsLifecycleHook(pakOrder);
 
