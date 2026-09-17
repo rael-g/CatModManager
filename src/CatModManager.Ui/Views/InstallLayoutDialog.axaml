@@ -8,7 +8,7 @@
         WindowStartupLocation="CenterOwner"
         Background="{DynamicResource AppBackground}"
         Foreground="{DynamicResource TextPrimary}">
-    <Grid RowDefinitions="Auto, *, Auto, Auto" Margin="20" RowSpacing="10">
+    <Grid RowDefinitions="Auto, *, Auto, Auto, Auto" Margin="20" RowSpacing="10">
 
         <StackPanel Grid.Row="0" Spacing="2">
             <TextBlock Name="SourceText" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -26,10 +26,15 @@
         <ItemsControl Grid.Row="2" Name="RootRows">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:InstallRootRow">
-                    <Grid ColumnDefinitions="*, 160" ColumnSpacing="8" Margin="0,0,0,4">
-                        <TextBox Grid.Column="0" Text="{Binding Name}" FontSize="12"/>
-                        <ComboBox Grid.Column="1" ItemsSource="{Binding MountPoints}"
+                    <Grid ColumnDefinitions="Auto, *, 160" ColumnSpacing="8" Margin="0,0,0,4">
+                        <TextBlock Grid.Column="0" Text="{Binding Position}" FontSize="12" MinWidth="14"
+                                   VerticalAlignment="Center" HorizontalAlignment="Right"
+                                   Foreground="{DynamicResource TextMuted}"/>
+                        <TextBox Grid.Column="1" Text="{Binding Name}" FontSize="12"
+                                 IsEnabled="{Binding IsOwnMod}"/>
+                        <ComboBox Grid.Column="2" ItemsSource="{Binding MountPoints}"
                                   SelectedItem="{Binding MountPoint}"
+                                  IsEnabled="{Binding IsOwnMod}"
                                   HorizontalAlignment="Stretch">
                             <ComboBox.ItemTemplate>
                                 <DataTemplate x:DataType="models:MountPointDef">
@@ -42,7 +47,14 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+        <StackPanel Grid.Row="3" Spacing="4">
+            <TextBlock Name="MergeHint" FontSize="11" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextMuted}" IsVisible="False"/>
+            <CheckBox Name="SeparateMods" Content="Install as separate mods" FontSize="12"
+                      IsVisible="False"/>
+        </StackPanel>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
             <Button Name="CancelBtn" Content="Cancel" Padding="16,6" Background="Transparent"
                     BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"/>
             <Button Name="InstallBtn" Content="Install" Padding="16,6" IsDefault="True"

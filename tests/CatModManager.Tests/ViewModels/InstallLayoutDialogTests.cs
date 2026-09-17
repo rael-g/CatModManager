@@ -108,39 +108,57 @@ public class InstallLayoutDialogTests
     }
 
     /// <summary>
-    /// The ENB with Main/ and Optional/, and the mod that ships SKSE alongside itself: one archive,
-    /// two things, and the user says so by picking two roots.
+    /// The modular mod: a main folder and the addons wanted alongside it, picked in one go and
+    /// arriving as one mod.
     /// </summary>
     [AvaloniaFact]
-    public async Task TwoRootsBecomeTwoMods()
+    public async Task SeveralRootsBecomeOneMod()
+    {
+        await using var world = new InstallWorld(@"Main\enbseries.ini", @"Optional\extra.ini");
+        world.Answer = _ => new InstallLayoutChoice(
+        [
+            new InstallRoot("Main",     "MyENB", "data"),
+            new InstallRoot("Optional", "MyENB — Optional", "root"),
+        ]);
+
+        await world.InstallAsync();
+
+        var mod = Assert.Single(world.ModList.AllMods);
+        Assert.Equal("MyENB", mod.Name);
+        Assert.Equal("data", mod.MountPointId);
+        Assert.True(File.Exists(Path.Combine(world.ModsFolder, "MyENB", "enbseries.ini")));
+        Assert.True(File.Exists(Path.Combine(world.ModsFolder, "MyENB", "extra.ini")));
+    }
+
+    /// <summary>The rule the dialog states on screen: the folder picked last is the one that wins.</summary>
+    [AvaloniaFact]
+    public async Task AFileInTwoPickedFoldersComesFromTheOnePickedLast()
+    {
+        await using var world = InstallWorld.Holding(
+            (@"Main\shared.ini", "from main"), (@"Addon\shared.ini", "from addon"));
+
+        world.Answer = _ => new InstallLayoutChoice(
+            [new InstallRoot("Main", "MyENB", "data"), new InstallRoot("Addon", "Addon", "data")]);
+
+        await world.InstallAsync();
+
+        Assert.Equal("from addon", File.ReadAllText(Path.Combine(world.ModsFolder, "MyENB", "shared.ini")));
+    }
+
+    /// <summary>Unchecking the merge is what brings back one mod per folder, each mounted its own way.</summary>
+    [AvaloniaFact]
+    public async Task AskedForSeparateModsEachRootKeepsItsOwnMountPoint()
     {
         await using var world = new InstallWorld(@"Main\enbseries.ini", @"Optional\extra.ini");
         world.Answer = _ => new InstallLayoutChoice(
         [
             new InstallRoot("Main",     "MyENB",            "data"),
             new InstallRoot("Optional", "MyENB — Optional", "root"),
-        ]);
+        ], Merge: false);
 
         await world.InstallAsync();
 
         Assert.Equal(2, world.ModList.AllMods.Count);
-        Assert.True(File.Exists(Path.Combine(world.ModsFolder, "MyENB", "enbseries.ini")));
-        Assert.True(File.Exists(Path.Combine(world.ModsFolder, "MyENB — Optional", "extra.ini")));
-    }
-
-    /// <summary>Each half is its own row, so turning the optional one off is a checkbox.</summary>
-    [AvaloniaFact]
-    public async Task EachRootKeepsItsOwnMountPoint()
-    {
-        await using var world = new InstallWorld(@"Main\enbseries.ini", @"Optional\extra.ini");
-        world.Answer = _ => new InstallLayoutChoice(
-        [
-            new InstallRoot("Main",     "MyENB",            "data"),
-            new InstallRoot("Optional", "MyENB — Optional", "root"),
-        ]);
-
-        await world.InstallAsync();
-
         Assert.Equal("data", world.ModList.AllMods.Single(m => m.Name == "MyENB").MountPointId);
         Assert.Equal("root", world.ModList.AllMods.Single(m => m.Name == "MyENB — Optional").MountPointId);
     }
@@ -216,6 +234,49 @@ public class InstallLayoutDialogTests
         Assert.Contains("WrappedMod.zip", world.Installer.StatusMessage);
     }
 
+    /// <summary>
+    /// Clicking Main and then Addon is not the same answer as clicking Addon and then Main: the
+    /// second click is the one that wins a file both folders carry. The tree reports what is
+    /// selected, not when, so the order has to be kept as it happens.
+    /// </summary>
+    [AvaloniaFact]
+    public void TheRootsComeBackInTheOrderTheyWerePicked()
+    {
+        var dialog = DialogOver(@"Main\a.esp", @"Addon\b.esp");
+        var folders = Folders(dialog);
+
+        dialog.FolderTreeView.SelectedItems!.Add(folders["Addon"]);
+        dialog.FolderTreeView.SelectedItems!.Add(folders["Main"]);
+
+        Assert.Equal(["Addon", "Main"], dialog.SelectedRootPaths);
+    }
+
+    /// <summary>Picking one, then a second, then dropping the first leaves the second where it was.</summary>
+    [AvaloniaFact]
+    public void UnpickingAFolderDoesNotReorderTheOthers()
+    {
+        var dialog = DialogOver(@"Main\a.esp", @"Addon\b.esp", @"Extra\c.esp");
+        var folders = Folders(dialog);
+
+        dialog.FolderTreeView.SelectedItems!.Add(folders["Main"]);
+        dialog.FolderTreeView.SelectedItems!.Add(folders["Addon"]);
+        dialog.FolderTreeView.SelectedItems!.Add(folders["Extra"]);
+        dialog.FolderTreeView.SelectedItems!.Remove(folders["Addon"]);
+
+        Assert.Equal(["Main", "Extra"], dialog.SelectedRootPaths);
+    }
+
+    private static InstallLayoutDialog DialogOver(params string[] entries) =>
+        new(new InstallLayoutRequest("/tmp/Mod.zip", ArchiveNode.Build(entries),
+            [new MountPointDef("data", "Data", "Data")], "data", "Mod"));
+
+    private static Dictionary<string, Avalonia.Controls.TreeViewItem> Folders(InstallLayoutDialog dialog)
+    {
+        var root = dialog.FolderTreeView.Items.OfType<Avalonia.Controls.TreeViewItem>().Single();
+        return root.Items.OfType<Avalonia.Controls.TreeViewItem>()
+            .ToDictionary(i => ((ArchiveNode)i.Tag!).Name);
+    }
+
     private sealed class ClaimsEverything : IModInstaller
     {
         public string Name => "claims-everything";
@@ -246,18 +307,25 @@ public class InstallLayoutDialogTests
         /// single top-level folder repeats the mod's own name.
         /// </param>
         public InstallWorld(params string[] entries)
+            : this(entries.Select(e => (e, "x")).ToList()) { }
+
+        /// <summary>An archive whose entries carry contents of their own, for testing what overwrites what.</summary>
+        public static InstallWorld Holding(params (string Path, string Content)[] entries) =>
+            new(entries);
+
+        private InstallWorld(IReadOnlyList<(string Path, string Content)> entries)
         {
             ModsFolder = Path.Combine(Path.GetTempPath(), "cmm-layout-" + Path.GetRandomFileName());
             Directory.CreateDirectory(ModsFolder);
 
-            if (entries.Length == 0) entries = [@"WrappedMod\Data\thing.esp"];
+            if (entries.Count == 0) entries = [(@"WrappedMod\Data\thing.esp", "x")];
 
             string staging = Path.Combine(ModsFolder, "staging");
-            foreach (string entry in entries)
+            foreach (var entry in entries)
             {
-                string full = Path.Combine(staging, entry.Replace('\\', Path.DirectorySeparatorChar));
+                string full = Path.Combine(staging, entry.Path.Replace('\\', Path.DirectorySeparatorChar));
                 Directory.CreateDirectory(Path.GetDirectoryName(full)!);
-                File.WriteAllText(full, "x");
+                File.WriteAllText(full, entry.Content);
             }
 
             _archivePath = Path.Combine(ModsFolder, "WrappedMod.zip");

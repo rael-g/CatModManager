@@ -32,9 +32,17 @@ public sealed record InstallRoot(string Path, string Name, string? MountPointId 
 /// <summary>
 /// The user's answer. Null instead of one of these means they cancelled.
 /// </summary>
-public sealed record InstallLayoutChoice(IReadOnlyList<InstallRoot> Roots)
+/// <param name="Roots">In the order the user picked them, which is the order they install in.</param>
+/// <param name="Merge">
+/// True folds every root into one mod, where a file present in two roots comes from the one picked
+/// later. False gives each root its own mod. Meaningless below two roots.
+/// </param>
+public sealed record InstallLayoutChoice(IReadOnlyList<InstallRoot> Roots, bool Merge = true)
 {
     /// <summary>The ordinary answer: this whole archive is one mod.</summary>
     public InstallLayoutChoice(string rootPath, string name, string? mountPointId = null)
         : this([new InstallRoot(rootPath, name, mountPointId)]) { }
+
+    /// <summary>The mod the merge is named and mounted after.</summary>
+    public InstallRoot Primary => Roots[0];
 }
