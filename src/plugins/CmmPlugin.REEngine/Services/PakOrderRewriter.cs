@@ -13,20 +13,27 @@ namespace CmmPlugin.REEngine.Services;
 /// alphabetical, and a pak keeps whatever name its author chose.
 ///
 /// A pak sitting at the game root is read by nobody, so moving it loses nothing.
+///
+/// Other engines also ship .pak, and for them this folder means nothing — so nothing is rewritten
+/// until the mount is known to be an RE Engine game.
 /// </summary>
 public sealed class PakOrderRewriter : IDeployPathRewriter, IVfsLifecycleHook
 {
     private const string PakFolder = @"pak_mods\";
     private const int    MinWidth  = 3;
 
-    private int _width = MinWidth;
+    private bool _isReEngine;
+    private int  _width = MinWidth;
 
     /// <summary>
-    /// Widens the prefix for a mod list long enough to need it: zero-padding to a width the highest
-    /// priority does not fit in would sort 1000 before 999.
+    /// Settles what the rewrite needs and the destination path cannot say: whose engine this is, and
+    /// how wide the prefix has to be. Zero-padding to a width the highest priority does not fit in
+    /// would sort 1000 before 999.
     /// </summary>
     public Task OnBeforeMountAsync(MountInfo info)
     {
+        _isReEngine = ReEngineDetector.Detect(null, info.GameFolderPath) != null;
+
         int highest = info.ActiveMods.Count == 0 ? 0 : info.ActiveMods.Max(m => m.Priority);
         _width = Math.Max(MinWidth, highest.ToString(CultureInfo.InvariantCulture).Length);
         return Task.CompletedTask;
@@ -36,6 +43,7 @@ public sealed class PakOrderRewriter : IDeployPathRewriter, IVfsLifecycleHook
 
     public string? Rewrite(string destination, IModInfo owner)
     {
+        if (!_isReEngine) return null;
         if (!destination.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)) return null;
 
         string name = destination.StartsWith(PakFolder, StringComparison.OrdinalIgnoreCase)

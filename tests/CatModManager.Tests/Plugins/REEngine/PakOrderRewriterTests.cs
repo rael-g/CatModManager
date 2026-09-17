@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CatModManager.PluginSdk;
@@ -12,16 +14,53 @@ namespace CatModManager.Tests.Plugins.REEngine;
 /// The loader gives out its patch slots in enumeration order, which is alphabetical, so the name a
 /// pak is deployed under is what decides which mod wins inside the game.
 /// </summary>
-public class PakOrderRewriterTests
+[Integration]
+public class PakOrderRewriterTests : IDisposable
 {
-    private static PakOrderRewriter Rewriter(params int[] priorities)
+    private readonly string _gameFolder;
+
+    public PakOrderRewriterTests()
+    {
+        _gameFolder = Path.Combine(Path.GetTempPath(), "CMM_PakOrder_" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(_gameFolder);
+        File.WriteAllText(Path.Combine(_gameFolder, "re_chunk_000.pak"), "");
+    }
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_gameFolder, true); } catch { }
+    }
+
+    private PakOrderRewriter Rewriter(params int[] priorities) => MountedOn(_gameFolder, priorities);
+
+    private static PakOrderRewriter MountedOn(string gameFolder, params int[] priorities)
     {
         var rewriter = new PakOrderRewriter();
+        Mount(rewriter, gameFolder, priorities);
+        return rewriter;
+    }
+
+    private static void Mount(PakOrderRewriter rewriter, string gameFolder, params int[] priorities) =>
         rewriter.OnBeforeMountAsync(new MountInfo
         {
-            ActiveMods = priorities.Select(p => (IModInfo)new StubMod(p)).ToList()
+            GameFolderPath = gameFolder,
+            ActiveMods     = priorities.Select(p => (IModInfo)new StubMod(p)).ToList()
         }).GetAwaiter().GetResult();
-        return rewriter;
+
+    /// <summary>
+    /// Unreal ships .pak too, and a folder called pak_mods means nothing to it. Prefixing those
+    /// would rename files of a game this plugin knows nothing about.
+    /// </summary>
+    [Fact]
+    public void AnotherEnginesPakIsNotTouched()
+    {
+        string elsewhere = Path.Combine(_gameFolder, "NotREEngine");
+        Directory.CreateDirectory(elsewhere);
+
+        var rewriter = MountedOn(elsewhere, 1);
+
+        Assert.Null(rewriter.Rewrite("mod.pak", new StubMod(1)));
+        Assert.Null(rewriter.Rewrite(@"pak_mods\mod.pak", new StubMod(1)));
     }
 
     /// <summary>Higher priority sorts later, because the last patch slot is the one that wins.</summary>
@@ -86,8 +125,7 @@ public class PakOrderRewriterTests
         var rewriter = Rewriter(1000);
         Assert.Equal(@"pak_mods\0001_a.pak", rewriter.Rewrite(@"pak_mods\a.pak", new StubMod(1))!);
 
-        rewriter.OnBeforeMountAsync(new MountInfo { ActiveMods = [new StubMod(1)] })
-                .GetAwaiter().GetResult();
+        Mount(rewriter, _gameFolder, 1);
 
         Assert.Equal(@"pak_mods\001_a.pak", rewriter.Rewrite(@"pak_mods\a.pak", new StubMod(1))!);
     }
