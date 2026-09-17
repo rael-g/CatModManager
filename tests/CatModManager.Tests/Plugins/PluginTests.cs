@@ -30,7 +30,7 @@ public class PluginTests
         var result = await installer.InstallAsync("mod.zip", new MockInstallContext());
 
         Assert.True(result.IsSuccess);
-        Assert.Equal("", Assert.Single(result.FileMapping).Key);
+        Assert.Equal("", Assert.Single(result.FileMapping).Source);
     }
 
     private class MockModManagerState : IModManagerState {

@@ -223,7 +223,7 @@ public class InstallLayoutDialogTests
         public bool CanInstall(string archivePath) => true;
 
         public Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx) =>
-            Task.FromResult(InstallResult.Success(new Dictionary<string, string> { ["WrappedMod"] = "" }));
+            Task.FromResult(InstallResult.Success(new FileMapping([new FileMove("WrappedMod", "")])));
     }
 
     private sealed class InstallWorld : IAsyncDisposable

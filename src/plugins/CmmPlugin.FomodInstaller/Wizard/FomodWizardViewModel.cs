@@ -186,12 +186,12 @@ public class FomodWizardViewModel
     }
 
     /// <summary>
-    /// Builds the final file mapping from all user selections + required files.
-    /// Returns: virtualDestPath -> archiveSourcePath
+    /// What the user's selections add up to: the required files first, then the chosen options in
+    /// the order their steps were walked.
     /// </summary>
-    public Dictionary<string, string> BuildFileMapping()
+    public FileMapping BuildFileMapping()
     {
-        var mapping = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        var mapping = new FileMapping();
 
         // Required files (always installed)
         foreach (var f in _config.RequiredInstallFiles)
@@ -228,15 +228,8 @@ public class FomodWizardViewModel
         return mapping;
     }
 
-    private static void AddFilesToMapping(Dictionary<string, string> mapping, FomodInstallFile file)
-    {
-        // Key = archive-relative source path (unique per entry).
-        // Value = destination path relative to mod root ("" means install to mod root).
-        // Keying by source prevents multiple entries with dest="" from overwriting each other.
-        string source = file.Source ?? "";
-        string dest   = file.Destination ?? "";
-        mapping[source] = dest;
-    }
+    private static void AddFilesToMapping(FileMapping mapping, FomodInstallFile file) =>
+        mapping.Add(file.Source ?? "", file.Destination ?? "");
 
     /// <summary>
     /// Identity of a group, by position rather than by name.

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Services;
 
@@ -18,7 +19,7 @@ public interface IModManagementService
         string archivePath,
         string modName,
         string targetBaseDir,
-        Dictionary<string, string> fileMapping,
+        FileMapping fileMapping,
         string? overrideTargetPath = null,
         IProgress<double>? progress = null,
         CancellationToken ct = default);

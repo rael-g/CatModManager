@@ -68,7 +68,7 @@ public class ReEngineModInstaller : IModInstaller
         // Nothing to choose between: install the archive as it is rather than opening a picker with
         // one entry. CanInstall declines these, so reaching here means something called in directly.
         if (variantFolders.Count < 2)
-            return InstallResult.Success(new Dictionary<string, string> { [""] = "" });
+            return InstallResult.Success(new FileMapping([new FileMove("", "")]));
 
         var chosenVariants = await Dispatcher.UIThread.InvokeAsync(async () =>
         {
@@ -80,9 +80,9 @@ public class ReEngineModInstaller : IModInstaller
         if (chosenVariants.Count == 0)
             return InstallResult.Failure("Installation cancelled.");
 
-        var mapping = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var mapping = new FileMapping();
         foreach (var variant in chosenVariants)
-            mapping[variant + "/"] = "";
+            mapping.Add(variant + "/", "");
 
         return InstallResult.Success(mapping);
     }

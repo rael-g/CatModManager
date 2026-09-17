@@ -196,7 +196,7 @@ public partial class ModInstallationCoordinator : ObservableObject
     private async Task InstallOneAsync(
         string sourcePath,
         string baseName,
-        Dictionary<string, string>? layoutMapping,
+        FileMapping? layoutMapping,
         string? mountPointId,
         IModInstaller? chosenInstaller,
         (bool Answered, string? Folder) hint)
@@ -277,7 +277,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                 var ctx = new SimpleInstallContext(targetBaseDir, new LogServiceAdapter(_logService),
                     chosenInstaller != null ? _sessionState.ConsumePendingPreset() : null);
 
-                Dictionary<string, string> mapping;
+                FileMapping mapping;
                 if (chosenInstaller != null)
                 {
                     var installResult = await chosenInstaller.InstallAsync(sourcePath, ctx);

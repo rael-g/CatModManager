@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Core.Vfs;
+using CatModManager.PluginSdk;
 using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Tests.Support;
@@ -57,7 +58,7 @@ public class MockModManagementService : IModManagementService
         => Task.FromResult(ResultPath ?? "");
 
     public Task<string> InstallModFromMappingAsync(
-        string archive, string name, string target, Dictionary<string, string> map, string? only = null,
+        string archive, string name, string target, FileMapping map, string? only = null,
         IProgress<double>? progress = null, CancellationToken ct = default)
         => Task.FromResult(ResultPath ?? target);
 

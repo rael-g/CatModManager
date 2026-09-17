@@ -112,7 +112,7 @@ public class ModManagementServiceTests : IDisposable
         string archivePath = Path.Combine(_tempDir, "mapping.zip");
         File.WriteAllBytes(archivePath, [0x50, 0x4B, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
-        try { await _service.InstallModFromMappingAsync(archivePath, "MappedMod", targetBase, new Dictionary<string, string>()); }
+        try { await _service.InstallModFromMappingAsync(archivePath, "MappedMod", targetBase, new FileMapping()); }
         catch { }
 
         Assert.True(Directory.Exists(targetBase));
