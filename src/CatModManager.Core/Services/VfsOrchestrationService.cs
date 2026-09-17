@@ -410,7 +410,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 // Last, so a plugin renames the one file that survived rather than files that were
                 // about to lose anyway.
                 foreach (var p in planned)
-                    ApplyPathRewriters(p.Map, p.Owners);
+                    ApplyPathRewriters(p.Map, p.Owners,
+                                       RelativeKey(options.GameFolderPath, p.Target));
             });
 
             _deployments.Add(deployment);
@@ -555,13 +556,19 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         Dictionary<string, Mod> Owners);
 
     /// <summary>
-    /// Lets plugins rename what a mount is about to deploy. A rename onto a path the map already
-    /// holds is refused, because the file standing there also has to be deployed.
+    /// Lets plugins rename what a mount is about to deploy, in paths relative to the game folder:
+    /// the same file reached through two mount points would otherwise be two different questions.
+    ///
+    /// A rename onto a path the map already holds is refused, because the file standing there also
+    /// has to be deployed. So is one that leaves <paramref name="mountPrefix"/>, which this mount
+    /// has no way to write to.
     /// </summary>
     private void ApplyPathRewriters(
-        Dictionary<string, IFileSource> map, Dictionary<string, Mod> owners)
+        Dictionary<string, IFileSource> map, Dictionary<string, Mod> owners, string mountPrefix)
     {
         if (_pathRewriters.Count == 0) return;
+
+        string prefix = mountPrefix.Length == 0 ? "" : mountPrefix + "\\";
 
         foreach (var key in map.Keys.ToList())
         {
@@ -570,7 +577,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             foreach (var rewriter in _pathRewriters)
             {
                 string? rewritten;
-                try { rewritten = rewriter.Rewrite(key, owner); }
+                try { rewritten = rewriter.Rewrite(prefix + key, owner); }
                 catch (Exception ex)
                 {
                     _logService.LogError(
@@ -581,8 +588,17 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 if (string.IsNullOrWhiteSpace(rewritten)) continue;
 
                 string target = rewritten.Replace('/', '\\').Trim('\\');
-                if (target.Length == 0 || map.Comparer.Equals(target, key)) break;
+                if (target.Length == 0 || map.Comparer.Equals(target, prefix + key)) break;
 
+                if (prefix.Length > 0 && !target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    _logService.LogError(
+                        $"Deploy path rewriter wanted '{prefix + key}' deployed as '{target}', " +
+                        $"outside this mount point. Deploying where it is.");
+                    break;
+                }
+
+                target = target[prefix.Length..];
                 if (map.ContainsKey(target))
                 {
                     _logService.LogError(

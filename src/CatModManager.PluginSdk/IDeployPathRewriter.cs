@@ -8,8 +8,14 @@ namespace CatModManager.PluginSdk;
 /// </summary>
 public interface IDeployPathRewriter
 {
-    /// <param name="destination">Path relative to the mount point, as it would be deployed.</param>
+    /// <param name="destination">
+    /// Path relative to the game folder, as it would be deployed. Which mount point carries it is
+    /// not asked and cannot be answered here.
+    /// </param>
     /// <param name="owner">The mod that won this path.</param>
-    /// <returns>The path to deploy to instead, or null to leave it alone.</returns>
+    /// <returns>
+    /// The path to deploy to instead, relative to the game folder, or null to leave it alone. One
+    /// that the mount point carrying the file cannot reach is refused and logged.
+    /// </returns>
     string? Rewrite(string destination, IModInfo owner);
 }
