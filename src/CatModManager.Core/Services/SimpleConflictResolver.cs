@@ -26,7 +26,8 @@ public class SimpleConflictResolver : IConflictResolver
         IEnumerable<Mod> mods, 
         string? baseFolderPath,
         string? dataSubFolder = null,
-        IReadOnlyCollection<string>? excludedPaths = null)
+        IReadOnlyCollection<string>? excludedPaths = null,
+        IDictionary<string, Mod>? owners = null)
     {
         var finalMap = new Dictionary<string, IFileSource>(StringComparer.OrdinalIgnoreCase);
 
@@ -46,7 +47,7 @@ public class SimpleConflictResolver : IConflictResolver
                 Path.GetFullPath(MountPointDef.Resolve(dataSubFolder, baseFolderPath)));
 
             if (Directory.Exists(scanRoot))
-                ScanRecursive(scanRoot, scanRoot, finalMap, p => p, excluded, caseRegistry);
+                ScanRecursive(scanRoot, scanRoot, finalMap, p => p, excluded, caseRegistry, null);
         }
 
         // 2. Overlay enabled mods (sorted by priority ASC, so higher priority overwrites)
@@ -67,8 +68,9 @@ public class SimpleConflictResolver : IConflictResolver
 
                         // The archive entry keeps naming the file inside the archive; only the key
                         // the mount will write to is canonicalized.
-                        finalMap[caseRegistry.Canonicalize(cleanKey)] =
-                            new ArchiveFileSource(mod.ModRootPath, cleanKey, _extractor);
+                        string canonical = caseRegistry.Canonicalize(cleanKey);
+                        finalMap[canonical] = new ArchiveFileSource(mod.ModRootPath, cleanKey, _extractor);
+                        if (owners != null) owners[canonical] = mod;
                     }
                 }
                 catch (Exception ex)
@@ -78,7 +80,8 @@ public class SimpleConflictResolver : IConflictResolver
             }
             else if (Directory.Exists(mod.ModRootPath))
             {
-                ScanRecursive(mod.ModRootPath, mod.ModRootPath, finalMap, p => p, null, caseRegistry);
+                ScanRecursive(mod.ModRootPath, mod.ModRootPath, finalMap, p => p, null, caseRegistry,
+                              owners == null ? null : new OwnerSink(owners, mod));
             }
         }
 
@@ -211,17 +214,25 @@ public class SimpleConflictResolver : IConflictResolver
         catch { return false; }
     }
 
+    /// <summary>Records which mod a key came from, for the scan of that mod's folder.</summary>
+    private sealed class OwnerSink(IDictionary<string, Mod> owners, Mod mod)
+    {
+        public void Claim(string key) => owners[key] = mod;
+    }
+
     /// <param name="excluded">
     /// Absolute paths not to descend into, matched against entries exactly — so they must be
     /// normalized the same way <paramref name="currentDir"/> is.
     /// </param>
+    /// <param name="owner">Null for the base folder scan, whose keys belong to no mod.</param>
     private void ScanRecursive(
         string currentDir,
         string rootDir,
         IDictionary<string, IFileSource> map,
         Func<string, string> pathTransform,
         IReadOnlySet<string>? excluded,
-        PathCaseRegistry caseRegistry)
+        PathCaseRegistry caseRegistry,
+        OwnerSink? owner)
     {
         try
         {
@@ -236,7 +247,7 @@ public class SimpleConflictResolver : IConflictResolver
 
                 if (info is DirectoryInfo)
                 {
-                    ScanRecursive(entry, rootDir, map, pathTransform, excluded, caseRegistry);
+                    ScanRecursive(entry, rootDir, map, pathTransform, excluded, caseRegistry, owner);
                 }
                 else
                 {
@@ -248,7 +259,11 @@ public class SimpleConflictResolver : IConflictResolver
                     {
                         // Per entry, so one unreadable file costs one file. The catch below wraps
                         // the enumeration, and would end the whole scan at the first bad one.
-                        try { map[targetKey] = new PhysicalFileSource(entry, (FileInfo)info); }
+                        try
+                        {
+                            map[targetKey] = new PhysicalFileSource(entry, (FileInfo)info);
+                            owner?.Claim(targetKey);
+                        }
                         catch (Exception ex)
                         {
                             _logService.LogError($"ConflictResolver: skipping unreadable file '{entry}'", ex);

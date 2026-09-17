@@ -76,24 +76,23 @@ public class MountPointCaseTests : IDisposable
 
     /// <summary>Where each file ends up on disk, relative to the game folder.</summary>
     private IEnumerable<string> DeployedDirectories(
-        List<(MountPointDef Mp, string Target, CatVirtualFileSystem Vfs,
-              Dictionary<string, IFileSource> Map, int ModCount)> planned) =>
+        List<VfsOrchestrationService.PlannedMount> planned) =>
         planned.SelectMany(p => p.Map.Keys.Select(k =>
                    Path.GetRelativePath(_gameFolder, Path.Combine(p.Target, k.Replace('\\', Path.DirectorySeparatorChar)))))
                .Select(rel => rel.Split(Path.DirectorySeparatorChar)[1])
                .Distinct(StringComparer.Ordinal);
 
-    private (MountPointDef Mp, string Target, CatVirtualFileSystem Vfs,
-             Dictionary<string, IFileSource> Map, int ModCount) Plan(
+    private VfsOrchestrationService.PlannedMount Plan(
         string name, string path, params string[] keys)
     {
         var map = new Dictionary<string, IFileSource>(StringComparer.OrdinalIgnoreCase);
         foreach (var key in keys)
             map[key] = new ArchiveFileSource("mod.7z", key, new SharpCompressArchiveExtractor());
 
-        return (new MountPointDef(name.ToLowerInvariant(), name, path),
-                MountPointDef.Resolve(path, _gameFolder),
-                null!, map, 1);
+        return new VfsOrchestrationService.PlannedMount(
+            new MountPointDef(name.ToLowerInvariant(), name, path),
+            MountPointDef.Resolve(path, _gameFolder),
+            null!, map, 1, new Dictionary<string, Mod>());
     }
 
     public void Dispose()

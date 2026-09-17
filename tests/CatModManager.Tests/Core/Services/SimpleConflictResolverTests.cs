@@ -139,6 +139,34 @@ public class SimpleConflictResolverTests : IDisposable
     }
 
     /// <summary>
+    /// The map says which file wins; this says who won it. A caller that renames files on their way
+    /// into the game folder needs the mod, not just the path, and deducing it from the source's
+    /// physical path would break for any mod whose folder is not a prefix of it.
+    /// </summary>
+    [Fact]
+    public void TheModThatWonEachFileIsReported()
+    {
+        var resolver = new SimpleConflictResolver(_logService, _extractor);
+
+        string baseDir = Path.Combine(_tempDir, "Base");
+        Directory.CreateDirectory(baseDir);
+        File.WriteAllText(Path.Combine(baseDir, "vanilla.txt"), "base");
+
+        var mods = new List<Mod>
+        {
+            ModWith("Loser",  1, "shared.txt"),
+            ModWith("Winner", 2, "shared.txt", "alone.txt"),
+        };
+
+        var owners = new Dictionary<string, Mod>();
+        resolver.ResolveConflicts(mods, baseDir, null, null, owners);
+
+        Assert.Equal("Winner", owners["shared.txt"].Name);
+        Assert.Equal("Winner", owners["alone.txt"].Name);
+        Assert.False(owners.ContainsKey("vanilla.txt"), "A base game file belongs to no mod.");
+    }
+
+    /// <summary>
     /// A mod covering a base game file is the entire point of a mod. If that counted, nearly every
     /// mod would show as conflicting and the panel would be noise.
     /// </summary>
