@@ -1,6 +1,5 @@
 using CatModManager.PluginSdk;
 using CmmPlugin.REEngine.Hooks;
-using CmmPlugin.REEngine.Installers;
 using CmmPlugin.REEngine.Tabs;
 
 namespace CmmPlugin.REEngine;
@@ -20,9 +19,6 @@ public class REEnginePlugin : ICmmPlugin
 
         ctx.Ui.RegisterInspectorTab(tab);
         ctx.Ui.RegisterGameLaunchHook(hook);
-
-        var installer = new ReEngineModInstaller(ctx.State, ctx.ArchiveExtractor, ctx.Log);
-        ctx.Ui.RegisterModInstaller(installer);
 
         ctx.Log.Log($"[{DisplayName}] Initialized — RE2R, RE3R, RE7, RE Village, RE4R, RE9, DMC5, MH Rise, MH Wilds, DD2, SF6.");
     }
