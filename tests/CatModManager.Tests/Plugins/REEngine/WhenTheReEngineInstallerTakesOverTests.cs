@@ -115,4 +115,32 @@ public class WhenTheReEngineInstallerTakesOverTests
 
         Assert.True(_installer.CanInstall("mod.zip"));
     }
+
+    /// <summary>
+    /// Archives zipped from inside their own folder name every entry <c>./something</c>. Read
+    /// literally, every variant shares one top-level folder called "." and the archive stops looking
+    /// like a variant archive at all.
+    /// </summary>
+    [Fact]
+    public void EntriesPrefixedWithTheCurrentDirectoryAreReadTheSameWay()
+    {
+        ArchiveHolds("./Blue/modinfo.ini", "./Red/modinfo.ini");
+
+        Assert.True(_installer.CanInstall("mod.zip"));
+    }
+
+    /// <summary>
+    /// The same prefix on a mod that is not a variant archive must not invent a folder named "." for
+    /// it either.
+    /// </summary>
+    [Fact]
+    public void TheCurrentDirectoryIsNeverAVariantFolder()
+    {
+        var folders = ReEngineVariants.FoldersIn(new List<string>
+        {
+            "./modinfo.ini", "./reframework/autorun/mod.lua", "./thumbnail.png",
+        });
+
+        Assert.Empty(folders);
+    }
 }

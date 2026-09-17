@@ -19,7 +19,8 @@ public static class ReEngineVariants
     public static List<string> FoldersIn(IEnumerable<string> entries)
     {
         var normalized = entries
-            .Select(e => e.Replace('\\', '/').Trim('/'))
+            .Select(Normalize)
+            .Where(e => e.Length > 0)
             .ToList();
 
         return normalized
@@ -34,4 +35,10 @@ public static class ReEngineVariants
 
     /// <summary>Whether the archive is worth taking away from the install dialog.</summary>
     public static bool IsVariantArchive(IEnumerable<string> entries) => FoldersIn(entries).Count >= 2;
+
+    private static string Normalize(string entry) =>
+        string.Join('/', entry
+            .Replace('\\', '/')
+            .Split('/', StringSplitOptions.RemoveEmptyEntries)
+            .Where(segment => segment != "."));
 }
