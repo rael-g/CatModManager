@@ -215,6 +215,153 @@ public class VfsOrchestrationServiceTests
         finally { try { Directory.Delete(root, true); } catch { } }
     }
 
+    /// <summary>
+    /// The name a file is deployed under is the plugin's to decide: a target where the file name
+    /// itself carries meaning cannot be served by the name the mod author happened to choose.
+    /// </summary>
+    [Fact]
+    public async Task ADeployPathRewriterDecidesTheNameTheMountWritesUnder()
+    {
+        await WithRewriter(
+            rewriter: new PriorityPrefixRewriter(),
+            mods: [("Mod", 7, ["icons.pak"])],
+            assert: (deployed, _) =>
+            {
+                Assert.Contains("007_icons.pak", deployed);
+                Assert.DoesNotContain("icons.pak", deployed);
+            });
+    }
+
+    /// <summary>
+    /// A rewriter is handed the mod that won the file, not every mod that claimed it. Renaming by a
+    /// loser's priority would order the deployment by a file that was never deployed.
+    /// </summary>
+    [Fact]
+    public async Task ARewriterSeesTheModThatWonTheFile()
+    {
+        await WithRewriter(
+            rewriter: new PriorityPrefixRewriter(),
+            mods: [("Loser", 2, ["icons.pak"]), ("Winner", 9, ["icons.pak"])],
+            assert: (deployed, _) =>
+            {
+                Assert.Contains("009_icons.pak", deployed);
+                Assert.DoesNotContain("002_icons.pak", deployed);
+            });
+    }
+
+    /// <summary>
+    /// The file already standing on the wanted name has to be deployed too, so the rename is
+    /// refused rather than served by dropping one of them.
+    /// </summary>
+    [Fact]
+    public async Task ARenameOntoAFileAlreadyBeingDeployedIsRefused()
+    {
+        await WithRewriter(
+            rewriter: new FixedNameRewriter("taken.pak"),
+            mods: [("Mod", 1, ["icons.pak", "taken.pak"])],
+            assert: (deployed, log) =>
+            {
+                Assert.Contains("icons.pak", deployed);
+                Assert.Contains("taken.pak", deployed);
+                Assert.Contains(log, m => m.Contains("already taken"));
+            });
+    }
+
+    /// <summary>Mounts real mod folders through a rewriter and reports what the driver was handed.</summary>
+    private async Task WithRewriter(
+        IDeployPathRewriter rewriter,
+        (string Name, int Priority, string[] Files)[] mods,
+        Action<List<string>, List<string>> assert,
+        string mountPath = "")
+    {
+        string root = Path.Combine(Path.GetTempPath(), "CMM_Rewrite_" + Guid.NewGuid().ToString("N"));
+        string game = Path.Combine(root, "Game");
+        Directory.CreateDirectory(game);
+
+        var activeMods = new List<Mod>();
+        foreach (var (name, priority, files) in mods)
+        {
+            string modRoot = Path.Combine(root, name);
+            Directory.CreateDirectory(modRoot);
+            foreach (var file in files)
+                File.WriteAllText(Path.Combine(modRoot, file), name);
+            activeMods.Add(new Mod(name, modRoot, priority));
+        }
+
+        var logged = new List<string>();
+        _logService.OnLog += e => logged.Add(e.Text);
+
+        try
+        {
+            var maps = new Dictionary<string, List<string>>();
+            var service = new VfsOrchestrationService(
+                new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
+                new NullHardlinkStateStore(), _logService, null,
+                (_, _) => new CapturingDriver(maps),
+                pathRewriters: [rewriter]);
+
+            await service.MountAsync(new MountOptions
+            {
+                GameFolderPath = game,
+                MountPoints    = [new MountPointDef { Id = "mp", Name = "Mount", Path = mountPath }],
+                ActiveMods     = activeMods
+            });
+
+            assert(maps[MountPointDef.Resolve(mountPath, game)], logged);
+        }
+        finally { try { Directory.Delete(root, true); } catch { } }
+    }
+
+    private class PriorityPrefixRewriter : IDeployPathRewriter
+    {
+        public string? Rewrite(string destination, IModInfo owner) =>
+            $"{owner.Priority:D3}_{destination}";
+    }
+
+    /// <param name="onlyWhenAsked">
+    /// The path the rewriter answers to, spelled as it expects to be asked. Null answers to anything
+    /// but the name it hands out, which would otherwise rename its own answer forever.
+    /// </param>
+    private class FixedNameRewriter(string name, string? onlyWhenAsked = null) : IDeployPathRewriter
+    {
+        public string? Rewrite(string destination, IModInfo owner) =>
+            onlyWhenAsked != null
+                ? destination == onlyWhenAsked ? name : null
+                : destination == name ? null : name;
+    }
+
+    /// <summary>
+    /// A mount point deeper than the game folder describes the same file differently, and a plugin
+    /// asked in those terms would have to know which mount point carried it to answer at all.
+    /// </summary>
+    [Fact]
+    public async Task ARewriterIsAskedInPathsRelativeToTheGameFolder()
+    {
+        await WithRewriter(
+            rewriter: new FixedNameRewriter(@"Data\seen.pak", onlyWhenAsked: @"Data\icons.pak"),
+            mods: [("Mod", 3, ["icons.pak"])],
+            mountPath: "Data",
+            assert: (deployed, _) => Assert.Contains("seen.pak", deployed));
+    }
+
+    /// <summary>
+    /// A mount point writes below itself and nowhere else, so a rename that climbs out of it names
+    /// a file this deployment cannot produce.
+    /// </summary>
+    [Fact]
+    public async Task ARenameThatLeavesTheMountPointIsRefused()
+    {
+        await WithRewriter(
+            rewriter: new FixedNameRewriter(@"elsewhere\icons.pak"),
+            mods: [("Mod", 1, ["icons.pak"])],
+            mountPath: "Data",
+            assert: (deployed, log) =>
+            {
+                Assert.Contains("icons.pak", deployed);
+                Assert.Contains(log, m => m.Contains("outside this mount point"));
+            });
+    }
+
     /// <summary>Records what each mount point was actually handed, without touching the disk.</summary>
     private class CapturingDriver : CatModManager.VirtualFileSystem.IFileSystemDriver
     {
@@ -279,7 +426,7 @@ public class VfsOrchestrationServiceTests
     private class MockConflictResolver : IConflictResolver
     {
         private readonly IArchiveExtractor _extractor = new SharpCompressArchiveExtractor();
-        public IDictionary<string, IFileSource> ResolveConflicts(IEnumerable<Mod> mods, string? baseFolderPath, string? dataSubFolder = null, IReadOnlyCollection<string>? excludedPaths = null) => new Dictionary<string, IFileSource>();
+        public IDictionary<string, IFileSource> ResolveConflicts(IEnumerable<Mod> mods, string? baseFolderPath, string? dataSubFolder = null, IReadOnlyCollection<string>? excludedPaths = null, IDictionary<string, Mod>? owners = null) => new Dictionary<string, IFileSource>();
         public IReadOnlyList<ConflictReport> GetConflictReport(IEnumerable<Mod> activeMods) => Array.Empty<ConflictReport>();
     }
 }

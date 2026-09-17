@@ -13,11 +13,16 @@ public interface IConflictResolver
     /// Absolute paths the base folder scan must not descend into: a nested mount point, and the mod
     /// and download folders when they sit inside the game folder.
     /// </param>
+    /// <param name="owners">
+    /// Filled, when given, with the mod that won each key. Keys the base folder contributed get no
+    /// entry, so a key missing here came from the game rather than from a mod.
+    /// </param>
     IDictionary<string, IFileSource> ResolveConflicts(
         IEnumerable<Mod> activeMods,
         string? baseFolderPath,
         string? dataSubFolder = null,
-        IReadOnlyCollection<string>? excludedPaths = null);
+        IReadOnlyCollection<string>? excludedPaths = null,
+        IDictionary<string, Mod>? owners = null);
 
     /// <summary>
     /// Returns per-mod conflict metadata: which files each mod wins or loses.

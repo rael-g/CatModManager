@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Models;
 
@@ -84,9 +85,9 @@ public class ArchiveNode
     /// under it, mapped to its own name. An empty <paramref name="rootPath"/> is the archive itself,
     /// which is the mapping a verbatim extract would produce.
     /// </summary>
-    public static Dictionary<string, string> MappingForRoot(string rootPath, IEnumerable<string> entries)
+    public static FileMapping MappingForRoot(string rootPath, IEnumerable<string> entries)
     {
-        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var names = new FileMapping();
         string prefix = string.IsNullOrEmpty(rootPath) ? "" : rootPath.Replace('/', '\\') + "\\";
 
         foreach (string entry in entries)
@@ -99,7 +100,7 @@ public class ArchiveNode
             string head = relative.Split('\\', StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
             if (head.Length == 0) continue;
 
-            names.TryAdd(prefix + head, head);
+            names.Add(prefix + head, head);
         }
 
         return names;

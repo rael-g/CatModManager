@@ -180,6 +180,17 @@ public partial class ModInstallationCoordinator : ObservableObject
 
         if (answer == null || answer.Roots.Count == 0) { StatusMessage = "Install cancelled."; return; }
 
+        if (answer.Merge && answer.Roots.Count > 1)
+        {
+            var merged = new FileMapping();
+            foreach (var root in answer.Roots)
+                merged.AddRange(ArchiveNode.MappingForRoot(root.Path, entries));
+
+            await InstallOneAsync(sourcePath, answer.Primary.Name, merged,
+                                  answer.Primary.MountPointId, null, hint);
+            return;
+        }
+
         // Only the first root can be the mod the plugin pointed at; the others are new by definition.
         foreach (var root in answer.Roots)
         {
@@ -196,7 +207,7 @@ public partial class ModInstallationCoordinator : ObservableObject
     private async Task InstallOneAsync(
         string sourcePath,
         string baseName,
-        Dictionary<string, string>? layoutMapping,
+        FileMapping? layoutMapping,
         string? mountPointId,
         IModInstaller? chosenInstaller,
         (bool Answered, string? Folder) hint)
@@ -277,7 +288,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                 var ctx = new SimpleInstallContext(targetBaseDir, new LogServiceAdapter(_logService),
                     chosenInstaller != null ? _sessionState.ConsumePendingPreset() : null);
 
-                Dictionary<string, string> mapping;
+                FileMapping mapping;
                 if (chosenInstaller != null)
                 {
                     var installResult = await chosenInstaller.InstallAsync(sourcePath, ctx);

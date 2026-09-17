@@ -81,11 +81,11 @@ public class FomodFlagTests
         };
 
         var vm = new FomodWizardViewModel(config);
-        Assert.Contains("textures/red.dds", vm.BuildFileMapping().Keys);
+        Assert.Contains("textures/red.dds", vm.BuildFileMapping().Select(m => m.Source));
 
         vm.TogglePlugin(config.InstallSteps[0], config.InstallSteps[0].Groups[0], config.InstallSteps[0].Groups[0].Plugins[1]);
 
-        Assert.DoesNotContain("textures/red.dds", vm.BuildFileMapping().Keys);
+        Assert.DoesNotContain("textures/red.dds", vm.BuildFileMapping().Select(m => m.Source));
     }
 
     /// <summary>
@@ -108,7 +108,7 @@ public class FomodFlagTests
         var vm = new FomodWizardViewModel(config);
         var mapping = vm.BuildFileMapping();
 
-        Assert.Contains("a.esp", mapping.Keys);
-        Assert.DoesNotContain("b.esp", mapping.Keys);
+        Assert.Contains("a.esp", mapping.Select(m => m.Source));
+        Assert.DoesNotContain("b.esp", mapping.Select(m => m.Source));
     }
 }

@@ -25,13 +25,12 @@ public class FomodModInstaller : IModInstaller
     /// Prepends the archive wrapper prefix to every source key so paths match what
     /// ModManagementService will see when enumerating the extracted temp directory.
     /// </summary>
-    private static System.Collections.Generic.Dictionary<string, string> ApplyWrapperPrefix(
-        System.Collections.Generic.Dictionary<string, string> mapping, string? prefix)
+    private static FileMapping ApplyWrapperPrefix(FileMapping mapping, string? prefix)
     {
         if (string.IsNullOrEmpty(prefix)) return mapping;
-        var result = new System.Collections.Generic.Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+        var result = new FileMapping();
         foreach (var (src, dst) in mapping)
-            result[prefix + src] = dst;
+            result.Add(prefix + src, dst);
         return result;
     }
 

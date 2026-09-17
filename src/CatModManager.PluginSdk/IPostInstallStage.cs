@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace CatModManager.PluginSdk;
@@ -14,11 +13,11 @@ namespace CatModManager.PluginSdk;
 public interface IPostInstallStage
 {
     /// <summary>
-    /// Returns the mapping to install: archive-relative source path to mod-root-relative
-    /// destination, with "" meaning the mod root. Returning the input unchanged is the no-op.
+    /// Returns the mapping to install. Returning the input unchanged is the no-op. Its order is the
+    /// copy order, so reordering it changes which of two moves sharing a destination wins.
     /// </summary>
-    Task<Dictionary<string, string>> TransformAsync(
+    Task<FileMapping> TransformAsync(
         string archivePath,
-        IReadOnlyDictionary<string, string> fileMapping,
+        FileMapping fileMapping,
         IInstallContext ctx);
 }

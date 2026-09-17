@@ -1,5 +1,6 @@
 using System.Linq;
 using CatModManager.Core.Models;
+using CatModManager.PluginSdk;
 using Xunit;
 
 namespace CatModManager.Tests.Core.Models;
@@ -47,8 +48,8 @@ public class ArchiveNodeTests
     {
         var mapping = ArchiveNode.MappingForRoot("", Wrapped);
 
-        Assert.Equal(new[] { "MyMod" }, mapping.Keys);
-        Assert.Equal("MyMod", mapping["MyMod"]);
+        Assert.Equal(new[] { "MyMod" }, mapping.Select(m => m.Source));
+        Assert.Equal("MyMod", Destination(mapping, "MyMod"));
     }
 
     /// <summary>The wrapped mod: pointing at the wrapper lifts what is inside it to the mod root.</summary>
@@ -57,8 +58,8 @@ public class ArchiveNodeTests
     {
         var mapping = ArchiveNode.MappingForRoot("MyMod", Wrapped);
 
-        Assert.Equal(@"Data",       mapping[@"MyMod\Data"]);
-        Assert.Equal(@"readme.txt", mapping[@"MyMod\readme.txt"]);
+        Assert.Equal(@"Data",       Destination(mapping, @"MyMod\Data"));
+        Assert.Equal(@"readme.txt", Destination(mapping, @"MyMod\readme.txt"));
         Assert.Equal(2, mapping.Count);
     }
 
@@ -68,8 +69,8 @@ public class ArchiveNodeTests
     {
         var mapping = ArchiveNode.MappingForRoot(@"MyMod\Data", Wrapped);
 
-        Assert.Equal("Textures",  mapping[@"MyMod\Data\Textures"]);
-        Assert.Equal("thing.esp", mapping[@"MyMod\Data\thing.esp"]);
+        Assert.Equal("Textures",  Destination(mapping, @"MyMod\Data\Textures"));
+        Assert.Equal("thing.esp", Destination(mapping, @"MyMod\Data\thing.esp"));
         Assert.Equal(2, mapping.Count);
     }
 
@@ -79,6 +80,9 @@ public class ArchiveNodeTests
     {
         var mapping = ArchiveNode.MappingForRoot("Main", [@"Main\a.esp", @"Optional\b.esp"]);
 
-        Assert.Equal("a.esp", Assert.Single(mapping).Value);
+        Assert.Equal("a.esp", Assert.Single(mapping).Destination);
     }
+
+    private static string Destination(FileMapping mapping, string source) =>
+        mapping.Single(m => m.Source == source).Destination;
 }

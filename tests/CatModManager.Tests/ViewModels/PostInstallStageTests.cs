@@ -47,14 +47,13 @@ public class PostInstallStageTests
 
     private sealed class UnwrapSingleTopLevelFolder : IPostInstallStage
     {
-        public Task<Dictionary<string, string>> TransformAsync(
-            string archivePath, IReadOnlyDictionary<string, string> fileMapping, IInstallContext ctx)
+        public Task<FileMapping> TransformAsync(
+            string archivePath, FileMapping fileMapping, IInstallContext ctx)
         {
             if (fileMapping.Count != 1)
-                return Task.FromResult(fileMapping.ToDictionary(e => e.Key, e => e.Value));
+                return Task.FromResult(fileMapping);
 
-            var only = fileMapping.Single();
-            return Task.FromResult(new Dictionary<string, string> { [only.Key] = string.Empty });
+            return Task.FromResult(new FileMapping([new FileMove(fileMapping[0].Source, string.Empty)]));
         }
     }
 

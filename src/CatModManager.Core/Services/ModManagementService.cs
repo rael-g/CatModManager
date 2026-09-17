@@ -76,7 +76,7 @@ public class ModManagementService : IModManagementService
         string archivePath,
         string modName,
         string targetBaseDir,
-        Dictionary<string, string> fileMapping,
+        FileMapping fileMapping,
         string? overrideTargetPath = null,
         IProgress<double>? progress = null,
         CancellationToken ct = default)
@@ -101,8 +101,8 @@ public class ModManagementService : IModManagementService
                 // Mapping paths are archive paths, and archives separate with '\'. On Linux that is a
                 // legal character in a file name, so combining one unchanged looks for an entry
                 // literally called "MyMod\Data" — which exists nowhere, and skips silently.
-                string sourceInTemp = Path.Combine(sourceRoot, Native(mapping.Key));
-                string destInTarget = Path.Combine(targetPath, Native(mapping.Value));
+                string sourceInTemp = Path.Combine(sourceRoot, Native(mapping.Source));
+                string destInTarget = Path.Combine(targetPath, Native(mapping.Destination));
 
                 if (File.Exists(sourceInTemp))
                 {

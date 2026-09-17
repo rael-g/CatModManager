@@ -9,6 +9,7 @@ public interface IPluginRegistrar
     void RegisterModInstaller(IModInstaller installer);
     void RegisterPostInstallStage(IPostInstallStage stage);
     void RegisterVfsLifecycleHook(IVfsLifecycleHook hook);
+    void RegisterDeployPathRewriter(IDeployPathRewriter rewriter);
     void RegisterGameLaunchHook(IGameLaunchHook hook);
     void RegisterSidebarAction(ISidebarAction action);
     void RegisterModContextAction(IModContextAction action);

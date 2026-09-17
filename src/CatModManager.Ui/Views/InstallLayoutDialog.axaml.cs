@@ -29,6 +29,11 @@ public partial class InstallLayoutDialog : Window
     private readonly string _archiveName = "Mod";
 
     private readonly TreeView _tree;
+    private readonly CheckBox _separate;
+    private readonly TextBlock _mergeHint;
+
+    /// <summary>The folders the user picked, in the order they picked them, which decides overrides.</summary>
+    private readonly List<ArchiveNode> _order = [];
 
     private InstallLayoutChoice? _choice;
     private bool _pruning;
@@ -40,6 +45,8 @@ public partial class InstallLayoutDialog : Window
         InitializeComponent();
 
         _tree        = this.FindControl<TreeView>("FolderTree")!;
+        _separate    = this.FindControl<CheckBox>("SeparateMods")!;
+        _mergeHint   = this.FindControl<TextBlock>("MergeHint")!;
         var rootRows = this.FindControl<ItemsControl>("RootRows")!;
 
         rootRows.ItemsSource = _rows;
@@ -58,19 +65,37 @@ public partial class InstallLayoutDialog : Window
             _tree.SelectedItem = root;
         }
 
-        _tree.SelectionChanged += (_, e) => { if (!DropOverlapping(e)) RebuildRows(); };
+        _tree.SelectionChanged += (_, e) => { TrackOrder(e); if (!DropOverlapping(e)) RebuildRows(); };
+        _separate.IsCheckedChanged += (_, _) => ShowMergeState();
         RebuildRows();
 
         this.FindControl<Button>("CancelBtn")!.Click += (_, _) => Close();
         this.FindControl<Button>("InstallBtn")!.Click += (_, _) =>
         {
-            if (_rows.Count > 0) _choice = new InstallLayoutChoice(_rows.Select(r => r.ToRoot()).ToList());
+            if (_rows.Count > 0)
+                _choice = new InstallLayoutChoice(_rows.Select(r => r.ToRoot()).ToList(), Merging);
             Close();
         };
     }
 
     /// <summary>The folders offered for the user to point at.</summary>
     internal TreeView FolderTreeView => _tree;
+
+    /// <summary>The default: several folders become one mod.</summary>
+    private bool Merging => _separate.IsChecked != true;
+
+    /// <summary>
+    /// Selection order, which the tree does not keep: it reports what is selected, not when. Order is
+    /// what decides overrides, so it is tracked from the events rather than read back afterwards.
+    /// </summary>
+    private void TrackOrder(SelectionChangedEventArgs e)
+    {
+        foreach (var node in e.RemovedItems.OfType<TreeViewItem>().Select(i => i.Tag).OfType<ArchiveNode>())
+            _order.RemoveAll(n => n.Path == node.Path);
+
+        foreach (var node in e.AddedItems.OfType<TreeViewItem>().Select(i => i.Tag).OfType<ArchiveNode>())
+            if (!_order.Any(n => n.Path == node.Path)) _order.Add(node);
+    }
 
     /// <summary>The folders that would become mods if Install were pressed now.</summary>
     internal IReadOnlyList<string> SelectedRootPaths => _rows.Select(r => r.Path).ToList();
@@ -130,15 +155,44 @@ public partial class InstallLayoutDialog : Window
             .OfType<ArchiveNode>()
             .ToList();
 
+        _order.RemoveAll(n => selected.All(s => s.Path != n.Path));
+        foreach (var node in selected)
+            if (!_order.Any(n => n.Path == node.Path)) _order.Add(node);
+
         var kept = _rows.ToDictionary(r => r.Path, r => r);
         _rows.Clear();
 
-        foreach (var node in selected)
+        foreach (var node in _order)
         {
-            if (kept.TryGetValue(node.Path, out var existing)) { _rows.Add(existing); continue; }
+            var row = kept.TryGetValue(node.Path, out var existing)
+                ? existing
+                : new InstallRootRow(node.Path, _archiveName, _mountPoints, _defaultMountPoint);
 
-            _rows.Add(new InstallRootRow(node.Path, NameFor(node, selected.Count),
-                                         _mountPoints, _defaultMountPoint));
+            row.Position = _rows.Count + 1;
+            _rows.Add(row);
+        }
+
+        ShowMergeState();
+    }
+
+    /// <summary>
+    /// Says on screen what the picks add up to: which one is the mod, which ones fold into it, and
+    /// that the last pick is the one that wins a file two of them both carry.
+    /// </summary>
+    private void ShowMergeState()
+    {
+        bool merging = Merging && _rows.Count > 1;
+
+        _separate.IsVisible  = _rows.Count > 1;
+        _mergeHint.IsVisible = merging;
+        _mergeHint.Text      = merging
+            ? $"One mod, built in this order. A file in more than one folder comes from {_rows.Count}."
+            : "";
+
+        foreach (var row in _rows)
+        {
+            row.IsOwnMod = !merging || row.Position == 1;
+            row.Propose(NameFor(row.Path, sharingTheList: !merging && _rows.Count > 1));
         }
     }
 
@@ -146,10 +200,11 @@ public partial class InstallLayoutDialog : Window
     /// One mod carries the archive's name. Two cannot both carry it, so each takes the folder it came
     /// from — "MyENB" and "MyENB — Optional" rather than two rows spelled the same.
     /// </summary>
-    private string NameFor(ArchiveNode node, int selectionCount) =>
-        selectionCount <= 1 || node.Name.Length == 0
-            ? _archiveName
-            : $"{_archiveName} — {node.Name}";
+    private string NameFor(string path, bool sharingTheList)
+    {
+        string folder = path.Split('\\').LastOrDefault() ?? "";
+        return !sharingTheList || folder.Length == 0 ? _archiveName : $"{_archiveName} — {folder}";
+    }
 
     /// <summary>
     /// Only the first level is expanded. A deep archive expanded whole is a wall of folders, and the

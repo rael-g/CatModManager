@@ -22,6 +22,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private readonly IHardlinkStateStore             _stateStore;
     private readonly ILogService                     _logService;
     private readonly IReadOnlyList<IVfsLifecycleHook> _vfsHooks;
+    private readonly IReadOnlyList<IDeployPathRewriter> _pathRewriters;
 
     /// <summary>
     /// Builds the deployment driver for a resolved mount target.
@@ -123,12 +124,14 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         IReadOnlyList<IVfsLifecycleHook>? vfsHooks = null,
         Func<string?, string?, IFileSystemDriver>? driverFactory = null,
         IDispositionApplier? dispositions = null,
-        IOverwriteRegistry?  overwrites = null)
+        IOverwriteRegistry?  overwrites = null,
+        IReadOnlyList<IDeployPathRewriter>? pathRewriters = null)
     {
         _resolver        = resolver;
         _stateStore      = stateStore;
         _logService      = logService;
         _vfsHooks        = vfsHooks ?? [];
+        _pathRewriters   = pathRewriters ?? [];
         _dispositions    = dispositions;
         _overwrites      = overwrites;
         _driverFactory   = driverFactory
@@ -353,8 +356,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             // claimed by two of them. Deploying them independently meant each set the other's link
             // aside as if it were the game's original, and on unmount a mod file was restored into
             // the game folder in the original's place.
-            var planned = new List<(MountPointDef Mp, string Target, CatVirtualFileSystem Vfs,
-                                    Dictionary<string, IFileSource> Map, int ModCount)>();
+            var planned = new List<PlannedMount>();
 
             var workingFolders = options.WorkingFolders
                 .Append(BackupFolder.RootOf(options.GameFolderPath))
@@ -378,9 +380,11 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 var vfs = new CatVirtualFileSystem(
                     _resolver,
                     _driverFactory(targetPath, BackupFolder.RootFor(options.GameFolderPath, mp.Id)));
-                var map = await Task.Run(() => vfs.BuildFileMap(targetPath, modsForMp, workingFolders));
+                var owners = new Dictionary<string, Mod>(StringComparer.OrdinalIgnoreCase);
+                var map = await Task.Run(
+                    () => vfs.BuildFileMap(targetPath, modsForMp, workingFolders, owners));
 
-                planned.Add((mp, targetPath, vfs, map, modsForMp.Count));
+                planned.Add(new PlannedMount(mp, targetPath, vfs, map, modsForMp.Count, owners));
 
                 // Recorded here because this is where a mount point id and the folder it resolved to
                 // are both in hand. What appears in that folder comes back knowing where it belongs.
@@ -402,6 +406,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             {
                 SettleCase(planned, options.GameFolderPath);
                 SettleOverlaps(planned, options.ActiveMods);
+
+                // Last, so a plugin renames the one file that survived rather than files that were
+                // about to lose anyway.
+                foreach (var p in planned)
+                    ApplyPathRewriters(p.Map, p.Owners,
+                                       RelativeKey(options.GameFolderPath, p.Target));
             });
 
             _deployments.Add(deployment);
@@ -502,10 +512,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// point paths come next: they are declared in the game's .toml and stable, unlike whichever mod
     /// happened to sort first.
     /// </summary>
-    internal static void SettleCase(
-        List<(MountPointDef Mp, string Target, CatVirtualFileSystem Vfs,
-              Dictionary<string, IFileSource> Map, int ModCount)> planned,
-        string gameFolderPath)
+    internal static void SettleCase(List<PlannedMount> planned, string gameFolderPath)
     {
         var registry = new PathCaseRegistry();
 
@@ -536,6 +543,77 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         }
     }
 
+    /// <summary>
+    /// One mount point resolved but not yet linked: where it goes, what it would deploy, and which
+    /// mod won each of those files.
+    /// </summary>
+    internal sealed record PlannedMount(
+        MountPointDef Mp,
+        string Target,
+        CatVirtualFileSystem Vfs,
+        Dictionary<string, IFileSource> Map,
+        int ModCount,
+        Dictionary<string, Mod> Owners);
+
+    /// <summary>
+    /// Lets plugins rename what a mount is about to deploy, in paths relative to the game folder:
+    /// the same file reached through two mount points would otherwise be two different questions.
+    ///
+    /// A rename onto a path the map already holds is refused, because the file standing there also
+    /// has to be deployed. So is one that leaves <paramref name="mountPrefix"/>, which this mount
+    /// has no way to write to.
+    /// </summary>
+    private void ApplyPathRewriters(
+        Dictionary<string, IFileSource> map, Dictionary<string, Mod> owners, string mountPrefix)
+    {
+        if (_pathRewriters.Count == 0) return;
+
+        string prefix = mountPrefix.Length == 0 ? "" : mountPrefix + "\\";
+
+        foreach (var key in map.Keys.ToList())
+        {
+            if (!owners.TryGetValue(key, out var owner)) continue;
+
+            foreach (var rewriter in _pathRewriters)
+            {
+                string? rewritten;
+                try { rewritten = rewriter.Rewrite(prefix + key, owner); }
+                catch (Exception ex)
+                {
+                    _logService.LogError(
+                        $"Deploy path rewriter {rewriter.GetType().Name} failed on '{key}'", ex);
+                    break;
+                }
+
+                if (string.IsNullOrWhiteSpace(rewritten)) continue;
+
+                string target = rewritten.Replace('/', '\\').Trim('\\');
+                if (target.Length == 0 || map.Comparer.Equals(target, prefix + key)) break;
+
+                if (prefix.Length > 0 && !target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    _logService.LogError(
+                        $"Deploy path rewriter wanted '{prefix + key}' deployed as '{target}', " +
+                        $"outside this mount point. Deploying where it is.");
+                    break;
+                }
+
+                target = target[prefix.Length..];
+                if (map.ContainsKey(target))
+                {
+                    _logService.LogError(
+                        $"Deploy path rewriter wanted '{key}' deployed as '{target}', which is " +
+                        $"already taken. Deploying under its own name.");
+                    break;
+                }
+
+                map[target] = map[key];
+                map.Remove(key);
+                break;
+            }
+        }
+    }
+
     private static string RelativeKey(string root, string path)
     {
         string relative = Path.GetRelativePath(root, path);
@@ -548,10 +626,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         catch { return Enumerable.Empty<string>(); }
     }
 
-    private void SettleOverlaps(
-        List<(MountPointDef Mp, string Target, CatVirtualFileSystem Vfs,
-              Dictionary<string, IFileSource> Map, int ModCount)> planned,
-        IReadOnlyList<Mod> activeMods)
+    private void SettleOverlaps(List<PlannedMount> planned, IReadOnlyList<Mod> activeMods)
     {
         if (planned.Count < 2) return;
 

@@ -49,18 +49,30 @@ public class CatVirtualFileSystem : IVirtualFileSystem, IFileSystem
     /// mount points resolving to the same file would otherwise each deploy and each keep its own
     /// backup, and the second backup would capture the first one's mod file as the original.
     /// </summary>
+    /// <param name="owners">
+    /// Filled, when given, with the mod each key came from, keyed the way the returned map is.
+    /// </param>
     public Dictionary<string, IFileSource> BuildFileMap(
-        string gameFolderPath, List<Mod> activeMods, IReadOnlyCollection<string>? excludedPaths)
+        string gameFolderPath, List<Mod> activeMods, IReadOnlyCollection<string>? excludedPaths,
+        IDictionary<string, Mod>? owners = null)
     {
+        var rawOwners = owners == null
+            ? null
+            : new Dictionary<string, Mod>(StringComparer.OrdinalIgnoreCase);
+
         // MountPoint is now implicitly gameFolderPath (already resolved by orchestrator)
-        var rawMap = _resolver.ResolveConflicts(activeMods, gameFolderPath, null, excludedPaths);
+        var rawMap = _resolver.ResolveConflicts(activeMods, gameFolderPath, null, excludedPaths, rawOwners);
 
         var fileMap = new Dictionary<string, IFileSource>(StringComparer.OrdinalIgnoreCase);
         foreach (var kvp in rawMap)
         {
             string cleanKey = kvp.Key.Replace('/', '\\').Trim('\\');
-            if (!string.IsNullOrEmpty(cleanKey))
-                fileMap[cleanKey] = kvp.Value;
+            if (string.IsNullOrEmpty(cleanKey)) continue;
+
+            fileMap[cleanKey] = kvp.Value;
+
+            if (rawOwners != null && rawOwners.TryGetValue(kvp.Key, out var owner))
+                owners![cleanKey] = owner;
         }
         return fileMap;
     }
