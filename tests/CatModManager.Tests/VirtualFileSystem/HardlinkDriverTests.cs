@@ -111,6 +111,26 @@ public class HardlinkDriverTests : IDisposable
     }
 
     [Fact]
+    public void AFileDeployedUnderADifferentNameIsTakenBackOutByThatName()
+    {
+        var sourceFile = Path.Combine(_modDir, "Icons.pak");
+        File.WriteAllText(sourceFile, "mod");
+
+        var driver = NewDriver();
+        driver.Mount(_gameDir, SingleFileFs("pak_mods/002_Icons.pak", sourceFile));
+
+        var deployed = Path.Combine(_gameDir, "pak_mods", "002_Icons.pak");
+        Assert.True(File.Exists(deployed));
+        Assert.False(File.Exists(Path.Combine(_gameDir, "pak_mods", "Icons.pak")));
+
+        driver.Unmount();
+
+        Assert.False(File.Exists(deployed));
+        Assert.False(Directory.Exists(Path.Combine(_gameDir, "pak_mods")));
+        Assert.True(File.Exists(sourceFile), "The mod's own copy must survive the round trip.");
+    }
+
+    [Fact]
     public void Unmount_WithoutPriorMount_IsNoop()
     {
         var driver = NewDriver();
