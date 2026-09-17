@@ -8,9 +8,11 @@ using CatModManager.PluginSdk;
 namespace CmmPlugin.REEngine.Services;
 
 /// <summary>
-/// Gives each deployed pak a numeric prefix, so the loader hands out its patch slots in the order
-/// the mod list is in. The loader assigns them by enumeration order, which is alphabetical, and a
-/// pak keeps whatever name its author chose.
+/// Deploys every pak a mod ships into the folder the loader reads, under a numeric prefix, so the
+/// patch slots it hands out follow the mod list. It assigns them by enumeration order, which is
+/// alphabetical, and a pak keeps whatever name its author chose.
+///
+/// A pak sitting at the game root is read by nobody, so moving it loses nothing.
 /// </summary>
 public sealed class PakOrderRewriter : IDeployPathRewriter, IVfsLifecycleHook
 {
@@ -34,10 +36,12 @@ public sealed class PakOrderRewriter : IDeployPathRewriter, IVfsLifecycleHook
 
     public string? Rewrite(string destination, IModInfo owner)
     {
-        if (!destination.StartsWith(PakFolder, StringComparison.OrdinalIgnoreCase)) return null;
-        if (!destination.EndsWith(".pak", StringComparison.OrdinalIgnoreCase))      return null;
+        if (!destination.EndsWith(".pak", StringComparison.OrdinalIgnoreCase)) return null;
 
-        string name = destination[PakFolder.Length..];
+        string name = destination.StartsWith(PakFolder, StringComparison.OrdinalIgnoreCase)
+            ? destination[PakFolder.Length..]
+            : destination;
+
         if (name.Length == 0 || name.Contains('\\')) return null;
 
         return PakFolder + owner.Priority.ToString("D" + _width, CultureInfo.InvariantCulture)

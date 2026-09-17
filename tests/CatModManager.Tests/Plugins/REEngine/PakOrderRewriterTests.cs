@@ -60,11 +60,23 @@ public class PakOrderRewriterTests
     [Theory]
     [InlineData(@"pak_mods\readme.txt")]
     [InlineData(@"natives\stm\wp\mesh.mdf2")]
-    [InlineData(@"re_chunk_000.pak.patch_002.pak")]
     [InlineData(@"pak_mods\nested\deep.pak")]
+    [InlineData(@"natives\stm\deep.pak")]
     public void AnythingButATopLevelPakIsLeftAlone(string destination)
     {
         Assert.Null(Rewriter(1).Rewrite(destination, new StubMod(1)));
+    }
+
+    /// <summary>
+    /// A mod packaged before the loader read its own folder left the pak at the game root, where
+    /// the renaming was somebody else's job and where nothing reads it. It is deployed into the
+    /// folder that is read, ordered like any other pak.
+    /// </summary>
+    [Fact]
+    public void APakLeftAtTheGameRootIsDeployedWhereTheLoaderReads()
+    {
+        Assert.Equal(@"pak_mods\004_LadyDimitrescu.pak",
+                     Rewriter(4).Rewrite("LadyDimitrescu.pak", new StubMod(4)));
     }
 
     /// <summary>The prefix is derived per mount, so a mod list that shrank does not keep the old width.</summary>
