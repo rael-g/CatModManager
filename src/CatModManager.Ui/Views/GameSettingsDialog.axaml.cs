@@ -44,8 +44,7 @@ public partial class GameSettingsDialog : Window
         {
             DataContext = vm;
 
-            // Taken before the bindings can touch anything, and held for the whole session: the
-            // field setters still call Save, and this is what makes those calls no-ops.
+            // Before the bindings attach: the first one to fire would already be a change.
             _opened = vm.GameConfig.TakeSnapshot();
             _held   = vm.GameConfig.SuppressSaving();
         }

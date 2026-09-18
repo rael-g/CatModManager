@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
@@ -275,25 +276,30 @@ public partial class GameManagerViewModel : ViewModelBase
 
         var previous = CurrentGame;
 
+        RefillWithoutActivating(games, parked.Count > 0, selectId);
+
+        if (previous?.Id != CurrentGame?.Id && GameActivated != null)
+            await GameActivated.Invoke(CurrentGame);
+    }
+
+    /// <summary>
+    /// Replaces the whole list and lands on <paramref name="selectId"/>, announcing nothing along
+    /// the way — each intermediate selection would open a game the user never asked for. Announcing
+    /// the one change that is real is the caller's to do.
+    /// </summary>
+    private void RefillWithoutActivating(IReadOnlyList<Game> games, bool hasParked, long? selectId)
+    {
         _suppressActivation = true;
         try
         {
             AvailableGames.Clear();
             foreach (var g in games) AvailableGames.Add(g);
-            if (parked.Count > 0) AvailableGames.Add(Parked);
+            if (hasParked) AvailableGames.Add(Parked);
 
             CurrentGame = AvailableGames.FirstOrDefault(g => g.Id == selectId)
                        ?? AvailableGames.FirstOrDefault();
         }
         finally { _suppressActivation = false; }
-
-        // Raised by hand rather than by the setter, because the setter was muted for the rebuild —
-        // the list is replaced wholesale and every intermediate selection would otherwise load a
-        // game the user never asked for. Only a real change is announced, which also means a fresh
-        // install with no games at all announces nothing: there is nothing to open, and clearing the
-        // window to reflect that would only overwrite what the user is in the middle of typing.
-        if (previous?.Id != CurrentGame?.Id && GameActivated != null)
-            await GameActivated.Invoke(CurrentGame);
     }
 
     /// <summary>The game to open on startup: the one last used, or the first there is.</summary>
