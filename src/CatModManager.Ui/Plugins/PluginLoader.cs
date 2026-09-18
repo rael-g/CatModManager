@@ -85,7 +85,11 @@ public class PluginLoader
                 {
                     var context = new PluginContext(_pluginLogger, _events, _ui, _state, _extractor, _pathService);
 
-                    plugin.Initialize(context);
+                    var host = _ui as UiExtensionHost;
+                    if (host != null) host.AttributingTo = plugin.Id;
+                    try { plugin.Initialize(context); }
+                    finally { if (host != null) host.AttributingTo = null; }
+
                     _loaded.Add(plugin);
                     _log.Log($"Plugin loaded: {plugin.DisplayName} v{plugin.Version} by {plugin.Author}");
                 }

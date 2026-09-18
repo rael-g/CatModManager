@@ -261,6 +261,10 @@
                                                     <TextBlock Text="{Binding Author}"  FontSize="11" Foreground="{DynamicResource TextSubtle}"/>
                                                     <TextBlock Text="{Binding Version}" FontSize="11" Foreground="{DynamicResource TextSubtle}"/>
                                                 </StackPanel>
+                                                <TextBlock Text="{Binding Contributions}"
+                                                           IsVisible="{Binding HasContributions}"
+                                                           FontSize="11" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource AccentColor}"/>
                                             </StackPanel>
 
                                             <!-- Uninstall button (NuGet plugins only) -->

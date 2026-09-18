@@ -46,19 +46,91 @@ public class UiExtensionHost : IPluginRegistrar
                     .Select(g => new MenuGroup(g.Key, g.OrderBy(a => a.Order).ToList()))
                     .ToList();
 
-    public void RegisterInspectorTab(IInspectorTab tab)         => InspectorTabs.Add(tab);
-    public void RegisterInspectorSection(IInspectorSection section) => InspectorSections.Add(section);
-    public void RegisterModInstaller(IModInstaller installer)    => _modInstallers.Add(installer);
-    public void RegisterPostInstallStage(IPostInstallStage stage) => _postInstallStages.Add(stage);
-    public void RegisterVfsLifecycleHook(IVfsLifecycleHook hook) => _vfsHooks.Add(hook);
-    public void RegisterDeployPathRewriter(IDeployPathRewriter rewriter) => _pathRewriters.Add(rewriter);
-    public void RegisterGameLaunchHook(IGameLaunchHook hook)     => _launchHooks.Add(hook);
-    public void RegisterModContextAction(IModContextAction action) => _modContextActions.Add(action);
-    public void RegisterMenuAction(IMenuAction action)             => _menuActions.Add(action);
+    /// <summary>
+    /// Whose registrations to record while it is set. The host sets it around each plugin's
+    /// <c>Initialize</c>; a plugin never sees it, and one registering later than that is counted
+    /// under nobody rather than under whoever happened to load last.
+    /// </summary>
+    public string? AttributingTo { get; set; }
+
+    private readonly Dictionary<string, List<string>> _contributions = new();
+
+    /// <summary>
+    /// What each plugin put into the UI, by plugin id, in the order it asked. Repeats: two tabs read
+    /// as two entries, because "what it contributed" is a count, not a set of capabilities.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> Contributions =>
+        _contributions.ToDictionary(p => p.Key, p => (IReadOnlyList<string>)p.Value);
+
+    private void Note(string what)
+    {
+        if (AttributingTo is not { Length: > 0 } id) return;
+
+        if (!_contributions.TryGetValue(id, out var list))
+            _contributions[id] = list = new List<string>();
+
+        list.Add(what);
+    }
+
+    public void RegisterInspectorTab(IInspectorTab tab)
+    {
+        InspectorTabs.Add(tab);
+        Note("inspector tab");
+    }
+
+    public void RegisterInspectorSection(IInspectorSection section)
+    {
+        InspectorSections.Add(section);
+        Note("inspector section");
+    }
+
+    public void RegisterModInstaller(IModInstaller installer)
+    {
+        _modInstallers.Add(installer);
+        Note("installer");
+    }
+
+    public void RegisterPostInstallStage(IPostInstallStage stage)
+    {
+        _postInstallStages.Add(stage);
+        Note("post-install stage");
+    }
+
+    public void RegisterVfsLifecycleHook(IVfsLifecycleHook hook)
+    {
+        _vfsHooks.Add(hook);
+        Note("mount hook");
+    }
+
+    public void RegisterDeployPathRewriter(IDeployPathRewriter rewriter)
+    {
+        _pathRewriters.Add(rewriter);
+        Note("path rewriter");
+    }
+
+    public void RegisterGameLaunchHook(IGameLaunchHook hook)
+    {
+        _launchHooks.Add(hook);
+        Note("launch hook");
+    }
+
+    public void RegisterModContextAction(IModContextAction action)
+    {
+        _modContextActions.Add(action);
+        Note("context action");
+    }
+
+    public void RegisterMenuAction(IMenuAction action)
+    {
+        _menuActions.Add(action);
+        Note("menu entry");
+    }
+
     public void RegisterSidebarAction(ISidebarAction action)
     {
         _sidebarActions.Add(action);
         SidebarActionsObservable.Add(action);
+        Note("sidebar action");
     }
 
     private readonly Dictionary<string, List<IFolderTarget>> _folderGroups = new();
@@ -72,6 +144,7 @@ public class UiExtensionHost : IPluginRegistrar
         int at = 0;
         while (at < FolderTargets.Count && FolderTargets[at].Order <= target.Order) at++;
         FolderTargets.Insert(at, target);
+        Note("folder target");
     }
 
     public void SetFolderTargetGroup(string groupId, IEnumerable<IFolderTarget> targets)

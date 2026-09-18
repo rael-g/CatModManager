@@ -16,6 +16,7 @@ public partial class PluginBrowserViewModel : ObservableObject
 {
     private readonly NuGetPluginService _nuget;
     private readonly ILogService        _log;
+    private readonly UiExtensionHost?   _uiExtensionHost;
     private PluginLoader?       _pluginLoader;
 
     private int _currentSkip;
@@ -36,10 +37,11 @@ public partial class PluginBrowserViewModel : ObservableObject
     partial void OnSearchTextChanged(string value)  => _ = RunSearchAsync(reset: true);
     partial void OnSelectedSortChanged(string value) => _ = RunSearchAsync(reset: true);
 
-    public PluginBrowserViewModel(NuGetPluginService nuget, ILogService log)
+    public PluginBrowserViewModel(NuGetPluginService nuget, ILogService log, UiExtensionHost? uiExtensionHost = null)
     {
-        _nuget = nuget;
-        _log   = log;
+        _nuget           = nuget;
+        _log             = log;
+        _uiExtensionHost = uiExtensionHost;
     }
 
     /// <summary>Set after construction to break the circular DI chain (PluginLoader → PluginBrowserViewModel → PluginLoader).</summary>
@@ -162,9 +164,24 @@ public partial class PluginBrowserViewModel : ObservableObject
                 Version      = isNuGet ? nugetIds[assemblyName] : plugin.Version,
                 Author       = plugin.Author,
                 CanUninstall = isNuGet,
-                PackageId    = isNuGet ? assemblyName : null
+                PackageId    = isNuGet ? assemblyName : null,
+                Contributions = Describe(plugin.Id)
             });
         }
+    }
+
+    /// <summary>
+    /// What a plugin contributed, counted and read back: "2 inspector tabs · 1 installer". Plural is
+    /// the English one, which holds for every name the host registers under.
+    /// </summary>
+    private string Describe(string pluginId)
+    {
+        if (_uiExtensionHost?.Contributions.TryGetValue(pluginId, out var what) != true || what == null)
+            return string.Empty;
+
+        return string.Join(" · ", what
+            .GroupBy(w => w)
+            .Select(g => g.Count() == 1 ? $"1 {g.Key}" : $"{g.Count()} {g.Key}s"));
     }
 
     [RelayCommand]
