@@ -105,10 +105,15 @@ public class LoadOrderService
     }
 
     /// <summary>
-    /// The user's existing order first, then whatever is new, alphabetically, enabled.
+    /// The order already on disk, untouched, with whatever is new inserted into it.
     ///
-    /// The engine rejects a load order where a master sorts after a regular plugin, so masters are
-    /// hoisted at the end; the sort is stable, which keeps the user's order within each group.
+    /// **Nothing that is already ordered gets reordered.** Whoever sorted the list — LOOT, or the
+    /// user dragging rows — is the one who decided, and a refresh that quietly improved on them
+    /// would make every sort a suggestion.
+    ///
+    /// A plugin nobody has ordered yet still has to land somewhere: new masters go after the last
+    /// master, because the engine rejects a master that sorts below a regular plugin, and everything
+    /// else goes at the end.
     /// </summary>
     private static List<(string FileName, bool IsEnabled)> Merge(
         HashSet<string> discovered, List<(string FileName, bool IsEnabled)> ordered)
@@ -123,10 +128,19 @@ public class LoadOrderService
             seen.Add(name);
         }
 
-        foreach (var name in discovered.Where(d => !seen.Contains(d)).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
+        var added = discovered.Where(d => !seen.Contains(d))
+                              .OrderBy(d => d, StringComparer.OrdinalIgnoreCase)
+                              .ToList();
+
+        int afterLastMaster = merged.FindLastIndex(m => IsMaster(m.FileName)) + 1;
+
+        foreach (var name in added.Where(a => IsMaster(a)))
+            merged.Insert(afterLastMaster++, (name, true));
+
+        foreach (var name in added.Where(a => !IsMaster(a)))
             merged.Add((name, true));
 
-        return merged.OrderBy(m => IsMaster(m.FileName) ? 0 : 1).ToList();
+        return merged;
     }
 
     private void Rebuild(List<(string FileName, bool IsEnabled)> merged)

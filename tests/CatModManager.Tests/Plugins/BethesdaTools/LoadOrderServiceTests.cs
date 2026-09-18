@@ -110,19 +110,44 @@ public class LoadOrderServiceTests
         Assert.Equal("CoolMod.esp", _service.Entries[0].FileName);
     }
 
+    /// <summary>
+    /// A master nobody has placed yet cannot go at the end — the engine rejects a master below a
+    /// regular plugin.
+    /// </summary>
     [Fact]
-    public void Refresh_HoistsNewMastersAboveRegularPlugins()
+    public void Refresh_PutsANewMasterAfterTheMastersAlreadyThere()
     {
         string pluginsTxt = Path.Combine("AppData", "plugins.txt");
         _fileService.FileExists(pluginsTxt).Returns(true);
-        _fileService.ReadAllLines(pluginsTxt).Returns(new[] { "*ExistingMod.esp" });
+        _fileService.ReadAllLines(pluginsTxt).Returns(new[] { "*Old.esm", "*ExistingMod.esp" });
 
-        var mod = Mod("Pack", enabled: true, "ExistingMod.esp", "BrandNew.esm");
+        var mod = Mod("Pack", enabled: true, "Old.esm", "ExistingMod.esp", "BrandNew.esm");
 
         _service.Refresh(null, pluginsTxt, new[] { mod });
 
-        Assert.Equal("BrandNew.esm", _service.Entries[0].FileName);
-        Assert.Equal("ExistingMod.esp", _service.Entries[1].FileName);
+        Assert.Equal(["Old.esm", "BrandNew.esm", "ExistingMod.esp"],
+                     _service.Entries.Select(e => e.FileName));
+    }
+
+    /// <summary>
+    /// The order on disk is somebody's answer — LOOT's, or the user's, dragging rows. A refresh
+    /// reads it; it does not improve on it.
+    /// </summary>
+    [Fact]
+    public void Refresh_LeavesAnOrderItDidNotWriteExactlyAsItFoundIt()
+    {
+        string pluginsTxt = Path.Combine("AppData", "plugins.txt");
+        _fileService.FileExists(pluginsTxt).Returns(true);
+        _fileService.ReadAllLines(pluginsTxt).Returns(
+            new[] { "Disabled.esp", "*Regular.esp", "*Master.esm", "*Another.esp" });
+
+        var mod = Mod("Pack", enabled: true, "Disabled.esp", "Regular.esp", "Master.esm", "Another.esp");
+
+        _service.Refresh(null, pluginsTxt, new[] { mod });
+
+        Assert.Equal(["Disabled.esp", "Regular.esp", "Master.esm", "Another.esp"],
+                     _service.Entries.Select(e => e.FileName));
+        Assert.False(_service.Entries[0].IsEnabled);
     }
 
     [Fact]
