@@ -110,8 +110,8 @@ public class MountSurvivesTheAppClosingTests
         _coordinator.AdoptWhatIsAlreadyMounted();
         Assert.True(_coordinator.IsVfsMounted);
 
-        await _coordinator.HoldForLaunchAsync();
-        await _coordinator.ReleaseAfterLaunchAsync();
+        var hold = await _coordinator.HoldForLaunchAsync();
+        await _coordinator.ReleaseAfterLaunchAsync(hold);
 
         Assert.True(_coordinator.IsVfsMounted);
         Assert.Equal(0, _orchestrator.UnmountCount);

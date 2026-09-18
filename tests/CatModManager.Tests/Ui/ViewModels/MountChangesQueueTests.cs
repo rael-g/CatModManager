@@ -41,11 +41,11 @@ public class MountChangesQueueTests
     [Fact]
     public async Task ALaunchDuringAnUnmountWaitsForItAndMountsAgain()
     {
-        await _coordinator.HoldForLaunchAsync();
+        var hold = await _coordinator.HoldForLaunchAsync();
         Assert.Equal(1, _orchestrator.MountCount);
 
         _orchestrator.HoldUnmountOpen = new TaskCompletionSource();
-        var unmounting = _coordinator.ReleaseAfterLaunchAsync();
+        var unmounting = _coordinator.ReleaseAfterLaunchAsync(hold);
 
         var launching = _coordinator.HoldForLaunchAsync();
         Assert.False(launching.IsCompleted);

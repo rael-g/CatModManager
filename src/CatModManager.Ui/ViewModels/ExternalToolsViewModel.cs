@@ -21,8 +21,8 @@ public partial class ExternalToolsViewModel : ViewModelBase
     private readonly System.Collections.Generic.List<ExternalTool> _globalTools = new();
 
     public Func<bool>?                  IsVfsMounted     { get; set; }
-    public Func<Task<OperationResult>>? EnsureMounted    { get; set; }
-    public Func<Task<OperationResult>>? RequestUnmount   { get; set; }
+    public Func<Task<MountHold>>?             EnsureMounted  { get; set; }
+    public Func<MountHold, Task<OperationResult>>? RequestUnmount { get; set; }
     public Action?                      AutoSave         { get; set; }
     public Func<string, Task>?          PickExecutable   { get; set; }
 
@@ -99,18 +99,16 @@ public partial class ExternalToolsViewModel : ViewModelBase
     {
         if (tool == null || string.IsNullOrEmpty(tool.ExecutablePath)) return;
 
-        bool holding = false;
+        var hold = MountHold.None;
 
         if (tool.MountBeforeLaunch && EnsureMounted != null)
         {
-            var result = await EnsureMounted();
-            if (!result.IsSuccess)
+            hold = await EnsureMounted();
+            if (!hold.IsSuccess)
             {
-                StatusMessage = $"Mount failed: {result.ErrorMessage}";
+                StatusMessage = $"Mount failed: {hold.ErrorMessage}";
                 return;
             }
-
-            holding = true;
         }
 
         StatusMessage = $"Launching {tool.Name}…";
@@ -122,13 +120,13 @@ public partial class ExternalToolsViewModel : ViewModelBase
         {
             StatusMessage = "";
 
-            if (holding && launch.Exited != null)
-                _ = UnmountWhenClosed(tool, launch.Exited);
+            if (hold.IsSuccess && launch.Exited != null)
+                _ = UnmountWhenClosed(tool, launch.Exited, hold);
 
             return;
         }
 
-        if (holding && RequestUnmount != null) await RequestUnmount();
+        if (hold.IsSuccess && RequestUnmount != null) await RequestUnmount(hold);
 
         bool isCommand = !tool.ExecutablePath.Contains(Path.DirectorySeparatorChar)
                       && !tool.ExecutablePath.Contains(Path.AltDirectorySeparatorChar);
@@ -147,7 +145,7 @@ public partial class ExternalToolsViewModel : ViewModelBase
     /// playing, or have a second tool open. What decides is who else is still relying on the mount
     /// at this moment, not what was true when the tool started.
     /// </summary>
-    private async Task UnmountWhenClosed(ExternalTool tool, Task exited)
+    private async Task UnmountWhenClosed(ExternalTool tool, Task exited, MountHold hold)
     {
         try
         {
@@ -157,7 +155,7 @@ public partial class ExternalToolsViewModel : ViewModelBase
 
             bool wasMounted = IsVfsMounted?.Invoke() ?? false;
 
-            var result = await RequestUnmount();
+            var result = await RequestUnmount(hold);
             if (!result.IsSuccess)
             {
                 StatusMessage = $"{tool.Name} closed, but unmounting failed: {result.ErrorMessage}";

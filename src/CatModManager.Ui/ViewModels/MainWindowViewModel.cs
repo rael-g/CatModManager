@@ -267,7 +267,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         Tools.IsVfsMounted   = () => Vfs.IsVfsMounted;
         Tools.EnsureMounted  = () => Vfs.HoldForLaunchAsync();
-        Tools.RequestUnmount = () => Vfs.ReleaseAfterLaunchAsync();
+        Tools.RequestUnmount = hold => Vfs.ReleaseAfterLaunchAsync(hold);
         Tools.AutoSave = () => GameConfig.SaveGame?.Invoke();
 
         _sessionState.RequestInstallModAction = (path, _) =>
@@ -322,8 +322,8 @@ public partial class MainWindowViewModel : ObservableObject
         var watch = _launchWatch = new CancellationTokenSource();
         previous?.Cancel();
 
-        var held = await Vfs.HoldForLaunchAsync();
-        if (!held.IsSuccess) { StatusMessage = $"Mount failed: {held.ErrorMessage}"; return; }
+        var hold = await Vfs.HoldForLaunchAsync();
+        if (!hold.IsSuccess) { StatusMessage = $"Mount failed: {hold.ErrorMessage}"; return; }
 
         StatusMessage = "Launching game...";
         try
@@ -342,7 +342,7 @@ public partial class MainWindowViewModel : ObservableObject
 
             if (!result.IsSuccess)
             {
-                await Vfs.ReleaseAfterLaunchAsync();
+                await Vfs.ReleaseAfterLaunchAsync(hold);
                 StatusMessage = $"Launch failed: {result.ErrorMessage}";
                 return;
             }
@@ -350,7 +350,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (result.Value)
             {
                 StatusMessage = "Game closed.";
-                await UnmountAfterPlaying();
+                await UnmountAfterPlaying(hold);
             }
             else
             {
@@ -362,7 +362,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             // The newer launch owns the mount now, and it took its own hold. Releasing this one
             // leaves that hold standing.
-            await Vfs.ReleaseAfterLaunchAsync();
+            await Vfs.ReleaseAfterLaunchAsync(hold);
             _logService.Log("Gave up looking for the game; a newer launch took over.");
         }
         catch (Exception ex) { _logService.LogError("Launch failed", ex); StatusMessage = $"Launch error: {ex.Message}"; }
@@ -373,11 +373,11 @@ public partial class MainWindowViewModel : ObservableObject
     /// unmount is worth reporting but not worth turning the launch into an error. Nothing is said
     /// when something else is still relying on the mount — it is still up on purpose.
     /// </summary>
-    private async Task UnmountAfterPlaying()
+    private async Task UnmountAfterPlaying(MountHold hold)
     {
         bool wasMounted = Vfs.IsVfsMounted;
 
-        var res = await Vfs.ReleaseAfterLaunchAsync();
+        var res = await Vfs.ReleaseAfterLaunchAsync(hold);
         if (!res.IsSuccess)
         {
             StatusMessage = $"Game closed, but unmounting failed: {res.ErrorMessage}";

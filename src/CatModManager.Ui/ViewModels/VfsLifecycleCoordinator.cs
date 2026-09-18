@@ -220,16 +220,15 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Puts the mount up for something about to run, and records that it is relying on it. Mounting
     /// for a launch does not make the mount the user's.
     /// </summary>
-    public Task<OperationResult> HoldForLaunchAsync() => OneAtATimeAsync(async () =>
+    public Task<MountHold> HoldForLaunchAsync() => OneAtATimeAsync(async () =>
     {
         if (!IsVfsMounted)
         {
             var res = await MountNowAsync();
-            if (!res.IsSuccess) return res;
+            if (!res.IsSuccess) return MountHold.Failed(res);
         }
 
-        Ownership.HeldForALaunch();
-        return OperationResult.Success();
+        return MountHold.Taken(Ownership.HeldForALaunch());
     });
 
     /// <summary>
@@ -294,9 +293,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Gives up a hold taken by <see cref="HoldForLaunchAsync"/>, and unmounts when that was the
     /// last one and the mount is not the user's.
     /// </summary>
-    public Task<OperationResult> ReleaseAfterLaunchAsync() => OneAtATimeAsync(async () =>
+    public Task<OperationResult> ReleaseAfterLaunchAsync(MountHold hold) => OneAtATimeAsync(async () =>
     {
-        if (!Ownership.ReleasedByALaunch()) return OperationResult.Success();
+        if (!Ownership.ReleasedByALaunch(hold.Token)) return OperationResult.Success();
         if (!IsVfsMounted) return OperationResult.Success();
 
         return await UnmountNowAsync(CurrentOwner);

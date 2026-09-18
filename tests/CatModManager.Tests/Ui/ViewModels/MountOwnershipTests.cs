@@ -41,10 +41,10 @@ public class MountOwnershipTests
     [Fact]
     public async Task ALaunchThatPutTheMountUpTakesItDownAgain()
     {
-        await _coordinator.HoldForLaunchAsync();
+        var hold = await _coordinator.HoldForLaunchAsync();
         Assert.True(_coordinator.IsVfsMounted);
 
-        await _coordinator.ReleaseAfterLaunchAsync();
+        await _coordinator.ReleaseAfterLaunchAsync(hold);
 
         Assert.False(_coordinator.IsVfsMounted);
         Assert.Equal(1, _orchestrator.UnmountCount);
@@ -57,15 +57,15 @@ public class MountOwnershipTests
     [Fact]
     public async Task TheFirstOfTwoToolsClosingLeavesTheMountForTheSecond()
     {
-        await _coordinator.HoldForLaunchAsync();
-        await _coordinator.HoldForLaunchAsync();
+        var first  = await _coordinator.HoldForLaunchAsync();
+        var second = await _coordinator.HoldForLaunchAsync();
 
-        await _coordinator.ReleaseAfterLaunchAsync();
+        await _coordinator.ReleaseAfterLaunchAsync(first);
 
         Assert.True(_coordinator.IsVfsMounted);
         Assert.Equal(0, _orchestrator.UnmountCount);
 
-        await _coordinator.ReleaseAfterLaunchAsync();
+        await _coordinator.ReleaseAfterLaunchAsync(second);
 
         Assert.False(_coordinator.IsVfsMounted);
     }
@@ -75,9 +75,9 @@ public class MountOwnershipTests
     public async Task ALaunchEndingNeverTakesDownTheUsersMount()
     {
         await _coordinator.ToggleMountInternal();
-        await _coordinator.HoldForLaunchAsync();
+        var hold = await _coordinator.HoldForLaunchAsync();
 
-        await _coordinator.ReleaseAfterLaunchAsync();
+        await _coordinator.ReleaseAfterLaunchAsync(hold);
 
         Assert.True(_coordinator.IsVfsMounted);
         Assert.Equal(0, _orchestrator.UnmountCount);
@@ -87,14 +87,14 @@ public class MountOwnershipTests
     [Fact]
     public async Task TheButtonEndsEveryHoldAtOnce()
     {
-        await _coordinator.HoldForLaunchAsync();
-        await _coordinator.HoldForLaunchAsync();
+        var first  = await _coordinator.HoldForLaunchAsync();
+        var second = await _coordinator.HoldForLaunchAsync();
 
         await _coordinator.ToggleMountInternal();
         Assert.False(_coordinator.IsVfsMounted);
 
-        await _coordinator.ReleaseAfterLaunchAsync();
-        await _coordinator.ReleaseAfterLaunchAsync();
+        await _coordinator.ReleaseAfterLaunchAsync(first);
+        await _coordinator.ReleaseAfterLaunchAsync(second);
 
         Assert.False(_coordinator.IsVfsMounted);
         Assert.Equal(1, _orchestrator.UnmountCount);
@@ -107,12 +107,12 @@ public class MountOwnershipTests
     [Fact]
     public async Task MountingByHandDuringALaunchClaimsTheMount()
     {
-        await _coordinator.HoldForLaunchAsync();
+        var hold = await _coordinator.HoldForLaunchAsync();
 
         await _coordinator.ToggleMountInternal();   // unmounts — the button is the last word
         await _coordinator.ToggleMountInternal();   // and back up, now the user's
 
-        await _coordinator.ReleaseAfterLaunchAsync();
+        await _coordinator.ReleaseAfterLaunchAsync(hold);
 
         Assert.True(_coordinator.IsVfsMounted);
     }
@@ -126,9 +126,31 @@ public class MountOwnershipTests
     {
         await _coordinator.ToggleMountInternal();
 
-        await _coordinator.ReleaseAfterLaunchAsync();
+        await _coordinator.ReleaseAfterLaunchAsync(MountHold.None);
 
         Assert.True(_coordinator.IsVfsMounted);
         Assert.Equal(0, _orchestrator.UnmountCount);
+    }
+
+    /// <summary>
+    /// His: the game is closed, CMM has not noticed yet, so he unmounts by hand and presses LAUNCH.
+    /// The previous launch then finishes unwinding and gives back a hold it no longer has — and what
+    /// it spends is the hold the new launch is relying on, so the game he is starting loses its
+    /// mount while it is loading.
+    /// </summary>
+    [Fact]
+    public async Task ALaunchUnwindingAfterAnUnmountDoesNotSpendTheNextLaunchsHold()
+    {
+        var first = await _coordinator.HoldForLaunchAsync();
+
+        await _coordinator.ToggleMountInternal();     // by hand, while the game is already gone
+
+        var second = await _coordinator.HoldForLaunchAsync();
+        await _coordinator.ReleaseAfterLaunchAsync(first);
+
+        Assert.True(_coordinator.IsVfsMounted);
+
+        await _coordinator.ReleaseAfterLaunchAsync(second);
+        Assert.False(_coordinator.IsVfsMounted);
     }
 }
