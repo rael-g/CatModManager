@@ -12,7 +12,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 public class ModListEnableAllTests
 {
     private static Mod Make(string name, string category) =>
-        new(name, $"/mods/{name}", 0, false, category) { IsEnabled = false };
+        new(name, "/mods/" + name, 0, category) { IsEnabled = false };
 
     private static ModListViewModel Filled()
     {

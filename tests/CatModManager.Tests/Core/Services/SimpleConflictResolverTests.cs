@@ -28,7 +28,7 @@ public class SimpleConflictResolverTests : IDisposable
     [Fact]
     public void ResolveConflicts_Mods_Override_Base()
     {
-        var resolver = new SimpleConflictResolver(_logService, _extractor);
+        var resolver = new SimpleConflictResolver(_logService);
         string baseDir = Path.Combine(_tempDir, "Base");
         string modDir = Path.Combine(_tempDir, "Mod1");
         Directory.CreateDirectory(baseDir);
@@ -71,7 +71,7 @@ public class SimpleConflictResolverTests : IDisposable
     [Fact]
     public void TwoModsSpellingADirectoryDifferentlyStillShareOneDirectory()
     {
-        var resolver = new SimpleConflictResolver(_logService, _extractor);
+        var resolver = new SimpleConflictResolver(_logService);
 
         var mods = new List<Mod>
         {
@@ -92,7 +92,7 @@ public class SimpleConflictResolverTests : IDisposable
     [Fact]
     public void TheGamesOwnSpellingWinsOverTheModsOwn()
     {
-        var resolver = new SimpleConflictResolver(_logService, _extractor);
+        var resolver = new SimpleConflictResolver(_logService);
 
         string baseDir = Path.Combine(_tempDir, "Game");
         Directory.CreateDirectory(Path.Combine(baseDir, "Textures"));
@@ -117,7 +117,7 @@ public class SimpleConflictResolverTests : IDisposable
     [Fact]
     public void TheSameFileInTwoModsIsReportedToBothSides()
     {
-        var resolver = new SimpleConflictResolver(_logService, _extractor);
+        var resolver = new SimpleConflictResolver(_logService);
 
         var mods = new List<Mod>
         {
@@ -145,7 +145,7 @@ public class SimpleConflictResolverTests : IDisposable
     [Fact]
     public void TheModThatWonEachFileIsReported()
     {
-        var resolver = new SimpleConflictResolver(_logService, _extractor);
+        var resolver = new SimpleConflictResolver(_logService);
 
         string baseDir = Path.Combine(_tempDir, "Base");
         Directory.CreateDirectory(baseDir);
@@ -172,7 +172,7 @@ public class SimpleConflictResolverTests : IDisposable
     [Fact]
     public void CoveringABaseGameFileIsNotAConflict()
     {
-        var resolver = new SimpleConflictResolver(_logService, _extractor);
+        var resolver = new SimpleConflictResolver(_logService);
 
         string baseDir = Path.Combine(_tempDir, "Base");
         Directory.CreateDirectory(baseDir);
@@ -191,7 +191,7 @@ public class SimpleConflictResolverTests : IDisposable
     [Fact]
     public void ModsThatWillNotBeMountedDoNotConflict()
     {
-        var resolver = new SimpleConflictResolver(_logService, _extractor);
+        var resolver = new SimpleConflictResolver(_logService);
 
         var off    = ModWith("Off",    1, "shared.txt");
         var broken = ModWith("Broken", 2, "shared.txt");
@@ -216,7 +216,7 @@ public class SimpleConflictResolverTests : IDisposable
     [Fact]
     public void OnlyTheTopModWinsWhenThreeClaimOnePath()
     {
-        var resolver = new SimpleConflictResolver(_logService, _extractor);
+        var resolver = new SimpleConflictResolver(_logService);
 
         var mods = new List<Mod>
         {
@@ -248,7 +248,7 @@ public class SimpleConflictResolverTests : IDisposable
     [Fact]
     public void CasingAndSeparatorsDoNotHideAConflict()
     {
-        var resolver = new SimpleConflictResolver(_logService, _extractor);
+        var resolver = new SimpleConflictResolver(_logService);
 
         var mods = new List<Mod>
         {

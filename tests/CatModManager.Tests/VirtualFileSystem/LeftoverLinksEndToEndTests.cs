@@ -52,7 +52,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
 
         var store = new MemoryHardlinkStateStore();
         var vfs = new CatVirtualFileSystem(
-            new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor()),
+            new SimpleConflictResolver(new MockLogService()),
             new HardlinkDriver(store, null, BackupRoot));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };
@@ -80,7 +80,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
         CreateHardLinkW(leftover, modFile, IntPtr.Zero);
 
         var vfs = new CatVirtualFileSystem(
-            new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor()),
+            new SimpleConflictResolver(new MockLogService()),
             new HardlinkDriver(new MemoryHardlinkStateStore(), null, BackupRoot));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };
@@ -103,7 +103,7 @@ public class LeftoverLinksEndToEndTests : IDisposable
         File.WriteAllText(gameFile, "REAL GAME");
 
         var vfs = new CatVirtualFileSystem(
-            new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor()),
+            new SimpleConflictResolver(new MockLogService()),
             new HardlinkDriver(new MemoryHardlinkStateStore(), null, BackupRoot));
 
         var mods = new List<Mod> { new() { Name = "ModA", ModRootPath = _modDir, IsEnabled = true, Priority = 0 } };

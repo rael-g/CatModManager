@@ -58,11 +58,20 @@ public class ScannerListsOnlyTheUsersFilesTests : IDisposable
         Assert.Empty(await Scan(new TempWorkspace.Paths()));
     }
 
-    /// <summary>A file the user hid is theirs, and hiding it is how they said not to offer it.</summary>
+    /// <summary>A folder the user hid is theirs, and hiding it is how they said not to offer it.</summary>
     [Fact]
-    public async Task AHiddenArchiveIsNotOfferedEither()
+    public async Task AHiddenFolderIsNotOfferedEither()
     {
-        WriteZip(Path.Combine(_dir, ".downloading.zip"));
+        Directory.CreateDirectory(Path.Combine(_dir, ".downloading"));
+
+        Assert.Empty(await Scan());
+    }
+
+    /// <summary>An archive is something to install, not something to enable.</summary>
+    [Fact]
+    public async Task AnArchiveSittingInTheFolderIsNotAMod()
+    {
+        WriteZip(Path.Combine(_dir, "real-mod.zip"));
 
         Assert.Empty(await Scan());
     }
@@ -71,9 +80,9 @@ public class ScannerListsOnlyTheUsersFilesTests : IDisposable
     public async Task AnOrdinaryModIsStillFoundNextToOurs()
     {
         using var workspace = new TempWorkspace(_dir);
-        WriteZip(Path.Combine(_dir, "real-mod.zip"));
+        Directory.CreateDirectory(Path.Combine(_dir, "real-mod"));
 
-        Assert.Equal(["real-mod.zip"], await Scan(new TempWorkspace.Paths()));
+        Assert.Equal(["real-mod"], await Scan(new TempWorkspace.Paths()));
     }
 
     /// <summary>With nobody claiming anything, everything readable belongs to the user.</summary>
@@ -87,8 +96,7 @@ public class ScannerListsOnlyTheUsersFilesTests : IDisposable
 
     private async Task<string[]> Scan(params IManagedPath[] owners)
     {
-        var scanner = new LocalModScanner(new PhysicalFileService(),
-                                          new LibArchiveExtractor(), owners);
+        var scanner = new LocalModScanner(new PhysicalFileService(), owners);
         var mods = await scanner.ScanDirectoryAsync(_dir);
         return mods.Select(m => Path.GetFileName(m.ModRootPath)).Order().ToArray();
     }

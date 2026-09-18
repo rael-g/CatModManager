@@ -87,12 +87,20 @@ public class MountPointCaseTests : IDisposable
     {
         var map = new Dictionary<string, IFileSource>(StringComparer.OrdinalIgnoreCase);
         foreach (var key in keys)
-            map[key] = new ArchiveFileSource("mod.7z", key, new SharpCompressArchiveExtractor());
+            map[key] = new Nothing();
 
         return new VfsOrchestrationService.PlannedMount(
             new MountPointDef(name.ToLowerInvariant(), name, path),
             MountPointDef.Resolve(path, _gameFolder),
             null!, map, 1, new Dictionary<string, Mod>());
+    }
+
+    /// <summary>Only the keys of the map are read here, so the sources need not be anything.</summary>
+    private sealed class Nothing : IFileSource
+    {
+        public long Length => 0;
+        public DateTime LastWriteTime => DateTime.UnixEpoch;
+        public Stream OpenRead() => Stream.Null;
     }
 
     public void Dispose()

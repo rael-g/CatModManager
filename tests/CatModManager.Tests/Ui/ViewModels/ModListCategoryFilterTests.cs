@@ -13,7 +13,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 public class ModListCategoryFilterTests
 {
     private static Mod WithCategory(string name, string category) =>
-        new(name, $"/mods/{name}", 0, false, category);
+        new(name, "/mods/" + name, 0, category);
 
     [Fact]
     public void FillingTheListOffersTheCategoriesItContains()

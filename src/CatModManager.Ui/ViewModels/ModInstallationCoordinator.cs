@@ -350,8 +350,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             }
 
             targetMod.ModRootPath = installedPath;
-            targetMod.IsArchive = false;
-            
+
             _sessionState.NotifyModInstalled(targetMod, sourcePath);
 
             targetMod.IsInstalling = false;

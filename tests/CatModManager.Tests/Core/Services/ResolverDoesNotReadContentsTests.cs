@@ -37,7 +37,7 @@ public class ResolverDoesNotReadContentsTests : IDisposable
 
         File.WriteAllText(Path.Combine(baseDir, "1-after.esm"), "still here");
 
-        var resolver = new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor());
+        var resolver = new SimpleConflictResolver(new MockLogService());
         var map = resolver.ResolveConflicts(new List<Mod>(), baseDir);
 
         Assert.True(map.ContainsKey("0-huge.ba2"), "The oversized archive was dropped from the map.");
@@ -56,7 +56,7 @@ public class ResolverDoesNotReadContentsTests : IDisposable
         for (int i = 0; i < 24; i++)
             File.WriteAllBytes(Path.Combine(modDir, $"tex{i}.dds"), payload);
 
-        var resolver = new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor());
+        var resolver = new SimpleConflictResolver(new MockLogService());
         var mods = new List<Mod> { new Mod("BigMod", modDir, 1) { IsEnabled = true } };
 
         GC.Collect();
@@ -80,7 +80,7 @@ public class ResolverDoesNotReadContentsTests : IDisposable
         Directory.CreateDirectory(modDir);
         File.WriteAllText(Path.Combine(modDir, "readme.txt"), "hello");
 
-        var resolver = new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor());
+        var resolver = new SimpleConflictResolver(new MockLogService());
         var mods = new List<Mod> { new Mod("Mod", modDir, 1) { IsEnabled = true } };
 
         var map = resolver.ResolveConflicts(mods, null);
@@ -101,7 +101,7 @@ public class ResolverDoesNotReadContentsTests : IDisposable
         Directory.CreateDirectory(baseDir);
         File.WriteAllText(Path.Combine(baseDir, "data.bin"), "0123456789");
 
-        var resolver = new SimpleConflictResolver(new MockLogService(), new SharpCompressArchiveExtractor());
+        var resolver = new SimpleConflictResolver(new MockLogService());
         var map = resolver.ResolveConflicts(new List<Mod>(), baseDir);
 
         var source = map["data.bin"];

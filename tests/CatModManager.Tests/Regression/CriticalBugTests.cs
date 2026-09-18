@@ -30,7 +30,7 @@ public class CriticalBugTests : IDisposable
     [Fact]
     public void SimpleConflictResolver_MUST_Scan_Root_Even_With_Forbidden_Name()
     {
-        var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
+        var resolver = new SimpleConflictResolver(_logService);
         string backupDir = Path.Combine(_tempDir, "Game.CMM_base"); 
         Directory.CreateDirectory(backupDir);
         File.WriteAllText(Path.Combine(backupDir, "test.txt"), "data");

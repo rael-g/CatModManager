@@ -51,7 +51,7 @@ public class BugReproductionTests : IDisposable
             new LibArchiveExtractor(),
             mockProcessService,
             new VfsOrchestrationService(
-                new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
+                new SimpleConflictResolver(_logService),
                 new NullHardlinkStateStore(),
                 _logService),
             new GameLaunchService(mockProcessService, _logService),
@@ -92,7 +92,7 @@ public class BugReproductionTests : IDisposable
     [Fact]
     public async Task SimpleConflictResolver_Should_Not_Exit_Immediately_If_ForbiddenPath_Is_Root()
     {
-        var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
+        var resolver = new SimpleConflictResolver(_logService);
         string baseDir = Path.Combine(_tempDir, "BaseFolder");
         Directory.CreateDirectory(baseDir);
         File.WriteAllText(Path.Combine(baseDir, "game.exe"), "content");
@@ -106,7 +106,7 @@ public class BugReproductionTests : IDisposable
     [Fact]
     public async Task SimpleConflictResolver_Should_Prevent_Infinite_Recursion_If_Mounted_Inside()
     {
-        var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
+        var resolver = new SimpleConflictResolver(_logService);
         string baseDir = Path.Combine(_tempDir, "GameRoot");
         string mountPoint = Path.Combine(baseDir, "Data"); 
         Directory.CreateDirectory(mountPoint);
@@ -140,7 +140,7 @@ public class BugReproductionTests : IDisposable
             new LibArchiveExtractor(),
             mockProcessService,
             new VfsOrchestrationService(
-                new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
+                new SimpleConflictResolver(_logService),
                 new NullHardlinkStateStore(),
                 _logService),
             new GameLaunchService(mockProcessService, _logService),

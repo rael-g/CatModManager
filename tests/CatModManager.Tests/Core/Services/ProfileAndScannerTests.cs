@@ -27,7 +27,7 @@ public class ProfileAndScannerTests : IDisposable
     [Fact]
     public async Task LocalModScanner_Detects_Folders()
     {
-        var scanner = new LocalModScanner(_fileService, new SharpCompressArchiveExtractor());
+        var scanner = new LocalModScanner(_fileService);
         string modPath = Path.Combine(_tempDir, "TestMod");
         Directory.CreateDirectory(modPath);
 

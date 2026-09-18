@@ -40,16 +40,7 @@ public class Mod : ObservableObject, IModInfo
         set => SetProperty(ref _isEnabled, value); 
     }
 
-    private bool _isArchive;
-    public bool IsArchive 
-    { 
-        get => _isArchive; 
-        set => SetProperty(ref _isArchive, value); 
-    }
-
-    public bool IsDirectory => !IsArchive && Directory.Exists(ModRootPath);
-    
-    public bool IsPhysicalArchive => IsArchive && File.Exists(ModRootPath);
+    public bool IsDirectory => Directory.Exists(ModRootPath);
 
     private string _category = "Uncategorized";
     public string Category 
@@ -177,12 +168,11 @@ public class Mod : ObservableObject, IModInfo
 
     public Mod() { }
 
-    public Mod(string name, string modRootPath, int priority, bool isArchive = false, string category = "Uncategorized", string version = "1.0.0")
+    public Mod(string name, string modRootPath, int priority, string category = "Uncategorized", string version = "1.0.0")
     {
         Name = name;
         ModRootPath = modRootPath;
         Priority = priority;
-        IsArchive = isArchive;
         Category = category;
         Version = version;
     }

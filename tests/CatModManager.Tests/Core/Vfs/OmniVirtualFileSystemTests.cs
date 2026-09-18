@@ -32,7 +32,7 @@ public class OmniVirtualFileSystemTests : IDisposable
     [Fact]
     public void Vfs_Mount_And_Unmount_Flow()
     {
-        var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
+        var resolver = new SimpleConflictResolver(_logService);
         var vfs = new CatVirtualFileSystem(resolver, new MockDriver());
         var mods = new List<Mod>();
 
@@ -46,7 +46,7 @@ public class OmniVirtualFileSystemTests : IDisposable
     [Fact]
     public void GetInfo_Returns_Correct_Nodes()
     {
-        var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
+        var resolver = new SimpleConflictResolver(_logService);
         var vfs = new CatVirtualFileSystem(resolver, new MockDriver());
 
         var modDir = Path.Combine(_tempDir, "Mod1");

@@ -121,15 +121,14 @@ public class SqliteProfileService : IProfileService
         foreach (var m in installed)
         {
             Db.Execute(conn, tx, """
-                INSERT INTO game_mods (game_id, mod_root_path, name, category, version, is_archive)
-                VALUES (@g, @path, @name, @cat, @ver, @archive)
+                INSERT INTO game_mods (game_id, mod_root_path, name, category, version)
+                VALUES (@g, @path, @name, @cat, @ver)
                 ON CONFLICT(game_id, mod_root_path) DO UPDATE SET
                     name = excluded.name, category = excluded.category,
-                    version = excluded.version, is_archive = excluded.is_archive
+                    version = excluded.version
                 """,
                 ("@g", gameId), ("@path", m.ModRootPath!), ("@name", m.Name ?? ""),
-                ("@cat", m.Category ?? "Uncategorized"), ("@ver", m.Version ?? "1.0.0"),
-                ("@archive", m.IsArchive ? 1 : 0));
+                ("@cat", m.Category ?? "Uncategorized"), ("@ver", m.Version ?? "1.0.0"));
         }
 
         PruneInventory(conn, tx, gameId, profile.Id,
@@ -253,7 +252,7 @@ public class SqliteProfileService : IProfileService
                 SELECT e.game_mod_id, e.separator_name, e.is_enabled, e.priority, e.mount_point_id,
                        COALESCE(m.name, ''), COALESCE(m.mod_root_path, ''),
                        COALESCE(m.category, 'Uncategorized'), COALESCE(m.version, '1.0.0'),
-                       COALESCE(m.is_archive, 0), e.is_pinned
+                       e.is_pinned
                 FROM profile_entries e
                 LEFT JOIN game_mods m ON m.id = e.game_mod_id
                 WHERE e.profile_id = @p
@@ -277,8 +276,7 @@ public class SqliteProfileService : IProfileService
                     MountPointId = reader.IsDBNull(4) ? null : reader.GetString(4),
                     Category     = reader.GetString(7),
                     Version      = reader.GetString(8),
-                    IsArchive    = reader.GetInt32(9) != 0,
-                    IsPinned     = reader.GetInt32(10) != 0,
+                    IsPinned     = reader.GetInt32(9) != 0,
                 });
             }
         }
@@ -288,7 +286,7 @@ public class SqliteProfileService : IProfileService
         using (var cmd = conn.CreateCommand())
         {
             cmd.CommandText = """
-                SELECT id, name, mod_root_path, category, version, is_archive
+                SELECT id, name, mod_root_path, category, version
                 FROM game_mods WHERE game_id = @g ORDER BY id
                 """;
             cmd.Parameters.AddWithValue("@g", gameId);
@@ -303,7 +301,6 @@ public class SqliteProfileService : IProfileService
                     ModRootPath = reader.GetString(2),
                     Category    = reader.GetString(3),
                     Version     = reader.GetString(4),
-                    IsArchive   = reader.GetInt32(5) != 0,
                     IsEnabled   = false,
                     Priority    = profile.Mods.Count,
                 });

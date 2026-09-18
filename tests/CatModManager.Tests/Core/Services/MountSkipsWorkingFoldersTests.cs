@@ -38,7 +38,7 @@ public class MountSkipsWorkingFoldersTests : IDisposable
         File.WriteAllText(Path.Combine(gameFolder, "game.exe"), "game");
         File.WriteAllText(Path.Combine(modDir, "mod.esp"), "mod");
 
-        var resolver = new SimpleConflictResolver(_log, _extractor);
+        var resolver = new SimpleConflictResolver(_log);
         var map = resolver.ResolveConflicts(new List<Mod>(), gameFolder, null, [modsFolder]);
 
         Assert.True(map.ContainsKey("game.exe"));
@@ -56,7 +56,7 @@ public class MountSkipsWorkingFoldersTests : IDisposable
         File.WriteAllText(Path.Combine(downloads, "big.7z"), "archive");
         File.WriteAllText(Path.Combine(gameFolder, "Data", "vanilla.bsa"), "bsa");
 
-        var resolver = new SimpleConflictResolver(_log, _extractor);
+        var resolver = new SimpleConflictResolver(_log);
         var map = resolver.ResolveConflicts(new List<Mod>(), gameFolder, null, [downloads]);
 
         Assert.True(map.ContainsKey(@"Data\vanilla.bsa"));
@@ -78,7 +78,7 @@ public class MountSkipsWorkingFoldersTests : IDisposable
 
         File.WriteAllText(Path.Combine(modDir, "textures.dds"), "mod");
 
-        var resolver = new SimpleConflictResolver(_log, _extractor);
+        var resolver = new SimpleConflictResolver(_log);
         var mods = new List<Mod> { new Mod("SomeMod", modDir, 1) };
         var map = resolver.ResolveConflicts(mods, gameFolder, null, [modsFolder]);
 

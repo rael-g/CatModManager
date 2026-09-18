@@ -11,25 +11,17 @@ namespace CatModManager.Core.Services;
 public class LocalModScanner : IModScanner
 {
     private readonly IFileService _fileService;
-    private readonly IArchiveExtractor _extractor;
     private readonly IReadOnlyCollection<IManagedPath> _managed;
 
     /// <summary>
-    /// Two questions the scanner does not answer itself.
-    ///
-    /// Which files count as installable mods is the extractor's answer: listing something it cannot
-    /// open gives the user a row that fails only when clicked.
-    ///
     /// Which entries are ours rather than the user's is answered by whoever creates them. The mods
     /// folder is written to by more than the user — an install in progress lives there — and a
     /// scanner that recognized those by name would hold a copy of a convention it does not own, to
     /// be silently wrong the day the other side changes it.
     /// </summary>
-    public LocalModScanner(IFileService fileService, IArchiveExtractor extractor,
-                           IEnumerable<IManagedPath>? managedPaths = null)
+    public LocalModScanner(IFileService fileService, IEnumerable<IManagedPath>? managedPaths = null)
     {
         _fileService = fileService;
-        _extractor = extractor;
         _managed = managedPaths?.ToArray() ?? [];
     }
 
@@ -45,11 +37,7 @@ public class LocalModScanner : IModScanner
             await Task.Run(() =>
             {
                 foreach (var dir in Directory.EnumerateDirectories(directoryPath).Where(d => !IsOurs(d)))
-                    mods.Add(new Mod(Path.GetFileName(dir), dir, mods.Count, false, "Uncategorized"));
-
-                foreach (var file in Directory.EnumerateFiles(directoryPath, "*.*")
-                    .Where(f => !IsOurs(f) && _extractor.CanOpen(f)))
-                    mods.Add(new Mod(Path.GetFileNameWithoutExtension(file), file, mods.Count, true, "Uncategorized"));
+                    mods.Add(new Mod(Path.GetFileName(dir), dir, mods.Count, "Uncategorized"));
             });
         }
         catch { }

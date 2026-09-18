@@ -56,7 +56,7 @@ public class ProfileRegressionTests : IDisposable
             new LibArchiveExtractor(),
             _mockProcessService,
             new VfsOrchestrationService(
-                new SimpleConflictResolver(_mockLog, new SharpCompressArchiveExtractor()),
+                new SimpleConflictResolver(_mockLog),
                 new NullHardlinkStateStore(),
                 _mockLog),
             new GameLaunchService(_mockProcessService, _mockLog),

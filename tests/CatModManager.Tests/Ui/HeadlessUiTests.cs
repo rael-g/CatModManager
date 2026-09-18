@@ -53,7 +53,7 @@ public class HeadlessUiTests
 
         Assert.False(inspectorContent.IsVisible, "Inspector should be hidden when SelectedMod is null");
 
-        vm.ModList.SelectedMod = new CatModManager.Core.Models.Mod("Test", "path", 0, true, "Cat");
+        vm.ModList.SelectedMod = new CatModManager.Core.Models.Mod("Test", "path", 0, "Cat");
         Dispatcher.UIThread.RunJobs();
         
         Assert.True(inspectorContent.IsVisible, "Inspector should be visible when SelectedMod is set");
@@ -100,7 +100,7 @@ public class HeadlessUiTests
         Assert.NotNull(listBox.ContextMenu);
 
         vm.ModList.AllMods.Clear();
-        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Picked", "path", 0, true, "Cat"));
+        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Picked", "path", 0, "Cat"));
         vm.ModList.RebuildDisplayedMods();
         Dispatcher.UIThread.RunJobs();
 

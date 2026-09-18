@@ -7,19 +7,14 @@ using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Services;
 
-/// <summary>
-/// Scans mod folders and resolves file conflicts by priority.
-/// Now uses IArchiveExtractor to handle mods that are still in archive format.
-/// </summary>
+/// <summary>Scans mod folders and resolves file conflicts by priority.</summary>
 public class SimpleConflictResolver : IConflictResolver
 {
     private readonly ILogService _logService;
-    private readonly IArchiveExtractor _extractor;
 
-    public SimpleConflictResolver(ILogService logService, IArchiveExtractor extractor)
+    public SimpleConflictResolver(ILogService logService)
     {
         _logService = logService;
-        _extractor = extractor;
     }
 
     public IDictionary<string, IFileSource> ResolveConflicts(
@@ -48,32 +43,9 @@ public class SimpleConflictResolver : IConflictResolver
 
         foreach (var mod in sortedMods)
         {
-            if (mod.IsArchive)
-            {
-                try
-                {
-                    var files = _extractor.GetFileList(mod.ModRootPath);
-                    foreach (var file in files)
-                    {
-                        // Archive entries usually use '/' — GetFileList already normalized to '\'
-                        string cleanKey = file.Trim('\\');
-                        if (string.IsNullOrEmpty(cleanKey)) continue;
-
-                        string canonical = caseRegistry.Canonicalize(cleanKey);
-                        finalMap[canonical] = new ArchiveFileSource(mod.ModRootPath, cleanKey, _extractor);
-                        if (owners != null) owners[canonical] = mod;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logService.LogError($"ConflictResolver: Failed to read archive mod {mod.Name}", ex);
-                }
-            }
-            else if (Directory.Exists(mod.ModRootPath))
-            {
+            if (Directory.Exists(mod.ModRootPath))
                 ScanRecursive(mod.ModRootPath, mod.ModRootPath, finalMap, p => p, null, caseRegistry,
                               owners == null ? null : new OwnerSink(owners, mod));
-            }
         }
 
         return finalMap;
@@ -130,29 +102,10 @@ public class SimpleConflictResolver : IConflictResolver
     /// The file keys a mod contributes, without opening a single file.
     ///
     /// Who overwrites whom is decided by paths and priority alone, so this reads directory entries
-    /// and archive tables of contents and nothing else — the panel must stay cheap enough to run on
-    /// every reorder.
+    /// and nothing else — the panel must stay cheap enough to run on every reorder.
     /// </summary>
     private IEnumerable<string> EnumerateKeys(Mod mod)
     {
-        if (mod.IsArchive)
-        {
-            List<string> entries;
-            try { entries = _extractor.GetFileList(mod.ModRootPath).ToList(); }
-            catch (Exception ex)
-            {
-                _logService.LogError($"ConflictResolver: Failed to read archive mod {mod.Name}", ex);
-                yield break;
-            }
-
-            foreach (var file in entries)
-            {
-                string key = file.Trim('\\');
-                if (!string.IsNullOrEmpty(key)) yield return key;
-            }
-            yield break;
-        }
-
         if (!Directory.Exists(mod.ModRootPath)) yield break;
 
         IEnumerable<string> files;

@@ -182,7 +182,7 @@ public class VfsOrchestrationServiceTests
         {
             var maps = new Dictionary<string, List<string>>();
             var service = new VfsOrchestrationService(
-                new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
+                new SimpleConflictResolver(_logService),
                 new NullHardlinkStateStore(), _logService, null,
                 (_, _) => new CapturingDriver(maps));
 
@@ -290,7 +290,7 @@ public class VfsOrchestrationServiceTests
         {
             var maps = new Dictionary<string, List<string>>();
             var service = new VfsOrchestrationService(
-                new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
+                new SimpleConflictResolver(_logService),
                 new NullHardlinkStateStore(), _logService, null,
                 (_, _) => new CapturingDriver(maps),
                 pathRewriters: [rewriter]);
