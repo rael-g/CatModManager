@@ -171,7 +171,8 @@ public class ProcessService : IProcessService
             {
                 if (userSession is int mine && _runner.GetSessionId(proc) is int theirs && theirs != mine)
                     continue;
-                if (RunsFrom(prefix, _runner.GetMainModuleFileName(proc), _runner.GetLaunchPath(proc)))
+                if (RunsFrom(prefix, _runner.GetMainModuleFileName(proc), _runner.GetLaunchPath(proc),
+                             _runner.GetWinePrefix(proc)))
                     found.Add(proc);
             }
             catch { }
@@ -199,7 +200,7 @@ public class ProcessService : IProcessService
                     continue;
 
                 string? launch = _runner.GetLaunchPath(proc);
-                string? host   = WinePath.ToHostPath(launch);
+                string? host   = WinePath.ToHostPath(launch, _runner.GetWinePrefix(proc));
                 if (launch == null || !launch.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
 
                 candidates.Add(host != null && host != launch ? $"{launch}  →  {host}" : launch);
@@ -216,14 +217,14 @@ public class ProcessService : IProcessService
     /// with.
     ///
     /// Under Wine the main module is the loader, shared by every Wine process on the machine, so the
-    /// launch path is the only thing that tells two games apart — and Wine reports it as a path on
-    /// its <c>Z:</c> drive even when it was handed a host path.
+    /// launch path is the only thing that tells two games apart — and Wine reports it on a drive
+    /// letter, which only the process's own prefix can turn back into a host path.
     /// </summary>
-    internal static bool RunsFrom(string prefix, string? mainModule, string? launchPath)
+    internal static bool RunsFrom(string gameFolder, string? mainModule, string? launchPath, string? winePrefix = null)
     {
-        if (Under(prefix, mainModule)) return true;
+        if (Under(gameFolder, mainModule)) return true;
 
-        return Under(prefix, WinePath.ToHostPath(launchPath));
+        return Under(gameFolder, WinePath.ToHostPath(launchPath, winePrefix));
     }
 
     private static bool Under(string prefix, string? path) =>

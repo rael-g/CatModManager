@@ -38,6 +38,14 @@ public interface IProcessRunner
     int? GetExitCode(Process process);
 
     /// <summary>
+    /// The Wine prefix a process runs in, or null when it is not running in one.
+    ///
+    /// Needed to read <see cref="PluginSdk.WinePath"/>: every drive letter but <c>Z:</c> means
+    /// whatever that prefix says it means, and one machine has many.
+    /// </summary>
+    string? GetWinePrefix(Process process);
+
+    /// <summary>
     /// The logon session a process belongs to, or null where there is no such thing.
     ///
     /// Only Windows has one. The number Linux reports under the same name is the POSIX session, set
@@ -85,5 +93,30 @@ public class DefaultProcessRunner : IProcessRunner
             return argv.Length == 0 || argv[0].Length == 0 ? null : argv[0];
         }
         catch { return null; }
+    }
+
+    /// <summary>
+    /// Read out of the process's own environment. Proton sets <c>STEAM_COMPAT_DATA_PATH</c> and Wine
+    /// sets <c>WINEPREFIX</c>; the launching CMM's own environment would answer for the wrong game,
+    /// or for no game at all.
+    /// </summary>
+    public string? GetWinePrefix(Process process)
+    {
+        if (OperatingSystem.IsWindows()) return null;
+
+        try
+        {
+            foreach (var entry in File.ReadAllText($"/proc/{process.Id}/environ").Split('\0'))
+            {
+                if (entry.StartsWith("WINEPREFIX=", StringComparison.Ordinal))
+                    return entry["WINEPREFIX=".Length..];
+
+                if (entry.StartsWith("STEAM_COMPAT_DATA_PATH=", StringComparison.Ordinal))
+                    return Path.Combine(entry["STEAM_COMPAT_DATA_PATH=".Length..], "pfx");
+            }
+        }
+        catch { }
+
+        return null;
     }
 }
