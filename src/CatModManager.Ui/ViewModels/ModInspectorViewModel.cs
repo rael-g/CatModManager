@@ -90,19 +90,17 @@ public partial class ModInspectorViewModel : ViewModelBase
         if (mod != null) LoadFiles(mod, "");
     }
 
+    public const string FilesTabId = "cmm.files";
+
+    /// <summary>
+    /// Where a tab id sits in the strip on screen, set by whoever owns the strip. Plugins register
+    /// tabs too, so the position is not knowable here. Unset, no tab resolves.
+    /// </summary>
+    public Func<string, int>? IndexOfTab { get; set; }
+
     partial void OnSelectedTabChanged(int value)
     {
-        if (value == 1 && _currentMod != null && Files.Count == 0)
-            LoadFiles(_currentMod, CurrentFolderPath);
-    }
-
-
-    [RelayCommand] private void SwitchToInfo()  => SelectedTab = 0;
-
-    [RelayCommand]
-    private void SwitchToFiles()
-    {
-        SelectedTab = 1;
+        if (IndexOfTab?.Invoke(FilesTabId) != value) return;
         if (_currentMod != null && Files.Count == 0)
             LoadFiles(_currentMod, CurrentFolderPath);
     }

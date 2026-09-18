@@ -30,8 +30,7 @@ internal sealed class BuiltinInspectorTab : IInspectorTab
     public object CreateView(IModInfo? mod) => _view ??= _build();
 
     /// <summary>
-    /// The tabs the application brings itself, in the order they are shown. INFO and FILES lead
-    /// because <see cref="ViewModels.ModInspectorViewModel.SelectedTab"/> reaches them by index.
+    /// The tabs the application brings itself, in the order they are shown.
     ///
     /// A fresh set per call: the view each one caches belongs to one window, and a control cannot be
     /// in two.

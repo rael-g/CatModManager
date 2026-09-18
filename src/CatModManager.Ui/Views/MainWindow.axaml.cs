@@ -140,9 +140,10 @@ public partial class MainWindow : Window
             return withFiles ? GameDeleteChoice.WithFiles : GameDeleteChoice.RecordOnly;
         };
 
-        // Ours go in front of whatever the plugins already registered, so that the tabs the
-        // inspector reaches by index stay where the view model expects them. Registered once even if
-        // the data context is set again: the views they cache are this window's.
+        vm.Inspector.IndexOfTab = id => IndexOfVisibleTab(vm, id);
+
+        // Registered once even if the data context is set again: the views they cache are this
+        // window's.
         if (!vm.InspectorTabs.OfType<BuiltinInspectorTab>().Any())
         {
             var builtins = BuiltinInspectorTab.Create();
@@ -227,6 +228,24 @@ public partial class MainWindow : Window
     /// apply to the selection. The whole strip is rebuilt rather than patched: a tab appearing or
     /// disappearing moves the ones after it, and there is nothing here worth the bookkeeping to keep.
     /// </summary>
+    /// <summary>
+    /// The position of a tab id among the tabs actually on screen, or -1 when it is not one of them.
+    /// A hidden tab takes no slot, so this has to skip the same ones the strip does.
+    /// </summary>
+    private static int IndexOfVisibleTab(MainWindowViewModel vm, string tabId)
+    {
+        IModInfo? modInfo = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
+
+        int index = 0;
+        foreach (var tab in vm.InspectorTabs)
+        {
+            if (!tab.IsVisible(modInfo)) continue;
+            if (tab.TabId == tabId) return index;
+            index++;
+        }
+        return -1;
+    }
+
     private void RebuildInspectorTabs(MainWindowViewModel vm)
     {
         var tc = this.FindControl<TabControl>("InspectorTabControl");
