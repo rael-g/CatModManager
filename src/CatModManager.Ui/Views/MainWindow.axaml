@@ -8,6 +8,7 @@
         xmlns:conv="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
         xmlns:pluginSdk="using:CatModManager.PluginSdk"
         xmlns:views="using:CatModManager.Ui.Views"
+        xmlns:m="using:CatModManager.Ui.Models"
         mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="850"
         x:Class="CatModManager.Ui.Views.MainWindow"
         x:DataType="vm:MainWindowViewModel"
@@ -120,6 +121,15 @@
                         <MenuItem Header="Add _Tool…"       Click="AddTool_Click"/>
                         <Separator/>
                         <MenuItem Header="_Browse Plugins…" Click="BrowsePlugins_Click"/>
+                        <MenuItem Header="Active _Plugins" ItemsSource="{Binding LoadedPlugins}">
+                            <MenuItem.ItemContainerTheme>
+                                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"
+                                              x:DataType="m:LoadedPluginItem">
+                                    <Setter Property="Header"      Value="{Binding Label}"/>
+                                    <Setter Property="ToolTip.Tip" Value="{Binding Contributions}"/>
+                                </ControlTheme>
+                            </MenuItem.ItemContainerTheme>
+                        </MenuItem>
                     </MenuItem>
                 </Menu>
             </StackPanel>
@@ -173,6 +183,9 @@
                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="16" VerticalAlignment="Center">
                     <TextBlock Text="{Binding ModList.ModCountSummary}" FontSize="10" Foreground="{DynamicResource TextSubtle}"
                                ToolTip.Tip="Enabled mods / mods installed"/>
+                    <TextBlock Text="·" Foreground="{DynamicResource TextSubtle}"/>
+                    <TextBlock Text="{Binding PluginCountSummary}" FontSize="10" Foreground="{DynamicResource TextSubtle}"
+                               ToolTip.Tip="Plugins loaded. Tools ▸ Active Plugins lists them."/>
                     <TextBlock Text="·" Foreground="{DynamicResource TextSubtle}"/>
                     <TextBlock Text="{Binding Vfs.MountStatusText}" Foreground="{Binding Vfs.MountStatusColor}" FontSize="10" FontWeight="SemiBold"/>
                 </StackPanel>

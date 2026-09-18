@@ -12,6 +12,7 @@ using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
 using CatModManager.PluginSdk;
+using CatModManager.Ui.Models;
 using CatModManager.Ui.Plugins;
 
 namespace CatModManager.Ui.ViewModels;
@@ -78,6 +79,22 @@ public partial class MainWindowViewModel : ObservableObject
     public ObservableCollection<ISidebarAction>  PluginSidebarActions  { get; } = new();
     public IReadOnlyList<IModContextAction>      PluginModContextActions => _uiExtensionHost?.ModContextActions ?? Array.Empty<IModContextAction>();
     public IReadOnlyList<MenuGroup>              PluginMenuGroups        => _uiExtensionHost?.MenuActionsByMenu ?? Array.Empty<MenuGroup>();
+
+    /// <summary>
+    /// Every plugin that loaded, with what it contributed. Loading is done before the window exists,
+    /// so this never changes while the app runs.
+    /// </summary>
+    public IReadOnlyList<LoadedPluginItem> LoadedPlugins =>
+        _pluginLoader.LoadedPlugins
+            .Select(p => new LoadedPluginItem(
+                $"{p.DisplayName}  v{p.Version}",
+                _uiExtensionHost?.DescribeContributions(p.Id) is { Length: > 0 } what
+                    ? what
+                    : "contributes nothing to the interface"))
+            .ToList();
+
+    public string PluginCountSummary =>
+        _pluginLoader.LoadedPlugins.Count == 1 ? "1 plugin" : $"{_pluginLoader.LoadedPlugins.Count} plugins";
 
     public event Action? RequestClearFocus;
 

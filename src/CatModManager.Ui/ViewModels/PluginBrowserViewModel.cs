@@ -165,23 +165,9 @@ public partial class PluginBrowserViewModel : ObservableObject
                 Author       = plugin.Author,
                 CanUninstall = isNuGet,
                 PackageId    = isNuGet ? assemblyName : null,
-                Contributions = Describe(plugin.Id)
+                Contributions = _uiExtensionHost?.DescribeContributions(plugin.Id) ?? string.Empty
             });
         }
-    }
-
-    /// <summary>
-    /// What a plugin contributed, counted and read back: "2 inspector tabs · 1 installer". Plural is
-    /// the English one, which holds for every name the host registers under.
-    /// </summary>
-    private string Describe(string pluginId)
-    {
-        if (_uiExtensionHost?.Contributions.TryGetValue(pluginId, out var what) != true || what == null)
-            return string.Empty;
-
-        return string.Join(" · ", what
-            .GroupBy(w => w)
-            .Select(g => g.Count() == 1 ? $"1 {g.Key}" : $"{g.Count()} {g.Key}s"));
     }
 
     [RelayCommand]

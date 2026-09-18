@@ -62,6 +62,19 @@ public class UiExtensionHost : IPluginRegistrar
     public IReadOnlyDictionary<string, IReadOnlyList<string>> Contributions =>
         _contributions.ToDictionary(p => p.Key, p => (IReadOnlyList<string>)p.Value);
 
+    /// <summary>
+    /// What a plugin contributed, counted and read back: "2 inspector tabs · 1 installer". Empty for
+    /// a plugin that registered nothing.
+    /// </summary>
+    public string DescribeContributions(string pluginId)
+    {
+        if (!_contributions.TryGetValue(pluginId, out var what)) return string.Empty;
+
+        return string.Join(" · ", what
+            .GroupBy(w => w)
+            .Select(g => g.Count() == 1 ? $"1 {g.Key}" : $"{g.Count()} {g.Key}s"));
+    }
+
     private void Note(string what)
     {
         if (AttributingTo is not { Length: > 0 } id) return;
