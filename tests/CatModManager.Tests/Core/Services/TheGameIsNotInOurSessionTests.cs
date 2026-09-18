@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Threading.Tasks;
 using CatModManager.Core.Services;
@@ -15,6 +16,29 @@ namespace CatModManager.Tests.Core.Services;
 /// </summary>
 public class TheGameIsNotInOurSessionTests
 {
+    /// <summary>Reports where they are made, so a test does not race the thread pool for them.</summary>
+    private sealed class Phases : IProgress<LaunchPhase>
+    {
+        public List<LaunchPhase> Seen { get; } = [];
+        public void Report(LaunchPhase value) => Seen.Add(value);
+    }
+
+    /// <summary>
+    /// Waiting for the game to close is not launching it, and it lasts as long as the session: a
+    /// status left saying "launching" would say it for the whole evening.
+    /// </summary>
+    [Fact]
+    public async Task TheSearchTurningIntoASessionIsReported()
+    {
+        var phases = new Phases();
+
+        await new ProcessService(new MockLogService(), Running(null, null), TimeSpan.FromMilliseconds(500))
+            .StartProcessAsync("steam", "", false, waitForChildren: true, watchFolder: "/games/skyrim",
+                               phase: phases);
+
+        Assert.Equal([LaunchPhase.LookingForTheGame, LaunchPhase.Playing], phases.Seen);
+    }
+
     private static async Task<ProcessRunResult> Search(IProcessRunner runner) =>
         await new ProcessService(new MockLogService(), runner, TimeSpan.FromMilliseconds(500))
             .StartProcessAsync("steam", "-applaunch 489830", false,

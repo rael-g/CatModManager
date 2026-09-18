@@ -30,7 +30,7 @@ public class ProcessService : IProcessService
         _gameWatchWindow = gameWatchWindow ?? TimeSpan.FromSeconds(60);
     }
 
-    public async Task<ProcessRunResult> StartProcessAsync(string filePath, string arguments, bool runAsAdmin, bool waitForChildren = true, string? watchFolder = null, CancellationToken ct = default)
+    public async Task<ProcessRunResult> StartProcessAsync(string filePath, string arguments, bool runAsAdmin, bool waitForChildren = true, string? watchFolder = null, CancellationToken ct = default, IProgress<LaunchPhase>? phase = null)
     {
         try
         {
@@ -53,7 +53,7 @@ public class ProcessService : IProcessService
 
             if (!waitForChildren) return new ProcessRunResult(true, false, WatchHandedOver(started, filePath));
 
-            bool observed = await WaitForGameDirectoryProcesses(watchFolder ?? DirectoryOf(filePath), ct);
+            bool observed = await WaitForGameDirectoryProcesses(watchFolder ?? DirectoryOf(filePath), ct, phase);
 
             return new ProcessRunResult(true, observed);
         }
@@ -107,9 +107,11 @@ public class ProcessService : IProcessService
     /// produced a process in the game folder is not a session that ended, and callers that undo
     /// things on exit must not treat it as one.
     /// </summary>
-    private async Task<bool> WaitForGameDirectoryProcesses(string? gameDir, CancellationToken ct)
+    private async Task<bool> WaitForGameDirectoryProcesses(string? gameDir, CancellationToken ct, IProgress<LaunchPhase>? phase)
     {
         if (string.IsNullOrEmpty(gameDir)) return false;
+
+        phase?.Report(LaunchPhase.LookingForTheGame);
 
         var prefix = gameDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var userSession = _runner.GetSessionId(Process.GetCurrentProcess());
@@ -135,6 +137,7 @@ public class ProcessService : IProcessService
             if (children.Count > 0)
             {
                 _logService.Log($"Detected {children.Count} game process(es); waiting for exit...");
+                phase?.Report(LaunchPhase.Playing);
                 await Task.WhenAll(children.Select(p => _runner.WaitForExitAsync(p)));
                 return true;
             }

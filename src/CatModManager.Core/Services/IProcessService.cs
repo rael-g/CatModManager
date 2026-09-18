@@ -1,3 +1,4 @@
+using System;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -27,6 +28,19 @@ public readonly record struct ProcessRunResult(bool Started, bool GameObserved, 
     public static implicit operator bool(ProcessRunResult r) => r.Started;
 }
 
+/// <summary>
+/// Where a launch has got to, for a caller that shows it. There is no phase for having finished:
+/// the call returning is that.
+/// </summary>
+public enum LaunchPhase
+{
+    /// <summary>Started, and nothing under the watched folder is running yet.</summary>
+    LookingForTheGame,
+
+    /// <summary>A process was seen, and what follows lasts as long as the session does.</summary>
+    Playing
+}
+
 public interface IProcessService
 {
     /// <param name="watchFolder">
@@ -40,7 +54,11 @@ public interface IProcessService
     /// it to exit runs to the end, because whoever is waiting has a mount to take down and the game
     /// is on screen.
     /// </param>
-    Task<ProcessRunResult> StartProcessAsync(string fileName, string arguments, bool runAsAdmin = false, bool waitForChildren = true, string? watchFolder = null, CancellationToken ct = default);
+    /// <param name="phase">
+    /// Told when the search turns into a session. Without it a caller cannot tell the two apart:
+    /// both are this one call not having returned yet, and one of them lasts as long as the game.
+    /// </param>
+    Task<ProcessRunResult> StartProcessAsync(string fileName, string arguments, bool runAsAdmin = false, bool waitForChildren = true, string? watchFolder = null, CancellationToken ct = default, IProgress<LaunchPhase>? phase = null);
     Task OpenFolderAsync(string folderPath);
 
     /// <summary>

@@ -29,7 +29,8 @@ public class GameLaunchService : IGameLaunchService
         IGameSupport activeGameSupport,
         IEnumerable<Mod> enabledMods,
         string? gameFolderPath = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IProgress<LaunchPhase>? phase = null)
     {
         if (string.IsNullOrEmpty(gameExecutablePath))
             return OperationResult<bool>.Failure("No game executable specified.");
@@ -54,7 +55,8 @@ public class GameLaunchService : IGameLaunchService
             // Steam itself, so the post-exit hooks would otherwise wait on the wrong directory.
             var run = await _processService.StartProcessAsync(
                 gameExecutablePath, finalArgs, runAsAdmin: false, waitForChildren: true,
-                watchFolder: string.IsNullOrWhiteSpace(gameFolderPath) ? null : gameFolderPath, ct: ct);
+                watchFolder: string.IsNullOrWhiteSpace(gameFolderPath) ? null : gameFolderPath, ct: ct,
+                phase: phase);
 
             if (run.GameObserved)
                 foreach (var hook in _launchHooks)

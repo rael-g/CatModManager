@@ -133,10 +133,14 @@ public class UnmountAfterPlayingTests : IDisposable
 
         public Task<OperationResult<bool>> LaunchGameAsync(
             string? exe, string? args, IGameSupport support, IEnumerable<Mod> mods, string? gameFolder = null,
-            CancellationToken ct = default)
-            => Task.FromResult(Failure != null
+            CancellationToken ct = default, IProgress<LaunchPhase>? phase = null)
+        {
+            if (Failure == null && GameObserved) phase?.Report(LaunchPhase.Playing);
+
+            return Task.FromResult(Failure != null
                 ? OperationResult<bool>.Failure(Failure)
                 : OperationResult<bool>.Success(GameObserved));
+        }
     }
 
     private sealed class FakeVfs : IVfsOrchestrationService
@@ -206,7 +210,7 @@ public class UnmountAfterPlayingTests : IDisposable
 
     private sealed class StubProcesses : IProcessService
     {
-        public Task<ProcessRunResult> StartProcessAsync(string f, string a, bool admin = false, bool wait = true, string? watch = null, CancellationToken ct = default)
+        public Task<ProcessRunResult> StartProcessAsync(string f, string a, bool admin = false, bool wait = true, string? watch = null, CancellationToken ct = default, IProgress<LaunchPhase>? phase = null)
             => Task.FromResult(new ProcessRunResult(true, false));
         public Task OpenFolderAsync(string p) => Task.CompletedTask;
         public Task OpenUrlAsync(string u)    => Task.CompletedTask;

@@ -314,8 +314,17 @@ public partial class MainWindowViewModel : ObservableObject
         StatusMessage = "Launching game...";
         try
         {
+            // Built here so the reports land back on this thread: the sighting is made by whichever
+            // thread is doing the polling.
+            var phase = new Progress<LaunchPhase>(p => StatusMessage = p switch
+            {
+                LaunchPhase.LookingForTheGame => "Launched — looking for the game...",
+                LaunchPhase.Playing           => "Playing. Mounted until the game closes.",
+                _                             => StatusMessage
+            });
+
             var activeMods = ModList.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).ToList();
-            var result = await _gameLauncher.LaunchGameAsync(GameConfig.GameExecutablePath, GameConfig.LaunchArguments, GameConfig.ActiveGameSupport, activeMods, GameConfig.BaseFolderPath, watch.Token);
+            var result = await _gameLauncher.LaunchGameAsync(GameConfig.GameExecutablePath, GameConfig.LaunchArguments, GameConfig.ActiveGameSupport, activeMods, GameConfig.BaseFolderPath, watch.Token, phase);
 
             if (!result.IsSuccess)
             {

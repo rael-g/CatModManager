@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,5 +19,6 @@ public interface IGameLaunchService
         IGameSupport activeGameSupport,
         IEnumerable<Mod> enabledMods,
         string? gameFolderPath = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        IProgress<LaunchPhase>? phase = null);
 }

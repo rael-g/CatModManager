@@ -29,7 +29,7 @@ public class MockProcessService : IProcessService
 {
     public Task<ProcessRunResult> StartProcessAsync(
         string file, string args, bool admin = false, bool waitForChildren = true, string? watch = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default, IProgress<LaunchPhase>? phase = null)
         => Task.FromResult(new ProcessRunResult(true, false));
 
     public Task OpenFolderAsync(string path) => Task.CompletedTask;
