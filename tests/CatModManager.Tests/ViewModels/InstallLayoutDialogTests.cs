@@ -235,6 +235,32 @@ public class InstallLayoutDialogTests
     }
 
     /// <summary>
+    /// An archive with nothing in it reads as a legitimate archive of zero files, so the dialog used
+    /// to offer "the archive as it came — 0 files" and confirming made a row and an empty folder: a
+    /// mod that looks installed and is not. The 0-byte file a browser leaves beside a running
+    /// download is this case, and installing it again once the download lands would then read as an
+    /// update to a mod that never had contents.
+    /// </summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AnArchiveWithNothingInItIsReportedRatherThanInstalled(bool valid)
+    {
+        await using var world = new InstallWorld();
+        if (valid) world.EmptyButValidArchive(); else world.EmptyTheArchive();
+
+        bool asked = false;
+        world.Answer = _ => { asked = true; return new InstallLayoutChoice("", "WrappedMod"); };
+
+        await world.InstallAsync();
+
+        Assert.False(asked, "The dialog was opened over an archive with nothing to choose from.");
+        Assert.Empty(world.ModList.AllMods);
+        Assert.False(Directory.Exists(Path.Combine(world.ModsFolder, "WrappedMod")));
+        Assert.Contains("WrappedMod.zip", world.Installer.StatusMessage);
+    }
+
+    /// <summary>
     /// Clicking Main and then Addon is not the same answer as clicking Addon and then Main: the
     /// second click is the one that wins a file both folders carry. The tree reports what is
     /// selected, not when, so the order has to be kept as it happens.
@@ -361,6 +387,19 @@ public class InstallLayoutDialogTests
 
         /// <summary>Leaves the archive unreadable, the way a bad upload arrives.</summary>
         public void DamageTheArchive() => File.WriteAllText(_archivePath, "not a zip");
+
+        /// <summary>
+        /// The placeholder a browser leaves beside a running download: the name is there, the bytes
+        /// are not yet.
+        /// </summary>
+        public void EmptyTheArchive() => File.WriteAllBytes(_archivePath, []);
+
+        /// <summary>A zip that is entirely well-formed and carries nothing.</summary>
+        public void EmptyButValidArchive()
+        {
+            File.Delete(_archivePath);
+            ZipFile.Open(_archivePath, ZipArchiveMode.Create).Dispose();
+        }
 
         public Task InstallAsync(string? mountPointId = null) =>
             _installer.InstallModAtMountPointAsync(_archivePath, mountPointId);

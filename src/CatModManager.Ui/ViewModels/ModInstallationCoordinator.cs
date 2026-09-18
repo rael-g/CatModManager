@@ -175,6 +175,17 @@ public partial class ModInstallationCoordinator : ObservableObject
             return;
         }
 
+        // Nothing inside is a message, the same as nothing readable. A zip of zero bytes and a valid
+        // empty one both list cleanly as zero files, and carrying on offers "the archive as it came
+        // — 0 files", makes the row, and leaves an empty folder that looks installed. The browser's
+        // 0-byte placeholder beside a running .part download is exactly this file.
+        if (entries.Count == 0)
+        {
+            StatusMessage = $"'{Path.GetFileName(sourcePath)}' has nothing in it — nothing to install.";
+            _logService.Log(StatusMessage);
+            return;
+        }
+
         var answer  = await AskInstallLayout(new InstallLayoutRequest(
             sourcePath, ArchiveNode.Build(entries), config.EffectiveMountPoints, mountPointId, suggestedName));
 
