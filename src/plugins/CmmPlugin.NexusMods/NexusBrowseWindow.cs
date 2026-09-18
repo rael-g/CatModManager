@@ -672,9 +672,19 @@ public class NexusBrowseWindow : Window
             btnPanel.Children.Add(dlBtn);
         }
 
+        var thumbnail = new CmmRemoteImage(mod.PictureUrl)
+        {
+            Width             = 96,
+            Height            = 54,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin            = new Thickness(0, 0, 10, 0),
+        };
+
         var card = new DockPanel { LastChildFill = true };
         DockPanel.SetDock(btnPanel, Dock.Right);
+        DockPanel.SetDock(thumbnail, Dock.Left);
         card.Children.Add(btnPanel);
+        card.Children.Add(thumbnail);
         card.Children.Add(infoStack);
 
         var border = new Border

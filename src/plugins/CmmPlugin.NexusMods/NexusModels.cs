@@ -429,6 +429,7 @@ public class NexusBrowseMod
     public long   EndorsementCount { get; set; }
     public string Version          { get; set; } = string.Empty;
     public string GameDomain       { get; set; } = string.Empty;
+    public string PictureUrl       { get; set; } = string.Empty;
     public int    TotalCount       { get; set; }
 }
 

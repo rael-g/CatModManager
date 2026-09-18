@@ -491,6 +491,7 @@ public class NexusApiService
                 EndorsementCount = m.Endorsements,
                 Version          = m.Version,
                 GameDomain       = gameDomain,
+                PictureUrl       = m.PictureUrl,
                 TotalCount       = total
             }).ToList(), total, null);
         }
