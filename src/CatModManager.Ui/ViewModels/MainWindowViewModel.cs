@@ -470,7 +470,30 @@ public partial class MainWindowViewModel : ObservableObject
             ? await _overwrites.LoadAsync(CurrentGameId)
             : null;
 
-        return ModFolderReconciler.Reconcile(ModList.AllMods.ToList(), scanned, overwrites, adopt);
+        return ModFolderReconciler.Reconcile(ModList.AllMods.ToList(), scanned, overwrites,
+                                             adopt ?? await UnclaimedCaptureFoldersAsync(overwrites));
+    }
+
+    /// <summary>
+    /// The capture folders registered for this game that no profile lists — which the open one may
+    /// take, because there is nobody else they could belong to.
+    ///
+    /// Without this a folder that left its profile is unreachable: it is on disk and in the registry,
+    /// so every scan recognises it and every scan refuses to adopt it, and the screen that exists to
+    /// show it never sees it. One save of a list that did not have it is enough to get there.
+    /// </summary>
+    private async Task<IReadOnlyCollection<string>?> UnclaimedCaptureFoldersAsync(
+        IReadOnlyDictionary<string, string>? overwrites)
+    {
+        if (overwrites is not { Count: > 0 } || CurrentGameId <= 0) return null;
+
+        var elsewhere = await _profileService.ModPathsClaimedElsewhereAsync(
+            CurrentGameId, ProfileManager.CurrentProfile?.Id ?? 0);
+
+        var claimed = new HashSet<string>(elsewhere.Select(ModFolderReconciler.PathKey),
+                                          StringComparer.Ordinal);
+
+        return overwrites.Keys.Where(p => !claimed.Contains(p)).ToList();
     }
 
     /// <summary>

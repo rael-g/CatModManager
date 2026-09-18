@@ -70,6 +70,13 @@ public sealed class FakeProfileService : IProfileService
         return Task.CompletedTask;
     }
 
+    public Task<IReadOnlyCollection<string>> ModPathsClaimedElsewhereAsync(long gameId, long exceptProfileId)
+        => Task.FromResult<IReadOnlyCollection<string>>(
+            _profiles.Values.Where(p => p.GameId == gameId && p.Id != exceptProfileId)
+                            .SelectMany(p => p.Mods.Select(m => m.ModRootPath))
+                            .Distinct()
+                            .ToList());
+
     private static IReadOnlyList<ProfileSummary> Summaries(IEnumerable<Profile> profiles)
         => profiles.OrderBy(p => p.Name, StringComparer.Ordinal)
                    .Select(p => new ProfileSummary(p.Id, p.Name))

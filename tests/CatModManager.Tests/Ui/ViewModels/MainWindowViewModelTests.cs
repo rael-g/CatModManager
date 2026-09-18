@@ -29,6 +29,7 @@ public class MainWindowViewModelTests : IDisposable
     private readonly MockConfigService _mockConfigService;
     private readonly MockGameSupportService _mockGameSupportService;
     private readonly MockVfsOrchestrationService _mockVfsService;
+    private readonly FakeOverwriteRegistry _overwrites = new();
 
     public MainWindowViewModelTests()
     {
@@ -71,7 +72,8 @@ public class MainWindowViewModelTests : IDisposable
             new GameDiscoveryService(_mockGameSupportService, Enumerable.Empty<IGameScanner>()),
             new FakeGlobalToolService(),
             new CatModManager.Ui.Plugins.AppSessionState(),
-            new MockPluginLoader());
+            new MockPluginLoader(),
+            overwrites: _overwrites);
     }
 
     /// <summary>
@@ -118,6 +120,67 @@ public class MainWindowViewModelTests : IDisposable
         vm.ApplyModFolderScan(new ModReconcileResult([folder], [], []));
 
         Assert.Equal([folder], vm.Overrides.Folders);
+        Assert.Empty(vm.ModList.DisplayedMods);
+    }
+
+    /// <summary>
+    /// A capture folder that left its profile was on disk and in the registry, and so was recognised
+    /// by every scan and adopted by none — the screen that exists to show it never saw it, and there
+    /// was no way back through the UI. One save of a list that did not have it is enough to get
+    /// there, and it is where his RE requiem profile already was.
+    /// </summary>
+    [Fact]
+    public async Task ACaptureFolderNoProfileClaimsIsTakenBackByTheOneThatFindsIt()
+    {
+        var vm = CreateViewModel();
+        await vm.InitialLoadTask;
+
+        _mockFileService.ForceExists = true;
+        vm.GameManager.CurrentGame = new Game { Id = 7, DisplayName = "RE" };
+
+        string mods = Path.Combine(_tempDir, "mods");
+        string ovr  = ModFolderReconciler.PathKey(Path.Combine(mods, "[overwrite] Default — data"));
+
+        _mockScanner.ModsToReturn = [new Mod { Name = "[overwrite] Default — data", ModRootPath = ovr }];
+        await _overwrites.RegisterAsync(vm.CurrentGameId, ovr, "data");
+
+        var scan = await vm.ScanModsFolderAsync(mods);
+        vm.ApplyModFolderScan(scan!.Value);
+
+        Assert.Equal([ovr], vm.Overrides.Folders.Select(m => m.ModRootPath));
+        Assert.Empty(vm.ModList.DisplayedMods);
+    }
+
+    /// <summary>
+    /// And one another profile lists stays there. The library is shared, so every profile's scan
+    /// finds every capture folder; taking them all would show one profile's captures in whichever
+    /// profile happens to be open.
+    /// </summary>
+    [Fact]
+    public async Task ACaptureFolderAnotherProfileClaimsIsLeftAlone()
+    {
+        var vm = CreateViewModel();
+        await vm.InitialLoadTask;
+
+        _mockFileService.ForceExists = true;
+        vm.GameManager.CurrentGame = new Game { Id = 7, DisplayName = "RE" };
+
+        string mods = Path.Combine(_tempDir, "mods");
+        string ovr  = ModFolderReconciler.PathKey(Path.Combine(mods, "[overwrite] Other — data"));
+
+        await _mockProfileService.SaveProfileAsync(new Profile
+        {
+            Name = "Other", GameId = 7,
+            Mods = [new Mod { Name = "[overwrite] Other — data", ModRootPath = ovr }]
+        });
+
+        _mockScanner.ModsToReturn = [new Mod { Name = "[overwrite] Other — data", ModRootPath = ovr }];
+        await _overwrites.RegisterAsync(vm.CurrentGameId, ovr, "data");
+
+        var scan = await vm.ScanModsFolderAsync(mods);
+        vm.ApplyModFolderScan(scan!.Value);
+
+        Assert.Empty(vm.Overrides.Folders);
         Assert.Empty(vm.ModList.DisplayedMods);
     }
 

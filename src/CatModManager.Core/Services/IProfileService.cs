@@ -50,4 +50,13 @@ public interface IProfileService
     /// Removing the inventory row is enough: profile_entries cascades from it.
     /// </summary>
     Task UninstallModAsync(long gameId, string modRootPath);
+
+    /// <summary>
+    /// The mod paths any profile of this game lists, except <paramref name="exceptProfileId"/>.
+    ///
+    /// Asked about capture folders: the mods library is shared between profiles, so a scan finding
+    /// one cannot tell whose it is. A folder no profile claims is nobody's, and the profile that
+    /// finds it may take it.
+    /// </summary>
+    Task<IReadOnlyCollection<string>> ModPathsClaimedElsewhereAsync(long gameId, long exceptProfileId);
 }

@@ -22,7 +22,27 @@ public class MockPathService : ICatPathService
 
 public class MockModScanner : IModScanner
 {
-    public Task<IEnumerable<Mod>> ScanDirectoryAsync(string path) => Task.FromResult(Enumerable.Empty<Mod>());
+    public IEnumerable<Mod> ModsToReturn { get; set; } = Enumerable.Empty<Mod>();
+
+    public Task<IEnumerable<Mod>> ScanDirectoryAsync(string path) => Task.FromResult(ModsToReturn);
+}
+
+public class FakeOverwriteRegistry : IOverwriteRegistry
+{
+    private readonly Dictionary<long, Dictionary<string, string>> _byGame = new();
+
+    public Task<IReadOnlyDictionary<string, string>> LoadAsync(long gameId) =>
+        Task.FromResult<IReadOnlyDictionary<string, string>>(
+            _byGame.TryGetValue(gameId, out var folders) ? folders : new Dictionary<string, string>());
+
+    public Task RegisterAsync(long gameId, string folderPath, string mountPointId)
+    {
+        if (!_byGame.TryGetValue(gameId, out var folders))
+            _byGame[gameId] = folders = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        folders[ModFolderReconciler.PathKey(folderPath)] = mountPointId;
+        return Task.CompletedTask;
+    }
 }
 
 public class MockProcessService : IProcessService
