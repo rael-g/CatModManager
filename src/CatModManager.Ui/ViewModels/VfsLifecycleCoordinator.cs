@@ -36,8 +36,11 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// <summary>
     /// Called when capturing put a file in a folder the mods list does not know about yet. Wired to
     /// whatever rescanning the mods folder does, which is what the user had to reach for by hand.
+    ///
+    /// Given the folders captured into: they belong to the profile that is open, and a scan on its
+    /// own has no way to know that of a folder shared with every other profile.
     /// </summary>
-    public Func<Task>? ModsChangedOnDisk { get; set; }
+    public Func<IReadOnlyCollection<string>, Task>? ModsChangedOnDisk { get; set; }
 
     [ObservableProperty] private string _statusMessage = "Ready";
 
@@ -371,7 +374,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             captured += await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
         }
 
-        if (captured > 0 && ModsChangedOnDisk != null) await ModsChangedOnDisk();
+        if (captured > 0 && ModsChangedOnDisk != null)
+            await ModsChangedOnDisk(captureRoots.Values.Select(t => t.Root).ToList());
     }
 
     /// <summary>

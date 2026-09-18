@@ -61,7 +61,7 @@ public class ReviewAfterUnmountTests
 
         int rescans = 0;
         var coordinator = Coordinator();
-        coordinator.ModsChangedOnDisk = () => { rescans++; return Task.CompletedTask; };
+        coordinator.ModsChangedOnDisk = _ => { rescans++; return Task.CompletedTask; };
 
         await coordinator.ToggleMountInternal();
 
@@ -81,7 +81,7 @@ public class ReviewAfterUnmountTests
 
         int rescans = 0;
         var coordinator = Coordinator();
-        coordinator.ModsChangedOnDisk = () => { rescans++; return Task.CompletedTask; };
+        coordinator.ModsChangedOnDisk = _ => { rescans++; return Task.CompletedTask; };
 
         await coordinator.ToggleMountInternal();
 

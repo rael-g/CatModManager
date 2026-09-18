@@ -30,7 +30,7 @@ public class OverwriteIsManagedTests
     {
         var renamed = new Mod("My kept files", Path, 0);
 
-        var result = ModFolderReconciler.Reconcile([], [renamed], Registry());
+        var result = ModFolderReconciler.Reconcile([], [renamed], Registry(), [Path]);
 
         Assert.True(result.Mods.Single().IsOverwrite);
         Assert.Equal("data", result.Mods.Single().MountPointId);
@@ -55,12 +55,41 @@ public class OverwriteIsManagedTests
     public void ItArrivesEnabledAndPinned()
     {
         var result = ModFolderReconciler.Reconcile(
-            [], [new Mod("Apocalypse", "/mods/Apocalypse", 0), Folder()], Registry());
+            [], [new Mod("Apocalypse", "/mods/Apocalypse", 0), Folder()], Registry(), [Path]);
 
         var mod = result.Mods.Single(m => m.IsOverwrite);
         Assert.True(mod.IsEnabled);
         Assert.True(mod.IsPinned);
         Assert.False(result.Mods.Single(m => !m.IsOverwrite).IsPinned);
+    }
+
+    /// <summary>
+    /// The mods library is shared by every profile, so a scan finds every profile's capture folder.
+    /// Taking them all in is what put "[overwrite] Skyrim copy — root" into the list of a profile
+    /// that will never mount it, ticked, saying it is about to deploy.
+    /// </summary>
+    [Fact]
+    public void AnotherProfilesCaptureFolderIsNotTakenIn()
+    {
+        var result = ModFolderReconciler.Reconcile([], [Folder()], Registry());
+
+        Assert.Empty(result.Mods);
+        Assert.Empty(result.Added);
+    }
+
+    /// <summary>
+    /// Only what arrives is refused. One already in the profile stays through every refresh: dropping
+    /// it would throw away the user's order, and the files are his.
+    /// </summary>
+    [Fact]
+    public void OneAlreadyInTheProfileSurvivesAnOrdinaryRefresh()
+    {
+        var mine = Folder();
+
+        var result = ModFolderReconciler.Reconcile([mine], [Folder()], Registry());
+
+        Assert.Same(mine, result.Mods.Single());
+        Assert.Empty(result.Removed);
     }
 
     /// <summary>

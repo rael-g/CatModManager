@@ -178,7 +178,7 @@ public partial class MainWindowViewModel : ObservableObject
             () => GameConfig.ModsFolderPath ?? "",
             () => ProfileManager.CurrentProfileName ?? "Default")
         {
-            ModsChangedOnDisk = Refresh,
+            ModsChangedOnDisk = RefreshAdopting,
         };
         Installer = new ModInstallationCoordinator(modManagementService, modScanner, archiveExtractor, fileService, logService, sessionState, uiExtensionHost, () => GameConfig, () => ModList,
             (mod, source) => { SyncActiveModsToState(); ProfileManager.AutoSave(); });
@@ -444,7 +444,8 @@ public partial class MainWindowViewModel : ObservableObject
     /// Reads <paramref name="folder"/> and works out what would change, without changing anything.
     /// Returns null when the folder is unusable.
     /// </summary>
-    public async Task<ModReconcileResult?> ScanModsFolderAsync(string? folder)
+    public async Task<ModReconcileResult?> ScanModsFolderAsync(
+        string? folder, IReadOnlyCollection<string>? adopt = null)
     {
         if (string.IsNullOrWhiteSpace(folder) || !_fileService.DirectoryExists(folder))
         {
@@ -461,7 +462,7 @@ public partial class MainWindowViewModel : ObservableObject
             ? await _overwrites.LoadAsync(CurrentGameId)
             : null;
 
-        return ModFolderReconciler.Reconcile(ModList.AllMods.ToList(), scanned, overwrites);
+        return ModFolderReconciler.Reconcile(ModList.AllMods.ToList(), scanned, overwrites, adopt);
     }
 
     /// <summary>
@@ -528,9 +529,15 @@ public partial class MainWindowViewModel : ObservableObject
     /// removal means that mod really was deleted from under the app — reporting it is the point.
     /// </summary>
     [RelayCommand]
-    private async Task Refresh()
+    private Task Refresh() => RefreshAdopting(null);
+
+    /// <summary>
+    /// A refresh that is allowed to take the given capture folders into the list. Called by the
+    /// mount that just filled them, which is the one moment a capture folder is this profile's.
+    /// </summary>
+    private async Task RefreshAdopting(IReadOnlyCollection<string>? adopt)
     {
-        if (await ScanModsFolderAsync(GameConfig.ModsFolderPath) is { } result)
+        if (await ScanModsFolderAsync(GameConfig.ModsFolderPath, adopt) is { } result)
             ApplyModFolderScan(result);
     }
     [RelayCommand] private void ClearFocus() => RequestClearFocus?.Invoke();
