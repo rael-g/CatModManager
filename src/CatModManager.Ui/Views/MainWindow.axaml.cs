@@ -335,49 +335,25 @@ public partial class MainWindow : Window
         return game;
     }
 
-    /// <summary>
-    /// Archive and folder are separate menu entries rather than one picker falling back to the
-    /// other. The fallback made cancelling the file dialog open a folder dialog, so backing out of
-    /// "add a mod" took two dismissals and looked like the app had ignored the first one.
-    /// </summary>
     private void AddModFromArchive_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
-        if (DataContext is not MainWindowViewModel vm) return;
-
-        var files = await CmmPick.FilesAsync(this, "Select Mod Archive",
-            [CmmPick.Kind("Mod Archives", "*.zip", "*.7z", "*.rar", "*.tar"), CmmPick.AnyFile],
-            startIn: vm.GameConfig.DownloadsFolderPath);
-
-        foreach (var file in files)
-            await vm.AddModCommand.ExecuteAsync(file);
+        if (DataContext is MainWindowViewModel vm) await WorkspaceActions.AddModFromArchiveAsync(this, vm);
     });
 
     private void AddModFromFolder_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
-        if (DataContext is not MainWindowViewModel vm) return;
+        if (DataContext is MainWindowViewModel vm) await WorkspaceActions.AddModFromFolderAsync(this, vm);
+    });
 
-        if (await CmmPick.FolderAsync(this, "Select Mod Folder", vm.GameConfig.DownloadsFolderPath)
-            is { } picked)
-            await vm.AddModCommand.ExecuteAsync(picked);
+    private void BrowsePlugins_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
+    {
+        if (DataContext is MainWindowViewModel vm) await WorkspaceActions.BrowsePluginsAsync(this, vm);
     });
 
     private void ChangeMountPoint_Click(object? sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is MainWindowViewModel vm)
             await MountPointPickerDialog.AskAndAssignAsync(this, vm);
-    });
-
-    /// <summary>
-    /// Opened from the code-behind rather than through a command: showing a window needs an owner,
-    /// and the view model has no business knowing about one. Every other dialog here works the same.
-    /// </summary>
-    private void BrowsePlugins_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if ((DataContext as MainWindowViewModel)?.PluginBrowser is not { } vm) return;
-
-        await new PluginBrowserWindow(vm).ShowDialog(this);
-
-        vm.RefreshInstalledPlugins();
     });
 
     /// <summary>

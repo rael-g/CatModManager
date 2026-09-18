@@ -1,5 +1,6 @@
 using System.Linq;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using CatModManager.Ui.ViewModels;
@@ -22,7 +23,7 @@ public class ProfileSelectorTests
         window.DataContext = vm;
         window.Show();
 
-        var selector = window.FindControl<ComboBox>("ProfileSelector");
+        var selector = window.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(c => c.Name == "ProfileSelector");
         Assert.NotNull(selector);
         
         Assert.NotNull(selector.ItemsSource);
@@ -37,7 +38,7 @@ public class ProfileSelectorTests
         window.DataContext = vm;
         window.Show();
 
-        var selector = window.FindControl<ComboBox>("ProfileSelector");
+        var selector = window.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(c => c.Name == "ProfileSelector");
         Assert.NotNull(selector);
 
         vm.ProfileManager.AvailableProfiles.Clear();

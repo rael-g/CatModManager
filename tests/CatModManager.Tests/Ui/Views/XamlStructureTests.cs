@@ -23,6 +23,9 @@ public class XamlStructureTests
     private static XDocument LoadMainWindow() =>
         XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/Views/MainWindow.axaml"));
 
+    private static XDocument LoadSidebar() =>
+        XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/Views/SidebarView.axaml"));
+
     private static XDocument LoadAppAxaml() =>
         XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/App.axaml"));
 
@@ -55,7 +58,7 @@ public class XamlStructureTests
     [Fact]
     public void RequiredControl_ProfileSelector_ExistsWithCorrectName()
     {
-        var doc = LoadMainWindow();
+        var doc = LoadSidebar();
         
         var selector = doc.Descendants(av + "ComboBox")
             .FirstOrDefault(c => c.Attribute("Name")?.Value == "ProfileSelector");
@@ -165,7 +168,7 @@ public class XamlStructureTests
     [Fact]
     public void ProfileSelector_HasCorrectBindings()
     {
-        var doc = LoadMainWindow();
+        var doc = LoadSidebar();
         
         var selector = doc.Descendants(av + "ComboBox")
             .FirstOrDefault(c => c.Attribute("Name")?.Value == "ProfileSelector");

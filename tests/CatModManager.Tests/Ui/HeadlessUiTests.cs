@@ -138,7 +138,7 @@ public class HeadlessUiTests
         window.DataContext = vm;
         window.Show();
 
-        var selector = window.FindControl<ComboBox>("ProfileSelector");
+        var selector = window.GetVisualDescendants().OfType<ComboBox>().FirstOrDefault(c => c.Name == "ProfileSelector");
         Assert.NotNull(selector);
 
         vm.ProfileManager.AvailableProfiles.Clear();
