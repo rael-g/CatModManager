@@ -1,12 +1,11 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using CmmPlugin.REEngine.Models;
 
 namespace CmmPlugin.REEngine.Services;
 
-/// <summary>Detects RE Engine games and probes for REFramework installation.</summary>
+/// <summary>Detects RE Engine games.</summary>
 public static class ReEngineDetector
 {
     /// <summary>
@@ -17,22 +16,22 @@ public static class ReEngineDetector
 
     /// <summary>
     /// Titles someone has looked at, which is not the same as titles supported. A game missing here
-    /// is still detected; it is only nameless, and nothing is claimed about its REFramework support.
+    /// is still detected; it is only nameless.
     /// </summary>
     private static readonly Dictionary<string, ReEngineGame> _byExe =
         new(StringComparer.OrdinalIgnoreCase)
         {
-            ["re2.exe"]                 = new("re2r",       "Resident Evil 2",       true),
-            ["re3.exe"]                 = new("re3r",       "Resident Evil 3",       true),
-            ["re7.exe"]                 = new("re7",        "Resident Evil 7",       true),
-            ["re8.exe"]                 = new("re_village", "Resident Evil Village", true),
-            ["re4.exe"]                 = new("re4r",       "Resident Evil 4",       true),
-            ["re9.exe"]                 = new("re9",        "Resident Evil 9",       true),
-            ["DevilMayCry5.exe"]        = new("dmc5",       "Devil May Cry 5",       true),
-            ["MonsterHunterRise.exe"]   = new("mh_rise",    "Monster Hunter Rise",   true),
-            ["MonsterHunterWilds.exe"]  = new("mh_wilds",   "Monster Hunter Wilds",  true),
-            ["DD2.exe"]                 = new("dd2",        "Dragon's Dogma 2",      true),
-            ["StreetFighter6.exe"]      = new("sf6",        "Street Fighter 6",      false),
+            ["re2.exe"]                 = new("re2r",       "Resident Evil 2"),
+            ["re3.exe"]                 = new("re3r",       "Resident Evil 3"),
+            ["re7.exe"]                 = new("re7",        "Resident Evil 7"),
+            ["re8.exe"]                 = new("re_village", "Resident Evil Village"),
+            ["re4.exe"]                 = new("re4r",       "Resident Evil 4"),
+            ["re9.exe"]                 = new("re9",        "Resident Evil 9"),
+            ["DevilMayCry5.exe"]        = new("dmc5",       "Devil May Cry 5"),
+            ["MonsterHunterRise.exe"]   = new("mh_rise",    "Monster Hunter Rise"),
+            ["MonsterHunterWilds.exe"]  = new("mh_wilds",   "Monster Hunter Wilds"),
+            ["DD2.exe"]                 = new("dd2",        "Dragon's Dogma 2"),
+            ["StreetFighter6.exe"]      = new("sf6",        "Street Fighter 6"),
         };
 
     /// <param name="gameFolder">
@@ -80,32 +79,7 @@ public static class ReEngineDetector
             ? Path.GetFileName(dir.TrimEnd(Path.DirectorySeparatorChar))
             : Path.GetFileNameWithoutExtension(executablePath);
 
-        return new ReEngineGame(name.ToLowerInvariant(), name, null);
-    }
-
-    public static bool IsReFrameworkInstalled(string? gameFolder)
-    {
-        if (string.IsNullOrEmpty(gameFolder)) return false;
-        return File.Exists(Path.Combine(gameFolder, "dinput8.dll"))
-            || File.Exists(Path.Combine(gameFolder, "REFramework.dll"));
-    }
-
-    public static string GetReFrameworkVersion(string? gameFolder)
-    {
-        if (string.IsNullOrEmpty(gameFolder)) return "";
-        var dll = Path.Combine(gameFolder, "dinput8.dll");
-        if (!File.Exists(dll)) dll = Path.Combine(gameFolder, "REFramework.dll");
-        if (!File.Exists(dll)) return "";
-        try { return FileVersionInfo.GetVersionInfo(dll).FileVersion?.Trim() ?? ""; }
-        catch { return ""; }
-    }
-
-    public static int CountReFrameworkScripts(string? gameFolder)
-    {
-        if (string.IsNullOrEmpty(gameFolder)) return 0;
-        var dir = Path.Combine(gameFolder, "reframework", "autorun");
-        if (!Directory.Exists(dir)) return 0;
-        return Directory.GetFiles(dir, "*.lua", SearchOption.AllDirectories).Length;
+        return new ReEngineGame(name.ToLowerInvariant(), name);
     }
 }
 

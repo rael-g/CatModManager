@@ -90,19 +90,6 @@ public class ReEngineDetectorTests : IDisposable
     }
 
     /// <summary>
-    /// Nothing is known about REFramework on a title nobody has looked at, and null says exactly
-    /// that. Street Fighter 6 is the reason it cannot be assumed: there the answer is a real no.
-    /// </summary>
-    [Fact]
-    public void AnUnknownTitleClaimsNothingAboutReFramework()
-    {
-        File.WriteAllText(Path.Combine(_gameDir, "re_chunk_000.pak"), "");
-
-        Assert.Null(ReEngineDetector.Detect(Install("re10.exe"), _gameDir)?.HasReFrameworkSupport);
-        Assert.False(ReEngineDetector.Detect(Install("StreetFighter6.exe"))?.HasReFrameworkSupport);
-    }
-
-    /// <summary>
     /// Resident Evil Revelations 2 is MT Framework, not RE Engine, and shares the series name with
     /// half the table. Detecting by the engine's own archive is what tells them apart.
     /// </summary>
