@@ -314,86 +314,16 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
         try
         {
-            string overwriteRoot = options.OverwriteFolderPath;
-
-            var mountPoints = options.MountPoints;
-            if (mountPoints.Count == 0)
+            if (options.MountPoints.Count == 0)
                 return OperationResult.Failure("ERROR: No mount points defined for this profile.");
 
-            var mountInfo = new MountInfo
-            {
-                GameFolderPath = options.GameFolderPath,
-                ActiveMods     = options.ActiveMods.Cast<IModInfo>().ToList()
-            };
-            foreach (var hook in _vfsHooks)
-                await hook.OnBeforeMountAsync(mountInfo);
+            await AnnounceMountAsync(options);
 
-            _logService.Log($"Mounting {options.ActiveMods.Count} mod(s) → {options.GameFolderPath} ({mountPoints.Count} mount point(s))");
-
-            var planned = new List<PlannedMount>();
-
-            var workingFolders = options.WorkingFolders
-                .Append(BackupFolder.RootOf(options.GameFolderPath))
-                .Where(p => !string.IsNullOrWhiteSpace(p))
-                .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)))
-                .ToList();
-
-            foreach (var mp in mountPoints)
-            {
-                var modsForMp = options.ActiveMods
-                    .Where(m => MountPointMatches(m, mp, mountPoints[0]))
-                    .ToList();
-
-                if (modsForMp.Count == 0) continue;
-
-                string targetPath = ResolveMountPointPath(options.GameFolderPath, mp.Path);
-
-                var vfs = new CatVirtualFileSystem(
-                    _resolver,
-                    _driverFactory(targetPath, BackupFolder.RootFor(options.GameFolderPath, mp.Id)));
-                var owners = new Dictionary<string, Mod>(StringComparer.OrdinalIgnoreCase);
-                var map = await Task.Run(
-                    () => vfs.BuildFileMap(targetPath, modsForMp, workingFolders, owners));
-
-                planned.Add(new PlannedMount(mp, targetPath, vfs, map, modsForMp.Count, owners));
-
-                if (overwriteRoot.Length > 0)
-                    _captureRoots[targetPath] =
-                        (OverwriteFolder.PathFor(overwriteRoot, options.ProfileName, mp.Id), mp.Id);
-
-                _gameIdByMountPoint[targetPath] = options.GameId;
-
-                _stateStore.RecordWorkingFolders(targetPath, workingFolders);
-            }
-
-            await Task.Run(() =>
-            {
-                SettleCase(planned, options.GameFolderPath);
-                SettleOverlaps(planned, options.ActiveMods);
-
-                // Last, so a plugin renames the one file that survived rather than files that were
-                // about to lose anyway.
-                foreach (var p in planned)
-                    ApplyPathRewriters(p.Map, p.Owners,
-                                       RelativeKey(options.GameFolderPath, p.Target));
-            });
+            var planned = await PlanAsync(options);
+            await Task.Run(() => Settle(planned, options));
 
             _deployments.Add(deployment);
-
-            foreach (var p in planned)
-            {
-                await Task.Run(() => p.Vfs.MountPrepared(p.Target, p.Map));
-                deployment.Points.Add(p.Vfs);
-
-                // After mounting, not before: the row these write into is the one the driver creates
-                // when the mount begins.
-                _stateStore.RecordOwner(p.Target, owner);
-
-                if (_captureRoots.TryGetValue(p.Target, out var capture))
-                    _stateStore.RecordCaptureTarget(p.Target, capture.Root, capture.MountPointId);
-
-                _logService.Log($"  [{p.Mp.Name}] → {p.Target} ({p.ModCount} mod(s), {p.Map.Count} file(s))");
-            }
+            await DeployAsync(planned, deployment, owner);
 
             _logService.Log("Mounted.");
             return OperationResult.Success();
@@ -406,6 +336,98 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             catch (Exception cleanupEx) { _logService.LogError("Rollback after failed mount", cleanupEx); }
 
             return OperationResult.Failure($"MOUNT ERROR: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>Lets the plugins see the mount that is about to happen, then says so in the log.</summary>
+    private async Task AnnounceMountAsync(MountOptions options)
+    {
+        var mountInfo = new MountInfo
+        {
+            GameFolderPath = options.GameFolderPath,
+            ActiveMods     = options.ActiveMods.Cast<IModInfo>().ToList()
+        };
+        foreach (var hook in _vfsHooks)
+            await hook.OnBeforeMountAsync(mountInfo);
+
+        _logService.Log($"Mounting {options.ActiveMods.Count} mod(s) → {options.GameFolderPath} " +
+                        $"({options.MountPoints.Count} mount point(s))");
+    }
+
+    /// <summary>
+    /// Works out what each mount point would receive, without touching the game folder. A mount
+    /// point no active mod feeds is left out entirely.
+    /// </summary>
+    private async Task<List<PlannedMount>> PlanAsync(MountOptions options)
+    {
+        var planned     = new List<PlannedMount>();
+        var mountPoints = options.MountPoints;
+
+        var workingFolders = options.WorkingFolders
+            .Append(BackupFolder.RootOf(options.GameFolderPath))
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)))
+            .ToList();
+
+        foreach (var mp in mountPoints)
+        {
+            var modsForMp = options.ActiveMods
+                .Where(m => MountPointMatches(m, mp, mountPoints[0]))
+                .ToList();
+
+            if (modsForMp.Count == 0) continue;
+
+            string targetPath = ResolveMountPointPath(options.GameFolderPath, mp.Path);
+
+            var vfs = new CatVirtualFileSystem(
+                _resolver,
+                _driverFactory(targetPath, BackupFolder.RootFor(options.GameFolderPath, mp.Id)));
+            var owners = new Dictionary<string, Mod>(StringComparer.OrdinalIgnoreCase);
+            var map = await Task.Run(
+                () => vfs.BuildFileMap(targetPath, modsForMp, workingFolders, owners));
+
+            planned.Add(new PlannedMount(mp, targetPath, vfs, map, modsForMp.Count, owners));
+
+            if (options.OverwriteFolderPath.Length > 0)
+                _captureRoots[targetPath] =
+                    (OverwriteFolder.PathFor(options.OverwriteFolderPath, options.ProfileName, mp.Id), mp.Id);
+
+            _gameIdByMountPoint[targetPath] = options.GameId;
+
+            _stateStore.RecordWorkingFolders(targetPath, workingFolders);
+        }
+
+        return planned;
+    }
+
+    /// <summary>Decides the fights inside the plan: case collisions, overlaps, and finally the plugins' renames.</summary>
+    private void Settle(List<PlannedMount> planned, MountOptions options)
+    {
+        SettleCase(planned, options.GameFolderPath);
+        SettleOverlaps(planned, options.ActiveMods);
+
+        // Last, so a plugin renames the one file that survived rather than files that were about to
+        // lose anyway.
+        foreach (var p in planned)
+            ApplyPathRewriters(p.Map, p.Owners, RelativeKey(options.GameFolderPath, p.Target));
+    }
+
+    /// <summary>Puts the settled plan on disk, one mount point at a time, recording each as it lands.</summary>
+    private async Task DeployAsync(List<PlannedMount> planned, Deployment deployment, MountOwner owner)
+    {
+        foreach (var p in planned)
+        {
+            await Task.Run(() => p.Vfs.MountPrepared(p.Target, p.Map));
+            deployment.Points.Add(p.Vfs);
+
+            // After mounting, not before: the row these write into is the one the driver creates
+            // when the mount begins.
+            _stateStore.RecordOwner(p.Target, owner);
+
+            if (_captureRoots.TryGetValue(p.Target, out var capture))
+                _stateStore.RecordCaptureTarget(p.Target, capture.Root, capture.MountPointId);
+
+            _logService.Log($"  [{p.Mp.Name}] → {p.Target} ({p.ModCount} mod(s), {p.Map.Count} file(s))");
         }
     }
 
