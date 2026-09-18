@@ -29,6 +29,7 @@ public class MainWindowViewModelTests : IDisposable
     private readonly MockConfigService _mockConfigService;
     private readonly MockGameSupportService _mockGameSupportService;
     private readonly MockVfsOrchestrationService _mockVfsService;
+    private readonly FakeOverwriteRegistry _overwrites = new();
 
     public MainWindowViewModelTests()
     {
@@ -71,7 +72,8 @@ public class MainWindowViewModelTests : IDisposable
             new GameDiscoveryService(_mockGameSupportService, Enumerable.Empty<IGameScanner>()),
             new FakeGlobalToolService(),
             new CatModManager.Ui.Plugins.AppSessionState(),
-            new MockPluginLoader());
+            new MockPluginLoader(),
+            overwrites: _overwrites);
     }
 
     /// <summary>
@@ -118,6 +120,41 @@ public class MainWindowViewModelTests : IDisposable
         vm.ApplyModFolderScan(new ModReconcileResult([folder], [], []));
 
         Assert.Equal([folder], vm.Overrides.Folders);
+        Assert.Empty(vm.ModList.DisplayedMods);
+    }
+
+    /// <summary>
+    /// A capture folder enters the list where it is made — the mount that filled it names it — and a
+    /// later scan finding it in the library does not put it back. Removing it from the profile has
+    /// to mean something, and a scan that adopts what it finds makes the button undo itself the next
+    /// time the profile is opened.
+    /// </summary>
+    [Fact]
+    public async Task RemovingACaptureFolderFromTheProfileKeepsItOut()
+    {
+        var vm = CreateViewModel();
+        await vm.InitialLoadTask;
+
+        _mockFileService.ForceExists = true;
+        vm.GameManager.CurrentGame = new Game { Id = 7, DisplayName = "RE" };
+
+        string mods = Path.Combine(_tempDir, "mods");
+        vm.GameConfig.ModsFolderPath = mods;
+
+        string ovr = ModFolderReconciler.PathKey(Path.Combine(mods, "[overwrite] Default — data"));
+        _mockScanner.ModsToReturn = [new Mod { Name = "[overwrite] Default — data", ModRootPath = ovr }];
+        await _overwrites.RegisterAsync(7, ovr, "data");
+
+        // The mount that just captured is the one that may bring it in.
+        vm.ApplyModFolderScan((await vm.ScanModsFolderAsync(mods, [ovr]))!.Value);
+        Assert.Equal([ovr], vm.Overrides.Folders.Select(m => m.ModRootPath));
+
+        await vm.RemoveModsAsync([vm.Overrides.Folders[0]]);
+        Assert.Empty(vm.Overrides.Folders);
+
+        vm.ApplyModFolderScan((await vm.ScanModsFolderAsync(mods))!.Value);
+
+        Assert.Empty(vm.Overrides.Folders);
         Assert.Empty(vm.ModList.DisplayedMods);
     }
 

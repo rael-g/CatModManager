@@ -285,9 +285,17 @@ public class SqliteProfileService : IProfileService
 
         using (var cmd = conn.CreateCommand())
         {
+            // A capture folder is not part of the shared library. The rest of the inventory is: a mod
+            // installed under one profile is offered to every other one, switched off. Offering a
+            // capture folder that way hands one profile the files another profile kept — and they
+            // deploy above every mod, so accepting is the game running on someone else's answers.
             cmd.CommandText = """
                 SELECT id, name, mod_root_path, category, version
-                FROM game_mods WHERE game_id = @g ORDER BY id
+                FROM game_mods
+                WHERE game_id = @g
+                  AND mod_root_path NOT IN (SELECT folder_path FROM overwrite_folders
+                                             WHERE game_id = @g)
+                ORDER BY id
                 """;
             cmd.Parameters.AddWithValue("@g", gameId);
             using var reader = cmd.ExecuteReader();

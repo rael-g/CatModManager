@@ -35,4 +35,12 @@ public class SqliteOverwriteRegistry : IOverwriteRegistry
             """,
             ("@game", gameId), ("@path", ModFolderReconciler.PathKey(folderPath)), ("@mount", mountPointId));
     });
+
+    public Task ForgetAsync(long gameId, string folderPath) => Task.Run(() =>
+    {
+        using var conn = _db.Open();
+        Db.Execute(conn, null,
+            "DELETE FROM overwrite_folders WHERE game_id = @game AND folder_path = @path",
+            ("@game", gameId), ("@path", ModFolderReconciler.PathKey(folderPath)));
+    });
 }

@@ -19,11 +19,14 @@ public partial class OverridesViewModel : ObservableObject
 {
     private readonly ModListViewModel _mods;
     private readonly Func<string, Task> _openFolder;
+    private readonly Func<Mod, Task>    _remove;
 
-    public OverridesViewModel(ModListViewModel mods, Func<string, Task> openFolder)
+    public OverridesViewModel(ModListViewModel mods, Func<string, Task> openFolder,
+                              Func<Mod, Task> remove)
     {
         _mods       = mods;
         _openFolder = openFolder;
+        _remove     = remove;
 
         Folders.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
     }
@@ -44,13 +47,13 @@ public partial class OverridesViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Takes the folder out of this profile without touching what is in it. For one that belongs to
-    /// a profile the user no longer has, or never did: the files stay on disk, where he can look at
-    /// them, and the folder comes back the next time a capture lands in it.
+    /// Removes the folder, the same way removing a mod does: off the list, off the disk, out of the
+    /// game's inventory. What is in it exists nowhere else, and that is what makes it a removal and
+    /// not a hiding.
     /// </summary>
     [RelayCommand]
-    private void Forget(Mod? folder)
+    private async Task Remove(Mod? folder)
     {
-        if (folder != null) _mods.AllMods.Remove(folder);
+        if (folder != null) await _remove(folder);
     }
 }

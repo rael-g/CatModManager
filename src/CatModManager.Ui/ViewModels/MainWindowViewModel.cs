@@ -175,7 +175,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         GameConfig = new GameConfigViewModel(gameSupportService, gameDiscoveryService, logService);
         ModList    = new ModListViewModel();
-        Overrides  = new OverridesViewModel(ModList, OpenFolder);
+        Overrides  = new OverridesViewModel(ModList, OpenFolder, mod => RemoveModsAsync([mod]));
         Inspector  = new ModInspectorViewModel(logService);
         Tools      = new ExternalToolsViewModel(processService, vfsOrchestrator, logService, globalToolService);
 
@@ -390,9 +390,21 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand] private async Task AddModFromFolder() { /* handled in coordinator-like flow in view if needed, or proxy here */ }
 
     [RelayCommand]
-    private async Task RemoveMod()
+    private Task RemoveMod()
     {
         var toRemove = (ModList.SelectedMods is { Count: > 1 }) ? ModList.SelectedMods.ToList() : ModList.SelectedMod != null ? new List<Mod> { ModList.SelectedMod } : new List<Mod>();
+        return RemoveModsAsync(toRemove);
+    }
+
+    /// <summary>
+    /// Takes mods off the list, off the disk and out of the game's inventory.
+    ///
+    /// A capture folder goes the same way as any other. It is one of these folders' whole purpose to
+    /// be removable — what is in it exists nowhere else, so leaving it listed somewhere after the
+    /// user said remove is the app deciding it knows better.
+    /// </summary>
+    public async Task RemoveModsAsync(IReadOnlyList<Mod> toRemove)
+    {
         if (toRemove.Count == 0) return;
         try
         {
@@ -400,14 +412,6 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 foreach (var mod in toRemove)
                 {
-                    if (mod.IsOverwrite)
-                    {
-                        _logService.Log($"'{mod.Name}' holds what was captured out of the game folder " +
-                                        "and is not removed from here. Change what is in it from its " +
-                                        "Files tab, or from the recorded decisions.");
-                        continue;
-                    }
-
                     ModList.AllMods.Remove(mod);
 
                     // Only ever delete inside the mods folder. A mod whose install never finished
@@ -424,7 +428,12 @@ public partial class MainWindowViewModel : ObservableObject
                     else if (_fileService.FileExists(mod.ModRootPath)) await Task.Run(() => _fileService.DeleteFile(mod.ModRootPath));
 
                     if (GameManager.CurrentGame is { Id: > 0 } game && !string.IsNullOrEmpty(mod.ModRootPath))
+                    {
                         await _profileService.UninstallModAsync(game.Id, mod.ModRootPath);
+
+                        if (_overwrites != null)
+                            await _overwrites.ForgetAsync(game.Id, mod.ModRootPath);
+                    }
                 }
                 ModList.UpdatePriorities();
             }

@@ -37,10 +37,10 @@
                                         Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Overrides.OpenFolderCommand}"
                                         CommandParameter="{Binding}"/>
 
-                                <Button Grid.Column="2" Content="Remove from profile" Margin="8,0,0,0" FontSize="11"
+                                <Button Grid.Column="2" Content="Remove" Margin="8,0,0,0" FontSize="11"
                                         VerticalAlignment="Center"
-                                        ToolTip.Tip="Leaves the files on disk. The folder comes back the next time a capture lands in it."
-                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Overrides.ForgetCommand}"
+                                        ToolTip.Tip="Deletes the folder and everything captured into it. These files exist nowhere else."
+                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Overrides.RemoveCommand}"
                                         CommandParameter="{Binding}"/>
                             </Grid>
                         </Border>

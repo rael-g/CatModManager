@@ -17,4 +17,10 @@ public interface IOverwriteRegistry
 
     /// <summary>Records a folder as a capture folder. Repeating it updates the mount point.</summary>
     Task RegisterAsync(long gameId, string folderPath, string mountPointId);
+
+    /// <summary>
+    /// Drops the record, for a folder that is gone. A row pointing at a deleted folder makes every
+    /// scan call it a capture folder again if the name is ever reused.
+    /// </summary>
+    Task ForgetAsync(long gameId, string folderPath);
 }
