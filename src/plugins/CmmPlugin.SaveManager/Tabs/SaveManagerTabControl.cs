@@ -280,15 +280,15 @@ public class SaveManagerTabControl : UserControl
         ToolTip.SetTip(choose, "Point CMM at this game's save folder — for games we don't detect, " +
                                "custom Wine prefixes, or saves on another disk.");
 
-        var auto = CmmControls.ConfirmButton("Forget my folder", "Forget it — sure?",
+        var forget = CmmControls.ConfirmButton("Forget my folder", "Forget it — sure?",
                                         () => _vm.ClearSaveFolderOverride());
-        auto.IsEnabled = _vm.HasSaveFolderOverride;
-        ToolTip.SetTip(auto, "Discard the save folder you chose by hand and go back to the detected one.");
+        forget.IsEnabled = _vm.HasSaveFolderOverride;
+        ToolTip.SetTip(forget, "Discard the save folder you chose by hand and go back to the detected one.");
 
         _vm.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(SaveManagerTabViewModel.HasSaveFolderOverride))
-                auto.IsEnabled = _vm.HasSaveFolderOverride;
+                forget.IsEnabled = _vm.HasSaveFolderOverride;
         };
 
         var bar = new StackPanel
@@ -299,7 +299,7 @@ public class SaveManagerTabControl : UserControl
         };
         bar.Children.Add(refresh);
         bar.Children.Add(choose);
-        bar.Children.Add(auto);
+        bar.Children.Add(forget);
         return bar;
     }
 

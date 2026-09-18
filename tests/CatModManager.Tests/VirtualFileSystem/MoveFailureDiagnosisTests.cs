@@ -98,8 +98,8 @@ public class MoveFailureDiagnosisTests : IDisposable
     [Fact]
     public void PathsAreReportedAsBytesSoOddCharactersShowUp()
     {
-        string source = Path.Combine(_dir, "Star​field.exe");   // zero-width space
-        string dest   = Path.Combine(_dir, ".Star​field.exe");
+        string source = Path.Combine(_dir, "Star\u200Bfield.exe");
+        string dest   = Path.Combine(_dir, ".Star\u200Bfield.exe");
         File.WriteAllText(source, "game");
 
         var report = Report(source, dest);

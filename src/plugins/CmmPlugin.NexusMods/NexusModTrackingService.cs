@@ -98,7 +98,7 @@ public class NexusModTrackingService
         var archiveExts = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { ".zip", ".7z", ".rar" };
 
-        NexusTrackEntry? fallback = null;
+        NexusTrackEntry? archiveRow = null;
         while (reader.Read())
         {
             var path = reader.GetString(0);
@@ -113,9 +113,9 @@ public class NexusModTrackingService
             };
             if (!archiveExts.Contains(System.IO.Path.GetExtension(path)))
                 return entry;
-            fallback ??= entry;
+            archiveRow ??= entry;
         }
-        return fallback;
+        return archiveRow;
     }
 
     /// <summary>Returns the tracked entry with the given Nexus mod ID that corresponds to the
@@ -134,7 +134,7 @@ public class NexusModTrackingService
         var archiveExts = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { ".zip", ".7z", ".rar" };
 
-        NexusTrackEntry? fallback = null; // archive-path row, used only if no dir row found
+        NexusTrackEntry? archiveRow = null;
         while (reader.Read())
         {
             var path = reader.GetString(0);
@@ -151,8 +151,8 @@ public class NexusModTrackingService
             };
             if (!archiveExts.Contains(System.IO.Path.GetExtension(path)))
                 return entry;
-            fallback ??= entry;
+            archiveRow ??= entry;
         }
-        return fallback;
+        return archiveRow;
     }
 }

@@ -128,7 +128,10 @@ public static class FileFacts
     }
 
     private const uint FileReadAttributes      = 0x0080;
-    private const uint FileShareAll            = 0x0001 | 0x0002 | 0x0004; // read | write | delete
+    private const uint FileShareRead           = 0x0001;
+    private const uint FileShareWrite          = 0x0002;
+    private const uint FileShareDelete         = 0x0004;
+    private const uint FileShareAll            = FileShareRead | FileShareWrite | FileShareDelete;
     private const uint OpenExisting            = 3;
     private const uint FileFlagBackupSemantics = 0x02000000;
 

@@ -15,6 +15,9 @@ public class ProcessService : IProcessService
     private readonly IProcessRunner _runner;
     private readonly TimeSpan _gameWatchWindow;
 
+    /// <summary>How often the game is looked for while the watch window is open.</summary>
+    private static readonly TimeSpan GamePollInterval = TimeSpan.FromMilliseconds(100);
+
     /// <param name="gameWatchWindow">
     /// How long to keep looking for the game after the launcher is started. Overridable so tests
     /// that exercise the window expiring do not have to spend the real 30 seconds doing it.
@@ -107,7 +110,7 @@ public class ProcessService : IProcessService
         var deadline = DateTime.UtcNow + _gameWatchWindow;
         while (DateTime.UtcNow < deadline)
         {
-            await Task.Delay(100); // Faster polling for tests
+            await Task.Delay(GamePollInterval);
             
             var children = new List<Process>();
             foreach (var proc in _runner.GetProcesses())

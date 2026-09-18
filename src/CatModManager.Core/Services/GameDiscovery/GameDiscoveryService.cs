@@ -9,7 +9,7 @@ namespace CatModManager.Core.Services.GameDiscovery;
 
 public class GameDiscoveryService : IGameDiscoveryService
 {
-    private const long MinExeSizeBytes = 512 * 1024; // 512 KB
+    private const long MinExeSizeBytes = 512 * 1024;
 
     private static readonly HashSet<string> _excluded = new(StringComparer.OrdinalIgnoreCase)
     {

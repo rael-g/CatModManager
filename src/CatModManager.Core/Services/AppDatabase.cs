@@ -89,7 +89,8 @@ public class AppDatabase
             if (pending.Count == 0) return;
 
             var target = $"{_dbPath}.bak-before-{Path.GetFileNameWithoutExtension(pending[0].Name)}";
-            if (File.Exists(target)) return;   // An earlier attempt already took this one.
+            bool alreadySnapshotted = File.Exists(target);
+            if (alreadySnapshotted) return;
 
             File.Copy(_dbPath, target);
         }

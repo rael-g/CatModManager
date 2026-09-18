@@ -168,6 +168,8 @@ public class FomodWizardWindow : Window
         _stepContent.Content = _vm.CurrentStep != null ? BuildStepPanel(_vm.CurrentStep) : null;
     }
 
+    private string _stepLabel = string.Empty;
+
     /// <summary>
     /// Refreshes the step counter and the footer buttons without rebuilding the step's controls.
     ///
@@ -176,8 +178,6 @@ public class FomodWizardWindow : Window
     /// Deliberately not a full Render(): rebuilding the panel would recreate the very control whose
     /// change handler is running and re-enter through its IsCheckedChanged.
     /// </summary>
-    private string _stepLabel = string.Empty;
-
     private void UpdateNavigation()
     {
         _stepIndicator.Text = _vm.TotalSteps > 0
