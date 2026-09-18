@@ -73,7 +73,7 @@ public class NexusModInfoSection : IInspectorSection
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (ct.IsCancellationRequested) return;
-                Show(into, details);
+                Show(into, details, entry.GameDomain, _log);
             });
         }
         catch (OperationCanceledException)
@@ -85,7 +85,7 @@ public class NexusModInfoSection : IInspectorSection
         }
     }
 
-    private static void Show(StackPanel into, NexusModPageInfo details)
+    private static void Show(StackPanel into, NexusModPageInfo details, string gameDomain, IPluginLogger log)
     {
         into.Children.Clear();
 
@@ -96,11 +96,22 @@ public class NexusModInfoSection : IInspectorSection
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             });
 
+        if (!string.IsNullOrWhiteSpace(details.Summary))
+            into.Children.Add(new TextBlock
+            {
+                Text         = details.Summary,
+                FontSize     = 12,
+                TextWrapping = TextWrapping.Wrap,
+            });
+
         if (!string.IsNullOrWhiteSpace(details.Author))
             into.Children.Add(Field("AUTHOR", details.Author));
 
         if (details.Requirements.Count > 0)
-            into.Children.Add(Requirements(details.Requirements));
+            into.Children.Add(Requirements(details.Requirements, gameDomain, log));
+
+        into.Children.Add(CmmControls.Link("View on Nexus →",
+            () => NexusPage.Open(gameDomain, details.ModId, log)));
     }
 
     private static Control Field(string label, string value) => new StackPanel
@@ -118,7 +129,8 @@ public class NexusModInfoSection : IInspectorSection
     /// list is what the author declared, and saying "missing" would need the cross-reference this
     /// section does not do.
     /// </summary>
-    private static Control Requirements(IReadOnlyList<NexusModRequirement> requirements)
+    private static Control Requirements(IReadOnlyList<NexusModRequirement> requirements,
+                                        string gameDomain, IPluginLogger log)
     {
         var list = new StackPanel { Spacing = 3 };
 
@@ -130,7 +142,9 @@ public class NexusModInfoSection : IInspectorSection
 
             var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
             line.Children.Add(new TextBlock { Text = "•", FontSize = 12, Opacity = 0.5 });
-            line.Children.Add(new TextBlock { Text = name, FontSize = 12, TextWrapping = TextWrapping.Wrap });
+            line.Children.Add(PageOf(requirement, gameDomain) is { } url
+                ? CmmControls.Link(name, () => NexusPage.Open(url, log))
+                : new TextBlock { Text = name, FontSize = 12, TextWrapping = TextWrapping.Wrap });
 
             if (!string.IsNullOrWhiteSpace(requirement.Notes))
                 line.Children.Add(new TextBlock
@@ -153,5 +167,20 @@ public class NexusModInfoSection : IInspectorSection
                 list,
             }
         };
+    }
+
+    /// <summary>
+    /// Where a requirement can be read about, or null when it says nowhere. One hosted elsewhere
+    /// carries its own address; one on Nexus carries only an id, and is assumed to be for the same
+    /// game as the mod that asked for it.
+    /// </summary>
+    private static string? PageOf(NexusModRequirement requirement, string gameDomain)
+    {
+        if (requirement.ExternalRequirement)
+            return string.IsNullOrWhiteSpace(requirement.Url) ? null : requirement.Url;
+
+        return string.IsNullOrWhiteSpace(requirement.ModId)
+            ? null
+            : $"https://www.nexusmods.com/{gameDomain}/mods/{requirement.ModId}";
     }
 }

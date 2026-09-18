@@ -364,7 +364,7 @@ public class NexusApiService
         query ModDetails($filter: ModsFilter) {
           mods(filter: $filter, count: 1) {
             nodes {
-              modId name author pictureUrl
+              modId name author summary pictureUrl
               modRequirements {
                 nexusRequirements { nodes { modId modName externalRequirement url notes } }
               }
@@ -374,8 +374,8 @@ public class NexusApiService
         """;
 
     /// <summary>
-    /// Everything about one mod that the browse list does not carry: who made it, its picture, and
-    /// what it requires. No API key required.
+    /// Everything about one mod that the browse list does not carry: who made it, what it is in one
+    /// line, its picture, and what it requires. No API key required.
     /// </summary>
     /// <returns>Null when the mod is unknown to Nexus, or when the query could not be answered.</returns>
     public async Task<NexusModPageInfo?> GetModPageInfoAsync(
@@ -415,6 +415,7 @@ public class NexusApiService
                 ModId      = node.ModId,
                 Name       = node.Name,
                 Author     = node.Author,
+                Summary    = node.Summary,
                 PictureUrl = node.PictureUrl,
                 Requirements = node.ModRequirements?.NexusRequirements?.Nodes ?? new List<NexusModRequirement>()
             };

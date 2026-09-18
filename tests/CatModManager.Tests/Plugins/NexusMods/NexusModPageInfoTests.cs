@@ -20,6 +20,7 @@ public class NexusModPageInfoTests
               "modId": 790,
               "name": "Appearance Menu Mod",
               "author": "MaximiliumM",
+              "summary": "Ultimate Photo Mode Helper. Spawn Companions. Change Appearances.",
               "pictureUrl": "https://staticdelivery.nexusmods.com/mods/3333/images/790/790-1631509103-891012991.png",
               "modRequirements": {
                 "nexusRequirements": {
@@ -40,12 +41,13 @@ public class NexusModPageInfoTests
         JsonSerializer.Deserialize<NexusModPageResponse>(Payload)!.Data!.Mods!.Nodes.Single();
 
     [Fact]
-    public void ReadsTheAuthorAndThePicture()
+    public void ReadsWhatThePageSaysAboutTheMod()
     {
         var node = Node();
 
         Assert.Equal("MaximiliumM", node.Author);
         Assert.EndsWith("790-1631509103-891012991.png", node.PictureUrl);
+        Assert.StartsWith("Ultimate Photo Mode Helper.", node.Summary);
     }
 
     /// <summary>

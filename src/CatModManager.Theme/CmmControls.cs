@@ -167,6 +167,37 @@ public static class CmmControls
     };
 
     /// <summary>
+    /// Text that goes somewhere when clicked: accent coloured, underlined under the pointer, hand
+    /// cursor. What "somewhere" means is the caller's — opening a browser is not this project's
+    /// business, and a link that only ever opened a URL could not label a mod that scrolls into view.
+    /// </summary>
+    public static TextBlock Link(string text, Action onClick, double fontSize = 12)
+    {
+        var link = new TextBlock
+        {
+            Text         = text,
+            FontSize     = fontSize,
+            Foreground   = CmmPalette.Brushes.Accent,
+            TextWrapping = TextWrapping.Wrap,
+            Cursor       = new Avalonia.Input.Cursor(Avalonia.Input.StandardCursorType.Hand),
+        };
+
+        link.PointerEntered += (_, _) =>
+        {
+            link.TextDecorations = TextDecorations.Underline;
+            link.Foreground      = CmmPalette.Brushes.AccentHover;
+        };
+        link.PointerExited += (_, _) =>
+        {
+            link.TextDecorations = null;
+            link.Foreground      = CmmPalette.Brushes.Accent;
+        };
+        link.PointerPressed += (_, _) => onClick();
+
+        return link;
+    }
+
+    /// <summary>
     /// The style class each kind wears. Public because a control written in XAML asks for the same
     /// look by name, and the name has to come from one place.
     /// </summary>

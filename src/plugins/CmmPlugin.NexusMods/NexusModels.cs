@@ -469,6 +469,10 @@ public class NexusModPageInfo
     public int    ModId      { get; set; }
     public string Name       { get; set; } = string.Empty;
     public string Author     { get; set; } = string.Empty;
+
+    /// <summary>The one-line pitch under the mod's title on its page, not its description.</summary>
+    public string Summary    { get; set; } = string.Empty;
+
     public string PictureUrl { get; set; } = string.Empty;
     public List<NexusModRequirement> Requirements { get; set; } = new();
 }
@@ -513,6 +517,7 @@ public class NexusModPageNode
     [JsonPropertyName("modId")]      public int    ModId      { get; set; }
     [JsonPropertyName("name")]       public string Name       { get; set; } = string.Empty;
     [JsonPropertyName("author")]     public string Author     { get; set; } = string.Empty;
+    [JsonPropertyName("summary")]    public string Summary    { get; set; } = string.Empty;
     [JsonPropertyName("pictureUrl")] public string PictureUrl { get; set; } = string.Empty;
 
     [JsonPropertyName("modRequirements")] public NexusModRequirementsNode? ModRequirements { get; set; }
