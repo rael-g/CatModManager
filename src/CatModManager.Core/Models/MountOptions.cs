@@ -38,4 +38,10 @@ public class MountOptions
 
     /// <summary>Names the overwrite mod, which is one per profile as well as per mount point.</summary>
     public string ProfileName { get; set; } = "";
+
+    /// <summary>
+    /// Whose the capture folders this session fills are. The name above is what they are called and
+    /// the user may change it; this is what says they are this profile's and not another's.
+    /// </summary>
+    public long ProfileId { get; set; }
 }

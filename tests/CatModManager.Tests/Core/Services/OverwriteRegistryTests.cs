@@ -37,7 +37,7 @@ public class OverwriteRegistryTests : IDisposable
     {
         long game = await NewGame();
 
-        await _registry.RegisterAsync(game, "/mods/kept", "data");
+        await _registry.RegisterAsync(game, 1, "/mods/kept", "data");
 
         Assert.Equal("data", (await _registry.LoadAsync(game))[ModFolderReconciler.PathKey("/mods/kept")]);
     }
@@ -55,8 +55,8 @@ public class OverwriteRegistryTests : IDisposable
     {
         long game = await NewGame();
 
-        await _registry.RegisterAsync(game, "/mods/kept", "data");
-        await _registry.RegisterAsync(game, "/mods/kept", "root");
+        await _registry.RegisterAsync(game, 1, "/mods/kept", "data");
+        await _registry.RegisterAsync(game, 1, "/mods/kept", "root");
 
         var folders = await _registry.LoadAsync(game);
         Assert.Single(folders);
@@ -73,7 +73,7 @@ public class OverwriteRegistryTests : IDisposable
         long skyrim = await NewGame();
         long fallout = await NewGame("Fallout");
 
-        await _registry.RegisterAsync(skyrim, "/mods/kept", "data");
+        await _registry.RegisterAsync(skyrim, 1, "/mods/kept", "data");
 
         Assert.Empty(await _registry.LoadAsync(fallout));
     }

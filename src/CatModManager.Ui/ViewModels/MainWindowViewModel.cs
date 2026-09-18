@@ -184,7 +184,8 @@ public partial class MainWindowViewModel : ObservableObject
             fileDecisions,
             () => CurrentGameId,
             () => GameConfig.ModsFolderPath ?? "",
-            () => ProfileManager.CurrentProfileName ?? "Default")
+            () => ProfileManager.CurrentProfileName ?? "Default",
+            () => ProfileManager.CurrentProfile?.Id ?? 0)
         {
             ModsChangedOnDisk = RefreshAdopting,
         };
@@ -476,29 +477,34 @@ public partial class MainWindowViewModel : ObservableObject
             : null;
 
         return ModFolderReconciler.Reconcile(ModList.AllMods.ToList(), scanned, overwrites,
-                                             adopt ?? await UnclaimedCaptureFoldersAsync(overwrites));
+                                             adopt ?? await AdoptableCaptureFoldersAsync());
     }
 
     /// <summary>
-    /// The capture folders registered for this game that no profile lists — which the open one may
-    /// take, because there is nobody else they could belong to.
+    /// The capture folders the open profile may take: its own, and the ones that belong to nobody
+    /// and that no other profile lists.
     ///
-    /// Without this a folder that left its profile is unreachable: it is on disk and in the registry,
-    /// so every scan recognises it and every scan refuses to adopt it, and the screen that exists to
-    /// show it never sees it. One save of a list that did not have it is enough to get there.
+    /// The second group is rows written before an owner was recorded, which are reachable no other
+    /// way — but two profiles of one game answer "is it mine?" the same way about them, so the ones
+    /// another profile is already showing are left to it.
     /// </summary>
-    private async Task<IReadOnlyCollection<string>?> UnclaimedCaptureFoldersAsync(
-        IReadOnlyDictionary<string, string>? overwrites)
+    private async Task<IReadOnlyCollection<string>?> AdoptableCaptureFoldersAsync()
     {
-        if (overwrites is not { Count: > 0 } || CurrentGameId <= 0) return null;
+        if (_overwrites == null || CurrentGameId <= 0) return null;
 
-        var elsewhere = await _profileService.ModPathsClaimedElsewhereAsync(
-            CurrentGameId, ProfileManager.CurrentProfile?.Id ?? 0);
+        long profileId = ProfileManager.CurrentProfile?.Id ?? 0;
 
-        var claimed = new HashSet<string>(elsewhere.Select(ModFolderReconciler.PathKey),
-                                          StringComparer.Ordinal);
+        var mine    = await _overwrites.OwnedByAsync(CurrentGameId, profileId);
+        var unowned = await _overwrites.UnownedAsync(CurrentGameId);
 
-        return overwrites.Keys.Where(p => !claimed.Contains(p)).ToList();
+        if (unowned.Count == 0) return mine;
+
+        var elsewhere = new HashSet<string>(
+            (await _profileService.ModPathsClaimedElsewhereAsync(CurrentGameId, profileId))
+                .Select(ModFolderReconciler.PathKey),
+            StringComparer.Ordinal);
+
+        return [.. mine, .. unowned.Where(p => !elsewhere.Contains(ModFolderReconciler.PathKey(p)))];
     }
 
     /// <summary>

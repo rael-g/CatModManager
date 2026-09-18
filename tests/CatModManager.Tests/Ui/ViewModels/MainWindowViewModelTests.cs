@@ -142,7 +142,7 @@ public class MainWindowViewModelTests : IDisposable
         string ovr  = ModFolderReconciler.PathKey(Path.Combine(mods, "[overwrite] Default — data"));
 
         _mockScanner.ModsToReturn = [new Mod { Name = "[overwrite] Default — data", ModRootPath = ovr }];
-        await _overwrites.RegisterAsync(vm.CurrentGameId, ovr, "data");
+        _overwrites.RegisterUnowned(vm.CurrentGameId, ovr, "data");
 
         var scan = await vm.ScanModsFolderAsync(mods);
         vm.ApplyModFolderScan(scan!.Value);
@@ -175,7 +175,7 @@ public class MainWindowViewModelTests : IDisposable
         });
 
         _mockScanner.ModsToReturn = [new Mod { Name = "[overwrite] Other — data", ModRootPath = ovr }];
-        await _overwrites.RegisterAsync(vm.CurrentGameId, ovr, "data");
+        _overwrites.RegisterUnowned(vm.CurrentGameId, ovr, "data");
 
         var scan = await vm.ScanModsFolderAsync(mods);
         vm.ApplyModFolderScan(scan!.Value);
@@ -203,12 +203,53 @@ public class MainWindowViewModelTests : IDisposable
 
         string ovr = ModFolderReconciler.PathKey(Path.Combine(mods, "[overwrite] Default — data"));
         _mockScanner.ModsToReturn = [new Mod { Name = "[overwrite] Default — data", ModRootPath = ovr }];
-        await _overwrites.RegisterAsync(vm.CurrentGameId, ovr, "data");
+        _overwrites.RegisterUnowned(vm.CurrentGameId, ovr, "data");
 
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
         await vm.ProfileManager.LoadProfileAsync(vm.ProfileManager.CurrentProfile!.Id);
 
         Assert.Equal([ovr], vm.Overrides.Folders.Select(m => m.ModRootPath));
+    }
+
+    /// <summary>
+    /// Two profiles of one game each fill a capture folder of their own, and the library holds both.
+    /// Neither takes the other's: adopting it puts another profile's captured files in this one's
+    /// mount, over the game, which is the REFramework settings of profile 1 turning up in profile 2.
+    /// </summary>
+    [Fact]
+    public async Task TwoProfilesDoNotTakeEachOthersCaptureFolders()
+    {
+        var vm = CreateViewModel();
+        await vm.InitialLoadTask;
+
+        _mockFileService.ForceExists = true;
+        vm.GameManager.CurrentGame = new Game { Id = 7, DisplayName = "RE" };
+
+        string mods = Path.Combine(_tempDir, "mods");
+        vm.GameConfig.ModsFolderPath = mods;
+
+        string first  = ModFolderReconciler.PathKey(Path.Combine(mods, "[overwrite] One — data"));
+        string second = ModFolderReconciler.PathKey(Path.Combine(mods, "[overwrite] Two — data"));
+
+        _mockScanner.ModsToReturn =
+        [
+            new Mod { Name = "[overwrite] One — data", ModRootPath = first },
+            new Mod { Name = "[overwrite] Two — data", ModRootPath = second },
+        ];
+
+        await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
+        long one = vm.ProfileManager.CurrentProfile!.Id;
+        await _overwrites.RegisterAsync(7, one, first, "data");
+
+        await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
+        long two = vm.ProfileManager.CurrentProfile!.Id;
+        await _overwrites.RegisterAsync(7, two, second, "data");
+
+        await vm.ProfileManager.LoadProfileAsync(one);
+        Assert.Equal([first], vm.Overrides.Folders.Select(m => m.ModRootPath));
+
+        await vm.ProfileManager.LoadProfileAsync(two);
+        Assert.Equal([second], vm.Overrides.Folders.Select(m => m.ModRootPath));
     }
 
     [Fact]

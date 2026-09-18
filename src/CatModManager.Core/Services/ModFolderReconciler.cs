@@ -38,8 +38,6 @@ public static class ModFolderReconciler
         var onDisk = new HashSet<string>(scanned.Select(m => PathKey(m.ModRootPath)), StringComparer.Ordinal);
         var known  = new HashSet<string>(existing.Select(m => PathKey(m.ModRootPath)), StringComparer.Ordinal);
 
-        var removed = existing.Where(m => !m.IsInstalling && !onDisk.Contains(PathKey(m.ModRootPath))).ToList();
-
         if (overwrites is { Count: > 0 })
             foreach (var mod in existing.Concat(scanned))
                 if (overwrites.TryGetValue(PathKey(mod.ModRootPath), out var mountPointId))
@@ -51,6 +49,16 @@ public static class ModFolderReconciler
 
         var adoptable = new HashSet<string>(
             (adopt ?? []).Select(PathKey), StringComparer.Ordinal);
+
+        var removed = existing.Where(m => !m.IsInstalling && !onDisk.Contains(PathKey(m.ModRootPath))).ToList();
+
+        // A capture folder that is not this profile's leaves the list even though it is on disk.
+        // Keeping it deploys another profile's captured files over the game — asked for nothing and
+        // winning over every mod, because a capture folder outranks them all.
+        if (adopt != null)
+            removed.AddRange(existing.Where(m => m.IsOverwrite)
+                                     .Where(m => !adoptable.Contains(PathKey(m.ModRootPath)))
+                                     .Where(m => !removed.Contains(m)));
 
         var added = scanned.Where(m => !known.Contains(PathKey(m.ModRootPath)))
                            .Where(m => !m.IsOverwrite || adoptable.Contains(PathKey(m.ModRootPath)))
