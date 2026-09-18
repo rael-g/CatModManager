@@ -112,7 +112,7 @@ public class ProcessService : IProcessService
         if (string.IsNullOrEmpty(gameDir)) return false;
 
         var prefix = gameDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
-        var userSession = Process.GetCurrentProcess().SessionId;
+        var userSession = _runner.GetSessionId(Process.GetCurrentProcess());
 
         var deadline = DateTime.UtcNow + _gameWatchWindow;
         while (DateTime.UtcNow < deadline)
@@ -124,7 +124,8 @@ public class ProcessService : IProcessService
             {
                 try
                 {
-                    if (proc.SessionId != userSession) continue;
+                    if (userSession is int mine && _runner.GetSessionId(proc) is int theirs && theirs != mine)
+                        continue;
                     if (RunsFrom(prefix, _runner.GetMainModuleFileName(proc), _runner.GetLaunchPath(proc)))
                         children.Add(proc);
                 }

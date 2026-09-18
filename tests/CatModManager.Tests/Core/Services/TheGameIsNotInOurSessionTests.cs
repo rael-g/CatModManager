@@ -1,0 +1,61 @@
+using System;
+using System.Diagnostics;
+using System.Threading.Tasks;
+using CatModManager.Core.Services;
+using CatModManager.Tests.Support;
+using NSubstitute;
+using Xunit;
+
+namespace CatModManager.Tests.Core.Services;
+
+/// <summary>
+/// A game started through Steam does not belong to CMM's session, and on Linux it cannot: Steam has
+/// a session of its own and everything it starts inherits that one. Whether the process is the game
+/// is answered by where it runs from, and nothing else may overrule it.
+/// </summary>
+public class TheGameIsNotInOurSessionTests
+{
+    private static async Task<ProcessRunResult> Search(IProcessRunner runner) =>
+        await new ProcessService(new MockLogService(), runner, TimeSpan.FromMilliseconds(500))
+            .StartProcessAsync("steam", "-applaunch 489830", false,
+                               waitForChildren: true, watchFolder: "/games/skyrim");
+
+    private static IProcessRunner Running(int? mySession, int? itsSession)
+    {
+        var runner = Substitute.For<IProcessRunner>();
+        var game   = new Process();
+
+        runner.Start(Arg.Any<ProcessStartInfo>()).Returns(new Process());
+        runner.GetProcesses().Returns([game]);
+        runner.GetMainModuleFileName(Arg.Any<Process>()).Returns("/games/skyrim/SkyrimSE.exe");
+        runner.WaitForExitAsync(Arg.Any<Process>()).Returns(Task.CompletedTask);
+        runner.GetSessionId(Arg.Any<Process>()).Returns(ci => ci.Arg<Process>() == game ? itsSession : mySession);
+
+        return runner;
+    }
+
+    [Fact]
+    public async Task WhereThereAreNoSessionsTheGameIsStillTheGame()
+    {
+        Assert.True((await Search(Running(null, null))).GameObserved);
+    }
+
+    /// <summary>Windows has logon sessions, and another user's copy of the game is not this one.</summary>
+    [Fact]
+    public async Task ASessionThatExistsAndDiffersRulesTheProcessOut()
+    {
+        Assert.False((await Search(Running(1, 2))).GameObserved);
+    }
+
+    /// <summary>
+    /// The number Linux answers with is the POSIX session, which says who started the process rather
+    /// than who is logged in. Reading it there is what lost every Proton launch.
+    /// </summary>
+    [Fact]
+    public void TheDefaultRunnerReportsNoSessionAwayFromWindows()
+    {
+        if (OperatingSystem.IsWindows()) return;
+
+        Assert.Null(new DefaultProcessRunner().GetSessionId(Process.GetCurrentProcess()));
+    }
+}

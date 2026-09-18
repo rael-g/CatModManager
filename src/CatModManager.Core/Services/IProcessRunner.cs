@@ -36,6 +36,15 @@ public interface IProcessRunner
 
     /// <summary>The process's exit code, or null when it cannot be read.</summary>
     int? GetExitCode(Process process);
+
+    /// <summary>
+    /// The logon session a process belongs to, or null where there is no such thing.
+    ///
+    /// Only Windows has one. The number Linux reports under the same name is the POSIX session, set
+    /// by <c>setsid</c> and inherited from whoever started the process: Steam has its own, so a game
+    /// launched through it never shares CMM's, and comparing the two rejects every game there is.
+    /// </summary>
+    int? GetSessionId(Process process);
 }
 
 public class DefaultProcessRunner : IProcessRunner
@@ -55,6 +64,14 @@ public class DefaultProcessRunner : IProcessRunner
     public int? GetExitCode(Process process)
     {
         try { return process.ExitCode; }
+        catch { return null; }
+    }
+
+    public int? GetSessionId(Process process)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+
+        try { return process.SessionId; }
         catch { return null; }
     }
 
