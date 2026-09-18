@@ -44,6 +44,11 @@ internal sealed class DragReorderAnimator<T> where T : class
     /// <summary>Every container given a transform, so all of them can be handed back untouched.</summary>
     private readonly HashSet<ListBoxItem> _touched = new();
 
+    /// <summary>Where the pointer was last seen, so the edge scroll can keep working without it moving.</summary>
+    private double _pointerY;
+
+    private DispatcherTimer? _scroller;
+
     public bool IsActive => _dragged != null;
 
     public void Begin(ListBox list, IReorderSource<T> source, T item, double pointerY)
@@ -69,6 +74,9 @@ internal sealed class DragReorderAnimator<T> where T : class
     public void Update(double pointerY)
     {
         if (_list == null || _source == null || _dragged == null) return;
+
+        _pointerY = pointerY;
+        KeepScrolling();
 
         double desiredTop = pointerY - _grabOffset;
 
@@ -163,9 +171,112 @@ internal sealed class DragReorderAnimator<T> where T : class
         _touched.Add(container);
     }
 
+    // ── Carrying a row past the edge of the viewport ─────────────────────────
+
+    /// <summary>
+    /// How close to an edge the pointer has to be before the list starts carrying the row onwards,
+    /// and how many rows a second it travels at the very edge. Outside the band nothing happens, so
+    /// an ordinary drag within the list never scrolls by accident.
+    /// </summary>
+    private const double EdgeBand = 32;
+    private const double RowsPerSecondAtTheEdge = 14;
+    private const double RowsPerSecondAtTheBand = 3;
+
+    /// <summary>
+    /// Starts, retimes or stops the carry that follows a pointer held against an edge.
+    ///
+    /// A timer, because the pointer stops producing events the moment it stops moving, and holding
+    /// it still against the edge is exactly the gesture: without one, the reach of a drag is
+    /// whatever was on screen when it began.
+    /// </summary>
+    private void KeepScrolling()
+    {
+        double rate = EdgeSpeed();
+        if (rate == 0)
+        {
+            StopScrolling();
+            return;
+        }
+
+        var interval = TimeSpan.FromSeconds(1 / Math.Abs(rate));
+
+        if (_scroller != null)
+        {
+            _scroller.Interval = interval;
+            return;
+        }
+
+        _scroller = new DispatcherTimer(interval, DispatcherPriority.Render, (_, _) => ScrollStep());
+        _scroller.Start();
+    }
+
+    private void StopScrolling()
+    {
+        _scroller?.Stop();
+        _scroller = null;
+    }
+
+    /// <summary>
+    /// Carries the held row one place further in the direction the pointer is leaning, and brings
+    /// the list along so the row stays under the pointer.
+    ///
+    /// One row at a time, rather than a distance in pixels: the order only moves a place at a time,
+    /// so a scroll measured in pixels outruns it, and a held row left behind the viewport has no
+    /// container, stops swapping, and the drag becomes a plain scroll.
+    ///
+    /// Internal so the gesture can be tested a step at a time — driving it by the clock would make
+    /// the test a race.
+    /// </summary>
+    /// <returns>False when the row is already at that end of the list, which stops the timer.</returns>
+    internal bool ScrollStep()
+    {
+        if (_list == null || _source == null || _dragged == null) return false;
+
+        int direction = Math.Sign(EdgeSpeed());
+        int index     = IndexOf(_dragged);
+        int target    = index + direction;
+
+        if (direction == 0 || index < 0 || target < 0 || target >= _source.Items.Count)
+        {
+            StopScrolling();
+            return false;
+        }
+
+        SwapWith(_source.Items[target]);
+
+        _list.ScrollIntoView(target);
+        _list.UpdateLayout();
+
+        Follow(_pointerY - _grabOffset);
+        return true;
+    }
+
+    /// <summary>
+    /// Rows per second, negative towards the top and zero away from both edges. Faster the deeper
+    /// into the band the pointer is, so how fast the list runs is the user's to choose.
+    /// </summary>
+    private double EdgeSpeed()
+    {
+        if (_list == null) return 0;
+
+        double height = _list.Bounds.Height;
+        if (height <= EdgeBand * 2) return 0;
+
+        if (_pointerY < EdgeBand)  return -Rate((EdgeBand - _pointerY) / EdgeBand);
+        if (_pointerY > height - EdgeBand) return Rate((_pointerY - (height - EdgeBand)) / EdgeBand);
+
+        return 0;
+
+        static double Rate(double depth) =>
+            RowsPerSecondAtTheBand +
+            (RowsPerSecondAtTheEdge - RowsPerSecondAtTheBand) * Math.Clamp(depth, 0, 1);
+    }
+
     /// <summary>Drops the held row into its slot and returns every container to its normal state.</summary>
     public void End()
     {
+        StopScrolling();
+
         var dragged = _dragged != null ? ContainerOf(_dragged) : null;
 
         foreach (var container in _touched)
