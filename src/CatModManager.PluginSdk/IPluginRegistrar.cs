@@ -6,6 +6,7 @@ namespace CatModManager.PluginSdk;
 public interface IPluginRegistrar
 {
     void RegisterInspectorTab(IInspectorTab tab);
+    void RegisterInspectorSection(IInspectorSection section);
     void RegisterModInstaller(IModInstaller installer);
     void RegisterPostInstallStage(IPostInstallStage stage);
     void RegisterVfsLifecycleHook(IVfsLifecycleHook hook);

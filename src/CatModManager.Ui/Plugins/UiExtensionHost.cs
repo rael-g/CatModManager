@@ -14,7 +14,8 @@ public sealed record MenuGroup(string Menu, IReadOnlyList<IMenuAction> Actions);
 /// </summary>
 public class UiExtensionHost : IPluginRegistrar
 {
-    public ObservableCollection<IInspectorTab>  InspectorTabs            { get; } = new();
+    public ObservableCollection<IInspectorTab>     InspectorTabs         { get; } = new();
+    public ObservableCollection<IInspectorSection> InspectorSections     { get; } = new();
     public ObservableCollection<ISidebarAction> SidebarActionsObservable { get; } = new();
     public ObservableCollection<IFolderTarget>  FolderTargets            { get; } = new();
 
@@ -46,6 +47,7 @@ public class UiExtensionHost : IPluginRegistrar
                     .ToList();
 
     public void RegisterInspectorTab(IInspectorTab tab)         => InspectorTabs.Add(tab);
+    public void RegisterInspectorSection(IInspectorSection section) => InspectorSections.Add(section);
     public void RegisterModInstaller(IModInstaller installer)    => _modInstallers.Add(installer);
     public void RegisterPostInstallStage(IPostInstallStage stage) => _postInstallStages.Add(stage);
     public void RegisterVfsLifecycleHook(IVfsLifecycleHook hook) => _vfsHooks.Add(hook);

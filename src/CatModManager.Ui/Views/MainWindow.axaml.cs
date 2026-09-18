@@ -231,14 +231,46 @@ public partial class MainWindow : Window
         {
             if (!tab.IsVisible(modInfo)) continue;
 
+            var view = tab.CreateView(modInfo) as Control;
+            if (view == null) continue;
+
+            FillContributedSections(vm, tab.TabId, view, modInfo);
+
             tc.Items.Add(new TabItem
             {
                 Header  = tab.TabLabel,
-                Content = tab.CreateView(modInfo)
+                Content = view
             });
         }
 
         if (selected >= 0 && selected < tc.Items.Count) tc.SelectedIndex = selected;
+    }
+
+    /// <summary>
+    /// Puts the blocks that named this tab into the room it opened for them. A section whose view
+    /// fails to build is dropped with a line in the log: a plugin must not be able to empty the
+    /// inspector.
+    /// </summary>
+    private static void FillContributedSections(MainWindowViewModel vm, string tabId, Control view, IModInfo? mod)
+    {
+        var views = new List<Control>();
+
+        foreach (var section in vm.InspectorSections)
+        {
+            if (section.TabId != tabId) continue;
+
+            try
+            {
+                if (!section.IsVisible(mod)) continue;
+                if (section.CreateView(mod) is Control built) views.Add(built);
+            }
+            catch (Exception ex)
+            {
+                vm.LogError($"Inspector section '{section.SectionId}' failed", ex);
+            }
+        }
+
+        ContributedSections.Fill(view, views);
     }
 
     private void GameSettings_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>

@@ -66,6 +66,15 @@ public partial class MainWindowViewModel : ObservableObject
     /// are put in front by the window; a plugin's are appended as it loads.
     /// </summary>
     public ObservableCollection<IInspectorTab>   InspectorTabs         { get; } = new();
+
+    /// <summary>
+    /// The blocks contributed into tabs that already exist, in reading order. Which tab each one
+    /// lands in is its own answer, asked when the tab is built.
+    /// </summary>
+    public IReadOnlyList<IInspectorSection> InspectorSections =>
+        _uiExtensionHost?.InspectorSections.OrderBy(s => s.Order).ToList()
+        ?? (IReadOnlyList<IInspectorSection>)Array.Empty<IInspectorSection>();
+
     public ObservableCollection<ISidebarAction>  PluginSidebarActions  { get; } = new();
     public IReadOnlyList<IModContextAction>      PluginModContextActions => _uiExtensionHost?.ModContextActions ?? Array.Empty<IModContextAction>();
     public IReadOnlyList<MenuGroup>              PluginMenuGroups        => _uiExtensionHost?.MenuActionsByMenu ?? Array.Empty<MenuGroup>();
