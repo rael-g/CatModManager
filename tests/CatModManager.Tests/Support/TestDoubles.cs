@@ -264,3 +264,32 @@ public class MemoryHardlinkStateStore : IHardlinkStateStore
     public (string Root, string MountPointId)? CaptureTargetOf(string mountPoint) =>
         _captureTargets.TryGetValue(mountPoint, out var t) ? t : null;
 }
+
+/// <summary>
+/// Reports where the report is made. <c>Progress&lt;T&gt;</c> posts to the thread pool when there is
+/// no synchronization context, which a test would then be racing.
+/// </summary>
+public sealed class InlineProgress<T> : IProgress<T>
+{
+    private readonly Action<T> _onReport;
+
+    public InlineProgress(Action<T> onReport) => _onReport = onReport;
+
+    public void Report(T value) => _onReport(value);
+}
+
+/// <summary>
+/// Spends no time at all. Waiting returns at once and moves the clock by what it was asked to wait,
+/// so a deadline measured in minutes is reached in microseconds and the code under test cannot tell.
+/// </summary>
+public sealed class VirtualClock : IClock
+{
+    public DateTime UtcNow { get; private set; } = new(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    public Task Delay(TimeSpan duration, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        UtcNow += duration;
+        return Task.CompletedTask;
+    }
+}

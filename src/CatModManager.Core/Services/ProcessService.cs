@@ -15,6 +15,8 @@ public class ProcessService : IProcessService
     private readonly ILogService _logService;
     private readonly IProcessRunner _runner;
     private readonly TimeSpan _gameWatchWindow;
+    private readonly TimeSpan _handoverWindow;
+    private readonly IClock   _clock;
 
     /// <summary>How often the game is looked for while the watch window is open.</summary>
     private static readonly TimeSpan GamePollInterval = TimeSpan.FromMilliseconds(100);
@@ -23,12 +25,26 @@ public class ProcessService : IProcessService
     /// How long to keep looking for the game after the launcher is started. Overridable so tests
     /// that exercise the window expiring do not have to spend the real minute doing it.
     /// </param>
-    public ProcessService(ILogService logService, IProcessRunner? runner = null, TimeSpan? gameWatchWindow = null)
+    /// <param name="handoverWindow">
+    /// How long to keep looking after the processes being waited on have all exited. A launcher runs
+    /// from the game's own folder and quits as soon as the game takes over, so treating the first
+    /// exit as the end of the session unmounted the game while it was still loading.
+    ///
+    /// Never longer than <paramref name="gameWatchWindow"/>: waiting longer for a successor than for
+    /// the game itself makes no sense, and it is what let a test with a short window inherit the
+    /// twenty-second default.
+    /// </param>
+    public ProcessService(ILogService logService, IProcessRunner? runner = null, TimeSpan? gameWatchWindow = null,
+                          TimeSpan? handoverWindow = null, IClock? clock = null)
     {
         _logService = logService;
         _runner = runner ?? new DefaultProcessRunner();
+        _clock  = clock  ?? new SystemClock();
         _gameWatchWindow = gameWatchWindow ?? TimeSpan.FromSeconds(60);
+        _handoverWindow  = handoverWindow  ?? Shorter(TimeSpan.FromSeconds(20), _gameWatchWindow);
     }
+
+    private static TimeSpan Shorter(TimeSpan a, TimeSpan b) => a < b ? a : b;
 
     public async Task<ProcessRunResult> StartProcessAsync(string filePath, string arguments, bool runAsAdmin, bool waitForChildren = true, string? watchFolder = null, CancellationToken ct = default, IProgress<LaunchPhase>? phase = null)
     {
@@ -106,6 +122,9 @@ public class ProcessService : IProcessService
     /// Waits for the game to exit. Returns whether it was ever seen at all — a launch that never
     /// produced a process in the game folder is not a session that ended, and callers that undo
     /// things on exit must not treat it as one.
+    ///
+    /// A cohort exiting does not end the session. A launcher runs from the game's own folder and
+    /// quits the moment it has handed over, so the game that follows has to be given time to appear.
     /// </summary>
     private async Task<bool> WaitForGameDirectoryProcesses(string? gameDir, CancellationToken ct, IProgress<LaunchPhase>? phase)
     {
@@ -116,35 +135,80 @@ public class ProcessService : IProcessService
         var prefix = gameDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var userSession = _runner.GetSessionId(Process.GetCurrentProcess());
 
-        var deadline = DateTime.UtcNow + _gameWatchWindow;
-        while (DateTime.UtcNow < deadline)
+        bool everSeen = false;
+        var  deadline = _clock.UtcNow + _gameWatchWindow;
+
+        while (_clock.UtcNow < deadline)
         {
-            await Task.Delay(GamePollInterval, ct);
-            
-            var children = new List<Process>();
-            foreach (var proc in _runner.GetProcesses())
+            await _clock.Delay(GamePollInterval, ct);
+
+            var children = ProcessesUnder(prefix, userSession);
+            if (children.Count == 0) continue;
+
+            if (!everSeen)
             {
-                try
-                {
-                    if (userSession is int mine && _runner.GetSessionId(proc) is int theirs && theirs != mine)
-                        continue;
-                    if (RunsFrom(prefix, _runner.GetMainModuleFileName(proc), _runner.GetLaunchPath(proc)))
-                        children.Add(proc);
-                }
-                catch { }
+                everSeen = true;
+                phase?.Report(LaunchPhase.Playing);
             }
 
-            if (children.Count > 0)
-            {
-                _logService.Log($"Detected {children.Count} game process(es); waiting for exit...");
-                phase?.Report(LaunchPhase.Playing);
-                await Task.WhenAll(children.Select(p => _runner.WaitForExitAsync(p)));
-                return true;
-            }
+            _logService.Log($"Detected {children.Count} game process(es); waiting for exit...");
+            await Task.WhenAll(children.Select(p => _runner.WaitForExitAsync(p)));
+
+            deadline = _clock.UtcNow + _handoverWindow;
         }
 
+        if (!everSeen) ReportNothingMatched(gameDir, prefix, userSession);
+
+        return everSeen;
+    }
+
+    private List<Process> ProcessesUnder(string prefix, int? userSession)
+    {
+        var found = new List<Process>();
+        foreach (var proc in _runner.GetProcesses())
+        {
+            try
+            {
+                if (userSession is int mine && _runner.GetSessionId(proc) is int theirs && theirs != mine)
+                    continue;
+                if (RunsFrom(prefix, _runner.GetMainModuleFileName(proc), _runner.GetLaunchPath(proc)))
+                    found.Add(proc);
+            }
+            catch { }
+        }
+        return found;
+    }
+
+    /// <summary>
+    /// Says what was being looked for and what was running instead.
+    ///
+    /// "No game process appeared" is true and useless: every reason it can be wrong — the folder
+    /// configured is not the folder the game runs from, a launch path in a form nothing translates,
+    /// a library on another mount — looks the same from outside, and the paths tell them apart.
+    /// </summary>
+    private void ReportNothingMatched(string gameDir, string prefix, int? userSession)
+    {
         _logService.Log($"No game process appeared under '{gameDir}' within the wait window.");
-        return false;
+
+        var candidates = new List<string>();
+        foreach (var proc in _runner.GetProcesses())
+        {
+            try
+            {
+                if (userSession is int mine && _runner.GetSessionId(proc) is int theirs && theirs != mine)
+                    continue;
+
+                string? launch = _runner.GetLaunchPath(proc);
+                string? host   = WinePath.ToHostPath(launch);
+                if (launch == null || !launch.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) continue;
+
+                candidates.Add(host != null && host != launch ? $"{launch}  →  {host}" : launch);
+            }
+            catch { }
+        }
+
+        _logService.Log($"Looked for processes under '{prefix}'. Windows executables running: " +
+                        (candidates.Count == 0 ? "none." : string.Join(" | ", candidates.Distinct().Take(12))));
     }
 
     /// <summary>

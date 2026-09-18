@@ -17,7 +17,7 @@ namespace CatModManager.Tests.Core.Services;
 public class GivingUpOnTheSearchTests
 {
     private static ProcessService Service(IProcessRunner runner) =>
-        new(new MockLogService(), runner, TimeSpan.FromSeconds(30));
+        new(new MockLogService(), runner, clock: new VirtualClock());
 
     /// <summary>
     /// Cancelling throws rather than returning "never seen". The two mean opposite things to the
@@ -52,7 +52,7 @@ public class GivingUpOnTheSearchTests
         runner.Start(Arg.Any<ProcessStartInfo>()).Returns(new Process());
         runner.GetProcesses().Returns([]);
 
-        var service = new ProcessService(new MockLogService(), runner, TimeSpan.FromMilliseconds(200));
+        var service = new ProcessService(new MockLogService(), runner, clock: new VirtualClock());
 
         var run = await service.StartProcessAsync(
             "/games/skyrim/skse.exe", "", false, waitForChildren: true, watchFolder: "/games/skyrim");

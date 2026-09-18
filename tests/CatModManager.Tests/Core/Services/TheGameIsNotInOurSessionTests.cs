@@ -32,7 +32,7 @@ public class TheGameIsNotInOurSessionTests
     {
         var phases = new Phases();
 
-        await new ProcessService(new MockLogService(), Running(null, null), TimeSpan.FromMilliseconds(500))
+        await new ProcessService(new MockLogService(), Running(null, null), clock: new VirtualClock())
             .StartProcessAsync("steam", "", false, waitForChildren: true, watchFolder: "/games/skyrim",
                                phase: phases);
 
@@ -40,17 +40,22 @@ public class TheGameIsNotInOurSessionTests
     }
 
     private static async Task<ProcessRunResult> Search(IProcessRunner runner) =>
-        await new ProcessService(new MockLogService(), runner, TimeSpan.FromMilliseconds(500))
+        await new ProcessService(new MockLogService(), runner, clock: new VirtualClock())
             .StartProcessAsync("steam", "-applaunch 489830", false,
                                waitForChildren: true, watchFolder: "/games/skyrim");
 
+    /// <summary>
+    /// The game appears once and is gone afterwards, which is what a process that exited does. A
+    /// double that answers with it forever is a game that never ends.
+    /// </summary>
     private static IProcessRunner Running(int? mySession, int? itsSession)
     {
         var runner = Substitute.For<IProcessRunner>();
         var game   = new Process();
+        int polls  = 0;
 
         runner.Start(Arg.Any<ProcessStartInfo>()).Returns(new Process());
-        runner.GetProcesses().Returns([game]);
+        runner.GetProcesses().Returns(_ => polls++ == 0 ? [game] : Array.Empty<Process>());
         runner.GetMainModuleFileName(Arg.Any<Process>()).Returns("/games/skyrim/SkyrimSE.exe");
         runner.WaitForExitAsync(Arg.Any<Process>()).Returns(Task.CompletedTask);
         runner.GetSessionId(Arg.Any<Process>()).Returns(ci => ci.Arg<Process>() == game ? itsSession : mySession);
