@@ -45,7 +45,7 @@ public class HeadlessUiTests
         }
         
         window.Show();
-        vm.ModList.SelectedMod = null; // Ensure it's null
+        vm.ModList.SelectedMod = null;
 
         var inspectorContent = Descendant<StackPanel>(window, "InspectorContent");
 

@@ -15,6 +15,9 @@ namespace CatModManager.Tests.Core.Services;
 [Integration]
 public class GameDiscoveryTests : IDisposable
 {
+    private const int BigEnoughToBeTheGame       = 1024 * 1024;
+    private const int SmallEnoughToBeALauncher   = 10 * 1024;
+
     private readonly string _tempDir;
     private readonly IGameSupportService _supportService;
 
@@ -37,7 +40,7 @@ public class GameDiscoveryTests : IDisposable
         string steamPath = Path.Combine(_tempDir, "SteamGame");
         Directory.CreateDirectory(steamPath);
         string steamExe = Path.Combine(steamPath, "steam_game.exe");
-        File.WriteAllBytes(steamExe, new byte[1024 * 1024]); // 1MB
+        File.WriteAllBytes(steamExe, new byte[BigEnoughToBeTheGame]);
 
         string gogPath = Path.Combine(_tempDir, "GogGame");
         Directory.CreateDirectory(gogPath);
@@ -194,10 +197,10 @@ public class GameDiscoveryTests : IDisposable
         Directory.CreateDirectory(gamePath);
         
         string launcherExe = Path.Combine(gamePath, "launcher.exe");
-        File.WriteAllBytes(launcherExe, new byte[10 * 1024]); // 10KB
+        File.WriteAllBytes(launcherExe, new byte[SmallEnoughToBeALauncher]);
         
         string realExe = Path.Combine(gamePath, "GameBinary.exe");
-        File.WriteAllBytes(realExe, new byte[1024 * 1024]); // 1MB
+        File.WriteAllBytes(realExe, new byte[BigEnoughToBeTheGame]);
 
         var scanner = Substitute.For<IGameScanner>();
         scanner.Scan(Arg.Any<CancellationToken>()).Returns(new[] { 

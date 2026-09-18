@@ -14,6 +14,9 @@ namespace CatModManager.Ui;
 sealed class Program
 {
     private const string PipeName = "CatModManager_IPC_v1";
+
+    /// <summary>Long enough to reach a running instance, short enough that having none is not a wait.</summary>
+    private const int ForwardTimeoutMs = 400;
     private static readonly string LockPath = Path.Combine(Path.GetTempPath(), "CatModManager_IPC_v1.lock");
     private static FileStream? _instanceLock;
 
@@ -179,7 +182,7 @@ sealed class Program
         try
         {
             using var client = new NamedPipeClientStream(".", PipeName, PipeDirection.Out);
-            client.Connect(400); // 400 ms timeout — fast fail if no server
+            client.Connect(ForwardTimeoutMs);
             using var writer = new StreamWriter(client) { AutoFlush = true };
             writer.WriteLine(message);
             IpcLog($"forwarded to existing instance: {message}");
