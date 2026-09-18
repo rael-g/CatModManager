@@ -22,7 +22,7 @@ public class BethesdaToolsPlugin : ICmmPlugin
         var loadOrder = new LoadOrderService(context.Log, fileService);
         var vm = new PluginsTabViewModel(loadOrder, context.State, context.Log, detector, paths);
         var tab = new PluginsInspectorTab(vm);
-        var hook = new BethesdaLaunchHook(loadOrder, context.State, context.Log, detector, paths, looseFiles);
+        var hook = new BethesdaLaunchHook(context.State, detector, paths, looseFiles);
 
         context.State.ProfileChanged += _ => vm.Refresh();
         context.State.ModInstalled += (_, _) => vm.Refresh();
