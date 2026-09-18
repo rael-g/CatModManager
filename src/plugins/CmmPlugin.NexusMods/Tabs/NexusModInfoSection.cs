@@ -96,6 +96,9 @@ public class NexusModInfoSection : IInspectorSection
                 HorizontalAlignment = HorizontalAlignment.Stretch,
             });
 
+        into.Children.Add(CmmControls.Link("View on Nexus →",
+            () => NexusPage.Open(gameDomain, details.ModId, log)));
+
         if (!string.IsNullOrWhiteSpace(details.Summary))
             into.Children.Add(new TextBlock
             {
@@ -109,9 +112,6 @@ public class NexusModInfoSection : IInspectorSection
 
         if (details.Requirements.Count > 0)
             into.Children.Add(Requirements(details.Requirements, gameDomain, log));
-
-        into.Children.Add(CmmControls.Link("View on Nexus →",
-            () => NexusPage.Open(gameDomain, details.ModId, log)));
     }
 
     private static Control Field(string label, string value) => new StackPanel
