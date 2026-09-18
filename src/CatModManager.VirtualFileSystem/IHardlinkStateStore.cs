@@ -112,4 +112,10 @@ public readonly record struct MountOwner(long GameId, string ProfileName);
 /// Which file was actually deployed, per <see cref="FileFacts.Identity"/>. Null when it could not be
 /// determined, or when the row predates the column — unmount then falls back to trusting the path.
 /// </param>
-public record HardlinkStateEntry(string RelPath, string DestPath, string? BackupPath, string? Identity = null);
+/// <param name="ChangedAt">
+/// When that file last changed, per <see cref="FileFacts.ChangedAtUtc"/>, read at deploy time. The
+/// identity survives a write that truncates the file in place; this does not. Null is "cannot tell",
+/// and nothing is concluded from it.
+/// </param>
+public record HardlinkStateEntry(
+    string RelPath, string DestPath, string? BackupPath, string? Identity = null, DateTime? ChangedAt = null);

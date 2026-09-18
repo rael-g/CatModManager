@@ -21,14 +21,15 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
-            INSERT INTO hardlink_entries (mount_point, rel_path, dest_path, backup_path, identity)
-            VALUES (@mp, @rel, @dest, @back, @id)
+            INSERT INTO hardlink_entries (mount_point, rel_path, dest_path, backup_path, identity, changed_at)
+            VALUES (@mp, @rel, @dest, @back, @id, @at)
             """;
         var mp   = cmd.Parameters.Add("@mp",   SqliteType.Text);
         var rel  = cmd.Parameters.Add("@rel",  SqliteType.Text);
         var dest = cmd.Parameters.Add("@dest", SqliteType.Text);
         var back = cmd.Parameters.Add("@back", SqliteType.Text);
         var id   = cmd.Parameters.Add("@id",   SqliteType.Text);
+        var at   = cmd.Parameters.Add("@at",   SqliteType.Text);
         mp.Value = mountPoint;
         cmd.Prepare();
 
@@ -38,6 +39,7 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
             dest.Value = e.DestPath;
             back.Value = (object?)e.BackupPath ?? DBNull.Value;
             id.Value   = (object?)e.Identity   ?? DBNull.Value;
+            at.Value   = (object?)e.ChangedAt?.ToString("O") ?? DBNull.Value;
             cmd.ExecuteNonQuery();
         }
         tx.Commit();
@@ -52,12 +54,12 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
             using var cmd  = conn.CreateCommand();
             if (mountPoint != null)
             {
-                cmd.CommandText = "SELECT rel_path, dest_path, backup_path, identity FROM hardlink_entries WHERE mount_point = @mp";
+                cmd.CommandText = "SELECT rel_path, dest_path, backup_path, identity, changed_at FROM hardlink_entries WHERE mount_point = @mp";
                 cmd.Parameters.AddWithValue("@mp", mountPoint);
             }
             else
             {
-                cmd.CommandText = "SELECT rel_path, dest_path, backup_path, identity FROM hardlink_entries";
+                cmd.CommandText = "SELECT rel_path, dest_path, backup_path, identity, changed_at FROM hardlink_entries";
             }
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
@@ -65,11 +67,15 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
                     reader.GetString(0),
                     reader.GetString(1),
                     reader.IsDBNull(2) ? null : reader.GetString(2),
-                    reader.IsDBNull(3) ? null : reader.GetString(3)));
+                    reader.IsDBNull(3) ? null : reader.GetString(3),
+                    reader.IsDBNull(4) ? null : ParseUtc(reader.GetString(4))));
         }
         catch { }
         return result;
     }
+
+    private static DateTime? ParseUtc(string s) =>
+        DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.RoundtripKind, out var at) ? at : null;
 
     public void Clear(string? mountPoint)
     {

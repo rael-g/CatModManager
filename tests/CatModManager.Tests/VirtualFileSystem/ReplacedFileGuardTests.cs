@@ -133,6 +133,35 @@ public class ReplacedFileGuardTests : IDisposable
     }
 
     /// <summary>
+    /// The same write, from the other side: the link comes out and the mod folder keeps the edit,
+    /// because the two names were always one file. Nothing can undo that at unmount — the copy the
+    /// mod shipped is gone — so the least that has to happen is saying it happened.
+    /// </summary>
+    [Fact]
+    public void AFileWrittenThroughTheLinkIsReportedAsEdited()
+    {
+        var driver = Mounted("enbseries.ini");
+
+        File.AppendAllText(Path.Combine(_gameDir, "enbseries.ini"), "\nTechnique=4");
+
+        driver.Unmount();
+
+        Assert.Equal("enbseries.ini", Assert.Single(driver.EditedInPlace));
+        Assert.Contains("mod: enbseries.ini\nTechnique=4", File.ReadAllText(Path.Combine(_modDir, "enbseries.ini")));
+        Assert.Contains(_log, m => m.Contains("enbseries.ini") && m.Contains("part of the mod"));
+    }
+
+    /// <summary>A link nobody touched is not reported as edited, or the report means nothing.</summary>
+    [Fact]
+    public void AnUntouchedLinkIsNotReportedAsEdited()
+    {
+        var driver = Mounted("enbseries.ini");
+        driver.Unmount();
+
+        Assert.Empty(driver.EditedInPlace);
+    }
+
+    /// <summary>
     /// The same guard on the other path that reverts links. A mount that fails partway undoes what
     /// it deployed, and it is undoing it in the game folder just as the filesystem is misbehaving —
     /// the last place to be deleting a file on the strength of its name alone.

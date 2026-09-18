@@ -48,6 +48,7 @@ public class HardlinkDriver : IFileSystemDriver
     private bool _reportedCopyFallback;
 
     private readonly HashSet<string> _reverted = new(PathComparer);
+    private readonly List<string>    _edited   = new();
 
     private string? _mountPoint;
     private string? _revertedMountPoint;
@@ -56,6 +57,17 @@ public class HardlinkDriver : IFileSystemDriver
     public bool IsMounted => _isMounted;
 
     public IReadOnlyCollection<string> RevertedPaths  => _reverted;
+
+    /// <summary>
+    /// Paths, relative to the mount point, whose file was written through the link during the
+    /// session — the deployed file, and therefore the mod's own copy of it, is no longer what the
+    /// mod shipped.
+    ///
+    /// Reported, not acted on. The link still comes out at unmount: it is a second name for a file
+    /// that lives in the mod folder, so removing it loses nothing. What is left is the mod carrying
+    /// an edit it did not ship, in every profile that uses it.
+    /// </summary>
+    public IReadOnlyList<string> EditedInPlace => _edited;
     public int                         RewrittenGameFiles => _rewrittenGameFiles;
     public string?                     RevertedMountPoint => _revertedMountPoint;
 
@@ -218,6 +230,8 @@ public class HardlinkDriver : IFileSystemDriver
                     continue;
                 }
 
+                if (WasEditedInPlace(e)) ReportEdit(e);
+
                 // Delete straight out: File.Delete is silent about a file that is already gone, and
                 // probing first doubles the syscalls for every entry. It is not silent about a
                 // missing parent directory, which is equally "already gone" here.
@@ -295,15 +309,6 @@ public class HardlinkDriver : IFileSystemDriver
             $"first: '{failed[0].DestPath}'");
     }
 
-    /// <summary>
-    /// Whether something other than the link this driver deployed is now sitting at the destination:
-    /// a platform update, an integrity check, a patcher, or a tool that wrote a temporary file and
-    /// renamed it over the mod's.
-    ///
-    /// An unknown identity — on either side — answers false. A recorded identity is the only
-    /// evidence that would justify departing from the normal revert, and its absence is not evidence
-    /// of anything.
-    /// </summary>
     private static void CollectAncestors(string path, HashSet<string> into)
     {
         var dir = Path.GetDirectoryName(path);
@@ -314,12 +319,51 @@ public class HardlinkDriver : IFileSystemDriver
         }
     }
 
+    /// <summary>
+    /// Whether something other than the link this driver deployed is now sitting at the destination:
+    /// a platform update, an integrity check, a patcher, or a tool that wrote a temporary file and
+    /// renamed it over the mod's.
+    ///
+    /// An unknown identity — on either side — answers false. A recorded identity is the only
+    /// evidence that would justify departing from the normal revert, and its absence is not evidence
+    /// of anything.
+    /// </summary>
     private bool WasReplaced(HardlinkStateEntry e)
     {
         if (e.Identity == null) return false;
 
         var now = Identify(e.DestPath);
         return now != null && now != e.Identity;
+    }
+
+    /// <summary>
+    /// Whether the destination is still the very file that was deployed and that file has changed
+    /// since: written through the link rather than over it.
+    ///
+    /// The two answers are exclusive by construction — the identity either held or it did not — and
+    /// they call for opposite dispositions. A replacement is somebody else's file and stays; an
+    /// in-place edit is the mod's own file and the link comes out as always, because the edit is
+    /// already in the mod folder and taking the link out cannot remove it.
+    ///
+    /// Only the change time can see this, and only where the platform moves it: on Linux ctime,
+    /// which no program can set. Windows has no equivalent to ask for, so there this answers false.
+    /// </summary>
+    private bool WasEditedInPlace(HardlinkStateEntry e)
+    {
+        if (e.Identity == null || e.ChangedAt == null) return false;
+        if (Identify(e.DestPath) is not { } now || now != e.Identity) return false;
+
+        return FileFacts.ChangedAtUtc(e.DestPath) is { } changed && changed != e.ChangedAt;
+    }
+
+    private void ReportEdit(HardlinkStateEntry e)
+    {
+        _edited.Add(e.RelPath);
+
+        _log?.Invoke(
+            $"[VFS] '{e.RelPath}' was written to while it was deployed. The deployed file is the " +
+            $"mod's own file, so the change is now part of the mod and every profile using it " +
+            $"carries it.");
     }
 
     /// <summary>
@@ -421,7 +465,8 @@ public class HardlinkDriver : IFileSystemDriver
                 // it so unmount removes it, and leave the link exactly where it is.
                 if (driver.IsSameFile(destPath, physPath))
                 {
-                    entries.Add(new HardlinkStateEntry(rel, destPath, null, driver.Identify(destPath)));
+                    entries.Add(new HardlinkStateEntry(
+                        rel, destPath, null, driver.Identify(destPath), FileFacts.ChangedAtUtc(destPath)));
                     continue;
                 }
 
@@ -476,7 +521,11 @@ public class HardlinkDriver : IFileSystemDriver
 
             // Identity only exists once the file does, and the entry has to be on the list before
             // then. Amending it is what keeps both true.
-            entries[^1] = entries[^1] with { Identity = driver.Identify(destPath) };
+            entries[^1] = entries[^1] with
+            {
+                Identity  = driver.Identify(destPath),
+                ChangedAt = FileFacts.ChangedAtUtc(destPath),
+            };
         }
     }
 
