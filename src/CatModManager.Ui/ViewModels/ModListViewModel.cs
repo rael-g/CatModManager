@@ -123,7 +123,8 @@ public partial class ModListViewModel : ObservableObject
     /// Enabled count against the total, for the status bar. The enabled one leads because it is what
     /// a mount deploys; the total only says how much is sitting in the folder.
     /// </summary>
-    public string ModCountSummary => $"{AllMods.Count(m => m.IsEnabled)} / {AllMods.Count} Mods";
+    public string ModCountSummary =>
+        $"{AllMods.Count(m => m.IsEnabled && !m.IsOverwrite)} / {AllMods.Count(m => !m.IsOverwrite)} Mods";
 
     /// <summary>
     /// The master of the ✓ column: true when every listed mod is enabled, false when none is, null
@@ -200,7 +201,10 @@ public partial class ModListViewModel : ObservableObject
         _isRebuilding = true;
         try
         {
-            var query = AllMods.AsEnumerable();
+            // Capture folders have a screen of their own. They stay in AllMods because that is what
+            // gets mounted, and the user did not install them: a list of what he installed that
+            // includes one invites him to delete it, and its files exist nowhere else.
+            var query = AllMods.Where(m => !m.IsOverwrite);
             if (!string.IsNullOrWhiteSpace(SearchText))
                 query = query.Where(m => m.Name.Contains(SearchText, System.StringComparison.OrdinalIgnoreCase));
             if (SelectedCategory != "All")

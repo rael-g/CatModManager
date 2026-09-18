@@ -48,6 +48,7 @@ public partial class MainWindowViewModel : ObservableObject
     public GameConfigViewModel      GameConfig     { get; }
     public ModListViewModel         ModList        { get; }
     public ModInspectorViewModel    Inspector      { get; }
+    public OverridesViewModel       Overrides      { get; }
     public ExternalToolsViewModel   Tools          { get; }
 
     /// <summary>
@@ -68,6 +69,12 @@ public partial class MainWindowViewModel : ObservableObject
     /// are put in front by the window; a plugin's are appended as it loads.
     /// </summary>
     public ObservableCollection<IInspectorTab>   InspectorTabs         { get; } = new();
+
+    /// <summary>
+    /// Every workspace screen, ours and contributed, in the order they are shown. Same arrangement
+    /// as <see cref="InspectorTabs"/>: the application's own are put in front by the window.
+    /// </summary>
+    public ObservableCollection<IWorkspaceTab>   WorkspaceTabs         { get; } = new();
 
     /// <summary>
     /// The blocks contributed into tabs that already exist, in reading order. Which tab each one
@@ -168,6 +175,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         GameConfig = new GameConfigViewModel(gameSupportService, gameDiscoveryService, logService);
         ModList    = new ModListViewModel();
+        Overrides  = new OverridesViewModel(ModList, OpenFolder);
         Inspector  = new ModInspectorViewModel(logService);
         Tools      = new ExternalToolsViewModel(processService, vfsOrchestrator, logService, globalToolService);
 

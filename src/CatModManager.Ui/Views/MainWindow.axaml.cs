@@ -147,6 +147,16 @@ public partial class MainWindow : Window
                 vm.InspectorTabs.Insert(i, builtins[i]);
         }
 
+        if (!vm.WorkspaceTabs.OfType<BuiltinWorkspaceTab>().Any())
+        {
+            var builtins = BuiltinWorkspaceTab.Create();
+            for (int i = 0; i < builtins.Count; i++)
+                vm.WorkspaceTabs.Insert(i, builtins[i]);
+        }
+
+        vm.WorkspaceTabs.CollectionChanged += (_, _) => RebuildWorkspaceTabs(vm);
+        RebuildWorkspaceTabs(vm);
+
         vm.InspectorTabs.CollectionChanged += (_, _) => RebuildInspectorTabs(vm);
         vm.ModList.PropertyChanged += (_, args) =>
         {
@@ -156,6 +166,27 @@ public partial class MainWindow : Window
 
         RebuildInspectorTabs(vm);
         BuildPluginMenuActions(vm);
+    }
+
+    /// <summary>
+    /// Rebuilds the workspace strip from the registered screens. Unlike the inspector's, none of
+    /// these depends on what is selected, so this runs when the set of them changes and not again.
+    /// </summary>
+    private void RebuildWorkspaceTabs(MainWindowViewModel vm)
+    {
+        var tc = this.FindControl<TabControl>("WorkspaceTabControl");
+        if (tc == null) return;
+
+        int selected = tc.SelectedIndex;
+
+        foreach (var stale in tc.Items.OfType<TabItem>()) stale.Content = null;
+        tc.Items.Clear();
+
+        foreach (var tab in vm.WorkspaceTabs)
+            if (tab.CreateView() is Control view)
+                tc.Items.Add(new TabItem { Header = tab.TabLabel, Content = view });
+
+        if (selected >= 0 && selected < tc.Items.Count) tc.SelectedIndex = selected;
     }
 
     /// <summary>

@@ -147,7 +147,19 @@
             <!-- Sidebar -->
             <views:SidebarView Grid.Column="0"/>
 
-            <views:ModListView Grid.Column="1"/>
+            <!-- Every screen is registered through IWorkspaceTab and built in MainWindow.axaml.cs,
+                 ours no differently from a plugin's. -->
+            <TabControl Name="WorkspaceTabControl" Grid.Column="1" TabStripPlacement="Top"
+                        Background="Transparent" Padding="0">
+                <TabControl.Styles>
+                    <Style Selector="TabItem">
+                        <Setter Property="FontSize" Value="11"/>
+                        <Setter Property="FontWeight" Value="Bold"/>
+                        <Setter Property="MinHeight" Value="32"/>
+                        <Setter Property="Padding" Value="14,0"/>
+                    </Style>
+                </TabControl.Styles>
+            </TabControl>
 
 
             <!-- Inspector Panel -->

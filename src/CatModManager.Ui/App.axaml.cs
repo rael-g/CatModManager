@@ -62,6 +62,7 @@ public partial class App : Application
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
         foreach (var tab    in uiHost.InspectorTabs)           vm.InspectorTabs.Add(tab);
+        foreach (var tab    in uiHost.WorkspaceTabs)           vm.WorkspaceTabs.Add(tab);
         foreach (var action in uiHost.SidebarActionsObservable) vm.PluginSidebarActions.Add(action);
 
         string? pendingNxm = Program.ConsumePendingNxmArg();

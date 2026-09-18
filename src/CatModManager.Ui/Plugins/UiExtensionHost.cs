@@ -15,6 +15,7 @@ public sealed record MenuGroup(string Menu, IReadOnlyList<IMenuAction> Actions);
 public class UiExtensionHost : IPluginRegistrar
 {
     public ObservableCollection<IInspectorTab>     InspectorTabs         { get; } = new();
+    public ObservableCollection<IWorkspaceTab>     WorkspaceTabs         { get; } = new();
     public ObservableCollection<IInspectorSection> InspectorSections     { get; } = new();
     public ObservableCollection<ISidebarAction> SidebarActionsObservable { get; } = new();
     public ObservableCollection<IFolderTarget>  FolderTargets            { get; } = new();
@@ -89,6 +90,12 @@ public class UiExtensionHost : IPluginRegistrar
     {
         InspectorTabs.Add(tab);
         Note("inspector tab");
+    }
+
+    public void RegisterWorkspaceTab(IWorkspaceTab tab)
+    {
+        WorkspaceTabs.Add(tab);
+        Note("workspace tab");
     }
 
     public void RegisterInspectorSection(IInspectorSection section)

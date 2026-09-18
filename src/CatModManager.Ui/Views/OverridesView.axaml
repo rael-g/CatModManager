@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CatModManager.Ui.ViewModels"
+             xmlns:models="using:CatModManager.Core.Models"
+             x:Class="CatModManager.Ui.Views.OverridesView"
+             x:DataType="vm:MainWindowViewModel">
+
+    <Grid Background="{DynamicResource ContentBg}" RowDefinitions="Auto, *">
+
+        <Border Grid.Row="0" Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource BorderColor}"
+                BorderThickness="0,0,0,1" Padding="16,10">
+            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextMuted}"
+                       Text="What this profile kept out of the game folder. These deploy above every mod, and the files in them exist nowhere else — removing one here only takes it out of the list."/>
+        </Border>
+
+        <TextBlock Grid.Row="1" IsVisible="{Binding Overrides.IsEmpty}" Margin="16,24"
+                   FontSize="12" Foreground="{DynamicResource TextSubtle}" TextWrapping="Wrap"
+                   Text="Nothing kept yet. When a session leaves a file in the game folder and you choose to keep it, it lands here."/>
+
+        <ScrollViewer Grid.Row="1" IsVisible="{Binding !Overrides.IsEmpty}">
+            <ItemsControl ItemsSource="{Binding Overrides.Folders}" Margin="16">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="models:Mod">
+                        <Border Background="{DynamicResource SidebarHeaderBg}" BorderBrush="{DynamicResource BorderColor}"
+                                BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,8">
+                            <Grid ColumnDefinitions="*, Auto, Auto">
+                                <StackPanel Spacing="3">
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="{Binding MountPointId}" FontSize="10"
+                                               Foreground="{DynamicResource AccentColor}"/>
+                                    <TextBlock Text="{Binding ModRootPath}" FontSize="10"
+                                               Foreground="{DynamicResource TextSubtle}" TextWrapping="Wrap"/>
+                                </StackPanel>
+
+                                <Button Grid.Column="1" Content="Open" Margin="8,0,0,0" FontSize="11"
+                                        VerticalAlignment="Center"
+                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Overrides.OpenFolderCommand}"
+                                        CommandParameter="{Binding}"/>
+
+                                <Button Grid.Column="2" Content="Remove from profile" Margin="8,0,0,0" FontSize="11"
+                                        VerticalAlignment="Center"
+                                        ToolTip.Tip="Leaves the files on disk. The folder comes back the next time a capture lands in it."
+                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Overrides.ForgetCommand}"
+                                        CommandParameter="{Binding}"/>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
