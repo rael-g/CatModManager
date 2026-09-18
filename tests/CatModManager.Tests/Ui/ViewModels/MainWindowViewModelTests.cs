@@ -97,6 +97,30 @@ public class MainWindowViewModelTests : IDisposable
         Assert.Equal("KeepMe", Assert.Single(scan!.Value.Removed).Name);
     }
 
+    /// <summary>
+    /// Which rows are capture folders is not in the profile — it comes from the overwrite registry,
+    /// which the scan reads, and it is written onto rows the list already has. A scan that adds and
+    /// removes nothing still changes what those rows are, and returning early from it left them
+    /// among the mods and the overrides screen empty.
+    /// </summary>
+    [Fact]
+    public async Task AScanThatChangedNothingStillMovesACaptureFolderToItsScreen()
+    {
+        var vm = CreateViewModel();
+        await vm.InitialLoadTask;
+
+        var folder = new Mod { Name = "kept files", ModRootPath = Path.Combine(_tempDir, "mods", "ovr") };
+        vm.ModList.AllMods.Add(folder);
+        vm.ModList.RebuildDisplayedMods();
+        Assert.Single(vm.ModList.DisplayedMods);
+
+        folder.IsOverwrite = true;
+        vm.ApplyModFolderScan(new ModReconcileResult([folder], [], []));
+
+        Assert.Equal([folder], vm.Overrides.Folders);
+        Assert.Empty(vm.ModList.DisplayedMods);
+    }
+
     [Fact]
     public async Task RemoveMod_RefusesToDeleteOutsideTheModsFolder()
     {

@@ -507,6 +507,9 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (result.Added.Count == 0 && result.Removed.Count == 0)
         {
+            // The scan still learned which rows are capture folders, and that is written onto rows
+            // already in the list: nothing was added or removed, and what each row is changed.
+            ModList.RebuildDisplayedMods();
             StatusMessage = $"Up to date — {ModList.AllMods.Count} mods.";
             return;
         }
