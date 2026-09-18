@@ -171,20 +171,20 @@ public class HardlinkDriver : IFileSystemDriver
         Unmount();
     }
 
+    /// <summary>
+    /// Takes the deployed links back out and puts any backed-up originals back.
+    ///
+    /// Called on a driver that never mounted and was never pointed at a mount point, it instead
+    /// sweeps every session the store still knows about — the startup path that cleans up after a
+    /// crash. Throws <see cref="IOException"/> when the mount point is unreachable, or when any
+    /// entry could not be reverted; in the latter case the failures stay in the store.
+    /// </summary>
     public void Unmount()
     {
-        IReadOnlyList<HardlinkStateEntry> entries;
+        bool sweepingEverySession = !_isMounted && _mountPoint == null;
 
-        if (!_isMounted && _mountPoint == null)
-        {
-            // Crash recovery: clean up any stale links from a previous session.
-            entries = _store.Load(null);
-            if (entries.Count == 0) return;
-        }
-        else
-        {
-            entries = _store.Load(_mountPoint);
-        }
+        var entries = _store.Load(sweepingEverySession ? null : _mountPoint);
+        if (sweepingEverySession && entries.Count == 0) return;
 
         if (entries.Count > 0 && _mountPoint != null && !Directory.Exists(_mountPoint))
             throw new IOException(
@@ -251,7 +251,7 @@ public class HardlinkDriver : IFileSystemDriver
 
         if (failed.Count == 0)
         {
-            _store.Clear(_mountPoint); // null → clears all
+            _store.Clear(sweepingEverySession ? null : _mountPoint);
             _isMounted  = false;
             _mountPoint = null;
             return;
