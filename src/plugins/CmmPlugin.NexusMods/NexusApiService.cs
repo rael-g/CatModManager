@@ -368,6 +368,10 @@ public class NexusApiService
     /// which fails as an empty result with the reason only on stderr. WILDCARD
     /// already matches on parts of words and on each word separately, so "unofficial patch" finds
     /// "Unofficial Skyrim Special Edition Patch"; no surrounding asterisks are needed.
+    ///
+    /// Sorted by endorsements rather than relevance: relevance ranks by how well the text matches,
+    /// and someone typing two words is after the famous mod with that name, which is what the site
+    /// puts first too.
     /// </summary>
     public Task<(List<NexusBrowseMod> Mods, int Total, string? Error)> SearchModsAsync(
         string gameDomain, int gameId, string query, string? categoryName = null,
@@ -385,7 +389,7 @@ public class NexusApiService
             filter["categoryName"] = new[] { new { op = "EQUALS", value = categoryName } };
 
         return QueryModsAsync(gameDomain, filter,
-            sort: new[] { new Dictionary<string, object> { ["relevance"] = new { direction = "DESC" } } },
+            sort: new[] { new Dictionary<string, object> { ["endorsements"] = new { direction = "DESC" } } },
             count, offset, ct);
     }
 
