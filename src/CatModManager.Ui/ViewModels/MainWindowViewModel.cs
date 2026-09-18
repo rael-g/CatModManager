@@ -184,8 +184,7 @@ public partial class MainWindowViewModel : ObservableObject
             fileDecisions,
             () => CurrentGameId,
             () => GameConfig.ModsFolderPath ?? "",
-            () => ProfileManager.CurrentProfileName ?? "Default",
-            () => ProfileManager.CurrentProfile?.Id ?? 0)
+            () => ProfileManager.CurrentProfileName ?? "Default")
         {
             ModsChangedOnDisk = RefreshAdopting,
         };
@@ -476,35 +475,7 @@ public partial class MainWindowViewModel : ObservableObject
             ? await _overwrites.LoadAsync(CurrentGameId)
             : null;
 
-        return ModFolderReconciler.Reconcile(ModList.AllMods.ToList(), scanned, overwrites,
-                                             adopt ?? await AdoptableCaptureFoldersAsync());
-    }
-
-    /// <summary>
-    /// The capture folders the open profile may take: its own, and the ones that belong to nobody
-    /// and that no other profile lists.
-    ///
-    /// The second group is rows written before an owner was recorded, which are reachable no other
-    /// way — but two profiles of one game answer "is it mine?" the same way about them, so the ones
-    /// another profile is already showing are left to it.
-    /// </summary>
-    private async Task<IReadOnlyCollection<string>?> AdoptableCaptureFoldersAsync()
-    {
-        if (_overwrites == null || CurrentGameId <= 0) return null;
-
-        long profileId = ProfileManager.CurrentProfile?.Id ?? 0;
-
-        var mine    = await _overwrites.OwnedByAsync(CurrentGameId, profileId);
-        var unowned = await _overwrites.UnownedAsync(CurrentGameId);
-
-        if (unowned.Count == 0) return mine;
-
-        var elsewhere = new HashSet<string>(
-            (await _profileService.ModPathsClaimedElsewhereAsync(CurrentGameId, profileId))
-                .Select(ModFolderReconciler.PathKey),
-            StringComparer.Ordinal);
-
-        return [.. mine, .. unowned.Where(p => !elsewhere.Contains(ModFolderReconciler.PathKey(p)))];
+        return ModFolderReconciler.Reconcile(ModList.AllMods.ToList(), scanned, overwrites, adopt);
     }
 
     /// <summary>

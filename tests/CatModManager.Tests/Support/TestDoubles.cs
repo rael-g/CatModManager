@@ -22,39 +22,7 @@ public class MockPathService : ICatPathService
 
 public class MockModScanner : IModScanner
 {
-    public IEnumerable<Mod> ModsToReturn { get; set; } = Enumerable.Empty<Mod>();
-
-    public Task<IEnumerable<Mod>> ScanDirectoryAsync(string path) => Task.FromResult(ModsToReturn);
-}
-
-public class FakeOverwriteRegistry : IOverwriteRegistry
-{
-    private readonly List<(long Game, long? Profile, string Path, string MountPoint)> _rows = new();
-
-    /// <summary>Registers a folder nobody owns, as a row written before there was an owner column.</summary>
-    public void RegisterUnowned(long gameId, string folderPath, string mountPointId) =>
-        _rows.Add((gameId, null, ModFolderReconciler.PathKey(folderPath), mountPointId));
-
-    public Task<IReadOnlyDictionary<string, string>> LoadAsync(long gameId) =>
-        Task.FromResult<IReadOnlyDictionary<string, string>>(
-            _rows.Where(r => r.Game == gameId)
-                 .ToDictionary(r => r.Path, r => r.MountPoint, StringComparer.Ordinal));
-
-    public Task<IReadOnlyCollection<string>> OwnedByAsync(long gameId, long profileId) =>
-        Task.FromResult<IReadOnlyCollection<string>>(
-            _rows.Where(r => r.Game == gameId && r.Profile == profileId).Select(r => r.Path).ToList());
-
-    public Task<IReadOnlyCollection<string>> UnownedAsync(long gameId) =>
-        Task.FromResult<IReadOnlyCollection<string>>(
-            _rows.Where(r => r.Game == gameId && r.Profile == null).Select(r => r.Path).ToList());
-
-    public Task RegisterAsync(long gameId, long profileId, string folderPath, string mountPointId)
-    {
-        string path = ModFolderReconciler.PathKey(folderPath);
-        _rows.RemoveAll(r => r.Game == gameId && r.Path == path);
-        _rows.Add((gameId, profileId, path, mountPointId));
-        return Task.CompletedTask;
-    }
+    public Task<IEnumerable<Mod>> ScanDirectoryAsync(string path) => Task.FromResult(Enumerable.Empty<Mod>());
 }
 
 public class MockProcessService : IProcessService

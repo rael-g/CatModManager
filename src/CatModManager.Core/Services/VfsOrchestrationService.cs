@@ -96,12 +96,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// </summary>
     private readonly SemaphoreSlim _gate = new(1, 1);
 
-    /// <summary>
-    /// Whose the capture folders filled by this session are. Read when the mount comes down, which
-    /// is where a capture is recorded and is after the caller has moved on.
-    /// </summary>
-    private long _mountedProfileId;
-
     /// <inheritdoc/>
     public int CapturedWhileUnmounting { get; private set; }
 
@@ -182,7 +176,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
         foreach (var group in collected.GroupBy(m => GameIdOf(m.MountPoint)))
         {
-            var (stillPending, captured) = await ApplyToAsync([.. group], group.Key, _mountedProfileId, null);
+            var (stillPending, captured) = await ApplyToAsync([.. group], group.Key, null);
             pending.AddRange(stillPending);
             CapturedWhileUnmounting += captured;
         }
@@ -203,13 +197,13 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     public async Task<int> ApplyPendingAsync(
         long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null)
     {
-        var (pending, captured) = await ApplyToAsync(PendingReview, gameId, _mountedProfileId, captureRoots);
+        var (pending, captured) = await ApplyToAsync(PendingReview, gameId, captureRoots);
         PendingReview = pending;
         return captured;
     }
 
     private async Task<(IReadOnlyList<MountAftermath> Pending, int Captured)> ApplyToAsync(
-        IReadOnlyList<MountAftermath> mounts, long gameId, long profileId,
+        IReadOnlyList<MountAftermath> mounts, long gameId,
         IReadOnlyDictionary<string, CaptureTarget>? captureRoots)
     {
         if (_dispositions == null || gameId == 0) return (mounts, 0);
@@ -237,7 +231,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 gameId, mount.MountPoint, known ? capture.Root : "", mount.Appeared);
 
             if (known && outcome.Captured > 0 && _overwrites != null)
-                await _overwrites.RegisterAsync(gameId, profileId, capture.Root, capture.MountPointId);
+                await _overwrites.RegisterAsync(gameId, capture.Root, capture.MountPointId);
 
             capturedAll += outcome.Captured;
 
@@ -314,8 +308,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
     private async Task<OperationResult> MountCoreAsync(MountOptions options)
     {
-        _mountedProfileId = options.ProfileId;
-
         var owner = new MountOwner(options.GameId, options.ProfileName);
 
         if (MountedOwners.Contains(owner))

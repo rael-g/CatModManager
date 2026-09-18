@@ -73,27 +73,6 @@ public class SqliteProfileService : IProfileService
         tx.Commit();
     });
 
-    /// <inheritdoc/>
-    public Task<IReadOnlyCollection<string>> ModPathsClaimedElsewhereAsync(long gameId, long exceptProfileId) =>
-        Task.Run(() =>
-        {
-            using var conn = _db.Open();
-            using var cmd  = conn.CreateCommand();
-            cmd.CommandText = """
-                SELECT DISTINCT m.mod_root_path
-                  FROM profile_entries e
-                  JOIN game_mods m ON m.id = e.game_mod_id
-                 WHERE m.game_id = @g AND e.profile_id <> @except
-                """;
-            cmd.Parameters.AddWithValue("@g", gameId);
-            cmd.Parameters.AddWithValue("@except", exceptProfileId);
-
-            var claimed = new List<string>();
-            using var reader = cmd.ExecuteReader();
-            while (reader.Read()) claimed.Add(reader.GetString(0));
-
-            return (IReadOnlyCollection<string>)claimed;
-        });
 
     private long Save(Profile profile)
     {
