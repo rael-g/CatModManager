@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace CatModManager.Core.Services;
@@ -20,16 +21,16 @@ public class ProcessService : IProcessService
 
     /// <param name="gameWatchWindow">
     /// How long to keep looking for the game after the launcher is started. Overridable so tests
-    /// that exercise the window expiring do not have to spend the real 30 seconds doing it.
+    /// that exercise the window expiring do not have to spend the real minute doing it.
     /// </param>
     public ProcessService(ILogService logService, IProcessRunner? runner = null, TimeSpan? gameWatchWindow = null)
     {
         _logService = logService;
         _runner = runner ?? new DefaultProcessRunner();
-        _gameWatchWindow = gameWatchWindow ?? TimeSpan.FromSeconds(30);
+        _gameWatchWindow = gameWatchWindow ?? TimeSpan.FromSeconds(60);
     }
 
-    public async Task<ProcessRunResult> StartProcessAsync(string filePath, string arguments, bool runAsAdmin, bool waitForChildren = true, string? watchFolder = null)
+    public async Task<ProcessRunResult> StartProcessAsync(string filePath, string arguments, bool runAsAdmin, bool waitForChildren = true, string? watchFolder = null, CancellationToken ct = default)
     {
         try
         {
@@ -52,9 +53,15 @@ public class ProcessService : IProcessService
 
             if (!waitForChildren) return new ProcessRunResult(true, false, WatchHandedOver(started, filePath));
 
-            bool observed = await WaitForGameDirectoryProcesses(watchFolder ?? DirectoryOf(filePath));
+            bool observed = await WaitForGameDirectoryProcesses(watchFolder ?? DirectoryOf(filePath), ct);
 
             return new ProcessRunResult(true, observed);
+        }
+        catch (OperationCanceledException)
+        {
+            // Giving up on the search is not a failure to start: the game was launched, and whoever
+            // cancelled is the one who decides what that means.
+            throw;
         }
         catch (Exception ex)
         {
@@ -82,7 +89,7 @@ public class ProcessService : IProcessService
     /// <summary>
     /// The folder holding <paramref name="fileName"/>, or null when it is a bare command name
     /// resolved through PATH — "steam" is not a file in the working directory, and treating it as
-    /// one made this watch the working directory and find nothing for its full 30 seconds.
+    /// one made this watch the working directory and find nothing for the whole window.
     /// </summary>
     private static string? DirectoryOf(string fileName)
     {
@@ -100,7 +107,7 @@ public class ProcessService : IProcessService
     /// produced a process in the game folder is not a session that ended, and callers that undo
     /// things on exit must not treat it as one.
     /// </summary>
-    private async Task<bool> WaitForGameDirectoryProcesses(string? gameDir)
+    private async Task<bool> WaitForGameDirectoryProcesses(string? gameDir, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(gameDir)) return false;
 
@@ -110,7 +117,7 @@ public class ProcessService : IProcessService
         var deadline = DateTime.UtcNow + _gameWatchWindow;
         while (DateTime.UtcNow < deadline)
         {
-            await Task.Delay(GamePollInterval);
+            await Task.Delay(GamePollInterval, ct);
             
             var children = new List<Process>();
             foreach (var proc in _runner.GetProcesses())

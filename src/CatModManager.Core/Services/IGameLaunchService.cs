@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
 
@@ -16,5 +17,6 @@ public interface IGameLaunchService
         string? launchArguments,
         IGameSupport activeGameSupport,
         IEnumerable<Mod> enabledMods,
-        string? gameFolderPath = null);
+        string? gameFolderPath = null,
+        CancellationToken ct = default);
 }

@@ -1,3 +1,4 @@
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace CatModManager.Core.Services;
@@ -34,7 +35,12 @@ public interface IProcessService
     /// Steam, and deriving the folder from that would watch Steam's own install directory.
     /// Falls back to the folder containing <paramref name="fileName"/> when null.
     /// </param>
-    Task<ProcessRunResult> StartProcessAsync(string fileName, string arguments, bool runAsAdmin = false, bool waitForChildren = true, string? watchFolder = null);
+    /// <param name="ct">
+    /// Abandons the search for the game. Only the search: once the game has been seen, the wait for
+    /// it to exit runs to the end, because whoever is waiting has a mount to take down and the game
+    /// is on screen.
+    /// </param>
+    Task<ProcessRunResult> StartProcessAsync(string fileName, string arguments, bool runAsAdmin = false, bool waitForChildren = true, string? watchFolder = null, CancellationToken ct = default);
     Task OpenFolderAsync(string folderPath);
 
     /// <summary>

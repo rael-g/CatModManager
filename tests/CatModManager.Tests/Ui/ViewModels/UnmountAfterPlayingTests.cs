@@ -132,7 +132,8 @@ public class UnmountAfterPlayingTests : IDisposable
         public string? Failure { get; set; }
 
         public Task<OperationResult<bool>> LaunchGameAsync(
-            string? exe, string? args, IGameSupport support, IEnumerable<Mod> mods, string? gameFolder = null)
+            string? exe, string? args, IGameSupport support, IEnumerable<Mod> mods, string? gameFolder = null,
+            CancellationToken ct = default)
             => Task.FromResult(Failure != null
                 ? OperationResult<bool>.Failure(Failure)
                 : OperationResult<bool>.Success(GameObserved));
@@ -205,7 +206,7 @@ public class UnmountAfterPlayingTests : IDisposable
 
     private sealed class StubProcesses : IProcessService
     {
-        public Task<ProcessRunResult> StartProcessAsync(string f, string a, bool admin = false, bool wait = true, string? watch = null)
+        public Task<ProcessRunResult> StartProcessAsync(string f, string a, bool admin = false, bool wait = true, string? watch = null, CancellationToken ct = default)
             => Task.FromResult(new ProcessRunResult(true, false));
         public Task OpenFolderAsync(string p) => Task.CompletedTask;
         public Task OpenUrlAsync(string u)    => Task.CompletedTask;

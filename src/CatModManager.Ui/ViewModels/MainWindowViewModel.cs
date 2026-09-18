@@ -4,6 +4,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -288,10 +289,24 @@ public partial class MainWindowViewModel : ObservableObject
 
     [RelayCommand] private Task ToggleMount() => Vfs.ToggleMount();
 
-    [RelayCommand]
+    private CancellationTokenSource? _launchWatch;
+
+    /// <summary>
+    /// Runs the game and, if it is seen, takes the mount down when it exits.
+    ///
+    /// The button stays live while the search for the game is open. A search is a guess with a
+    /// deadline — a first Proton start compiles shaders past any window worth waiting — and a button
+    /// greyed out for the length of that guess would leave the user with nothing to do but wait on
+    /// it. Pressing LAUNCH again abandons the previous search and starts over.
+    /// </summary>
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task LaunchGame()
     {
         if (GameConfig.ActiveGameSupport == null) { StatusMessage = "Select a game first."; return; }
+
+        var previous = _launchWatch;
+        var watch = _launchWatch = new CancellationTokenSource();
+        previous?.Cancel();
 
         var held = await Vfs.HoldForLaunchAsync();
         if (!held.IsSuccess) { StatusMessage = $"Mount failed: {held.ErrorMessage}"; return; }
@@ -300,7 +315,7 @@ public partial class MainWindowViewModel : ObservableObject
         try
         {
             var activeMods = ModList.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).ToList();
-            var result = await _gameLauncher.LaunchGameAsync(GameConfig.GameExecutablePath, GameConfig.LaunchArguments, GameConfig.ActiveGameSupport, activeMods, GameConfig.BaseFolderPath);
+            var result = await _gameLauncher.LaunchGameAsync(GameConfig.GameExecutablePath, GameConfig.LaunchArguments, GameConfig.ActiveGameSupport, activeMods, GameConfig.BaseFolderPath, watch.Token);
 
             if (!result.IsSuccess)
             {
@@ -316,9 +331,16 @@ public partial class MainWindowViewModel : ObservableObject
             }
             else
             {
-                StatusMessage = "Launched, but the game was never seen running — still mounted.";
+                StatusMessage = "Launched, but the game was never seen running — still mounted. Press LAUNCH to look again.";
                 _logService.Log("Launch could not be confirmed; leaving the mount in place.");
             }
+        }
+        catch (OperationCanceledException)
+        {
+            // The newer launch owns the mount now, and it took its own hold. Releasing this one
+            // leaves that hold standing.
+            await Vfs.ReleaseAfterLaunchAsync();
+            _logService.Log("Gave up looking for the game; a newer launch took over.");
         }
         catch (Exception ex) { _logService.LogError("Launch failed", ex); StatusMessage = $"Launch error: {ex.Message}"; }
     }

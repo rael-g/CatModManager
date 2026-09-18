@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CatModManager.PluginSdk;
@@ -27,7 +28,8 @@ public class GameLaunchService : IGameLaunchService
         string? launchArguments,
         IGameSupport activeGameSupport,
         IEnumerable<Mod> enabledMods,
-        string? gameFolderPath = null)
+        string? gameFolderPath = null,
+        CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(gameExecutablePath))
             return OperationResult<bool>.Failure("No game executable specified.");
@@ -52,7 +54,7 @@ public class GameLaunchService : IGameLaunchService
             // Steam itself, so the post-exit hooks would otherwise wait on the wrong directory.
             var run = await _processService.StartProcessAsync(
                 gameExecutablePath, finalArgs, runAsAdmin: false, waitForChildren: true,
-                watchFolder: string.IsNullOrWhiteSpace(gameFolderPath) ? null : gameFolderPath);
+                watchFolder: string.IsNullOrWhiteSpace(gameFolderPath) ? null : gameFolderPath, ct: ct);
 
             if (run.GameObserved)
                 foreach (var hook in _launchHooks)
@@ -63,6 +65,7 @@ public class GameLaunchService : IGameLaunchService
 
             return OperationResult<bool>.Success(run.GameObserved);
         }
+        catch (OperationCanceledException) { throw; }
         catch (Exception ex)
         {
             _logService.LogError("Launch failed", ex);
