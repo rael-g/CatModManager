@@ -365,7 +365,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         var captureRoots = CaptureRoots();
 
-        int captured = await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
+        int captured = _vfsOrchestrator.CapturedWhileUnmounting
+                     + await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
 
         var pending = _vfsOrchestrator.PendingReview;
         if (pending.Count > 0)

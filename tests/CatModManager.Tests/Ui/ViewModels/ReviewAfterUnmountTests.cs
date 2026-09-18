@@ -69,6 +69,29 @@ public class ReviewAfterUnmountTests
     }
 
     /// <summary>
+    /// A settled setup asks nothing: every file that appears is already decided, so the unmount
+    /// captures them itself and nothing is ever pending. Counting only what the review captured read
+    /// that as "nothing happened", and the folder the unmount had just filled stayed off the screen
+    /// until the user switched profiles.
+    /// </summary>
+    [Fact]
+    public async Task TheUnmountCapturingOnItsOwnAlsoCountsAsSomethingHappening()
+    {
+        Unmounts();
+        _orchestrator.CapturedWhileUnmounting.Returns(47);
+        _orchestrator.ApplyPendingAsync(Arg.Any<long>(), Arg.Any<IReadOnlyDictionary<string, CaptureTarget>?>())
+                     .Returns(Task.FromResult(0));
+
+        int rescans = 0;
+        var coordinator = Coordinator();
+        coordinator.ModsChangedOnDisk = _ => { rescans++; return Task.CompletedTask; };
+
+        await coordinator.ToggleMountInternal();
+
+        Assert.Equal(1, rescans);
+    }
+
+    /// <summary>
     /// Rescanning walks the whole mods folder. Doing it after every unmount charges hundreds of mods
     /// for a review that decided nothing.
     /// </summary>

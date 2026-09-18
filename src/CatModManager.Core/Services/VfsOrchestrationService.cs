@@ -102,6 +102,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// </summary>
     private long _mountedProfileId;
 
+    /// <inheritdoc/>
+    public int CapturedWhileUnmounting { get; private set; }
+
     public bool IsMounted => _adopted.Count > 0 || AllPoints.Any(v => v.IsMounted);
 
     public IReadOnlyList<MountOwner?> MountedOwners
@@ -175,10 +178,13 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
         var pending = new List<MountAftermath>();
 
+        CapturedWhileUnmounting = 0;
+
         foreach (var group in collected.GroupBy(m => GameIdOf(m.MountPoint)))
         {
-            var (stillPending, _) = await ApplyToAsync([.. group], group.Key, _mountedProfileId, null);
+            var (stillPending, captured) = await ApplyToAsync([.. group], group.Key, _mountedProfileId, null);
             pending.AddRange(stillPending);
+            CapturedWhileUnmounting += captured;
         }
 
         PendingReview = pending;

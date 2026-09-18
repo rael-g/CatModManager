@@ -46,6 +46,14 @@ public interface IVfsOrchestrationService
     /// a mod that did not exist a moment ago, and the list on screen has no other way to learn that.
     /// </returns>
     Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null);
+
+    /// <summary>
+    /// How many files the unmount itself moved into a capture folder, by answers given before this
+    /// session. Counted apart from <see cref="ApplyPendingAsync"/> because nothing is asked for
+    /// these — a settled setup captures every file without a question, and the list on screen has
+    /// to learn about the folder all the same.
+    /// </summary>
+    int CapturedWhileUnmounting { get; }
     Task<OperationResult> MountAsync(MountOptions options);
     /// <param name="only">
     /// Which mount to take down, or null for all of them. A mount point whose owner is not known
