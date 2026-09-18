@@ -30,10 +30,6 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
-        var modsList = this.FindControl<ListBox>("ModsListBox");
-        if (modsList != null)
-            ListReorder.Attach(modsList, () => ModListReorderSource.For(DataContext));
-
         DataContextChanged += OnDataContextChanged;
         
         Closing += async (s, e) => {
@@ -335,6 +331,12 @@ public partial class MainWindow : Window
         return game;
     }
 
+    private void ChangeMountPoint_Click(object? sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
+    {
+        if (DataContext is MainWindowViewModel vm)
+            await MountPointPickerDialog.AskAndAssignAsync(this, vm);
+    });
+
     private void AddModFromArchive_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is MainWindowViewModel vm) await WorkspaceActions.AddModFromArchiveAsync(this, vm);
@@ -348,12 +350,6 @@ public partial class MainWindow : Window
     private void BrowsePlugins_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
         if (DataContext is MainWindowViewModel vm) await WorkspaceActions.BrowsePluginsAsync(this, vm);
-    });
-
-    private void ChangeMountPoint_Click(object? sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is MainWindowViewModel vm)
-            await MountPointPickerDialog.AskAndAssignAsync(this, vm);
     });
 
     /// <summary>

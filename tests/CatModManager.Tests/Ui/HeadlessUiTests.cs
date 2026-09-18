@@ -67,7 +67,7 @@ public class HeadlessUiTests
         window.DataContext = app.Services!.GetRequiredService<MainWindowViewModel>();
         
         window.Show();
-        var listBox = window.FindControl<ListBox>("ModsListBox");
+        var listBox = window.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(c => c.Name == "ModsListBox");
         Assert.NotNull(listBox);
 
         var headers = window.GetVisualDescendants()
@@ -117,7 +117,7 @@ public class HeadlessUiTests
         window.DataContext = vm;
         window.Show();
 
-        var master = window.FindControl<CheckBox>("EnableAllDisplayed");
+        var master = window.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(c => c.Name == "EnableAllDisplayed");
         Assert.NotNull(master);
 
         vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Sword", "/mods/Sword", 0) { IsEnabled = false });

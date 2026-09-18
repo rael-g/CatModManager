@@ -23,6 +23,9 @@ public class XamlStructureTests
     private static XDocument LoadMainWindow() =>
         XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/Views/MainWindow.axaml"));
 
+    private static XDocument LoadModList() =>
+        XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/Views/ModListView.axaml"));
+
     private static XDocument LoadSidebar() =>
         XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/Views/SidebarView.axaml"));
 
@@ -32,7 +35,7 @@ public class XamlStructureTests
     [Fact]
     public void ModList_HeaderGrid_And_RowTemplateGrid_HaveIdenticalColumnDefinitions()
     {
-        var doc = LoadMainWindow();
+        var doc = LoadModList();
 
         var grids = doc.Descendants(av + "Grid")
             .Select(g => g.Attribute("ColumnDefinitions")?.Value)
@@ -47,7 +50,7 @@ public class XamlStructureTests
     [Fact]
     public void RequiredControl_ModsListBox_ExistsWithCorrectName()
     {
-        var doc = LoadMainWindow();
+        var doc = LoadModList();
         
         var listBox = doc.Descendants(av + "ListBox")
             .FirstOrDefault(l => l.Attribute("Name")?.Value == "ModsListBox");
@@ -75,7 +78,7 @@ public class XamlStructureTests
     [Fact]
     public void TheCommandBarHoldsOnlyTheModListsOwnControls()
     {
-        var doc = LoadMainWindow();
+        var doc = LoadModList();
 
         var reorder = doc.Descendants(av + "ToggleButton")
             .FirstOrDefault(t => t.Attribute("Name")?.Value == "ReorderToggle");
@@ -181,7 +184,7 @@ public class XamlStructureTests
     [Fact]
     public void ImportantInputs_HaveEnterKeyBinding()
     {
-        var doc = LoadMainWindow();
+        var doc = LoadModList();
         
         bool HasEnterBinding(XElement textBox)
         {
