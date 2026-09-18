@@ -25,21 +25,17 @@ public partial class OverridesViewModel : ObservableObject
         _mods       = mods;
         _openFolder = openFolder;
 
-        _mods.AllMods.CollectionChanged += (_, _) => Rebuild();
-        Rebuild();
+        Folders.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
     }
 
-    public ObservableCollection<Mod> Folders { get; } = new();
+    /// <summary>
+    /// The list the mod list keeps, not a copy of it. A copy would be rebuilt when the collection
+    /// changes, and what makes a row one of these is a flag written onto a row that is already
+    /// there — which the collection never reports.
+    /// </summary>
+    public ObservableCollection<Mod> Folders => _mods.Overrides;
 
     public bool IsEmpty => Folders.Count == 0;
-
-    private void Rebuild()
-    {
-        Folders.Clear();
-        foreach (var mod in _mods.AllMods.Where(m => m.IsOverwrite)) Folders.Add(mod);
-
-        OnPropertyChanged(nameof(IsEmpty));
-    }
 
     [RelayCommand]
     private async Task OpenFolder(Mod? folder)

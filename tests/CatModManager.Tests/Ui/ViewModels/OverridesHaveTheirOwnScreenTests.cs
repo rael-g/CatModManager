@@ -54,6 +54,30 @@ public class OverridesHaveTheirOwnScreenTests
     }
 
     /// <summary>
+    /// Which row is a capture folder is not known when the row arrives: the profile is loaded first
+    /// and the registry is read over it afterwards, so the flag is written onto a mod already in the
+    /// list. That is not a change to the collection, and a screen watching the collection for one
+    /// stayed empty while the same rows vanished from the mod list.
+    /// </summary>
+    [Fact]
+    public void LearningLaterThatARowIsOneStillShowsIt()
+    {
+        var list = new ModListViewModel();
+        var mod  = new Mod("kept files", "/mods/ovr", 0);
+        list.AllMods.Add(mod);
+
+        var screen = Screen(list);
+        Assert.Empty(screen.Folders);
+
+        mod.IsOverwrite = true;
+        list.RebuildDisplayedMods();
+
+        Assert.Equal([mod], screen.Folders);
+        Assert.Empty(list.DisplayedMods);
+        Assert.False(screen.IsEmpty);
+    }
+
+    /// <summary>
     /// Removing one here takes it out of the profile and leaves the folder alone. It is the way out
     /// of a capture folder that belongs to a profile the user no longer has.
     /// </summary>
