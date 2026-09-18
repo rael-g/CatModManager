@@ -23,14 +23,17 @@ public class NexusModInfoSection : IInspectorSection
 {
     private readonly NexusModTrackingService _tracking;
     private readonly NexusApiService         _api;
+    private readonly IModManagerState        _state;
     private readonly IPluginLogger           _log;
 
     private CancellationTokenSource? _inFlight;
 
-    public NexusModInfoSection(NexusModTrackingService tracking, NexusApiService api, IPluginLogger log)
+    public NexusModInfoSection(NexusModTrackingService tracking, NexusApiService api,
+                               IModManagerState state, IPluginLogger log)
     {
         _tracking = tracking;
         _api      = api;
+        _state    = state;
         _log      = log;
     }
 
@@ -85,7 +88,7 @@ public class NexusModInfoSection : IInspectorSection
         }
     }
 
-    private static void Show(StackPanel into, NexusModPageInfo details, string gameDomain, IPluginLogger log)
+    private void Show(StackPanel into, NexusModPageInfo details, string gameDomain, IPluginLogger log)
     {
         into.Children.Clear();
 
@@ -125,12 +128,12 @@ public class NexusModInfoSection : IInspectorSection
     };
 
     /// <summary>
-    /// The mods this one needs. Whether each is installed is deliberately not claimed here — the
-    /// list is what the author declared, and saying "missing" would need the cross-reference this
-    /// section does not do.
+    /// The mods this one needs, each marked with what CMM has of it. Only what it is called and
+    /// whether it is there: the minimum version and the difference between required and merely
+    /// advised live in the author's prose, and a claim about either would be invention.
     /// </summary>
-    private static Control Requirements(IReadOnlyList<NexusModRequirement> requirements,
-                                        string gameDomain, IPluginLogger log)
+    private Control Requirements(IReadOnlyList<NexusModRequirement> requirements,
+                                 string gameDomain, IPluginLogger log)
     {
         var list = new StackPanel { Spacing = 3 };
 
@@ -155,6 +158,8 @@ public class NexusModInfoSection : IInspectorSection
                     VerticalAlignment = VerticalAlignment.Center,
                 });
 
+            if (Mark(StateOf(requirement)) is { } mark) line.Children.Add(mark);
+
             list.Children.Add(line);
         }
 
@@ -168,6 +173,72 @@ public class NexusModInfoSection : IInspectorSection
             }
         };
     }
+
+    /// <summary>What CMM has of a required mod.</summary>
+    internal enum RequirementState
+    {
+        /// <summary>Installed and enabled. Says nothing, so the eye goes to the ones that do.</summary>
+        Present,
+
+        /// <summary>Installed, but not in the profile that is open — it will not be there in game.</summary>
+        Disabled,
+
+        /// <summary>Not found.</summary>
+        Missing,
+
+        /// <summary>
+        /// Not something CMM can look for: a requirement hosted off Nexus carries no mod id, and
+        /// nothing here knows what installing it would have looked like.
+        /// </summary>
+        Unknown,
+    }
+
+    /// <summary>
+    /// Whether a requirement is here, read through the download record that ties a Nexus mod id to a
+    /// folder.
+    ///
+    /// It over-reports missing, and that is the accepted cost: a mod fetched through the browser and
+    /// installed by hand has no such record, so it reads as absent while sitting on disk. The mark
+    /// blocks nothing, so warning too often is cheap and warning too rarely would not be.
+    /// </summary>
+    internal RequirementState StateOf(NexusModRequirement requirement)
+    {
+        if (requirement.ExternalRequirement || !int.TryParse(requirement.ModId, out int modId))
+            return RequirementState.Unknown;
+
+        var entry = _tracking.GetEntryByModId(modId);
+        if (entry == null || string.IsNullOrEmpty(entry.ModFolderPath)) return RequirementState.Missing;
+
+        bool enabled = _state.ActiveMods.Any(m =>
+            string.Equals(m.ModRootPath, entry.ModFolderPath, StringComparison.OrdinalIgnoreCase));
+
+        if (enabled) return RequirementState.Present;
+
+        return System.IO.Directory.Exists(entry.ModFolderPath)
+            ? RequirementState.Disabled
+            : RequirementState.Missing;
+    }
+
+    private static Control? Mark(RequirementState state) => state switch
+    {
+        RequirementState.Missing => new TextBlock
+        {
+            Text              = "missing",
+            FontSize          = 10,
+            FontWeight        = FontWeight.SemiBold,
+            Foreground        = CmmPalette.Brushes.StatusDanger,
+            VerticalAlignment = VerticalAlignment.Center,
+        },
+        RequirementState.Disabled => new TextBlock
+        {
+            Text              = "disabled",
+            FontSize          = 10,
+            FontWeight        = FontWeight.SemiBold,
+            Foreground        = CmmPalette.Brushes.StatusWarning,
+            VerticalAlignment = VerticalAlignment.Center,
+        },
+        _ => null,
+    };
 
     /// <summary>
     /// Where a requirement can be read about, or null when it says nowhere. One hosted elsewhere
