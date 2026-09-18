@@ -41,8 +41,6 @@ public class TempWorkspace : IDisposable
         }
         catch
         {
-            // Cleanup can genuinely fail (a file still locked, a read-only mount). Leaving the
-            // folder is the safe outcome; CleanupStale collects it on a later start.
         }
     }
 
@@ -76,7 +74,6 @@ public class TempWorkspace : IDisposable
             }
             catch
             {
-                // Not ours to force. Try again next start.
             }
         }
     }

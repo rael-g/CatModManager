@@ -14,12 +14,10 @@ public sealed record MenuGroup(string Menu, IReadOnlyList<IMenuAction> Actions);
 /// </summary>
 public class UiExtensionHost : IPluginRegistrar
 {
-    // Observable collections watched directly by the ViewModel.
     public ObservableCollection<IInspectorTab>  InspectorTabs            { get; } = new();
     public ObservableCollection<ISidebarAction> SidebarActionsObservable { get; } = new();
     public ObservableCollection<IFolderTarget>  FolderTargets            { get; } = new();
 
-    // Internal lists queried by the host (game launch, VFS hooks, etc.).
     private readonly List<IModInstaller>      _modInstallers  = new();
     private readonly List<IPostInstallStage>  _postInstallStages = new();
     private readonly List<IVfsLifecycleHook>  _vfsHooks       = new();
@@ -47,7 +45,6 @@ public class UiExtensionHost : IPluginRegistrar
                     .Select(g => new MenuGroup(g.Key, g.OrderBy(a => a.Order).ToList()))
                     .ToList();
 
-    // IPluginRegistrar
     public void RegisterInspectorTab(IInspectorTab tab)         => InspectorTabs.Add(tab);
     public void RegisterModInstaller(IModInstaller installer)    => _modInstallers.Add(installer);
     public void RegisterPostInstallStage(IPostInstallStage stage) => _postInstallStages.Add(stage);

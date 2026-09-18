@@ -42,9 +42,6 @@ public partial class MainWindow : Window
             {
                 e.Cancel = true;
 
-                // Asked here, and not when switching profile, because this is the case where the
-                // warning is true: shutdown cancels every transfer in flight and there is no
-                // resume, so whatever was partly downloaded has to start over.
                 if (vm.HasActiveDownloads)
                 {
                     if (!await CmmAsk.ConfirmAsync(this,
@@ -56,12 +53,10 @@ public partial class MainWindow : Window
 
                 _isShuttingDown = true;
 
-                // Show a status message if possible or just log
                 vm.StatusMessage = "Shutting down safely...";
 
                 await vm.Shutdown();
 
-                // Now close for real
                 Close();
             }
         };
@@ -87,24 +82,18 @@ public partial class MainWindow : Window
                                 confirmLabel: "Unmount it", destructive: false);
 
         vm.Vfs.ConfirmUnmountOnClose = whatIsMounted =>
-            // Both buttons name what they do. "Cancel" here reads as cancelling the close, which is
-            // the one thing neither button does. The recommendation is which button is the loud one.
             CmmAsk.ConfirmAsync(this, "Unmount before closing?", $"{whatIsMounted} is still mounted.",
                                 confirmLabel: "Unmount", cancelLabel: "Leave mounted",
                                 destructive: false);
 
         GitHubUpdateChecker.UpdateAvailable += (tag, url) => _ = OfferUpdateAsync(tag, url);
 
-        // The update check runs at startup before the window exists; show dialog if it already fired.
         if (GitHubUpdateChecker.PendingUpdate is { } pending)
             _ = OfferUpdateAsync(pending.Tag, pending.Url);
 
         vm.ProfileManager.ConfirmDelete = profileName =>
             CmmAsk.ConfirmAsync(this, $"Delete profile \"{profileName}\"?", "This cannot be undone.");
 
-        // ConfirmProfileChange is deliberately left unset: switching profile does not interrupt a
-        // download. A transfer runs on its own task holding its entry, which stays visible until it
-        // finishes, so there is nothing to warn about.
 
         vm.ProfileManager.RequestRename = currentName =>
             CmmAsk.ForTextAsync(this, $"Rename profile \"{currentName}\"", currentName);
@@ -117,8 +106,6 @@ public partial class MainWindow : Window
             _                        => Task.FromResult<Game?>(null)
         };
 
-        // Straight into the settings once it is added: the folders were guessed from the executable,
-        // and this is the one moment the user is thinking about that game and can correct them.
         vm.GameManager.GameAdded = async () => await GameSettingsDialog.ShowAsync(this, vm);
 
         vm.Installer.AskInstallLayout = request => InstallLayoutDialog.AskAsync(this, request);
@@ -170,21 +157,18 @@ public partial class MainWindow : Window
                 RebuildInspectorTabs(vm);
         };
 
-        // Sync multi-selection to SelectedMods
         var listBox = this.FindControl<ListBox>("ModsListBox");
         if (listBox != null)
         {
             listBox.SelectionChanged += (_, _) =>
                 vm.ModList.SelectedMods = listBox.SelectedItems?.OfType<Mod>().ToList() ?? new System.Collections.Generic.List<Mod>();
 
-            // Inject plugin-contributed context menu items before the menu opens
             if (listBox.ContextMenu != null)
             {
                 listBox.ContextMenu.Opening += (_, _) => RebuildPluginContextMenuItems(vm, listBox.ContextMenu);
             }
         }
 
-        // Initial build (in case plugins were loaded before the window)
         RebuildInspectorTabs(vm);
         BuildPluginMenuActions(vm);
     }
@@ -374,8 +358,6 @@ public partial class MainWindow : Window
 
         await new PluginBrowserWindow(vm).ShowDialog(this);
 
-        // Installing or removing a plugin only takes effect on restart, but the installed list is
-        // shared state — re-read it so reopening the window does not show a stale snapshot.
         vm.RefreshInstalledPlugins();
     });
 

@@ -54,8 +54,6 @@ public class GameLaunchService : IGameLaunchService
                 gameExecutablePath, finalArgs, runAsAdmin: false, waitForChildren: true,
                 watchFolder: string.IsNullOrWhiteSpace(gameFolderPath) ? null : gameFolderPath);
 
-            // Only once a game was actually seen and has exited. A launch that never produced one —
-            // Steam reporting a missing licence, say — must not tell plugins the session is over.
             if (run.GameObserved)
                 foreach (var hook in _launchHooks)
                     await hook.OnAfterExitAsync(ctx);

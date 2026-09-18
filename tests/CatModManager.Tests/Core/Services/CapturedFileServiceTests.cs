@@ -45,7 +45,6 @@ public class CapturedFileServiceTests : IDisposable
         return full;
     }
 
-    // ── Promote ───────────────────────────────────────────────────────────────
 
     /// <summary>
     /// The path below the mod root is the path below the mount point, which is what makes the new
@@ -117,7 +116,6 @@ public class CapturedFileServiceTests : IDisposable
         Assert.True(Directory.Exists(_capture));
     }
 
-    // ── Return to origin ──────────────────────────────────────────────────────
 
     [Fact]
     public async Task AReturnedFileLandsWhereItWasCapturedFrom()

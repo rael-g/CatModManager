@@ -103,7 +103,6 @@ public class SaveBackupTests : IDisposable
         var preLoad = service.ListSlots("game").SingleOrDefault(s => s.Kind == SaveSlotKind.PreLoad);
         Assert.NotNull(preLoad);
 
-        // And it holds what was live a moment ago, not the thing that replaced it.
         using var archive = ZipFile.OpenRead(preLoad!.FilePath);
         using var reader = new StreamReader(archive.GetEntry("progress.dat")!.Open());
         Assert.Equal("later run", reader.ReadToEnd());
@@ -131,8 +130,6 @@ public class SaveBackupTests : IDisposable
         var preLoad = service.ListSlots("game").Where(s => s.Kind == SaveSlotKind.PreLoad).ToList();
         Assert.Equal(5, preLoad.Count);
 
-        // The five kept are the most recent ones — the newest holds the state from just before the
-        // last load, which is what someone undoing a misclick reaches for first.
         using var archive = ZipFile.OpenRead(preLoad[0].FilePath);
         using var reader = new StreamReader(archive.GetEntry("progress.dat")!.Open());
         Assert.Equal("run 9", reader.ReadToEnd());
@@ -163,7 +160,6 @@ public class SaveBackupTests : IDisposable
         await service.CreateAsync("game", saves, "checkpoint");
         var slot = service.ListSlots("game").Single();
 
-        // Truncate the archive body, leaving a file that opens but cannot be read through.
         var bytes = File.ReadAllBytes(slot.FilePath);
         File.WriteAllBytes(slot.FilePath, bytes.Take(bytes.Length / 2).ToArray());
 
@@ -184,7 +180,6 @@ public class SaveBackupTests : IDisposable
         var service = new SaveBackupService(_tempDir, _log);
         await service.CreateAsync("game", saves, "real");
 
-        // What a half-finished write leaves behind.
         string folder = service.BackupFolderFor("game");
         File.WriteAllBytes(Path.Combine(folder, "torn.zip.cmm-writing"), [0x50, 0x4B, 0x03, 0x04]);
 

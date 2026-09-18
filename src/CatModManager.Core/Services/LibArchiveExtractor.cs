@@ -78,9 +78,6 @@ public sealed class LibArchiveExtractor : IArchiveExtractor
                         file.Write(buffer, 0, read);
                         written += read;
 
-                        // Throttled to whole percentage points: Progress<T> marshals every report to
-                        // the UI thread, which recomputes an aggregate over the mod list and
-                        // invalidates layout for each one.
                         if (progress == null || total <= 0) continue;
                         double pct = (double)written / total * 100;
                         if (pct - lastReported >= 1.0)
@@ -114,7 +111,6 @@ public sealed class LibArchiveExtractor : IArchiveExtractor
 
     public IReadOnlyDictionary<string, Stream> OpenFileStreams(string archivePath, IEnumerable<string> entryPaths)
     {
-        // Map normalized key → the caller's spelling, so results come back under the paths asked for.
         var wanted = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in entryPaths) wanted.TryAdd(p.Replace('/', '\\'), p);
 
@@ -132,8 +128,6 @@ public sealed class LibArchiveExtractor : IArchiveExtractor
             ms.Position = 0;
             result[asked] = ms;
 
-            // Nothing left to find: stop decoding the rest. For a wizard whose images sit near the
-            // front, this is the difference between reading a few megabytes and the whole gigabyte.
             if (result.Count == wanted.Count) break;
         }
 

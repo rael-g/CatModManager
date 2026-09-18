@@ -27,13 +27,8 @@ public class SaveManagerPlugin : ICmmPlugin
         context.Ui.RegisterInspectorTab(tab);
         context.Ui.RegisterGameLaunchHook(hook);
 
-        // Between Downloads and App data, which is where a user looks for it. Read through the view
-        // model rather than resolved here: it already answers for the game that is open, including
-        // the folder the user chose by hand when the pattern found nothing.
         context.Ui.RegisterFolderTarget(new FolderTarget("Saves", () => vm.SaveFolder, 55));
 
-        // A menu of its own, because managing saves is not something done while a mod is selected —
-        // and the inspector tab is reachable from nowhere else.
         context.Ui.RegisterMenuAction(new SaveMenuAction(
             "_Back Up Saves Now", 10, () => vm.SaveFolder != null, () => vm.SaveCommand.ExecuteAsync(null)));
         context.Ui.RegisterMenuAction(new SaveMenuAction(
@@ -42,4 +37,3 @@ public class SaveManagerPlugin : ICmmPlugin
         context.Log.Log($"[{DisplayName}] Initialized — {detector.Count} save-managed game(s) detected from definitions.");
     }
 }
-

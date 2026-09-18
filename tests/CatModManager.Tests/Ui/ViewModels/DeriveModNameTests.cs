@@ -28,7 +28,6 @@ public class DeriveModNameTests
     [Fact]
     public void AFolderKeepsTheDotsInItsName()
     {
-        // "Better Combat v1.2" is not an extension. The old code left "Better Combat v1".
         string dir = Path.Combine(Path.GetTempPath(), "cmm-name-test-v1.2." + Path.GetRandomFileName());
         Directory.CreateDirectory(dir);
         try

@@ -20,7 +20,6 @@ public partial class ExternalToolsViewModel : ViewModelBase
     /// <summary>The global half, kept aside so a game switch can rebuild the list without a query.</summary>
     private readonly System.Collections.Generic.List<ExternalTool> _globalTools = new();
 
-    // Callbacks wired by MainWindowViewModel
     public Func<bool>?                  IsVfsMounted     { get; set; }
     public Func<Task<OperationResult>>? EnsureMounted    { get; set; }
     public Func<Task<OperationResult>>? RequestUnmount   { get; set; }
@@ -100,9 +99,6 @@ public partial class ExternalToolsViewModel : ViewModelBase
     {
         if (tool == null || string.IsNullOrEmpty(tool.ExecutablePath)) return;
 
-        // The tool holds the mount rather than owning it: it comes down when the last thing relying
-        // on it is gone, and never when the mount is the user's — the same rule the game's launch
-        // follows.
         bool holding = false;
 
         if (tool.MountBeforeLaunch && EnsureMounted != null)
@@ -120,28 +116,20 @@ public partial class ExternalToolsViewModel : ViewModelBase
         StatusMessage = $"Launching {tool.Name}…";
         _logService.Log($"[Tools] Launching: {tool.ExecutablePath} {tool.Arguments}");
 
-        // A tool with a stale path — moved, uninstalled, on an unmounted drive — has to be told
-        // apart from one that opened fine on another workspace, and both look like nothing here.
         var launch = await _processService.StartProcessAsync(tool.ExecutablePath, tool.Arguments, waitForChildren: false);
 
         if (launch.Started)
         {
             StatusMessage = "";
 
-            // Not awaited: the tool is the user's now, and the wizard-style "Launching…" message
-            // hanging around until they closed it was the whole complaint. The unmount rides along
-            // in the background instead.
             if (holding && launch.Exited != null)
                 _ = UnmountWhenClosed(tool, launch.Exited);
 
             return;
         }
 
-        // The tool never started, so nothing is relying on the mount this call may have put up.
         if (holding && RequestUnmount != null) await RequestUnmount();
 
-        // Which of the two it is matters: "wine" not being installed and "/path/tool.exe" having
-        // been moved are different problems, and the old wording only described the second.
         bool isCommand = !tool.ExecutablePath.Contains(Path.DirectorySeparatorChar)
                       && !tool.ExecutablePath.Contains(Path.AltDirectorySeparatorChar);
 

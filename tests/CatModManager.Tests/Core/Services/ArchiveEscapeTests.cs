@@ -75,7 +75,6 @@ public class ArchiveEscapeTests : IDisposable
         string archive = ZipWithEntries("../off-limits/planted.txt");
         var extractor  = Make(which);
 
-        // Refusing the archive outright is a perfectly good answer. Writing outside it is not.
         try { await extractor.ExtractAsync(archive, _destination); }
         catch (Exception) { }
 

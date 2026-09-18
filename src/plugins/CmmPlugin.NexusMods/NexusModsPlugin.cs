@@ -29,9 +29,6 @@ public class NexusModsPlugin : ICmmPlugin
     {
         _context = ctx;
 
-        // ctx.AppDataPath, not a second copy of the same path expression: the context has carried
-        // CMM's data directory all along, and recomputing it here meant nexus.db ignored wherever
-        // the host had actually been pointed. SaveManager already does this correctly.
         _settingsDir = Path.Combine(ctx.AppDataPath, "plugins", "nexusmods");
         Directory.CreateDirectory(_settingsDir);
 
@@ -57,7 +54,6 @@ public class NexusModsPlugin : ICmmPlugin
         {
             if (e.PropertyName is nameof(DownloadEntry.IsActive) or nameof(DownloadEntry.HasFailed))
             {
-                // Save immediately on state change to prevent data loss
                 SaveDownloadsForProfile(_currentProfileName);
             }
         }
@@ -65,7 +61,6 @@ public class NexusModsPlugin : ICmmPlugin
         ctx.State.ProfileChanged += profileName =>
         {
             LoadDownloadsForProfile(profileName);
-            // Process NXM links that arrived before the profile (and its DownloadsFolderPath) was ready.
             if (_pendingNxmLinks.Count > 0)
             {
                 var pending = _pendingNxmLinks.ToArray();
@@ -78,17 +73,11 @@ public class NexusModsPlugin : ICmmPlugin
         {
             if (_trackingService == null) return;
 
-            // Re-track under the installed folder path, preserving the source archive path
-            // so that "Reinstall (Nexus)" can locate the archive later.
             var trackEntry = _trackingService.GetEntryBySourcePath(sourcePath);
             if (trackEntry != null)
                 _trackingService.Track(mod.ModRootPath, trackEntry.ModId, trackEntry.FileId,
                     trackEntry.Version, trackEntry.GameDomain, trackEntry.SourceArchivePath);
 
-            // Enrich mod metadata from the download entry so the profile stores the real version and
-            // category. Not the name: the user named this mod in the install dialog, and one Nexus
-            // page's files are many mods — main, optional and every variant share one ModName, so
-            // writing it here collapses them all into rows spelled the same.
             var download = FindDownload(sourcePath);
             if (download != null)
             {
@@ -103,9 +92,6 @@ public class NexusModsPlugin : ICmmPlugin
 
         void InstallCallback(string archivePath, CatModManager.PluginSdk.FomodPreset? preset)
         {
-            // Match on ModId + FileId: same file = update in place. Different FileId = a different
-            // file of the same page — an optional plugin, a variant body — and that is another mod,
-            // however alike the two are spelled.
             var downloadEntry = FindDownload(archivePath);
             var trackEntry    = downloadEntry != null
                 ? null
@@ -136,8 +122,6 @@ public class NexusModsPlugin : ICmmPlugin
 
         ctx.State.SetActiveDownloadCheck(() => _downloadService?.Downloads.Any(d => d.IsActive) ?? false);
 
-        // "SkyrimSE Re-Engaged ENB-1089-9.4i-225692" is the file as the site names it; the mod is
-        // called "SkyrimSE Re-Engaged ENB", and that is what the download entry already carries.
         ctx.State.SetModNameSuggester(archivePath => FindDownload(archivePath)?.ModName);
 
         ctx.Log.Log($"[{DisplayName}] Initialized — Nexus Mods integration ready.");
@@ -155,7 +139,6 @@ public class NexusModsPlugin : ICmmPlugin
         SaveDownloadsForProfile(_currentProfileName);
         return Task.CompletedTask;
     }
-
 
     private static string NormalizeProfileName(string? profileName)
         => string.IsNullOrEmpty(profileName) ? "_global" : profileName;
@@ -193,8 +176,6 @@ public class NexusModsPlugin : ICmmPlugin
     {
         if (_context == null || _downloadService == null) return;
 
-        // If the profile hasn't loaded yet, DownloadsFolderPath is empty and we'd
-        // fall back to temp. Defer until ProfileChanged fires with the real path.
         if (string.IsNullOrEmpty(_context.State.DownloadsFolderPath))
         {
             _context.Log.Log($"[NexusMods] NXM download deferred (profile loading): {e.NxmUri}");
@@ -206,7 +187,6 @@ public class NexusModsPlugin : ICmmPlugin
         {
             var downloadsFolder = GetDownloadsFolder();
 
-            // Collection link: nxm://{game}/collections/{slug}/revisions/{rev}?...
             var collectionLink = NxmCollectionLink.TryParse(e.NxmUri);
             if (collectionLink != null)
             {
@@ -215,7 +195,6 @@ public class NexusModsPlugin : ICmmPlugin
                 return;
             }
 
-            // Regular mod link: nxm://{game}/mods/{modId}/files/{fileId}?...
             var link    = NxmLink.Parse(e.NxmUri);
             var modName = $"Nexus Mod #{link.ModId}";
             _downloadService.QueueDownloadFromNxm(link, modName, downloadsFolder);
@@ -238,4 +217,3 @@ public class NexusModsPlugin : ICmmPlugin
         return defaultFolder;
     }
 }
-

@@ -39,8 +39,6 @@ public class LoadOrderService
             .Where(m => _fileService.DirectoryExists(m.ModRootPath))
             .ToList();
 
-        // Every plugin a managed mod ships, enabled or not. This is what tells mod content apart
-        // from the game's own files once the VFS has mounted mods into the Data folder.
         var modProvided = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var mod in mods)
             modProvided.UnionWith(ScanForPlugins(mod.ModRootPath));
@@ -49,16 +47,6 @@ public class LoadOrderService
         if (!string.IsNullOrEmpty(dataFolderPath))
             dataPlugins.UnionWith(ScanForPlugins(dataFolderPath));
 
-        // The engine carries its own hardcoded list of official plugins and loads them whatever
-        // plugins.txt says — Starfield.exe literally embeds "SFBGS047.esm", "SFBGS050.esm" and the
-        // rest. So listing them here is not corruption, it is a lie: the checkbox next to
-        // SFBGS050.esm cannot actually disable it, and the row invites the user to reorder an
-        // engine-owned master below a regular plugin, which the engine does reject.
-        //
-        // Work the set out rather than hardcoding it: Bethesda ships new official .esm files with
-        // updates (Starfield added four the built-in list never knew about). Anything in the game's
-        // Data folder that no managed mod provides belongs to the game. game.Masters stays as a
-        // floor for when the Data folder is unreadable.
         var official = new HashSet<string>(
             dataPlugins.Where(p => !modProvided.Contains(p)), StringComparer.OrdinalIgnoreCase);
         if (game != null)
@@ -94,14 +82,13 @@ public class LoadOrderService
 
         foreach (var (name, enabled) in ordered)
         {
-            if (discovered.Contains(name)) // only keep entries that actually exist
+            if (discovered.Contains(name))
             {
                 merged.Add((name, enabled));
                 seen.Add(name);
             }
         }
 
-        // New files not yet in plugins.txt — enabled by default
         foreach (var name in discovered.Where(d => !seen.Contains(d)).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
             merged.Add((name, true));
 

@@ -27,8 +27,6 @@ public class DragTranslateFormattingTests
     [Fact]
     public void ARealOffsetStillTranslatesByThatMuch()
     {
-        // Guards against "fix the crash by always translating by zero", which would pass the
-        // theory above while silently removing the animation.
         var transform = DragOffset.Translate(-40);
         Assert.Equal(-40, transform.Value.M32, precision: 3);
     }

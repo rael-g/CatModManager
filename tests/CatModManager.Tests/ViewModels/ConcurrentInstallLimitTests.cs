@@ -45,7 +45,6 @@ public class ConcurrentInstallLimitTests
                 .Select(i => installer.InstallModAtMountPointAsync(Path.Combine(modsFolder, $"Mod{i}.zip"), null))
                 .ToArray();
 
-            // Long enough that every install that *can* start has started.
             await Task.Delay(600);
             int peak = management.Peak;
 
@@ -54,7 +53,6 @@ public class ConcurrentInstallLimitTests
 
             Assert.Equal(6, management.Started);
 
-            // The limit itself is a tuning decision; that there *is* one is the invariant.
             Assert.True(peak < 6, $"All 6 extractions ran concurrently (peak {peak}) — the limit is gone.");
         }
         finally

@@ -197,7 +197,6 @@ public class NexusApiService
 
             System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(destPath)!);
             
-            // Download to .tmp file
             using (var fileStream = new System.IO.FileStream(tempPath, System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None, 81920, useAsync: true))
             {
                 var buffer = new byte[81920];
@@ -222,7 +221,6 @@ public class NexusApiService
                 }
             }
 
-            // Success: rename .tmp to actual file (overwrite if exists)
             if (System.IO.File.Exists(destPath))
                 System.IO.File.Delete(destPath);
             
@@ -232,8 +230,6 @@ public class NexusApiService
         }
         catch (OperationCanceledException)
         {
-            // Thrown on, not folded into "false": the caller tells cancelled apart from failed only
-            // by this, and a cancel reported as an error reads as a download that broke.
             try { if (System.IO.File.Exists(tempPath)) System.IO.File.Delete(tempPath); } catch { }
             throw;
         }
@@ -273,7 +269,6 @@ public class NexusApiService
     {
         if (GameDomainToId.TryGetValue(gameDomain, out var id)) return id;
 
-        // Fetch and cache via FetchGameDetailsAsync (also populates category cache)
         var details = await FetchGameDetailsAsync(gameDomain, ct);
         if (details?.Id > 0)
         {
@@ -352,8 +347,6 @@ public class NexusApiService
             return null;
         }
     }
-
-    // ── Browse / search (v2 GraphQL) ─────────────────────────────────────────
 
     private const string ModsGqlQuery = """
         query Mods($filter: ModsFilter, $sort: [ModsSort!], $count: Int, $offset: Int) {
@@ -474,8 +467,6 @@ public class NexusApiService
                 foreach (var err in errors)
                     _log.LogError($"[NexusMods] GraphQL error: {err}");
 
-                // Just the message: the rest of a GraphQL error is the offending payload echoed
-                // back, which belongs on stderr and not in a status bar.
                 var first = errors[0];
                 var message = first.ValueKind == JsonValueKind.Object
                            && first.TryGetProperty("message", out var m)
@@ -511,8 +502,6 @@ public class NexusApiService
     }
 
     private const string GraphQlUrl = "https://api.nexusmods.com/v2/graphql";
-
-    // ── Game lookup (v2 GraphQL) ─────────────────────────────────────────────
 
     private const string GamesGqlQuery = """
         query Games($filter: GamesSearchFilter, $count: Int) {
@@ -581,10 +570,6 @@ public class NexusApiService
             return new();
         }
     }
-
-    // ── Collections browse (v2 GraphQL) ──────────────────────────────────────
-    // collectionsV2 does not expose a named filter input type, so the filter
-    // must be inlined directly into the query string rather than passed as a variable.
 
     /// <summary>
     /// Returns collections for the given game domain.
@@ -785,4 +770,3 @@ public class NexusApiService
         return null;
     }
 }
-

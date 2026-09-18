@@ -47,7 +47,6 @@ public class LogService : ILogService
         }
         catch
         {
-            // A log we cannot write is not a reason to refuse to start.
             _logFilePath = null;
         }
     }
@@ -56,8 +55,6 @@ public class LogService : ILogService
     {
         try
         {
-            // Through CatPathService, not by spelling the location out again: a second copy of the
-            // rule keeps writing to the real log wherever the rest of the application is pointed.
             return Path.Combine(CatPathService.ResolveDataHome(), "logs", "cmm.log");
         }
         catch { return ""; }

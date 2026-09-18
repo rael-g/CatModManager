@@ -30,8 +30,6 @@ public class MountPointResolveTests
     [Fact]
     public void EnvironmentVariablesAreExpanded()
     {
-        // The conflict resolver's copy skipped this step, so a mount point written with a variable
-        // deployed to a literal folder named after the variable.
         Environment.SetEnvironmentVariable("CMM_TEST_ROOT", "/expanded");
         try
         {
@@ -46,8 +44,6 @@ public class MountPointResolveTests
     [Fact]
     public void ARelativePathWithNoGameFolderIsLeftAlone()
     {
-        // Deliberately not rooted at the process's working directory, which is wherever the app
-        // happened to be launched from and has nothing to do with the game.
         Assert.Equal("Data", MountPointDef.Resolve("Data", null));
         Assert.Equal("Data", MountPointDef.Resolve("Data", ""));
     }

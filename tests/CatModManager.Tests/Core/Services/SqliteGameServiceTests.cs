@@ -80,7 +80,6 @@ public class SqliteGameServiceTests : IDisposable
         Assert.Equal(id, (await _games.FindByBasePathAsync("/games/Starfield"))!.Id);
         Assert.Null(await _games.FindByBasePathAsync("/games/SomethingElse"));
 
-        // A game with no folder yet identifies nothing, and must not match every other one like it.
         await _games.SaveGameAsync(new Game { DisplayName = "Half configured" });
         Assert.Null(await _games.FindByBasePathAsync(""));
     }

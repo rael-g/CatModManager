@@ -48,8 +48,6 @@ public class RemountOverLeftoverLinksTests : IDisposable
         var fs = ModAdding("meshes.nif");
         var store = new MemoryHardlinkStateStore();
 
-        // First mount deploys the link; then the process "dies" without unmounting and without the
-        // state store ever learning about it.
         new LinkingDriver(new MemoryHardlinkStateStore(), _links, BackupRoot).Mount(_gameDir, fs);
         Assert.True(File.Exists(Path.Combine(_gameDir, "meshes.nif")));
 
@@ -115,7 +113,6 @@ public class RemountOverLeftoverLinksTests : IDisposable
         var fs = ModAdding("a.esp", "b.esp");
         var store = new MemoryHardlinkStateStore();
 
-        // Deploys a.esp, then fails on b.esp — and the deployed a.esp refuses to be deleted.
         var driver = new UndeletableDeployDriver(store, failOnCall: 2, new IOException("errno 5"));
 
         Assert.Throws<IOException>(() => driver.Mount(_gameDir, fs));
@@ -124,7 +121,6 @@ public class RemountOverLeftoverLinksTests : IDisposable
         Assert.Contains(recorded, e => e.RelPath == "a.esp");
     }
 
-    // ── helpers ──────────────────────────────────────────────────────────────
 
     /// <summary>Files the mod adds to the game folder, with no base-game file of the same name.</summary>
     private FlatFs ModAdding(params string[] names)

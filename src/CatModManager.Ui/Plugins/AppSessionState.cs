@@ -10,7 +10,6 @@ namespace CatModManager.Ui.Plugins;
 /// </summary>
 public sealed class AppSessionState
 {
-    // ── Snapshot properties ───────────────────────────────────────────────────
 
     public IReadOnlyList<IModInfo> ActiveMods        { get; set; } = [];
     public string?                 DataFolderPath    { get; set; }
@@ -23,7 +22,6 @@ public sealed class AppSessionState
     public string?                 WinePrefixPath    { get; set; }
     public string?                 CurrentProfileName { get; set; }
 
-    // ── Events fired by MainWindowViewModel ───────────────────────────────────
 
     public event Action<string>?           ProfileChanged;
     public event Action<IModInfo, string>? ModInstalled;
@@ -82,7 +80,6 @@ public sealed class AppSessionState
 
     public void SetModNameSuggester(Func<string, string?> suggest) => SuggestModName = suggest;
 
-    // ── Notification helpers ───────────────────────────────────────────────────
 
     public void NotifyProfileChanged(string name) => ProfileChanged?.Invoke(name);
     public void NotifyModInstalled(IModInfo mod, string sourcePath) => ModInstalled?.Invoke(mod, sourcePath);

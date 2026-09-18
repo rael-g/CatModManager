@@ -125,7 +125,6 @@ public class UninstallModTests : IDisposable
         long alpha = await SaveProfile("Alpha", "FasterMining", "SFSE");
         await SaveProfile("Beta", "FasterMining", "SFSE");
 
-        // Dropping it from this profile's list and saving, which is not enough on its own.
         await _service.SaveProfileAsync(new Profile
         {
             Id = alpha, Name = "Alpha", GameId = _game,

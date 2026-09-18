@@ -15,7 +15,6 @@ namespace CatModManager.Theme;
 /// </summary>
 public static class CmmPalette
 {
-    // ── Surfaces, darkest to lightest ─────────────────────────────────────────
 
     /// <summary>Window background, and the recessed surface used for cards and headers.</summary>
     public static readonly Color AppBackground = Color.Parse("#1E1F22");
@@ -41,14 +40,12 @@ public static class CmmPalette
     /// <summary>Hover feedback on a row that is already selected.</summary>
     public static readonly Color SurfaceSelectedHover = Color.Parse("#464A52");
 
-    // ── Borders ───────────────────────────────────────────────────────────────
 
     public static readonly Color Border = Color.Parse("#3F4147");
 
     /// <summary>Hairline divider, barely distinct from the background.</summary>
     public static readonly Color BorderSubtle = Color.Parse("#2E3035");
 
-    // ── Text ──────────────────────────────────────────────────────────────────
 
     public static readonly Color TextPrimary = Color.Parse("#DBDEE1");
 
@@ -71,7 +68,6 @@ public static class CmmPalette
     /// </summary>
     public static readonly Color TextOnAccent = Color.Parse("#FFFFFF");
 
-    // ── Accent ────────────────────────────────────────────────────────────────
 
     public static readonly Color Accent = Color.Parse("#4E7FD5");
     public static readonly Color AccentHover = Color.Parse("#6895E0");
@@ -82,7 +78,6 @@ public static class CmmPalette
     /// <summary>Translucent accent wash, for tinting a surface without hiding it.</summary>
     public static readonly Color AccentTint = Color.Parse("#1F4E7FD5");
 
-    // ── Status ────────────────────────────────────────────────────────────────
 
     public static readonly Color StatusActive = Color.Parse("#3BA55D");
     public static readonly Color StatusDanger = Color.Parse("#ED4245");
@@ -100,8 +95,6 @@ public static class CmmPalette
     /// <summary>Danger at 9% — the hover wash of an outlined destructive button.</summary>
     public static readonly Color StatusDangerTint = Color.Parse("#18ED4245");
 
-    // ── Store brand colours ───────────────────────────────────────────────────
-    //
     // Not theme colours: these identify a storefront on a badge and must stay recognisable
     // even if the rest of the palette is retuned.
 

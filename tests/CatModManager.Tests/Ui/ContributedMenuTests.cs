@@ -35,7 +35,6 @@ public class ContributedMenuTests
 
         Assert.Contains("Do The Thing", Labels(game));
 
-        // Behind a separator, so where ours end is visible rather than guessed at.
         int separator = game.Items.OfType<Control>().ToList().FindLastIndex(i => i is Separator);
         int entry     = game.Items.OfType<Control>().ToList()
                             .FindIndex(i => i is MenuItem m && (m.Header as string) == "Do The Thing");
@@ -82,8 +81,6 @@ public class ContributedMenuTests
         var saves = TopLevel(menu, "Usable");
         var entry = saves.Items.OfType<MenuItem>().Single();
 
-        // Enabled is where a fresh MenuItem starts, so the first open has to be the one that turns
-        // it off — otherwise this passes without the question ever being asked.
         saves.Open();
         Dispatcher.UIThread.RunJobs();
         Assert.False(entry.IsEnabled);

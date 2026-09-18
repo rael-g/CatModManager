@@ -55,13 +55,6 @@ public class SharpCompressArchiveExtractor : IArchiveExtractor
 
             double lastReported = -1;
 
-            // Throttled to whole percentage points, the way the downloader already does it.
-            // Progress<T> marshals every report to the UI thread, and the handler there
-            // recomputes an aggregate over the mod list and invalidates layout. Reporting once
-            // per entry meant a large archive enqueued one such callback per file — tens of
-            // thousands of them, for several archives at once. The UI thread could not drain
-            // the queue as fast as extraction filled it, so the window stopped responding and
-            // the backlog grew until the process was killed for memory.
             void Advance()
             {
                 count++;
@@ -118,9 +111,6 @@ public class SharpCompressArchiveExtractor : IArchiveExtractor
 
     public Stream? OpenFileStream(string archivePath, string entryPath)
     {
-        // We must return a stream that doesn't depend on the archive being disposed immediately.
-        // MemoryStream is safest for small metadata files (FOMOD, etc).
-        // For larger files, this interface might need a more complex 'Entry' abstraction.
         
         using var archive = ArchiveFactory.OpenArchive(archivePath, new ReaderOptions());
         var entry = archive.Entries.FirstOrDefault(e => 
@@ -144,7 +134,6 @@ public class SharpCompressArchiveExtractor : IArchiveExtractor
     /// </summary>
     public IReadOnlyDictionary<string, Stream> OpenFileStreams(string archivePath, IEnumerable<string> entryPaths)
     {
-        // Map normalized key → the caller's spelling, so results come back under the paths asked for.
         var wanted = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var p in entryPaths)
             wanted.TryAdd(p.Replace('/', '\\'), p);
@@ -175,9 +164,6 @@ public class SharpCompressArchiveExtractor : IArchiveExtractor
 
             result[asked] = CopyToMemory(reader.OpenEntryStream());
 
-            // Nothing left to find: stop decoding the rest of the archive. For a wizard whose
-            // images sit near the front, this is the difference between reading a few megabytes
-            // and reading the whole gigabyte.
             if (result.Count == wanted.Count) break;
         }
 

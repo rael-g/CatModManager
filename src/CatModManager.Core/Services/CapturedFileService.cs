@@ -34,8 +34,6 @@ public class CapturedFileService : ICapturedFileService
         if (Directory.Exists(modRoot) || File.Exists(modRoot))
             return OperationResult<string>.Failure($"'{name}' already exists in the mods folder.");
 
-        // Below the mod root exactly as it sat below the capture folder, which is what makes the
-        // new mod deploy to the path the file was taken from.
         string destination = Path.Combine(modRoot, FileDecisionSet.Normalize(relPath));
 
         try

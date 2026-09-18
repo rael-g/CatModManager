@@ -36,8 +36,6 @@ public class ReviewAfterUnmountTests
             () => "/profiles/Default/overwrite",
             () => "Default");
 
-        // Mounted, as far as the coordinator can tell: it reads what is mounted rather than being
-        // told, so the double has to answer for the game and profile it is built with.
         _orchestrator.MountedOwners.Returns([(MountOwner?)new MountOwner(gameId, "Default")]);
         coordinator.ReviewAppearedFiles = r => { _asked.Add(r); return Task.CompletedTask; };
         return coordinator;

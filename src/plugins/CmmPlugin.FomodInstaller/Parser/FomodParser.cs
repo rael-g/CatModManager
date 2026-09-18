@@ -215,8 +215,6 @@ public static class FomodParser
                     var filesEl = patternEl.Element(ns + "files");
                     if (filesEl == null) continue;
 
-                    // The condition travels with the files. Dropping it here and treating every
-                    // pattern as required is what installed every branch of a mod at once.
                     config.ConditionalInstalls.Add(new FomodConditionalInstall
                     {
                         When  = ParseCondition(patternEl.Element(ns + "dependencies"), ns),
@@ -247,7 +245,6 @@ public static class FomodParser
     {
         if (el == null) return null;
 
-        // The operator sits on whichever element actually holds the tests.
         var scope = el.Element(ns + "dependencies") ?? el;
 
         var condition = new FomodCondition
@@ -310,8 +307,6 @@ public static class FomodParser
             ImagePath = (string?)pluginEl.Element(ns + "image")?.Attribute("path")
         };
 
-        // The schema calls it "conditionFlags"; "conditionalFlags" is a plausible enough misreading
-        // that it is worth accepting, and costs one comparison.
         var flagsEl = pluginEl.Element(ns + "conditionFlags") ?? pluginEl.Element(ns + "conditionalFlags");
         if (flagsEl != null)
         {

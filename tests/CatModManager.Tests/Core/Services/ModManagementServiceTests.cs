@@ -95,10 +95,8 @@ public class ModManagementServiceTests : IDisposable
     {
         string targetBase = Path.Combine(_tempDir, "TargetBase");
         string archivePath = Path.Combine(_tempDir, "test.zip");
-        // Create a dummy zip
         File.WriteAllBytes(archivePath, [0x50, 0x4B, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
-        // This will mostly test the orchestration part since ExtractArchive is called
         try { await _service.InstallModToRootAsync(archivePath, "ModName", targetBase); }
         catch { /* Expect extraction to fail on dummy zip but we want to see if temp was created */ }
 
@@ -137,7 +135,6 @@ public class ModManagementServiceTests : IDisposable
         Assert.Equal(Path.Combine(targetBase, "FasterMining"), result);
         Assert.True(File.Exists(Path.Combine(result, "SFSE", "plugin.dll")));
 
-        // Nothing beside the mods root: the whole symptom was siblings, not wrong contents.
         Assert.Equal(new[] { "mods" }, Directory.GetDirectories(_tempDir)
             .Select(Path.GetFileName).Where(n => n != "FasterMining").ToArray());
     }
@@ -158,7 +155,6 @@ public class ModManagementServiceTests : IDisposable
         Assert.StartsWith(targetBase + Path.DirectorySeparatorChar, result);
     }
 
-    // --- HELPER MOCKS ---
 
     private class MockFileService : StubFileService
     {

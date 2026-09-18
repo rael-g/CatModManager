@@ -125,7 +125,6 @@ public class UnmountAfterPlayingTests : IDisposable
         Assert.DoesNotContain("running", vm.StatusMessage, StringComparison.OrdinalIgnoreCase);
     }
 
-    // ── Fakes ────────────────────────────────────────────────────────────────
 
     private sealed class FakeLauncher : IGameLaunchService
     {

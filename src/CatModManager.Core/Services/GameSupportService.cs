@@ -25,11 +25,9 @@ public class GameSupportService : IGameSupportService
         _supports.Clear();
         _supports.Add(Default);
 
-        // 1. Bundled definitions (shipped alongside the executable)
         var bundled = Path.Combine(AppContext.BaseDirectory, "game_definitions");
         LoadFromDirectory(bundled);
 
-        // 2. User-installed definitions (AppData — override or extend bundled ones)
         LoadFromDirectory(_pathService.GameSupportsPath);
     }
 
@@ -42,7 +40,6 @@ public class GameSupportService : IGameSupportService
             {
                 var custom = CustomGameSupport.LoadFromFile(file);
                 if (custom == null) continue;
-                // User definitions override bundled ones with the same GameId
                 var existing = _supports.FindIndex(s => s.GameId == custom.GameId);
                 if (existing >= 0) _supports[existing] = custom;
                 else _supports.Add(custom);
@@ -66,7 +63,6 @@ public class GameSupportService : IGameSupportService
     {
         if (string.IsNullOrEmpty(gameExecutablePath)) return Default;
 
-        // 1. Local (Portability)
         string localDef = Path.Combine(Path.GetDirectoryName(gameExecutablePath)!, "game_definition.toml");
         if (File.Exists(localDef))
         {
@@ -83,7 +79,6 @@ public class GameSupportService : IGameSupportService
             }
         }
 
-        // 2. Registered (AppData)
         foreach (var support in _supports.Where(s => s.GameId != "generic"))
         {
             if (support.CanSupport(gameExecutablePath)) return support;

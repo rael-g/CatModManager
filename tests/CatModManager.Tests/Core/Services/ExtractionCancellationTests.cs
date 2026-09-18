@@ -58,8 +58,6 @@ public class ExtractionCancellationTests : IDisposable
         var cts = new CancellationTokenSource();
         var extractor = new SharpCompressArchiveExtractor();
 
-        // Cancel as soon as extraction has visibly started, so we exercise mid-run cancellation
-        // rather than a token that was already cancelled before the first check.
         var progress = new Progress<double>(p => { if (p > 0) cts.Cancel(); });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(

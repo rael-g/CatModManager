@@ -87,8 +87,6 @@ public class ModManagementService : IModManagementService
         using var workspace = new TempWorkspace(targetBaseDir);
         try
         {
-            // A folder is already extracted, and copying it to a workspace first would only duplicate
-            // it on disk to read the same files from a different place.
             bool fromFolder = _fileService.DirectoryExists(archivePath);
             string sourceRoot = fromFolder ? archivePath : workspace.Path;
 

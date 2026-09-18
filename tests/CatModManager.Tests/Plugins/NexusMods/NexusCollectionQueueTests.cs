@@ -51,7 +51,6 @@ public class NexusCollectionQueueTests
         var queue = Build(opened);
         queue.Enqueue(new[] { Mod(1), Mod(2) });
 
-        // An ordinary (non-collection) nxm:// arriving while a page is open must not consume the slot.
         Assert.Null(queue.TryClaim(99, 1));
         queue.OpenNext();
 
@@ -87,7 +86,6 @@ public class NexusCollectionQueueTests
         queue.CancelAll();
         Assert.Equal(0, lastCount);
 
-        // Nothing left to open, so a later claim/advance is a no-op rather than reopening page 1.
         queue.OpenNext();
         Assert.Single(opened);
     }
@@ -118,7 +116,6 @@ public class NexusCollectionQueueTests
         queue.CountChanged += c => lastCount = c;
         queue.Enqueue(new[] { Mod(1), Mod(2) });
 
-        // One page open + one waiting: the user still has two mods to get through.
         Assert.Equal(2, lastCount);
     }
 

@@ -16,8 +16,6 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
         using var conn = _db.Open();
         using var tx   = conn.BeginTransaction();
 
-        // One command, prepared once and rebound. A mount records one row per deployed file, and
-        // building a fresh command per row re-parses the same statement tens of thousands of times.
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
@@ -169,8 +167,6 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
 
             long gameId = reader.GetInt64(0);
 
-            // The columns default to zero and empty for rows written before they existed, and a
-            // mount that names no game answers nothing — which is not the same as answering "0".
             return gameId == 0 ? null : new MountOwner(gameId, reader.GetString(1));
         }
         catch { return null; }

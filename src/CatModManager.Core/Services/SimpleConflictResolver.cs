@@ -31,18 +31,12 @@ public class SimpleConflictResolver : IConflictResolver
     {
         var finalMap = new Dictionary<string, IFileSource>(StringComparer.OrdinalIgnoreCase);
 
-        // The base folder is scanned before any mod, so the game's own directories are the ones that
-        // settle their spelling — which is what Windows does when it resolves against what is
-        // already on disk.
         var caseRegistry = new PathCaseRegistry();
 
         var excluded = new HashSet<string>(excludedPaths ?? [], PathComparer);
 
-        // 1. Map physical game files first (lowest priority)
         if (!string.IsNullOrEmpty(baseFolderPath) && Directory.Exists(baseFolderPath))
         {
-            // Normalized once, so every entry the scan produces below it is already normalized and
-            // the exclusion check is a plain string lookup instead of a GetFullPath per entry.
             string scanRoot = Path.TrimEndingDirectorySeparator(
                 Path.GetFullPath(MountPointDef.Resolve(dataSubFolder, baseFolderPath)));
 
@@ -50,7 +44,6 @@ public class SimpleConflictResolver : IConflictResolver
                 ScanRecursive(scanRoot, scanRoot, finalMap, p => p, excluded, caseRegistry, null);
         }
 
-        // 2. Overlay enabled mods (sorted by priority ASC, so higher priority overwrites)
         var sortedMods = mods.Where(m => m.IsEnabled && m.IsUsable).OrderBy(m => m.Priority);
 
         foreach (var mod in sortedMods)
@@ -66,8 +59,6 @@ public class SimpleConflictResolver : IConflictResolver
                         string cleanKey = file.Trim('\\');
                         if (string.IsNullOrEmpty(cleanKey)) continue;
 
-                        // The archive entry keeps naming the file inside the archive; only the key
-                        // the mount will write to is canonicalized.
                         string canonical = caseRegistry.Canonicalize(cleanKey);
                         finalMap[canonical] = new ArchiveFileSource(mod.ModRootPath, cleanKey, _extractor);
                         if (owners != null) owners[canonical] = mod;
@@ -103,7 +94,6 @@ public class SimpleConflictResolver : IConflictResolver
                              .OrderBy(m => m.Priority)
                              .ToList();
 
-        // Key -> the mods claiming it, already in ascending priority so the last one is the winner.
         var claims = new Dictionary<string, List<Mod>>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var mod in mods)
@@ -176,9 +166,6 @@ public class SimpleConflictResolver : IConflictResolver
             yield break;
         }
 
-        // Not ScanRecursive: that builds a PhysicalFileSource per entry, and the constructor stats
-        // the file for size and mtime. None of that decides an override, and paying for it on every
-        // reorder would make the panel cost what the mount costs.
         foreach (var file in files)
         {
             string key = Path.GetRelativePath(mod.ModRootPath, file).Replace('/', '\\').Trim('\\');
@@ -236,8 +223,6 @@ public class SimpleConflictResolver : IConflictResolver
     {
         try
         {
-            // FileSystemInfo, not the path string: the walk already asked the OS what each entry is
-            // and how big it is, and re-asking is a Directory.Exists plus a FileInfo per entry.
             foreach (var info in new DirectoryInfo(currentDir).EnumerateFileSystemInfos())
             {
                 string entry = info.FullName;

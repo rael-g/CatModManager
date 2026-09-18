@@ -107,9 +107,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             foreach (var deployment in _deployments)
                 if (deployment.Points.Count > 0) owners.Add(deployment.Owner);
 
-            // Distinct: an adopted mount is a list of mount points, and every one of them carries
-            // the same owner. A null among them is one mount that cannot name itself, not one per
-            // folder it was deployed into.
             foreach (var owner in _adopted.Select(_stateStore.OwnerOf).Distinct())
                 owners.Add(owner);
 
@@ -170,9 +167,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             _aftermath.Clear();
         }
 
-        // Applied against the game each mount point was deployed for, rather than against one
-        // current game: what a session left in a folder is that folder's game's to answer for, and
-        // with more than one deployment standing there is no single current game to speak for them.
         var pending = new List<MountAftermath>();
 
         foreach (var group in collected.GroupBy(m => GameIdOf(m.MountPoint)))
@@ -215,16 +209,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         {
             bool known = _captureRoots.TryGetValue(mount.MountPoint, out var capture);
 
-            // A mount this session adopted rather than made: the folder it captures into was
-            // resolved by the session that mounted it, and is the profile's that was mounted.
             if (!known && _stateStore.CaptureTargetOf(mount.MountPoint) is { } recorded)
             {
                 capture = recorded;
                 known   = true;
             }
 
-            // What the caller knows beats what a past mount left here: a folder resolved now is
-            // resolved against the profile that is open now.
             if (captureRoots?.TryGetValue(mount.MountPoint, out var supplied) == true)
             {
                 capture = (supplied.Root, supplied.MountPointId);
@@ -234,15 +224,11 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             var outcome = await _dispositions.ApplyAsync(
                 gameId, mount.MountPoint, known ? capture.Root : "", mount.Appeared);
 
-            // Only once a file is actually in it: the folder appears in the mods library the moment
-            // it holds something, and a row registered before that is a mod pointing at nothing.
             if (known && outcome.Captured > 0 && _overwrites != null)
                 await _overwrites.RegisterAsync(gameId, capture.Root, capture.MountPointId);
 
             capturedAll += outcome.Captured;
 
-            // Written every time, emptied included: this is what makes "rows left blank are asked
-            // about again" true across a restart, and what stops an answered row coming back.
             _stateStore.SaveUnanswered(mount.MountPoint, outcome.Undecided);
 
             if (outcome.Undecided.Count > 0)
@@ -274,9 +260,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         if (mountPoints.Count == 0) return;
 
-        // One driver per mount point, because a revert that cannot name the folder it is clearing
-        // cannot survey it either. Reverted first, all of them, then surveyed together: these mount
-        // points nest just as much as a live session's do.
         var reverted = new List<RevertedMount>();
         var ours     = new HashSet<string>();
 
@@ -321,9 +304,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         var owner = new MountOwner(options.GameId, options.ProfileName);
 
-        // The only mount this refuses is one already standing: deploying the same files over
-        // themselves has nothing to mean. Whether a *different* game may be mounted alongside is a
-        // rule, and it is kept where rules can be argued with rather than here.
         if (MountedOwners.Contains(owner))
             return OperationResult.Failure("This game and profile are already mounted.");
 
@@ -350,12 +330,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
             _logService.Log($"Mounting {options.ActiveMods.Count} mod(s) → {options.GameFolderPath} ({mountPoints.Count} mount point(s))");
 
-            // Every mount point is resolved to its map first, and nothing is linked until all of
-            // them are settled against each other. Mount points overlap by design — a "Game Root"
-            // with Path "" contains a "Data" with Path "Data" — so the same physical file can be
-            // claimed by two of them. Deploying them independently meant each set the other's link
-            // aside as if it were the game's original, and on unmount a mod file was restored into
-            // the game folder in the original's place.
             var planned = new List<PlannedMount>();
 
             var workingFolders = options.WorkingFolders
@@ -366,7 +340,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
             foreach (var mp in mountPoints)
             {
-                // Mods with no MountPointId go to the first (default) mount point.
                 var modsForMp = options.ActiveMods
                     .Where(m => MountPointMatches(m, mp, mountPoints[0]))
                     .ToList();
@@ -375,8 +348,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
                 string targetPath = ResolveMountPointPath(options.GameFolderPath, mp.Path);
 
-                // The driver depends on where we are deploying: a game on NTFS cannot take the
-                // FUSE overlay, so the factory needs the resolved target, not just the platform.
                 var vfs = new CatVirtualFileSystem(
                     _resolver,
                     _driverFactory(targetPath, BackupFolder.RootFor(options.GameFolderPath, mp.Id)));
@@ -386,22 +357,15 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
                 planned.Add(new PlannedMount(mp, targetPath, vfs, map, modsForMp.Count, owners));
 
-                // Recorded here because this is where a mount point id and the folder it resolved to
-                // are both in hand. What appears in that folder comes back knowing where it belongs.
                 if (overwriteRoot.Length > 0)
                     _captureRoots[targetPath] =
                         (OverwriteFolder.PathFor(overwriteRoot, options.ProfileName, mp.Id), mp.Id);
 
                 _gameIdByMountPoint[targetPath] = options.GameId;
 
-                // Recorded against the mount point, not held in memory: crash recovery runs before
-                // any game is open and would otherwise survey with no idea which folders are ours.
                 _stateStore.RecordWorkingFolders(targetPath, workingFolders);
             }
 
-            // Off the calling thread like the map building above, and for the same reason: settling
-            // the case walks the whole game folder from disk, and settling the overlaps sorts every
-            // key of every map. Left here, both ran wherever MountAsync was awaited from.
             await Task.Run(() =>
             {
                 SettleCase(planned, options.GameFolderPath);
@@ -436,12 +400,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         }
         catch (Exception ex)
         {
-            // Logged as well as returned: the status bar loses the message when the app closes, and
-            // never carries the stack trace that says where the mount failed.
             _logService.LogError("Mount failed", ex);
 
-            // Only what this mount got as far as deploying. Rolling back everything would take down
-            // whatever else was standing, which had nothing to do with the failure.
             try { await RevertAsync(deployment); }
             catch (Exception cleanupEx) { _logService.LogError("Rollback after failed mount", cleanupEx); }
 
@@ -634,7 +594,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             ? StringComparer.OrdinalIgnoreCase
             : StringComparer.Ordinal;
 
-        // absolute destination → (which map holds it, under which key, at which mod priority)
         var owners = new Dictionary<string, (int Index, string Key, int Priority)>(comparer);
         var drops  = new List<(int Index, string Key, string Dest, string WinnerMp)>();
         var priorities = new ModPriorityIndex(activeMods);
@@ -646,9 +605,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 string dest = Path.GetFullPath(Path.Combine(
                     planned[i].Target, key.Replace('\\', Path.DirectorySeparatorChar)));
 
-                // A file already sitting at its own destination is the game's own, which the driver
-                // skips anyway. Letting it claim ownership would let an untouched game file beat a
-                // real mod from another mount point and silently drop it.
                 if (source is PhysicalFileSource pfs && comparer.Equals(Normalize(pfs.FilePath), dest))
                     continue;
 
@@ -726,8 +682,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             try { dir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Normalize(pfs.FilePath))); }
             catch { return int.MinValue; }
 
-            // The whole chain, not the first hit: mod roots can nest, and the winner is the highest
-            // priority among them rather than the one closest to the file.
             int best = int.MinValue;
             while (!string.IsNullOrEmpty(dir))
             {

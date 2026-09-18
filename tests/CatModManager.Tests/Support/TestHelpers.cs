@@ -28,7 +28,6 @@ public class MockCatPathService : ICatPathService
 
     public MockCatPathService(string baseDataPath)
     {
-        // Force absolute path in Temp if it looks relative
         if (!Path.IsPathRooted(baseDataPath))
             baseDataPath = Path.Combine(Path.GetTempPath(), "CMM_Tests", baseDataPath);
 

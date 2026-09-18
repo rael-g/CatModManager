@@ -57,8 +57,6 @@ public class ExtractProgressThrottleTests
 
             Assert.Equal(EntryCount, Directory.GetFiles(Path.Combine(dest, "files")).Length);
 
-            // 100 buckets plus slack. The point is that it is bounded by the percentage scale
-            // rather than by how many files the archive happens to contain.
             Assert.InRange(reports, 1, 110);
         }
         finally

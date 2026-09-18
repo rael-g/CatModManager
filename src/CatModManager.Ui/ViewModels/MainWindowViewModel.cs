@@ -37,12 +37,10 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly PluginLoader             _pluginLoader;
     private readonly UiExtensionHost?         _uiExtensionHost;
 
-    // Coordinators (specialized logic)
     public ProfileCoordinator         Profiles  { get; }
     public VfsLifecycleCoordinator    Vfs       { get; }
     public ModInstallationCoordinator Installer { get; }
 
-    // Sub-ViewModels
     public GameManagerViewModel    GameManager    { get; }
     public ProfileManagerViewModel ProfileManager { get; }
     public GameConfigViewModel      GameConfig     { get; }
@@ -141,13 +139,11 @@ public partial class MainWindowViewModel : ObservableObject
         _capturedFiles        = capturedFiles;
         PluginBrowser         = pluginBrowserVm;
 
-        // 1. Initialize Sub-ViewModels
         GameConfig = new GameConfigViewModel(gameSupportService, gameDiscoveryService, logService);
         ModList    = new ModListViewModel();
         Inspector  = new ModInspectorViewModel(logService);
         Tools      = new ExternalToolsViewModel(processService, vfsOrchestrator, logService, globalToolService);
 
-        // 2. Initialize Coordinators
         Profiles  = new ProfileCoordinator(profileService, configService, logService, sessionState, () => GameConfig, () => ModList, () => Tools, RefreshModMountPointDisplayNames, SyncActiveModsToState);
         Vfs       = new VfsLifecycleCoordinator(vfsOrchestrator, logService, () => GameConfig, () => ModList, SyncActiveModsToState,
             fileDecisions,
@@ -157,13 +153,9 @@ public partial class MainWindowViewModel : ObservableObject
         {
             ModsChangedOnDisk = Refresh,
         };
-        // Finishing an install has to persist, same as any other edit to the list. Left to a later
-        // action to save, a freshly installed mod lives only in memory and is gone on the next
-        // start, still sitting in the mods folder with nothing referring to it.
         Installer = new ModInstallationCoordinator(modManagementService, modScanner, archiveExtractor, fileService, logService, sessionState, uiExtensionHost, () => GameConfig, () => ModList,
             (mod, source) => { SyncActiveModsToState(); ProfileManager.AutoSave(); });
 
-        // 3. Wire Events & Callbacks
         // Forwarding a coordinator's PropertyChanged re-raises the *name* on this object, so a
         // coordinator property that shares a name with one of ours makes the binding re-read ours
         // and show its unchanged value. StatusMessage is the collision that exists; it is adopted
@@ -191,8 +183,6 @@ public partial class MainWindowViewModel : ObservableObject
         {
             Profiles.ApplyLoadedProfile(p);
 
-            // Mounted is about a game and a profile, so switching either changes the answer. Nothing
-            // in the coordinator can see it happen.
             Vfs.RefreshMountState();
         };
 
@@ -237,14 +227,8 @@ public partial class MainWindowViewModel : ObservableObject
         Tools.IsVfsMounted   = () => Vfs.IsVfsMounted;
         Tools.EnsureMounted  = () => Vfs.HoldForLaunchAsync();
         Tools.RequestUnmount = () => Vfs.ReleaseAfterLaunchAsync();
-        // The game, not the profile: a tool describes the installation. Routed through SaveGame so
-        // that editing one takes the same path as editing a folder, rather than becoming a second
-        // way of writing the game that could disagree with the first.
         Tools.AutoSave = () => GameConfig.SaveGame?.Invoke();
 
-        // The plugin's contract is void, so the install runs unawaited. Whatever escapes it has
-        // nobody to reach: dropped here, it surfaces whenever the finalizer happens to collect the
-        // task, which is minutes later and reads as the install having done nothing at all.
         _sessionState.RequestInstallModAction = (path, _) =>
             Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
             {
@@ -256,8 +240,6 @@ public partial class MainWindowViewModel : ObservableObject
         RegisterOwnFolderTargets();
         Vfs.AdoptWhatIsAlreadyMounted();
 
-        // The game is what gets loaded now — selecting it is what opens its profiles, through
-        // GameActivated above.
         InitialLoadTask = Task.Run(async () =>
         {
             // Before the game, because loading one rebuilds the tools list and the global half has
@@ -277,7 +259,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public Task InitialLoadTask { get; }
 
-    // ── Commands ──────────────────────────────────────────────────────────────
 
     [RelayCommand] private Task ToggleMount() => Vfs.ToggleMount();
 
@@ -286,8 +267,6 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (GameConfig.ActiveGameSupport == null) { StatusMessage = "Select a game first."; return; }
 
-        // The launch holds the mount rather than owning it: what it put up comes down when the game
-        // closes, and what was already the user's outlives it.
         var held = await Vfs.HoldForLaunchAsync();
         if (!held.IsSuccess) { StatusMessage = $"Mount failed: {held.ErrorMessage}"; return; }
 
@@ -299,8 +278,6 @@ public partial class MainWindowViewModel : ObservableObject
 
             if (!result.IsSuccess)
             {
-                // Released first, and the message written after: nothing started, so nothing is
-                // relying on what this launch put up — and "Unmounted" is not what happened here.
                 await Vfs.ReleaseAfterLaunchAsync();
                 StatusMessage = $"Launch failed: {result.ErrorMessage}";
                 return;
@@ -313,10 +290,6 @@ public partial class MainWindowViewModel : ObservableObject
             }
             else
             {
-                // Started something, never saw the game. Steam refusing a licence looks like this,
-                // and so does a first Proton run that is still compiling shaders past the wait
-                // window — which is why the mount stays put. Pulling the files out from under a
-                // game that is merely slow to appear would be far worse than leaving it mounted.
                 StatusMessage = "Launched, but the game was never seen running — still mounted.";
                 _logService.Log("Launch could not be confirmed; leaving the mount in place.");
             }
@@ -357,9 +330,6 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 foreach (var mod in toRemove)
                 {
-                    // Removing it would delete files the user chose to keep, from a folder they did
-                    // not create and cannot tell holds anything. Emptying it is done by deciding
-                    // differently about what is in it.
                     if (mod.IsOverwrite)
                     {
                         _logService.Log($"'{mod.Name}' holds what was captured out of the game folder " +
@@ -383,11 +353,6 @@ public partial class MainWindowViewModel : ObservableObject
                     if (_fileService.DirectoryExists(mod.ModRootPath)) await Task.Run(() => _fileService.DeleteDirectory(mod.ModRootPath, true));
                     else if (_fileService.FileExists(mod.ModRootPath)) await Task.Run(() => _fileService.DeleteFile(mod.ModRootPath));
 
-                    // Dropping it from this list is not enough. The files are gone for every profile
-                    // of the game, so the inventory row has to go too — left behind, it survived on
-                    // another profile's reference and the next start handed it straight back to the
-                    // profile it had just been deleted from, pointing at a folder that no longer
-                    // exists.
                     if (GameManager.CurrentGame is { Id: > 0 } game && !string.IsNullOrEmpty(mod.ModRootPath))
                         await _profileService.UninstallModAsync(game.Id, mod.ModRootPath);
                 }
@@ -556,8 +521,6 @@ public partial class MainWindowViewModel : ObservableObject
         host.RegisterFolderTarget(new FolderTarget("Downloads",   () => GameConfig.DownloadsFolderPath, 50));
         host.RegisterFolderTarget(new FolderTarget("App data",    () => _pathService.BaseDataPath,  60));
 
-        // The folder rather than the file itself: the previous session's rotated copy sits next to
-        // it, and that is usually the one being asked for.
         host.RegisterFolderTarget(new FolderTarget("Logs",        () => _logService.LogFilePath,    70));
 
         GameConfig.UserMountPoints.CollectionChanged += (_, _) => RefreshMountPointFolderTargets();
@@ -605,7 +568,6 @@ public partial class MainWindowViewModel : ObservableObject
         await _processService.OpenFolderAsync(path);
     }
 
-    // ── Helpers ───────────────────────────────────────────────────────────────
 
     public string SelectedModMountPointName => ModList.SelectedMod?.MountPointId ?? "Default";
 

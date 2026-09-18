@@ -44,8 +44,6 @@ public class MountPointDef
 
         if (System.IO.Path.IsPathRooted(expanded)) return expanded;
 
-        // A relative path with nowhere to be relative to is returned as-is: the caller checks
-        // whether it exists, and inventing a root here would silently point at the wrong place.
         return string.IsNullOrEmpty(gameFolder)
             ? expanded
             : System.IO.Path.Combine(gameFolder, expanded);

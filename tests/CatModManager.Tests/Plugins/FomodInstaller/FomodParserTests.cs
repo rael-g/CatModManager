@@ -60,8 +60,6 @@ public class FomodParserTests : IDisposable
         mockExtractor.GetFileList(Arg.Any<string>()).Returns(new[] { configPath });
         
         var xmlStream = new MemoryStream(Encoding.UTF8.GetBytes(BasicFomodXml));
-        // Stubbing the batch call, because that is what the parser uses: reading anything out
-        // of a solid archive costs a full decode, so the config and the previews come in one pass.
         mockExtractor.OpenFileStreams(Arg.Any<string>(), Arg.Any<IEnumerable<string>>())
             .Returns(new Dictionary<string, Stream> { [configPath] = xmlStream });
 
@@ -81,8 +79,6 @@ public class FomodParserTests : IDisposable
         mockExtractor.GetFileList(Arg.Any<string>()).Returns(new[] { nestedConfig });
         
         var xmlStream = new MemoryStream(Encoding.UTF8.GetBytes(BasicFomodXml));
-        // Stubbing the batch call, because that is what the parser uses: reading anything out
-        // of a solid archive costs a full decode, so the config and the previews come in one pass.
         mockExtractor.OpenFileStreams(Arg.Any<string>(), Arg.Any<IEnumerable<string>>())
             .Returns(new Dictionary<string, Stream> { [nestedConfig] = xmlStream });
 
@@ -106,8 +102,6 @@ public class FomodParserTests : IDisposable
         mockExtractor.GetFileList(Arg.Any<string>()).Returns(new[] { nestedConfig });
 
         var xmlStream = new MemoryStream(Encoding.UTF8.GetBytes(BasicFomodXml));
-        // Stubbing the batch call, because that is what the parser uses: reading anything out
-        // of a solid archive costs a full decode, so the config and the previews come in one pass.
         mockExtractor.OpenFileStreams(Arg.Any<string>(), Arg.Any<IEnumerable<string>>())
             .Returns(new Dictionary<string, Stream> { [nestedConfig] = xmlStream });
 
@@ -166,7 +160,6 @@ public class FomodParserTests : IDisposable
         Assert.NotNull(condition);
         Assert.Equal(new FomodFlagDependency("FusionGirl", "On"), Assert.Single(condition!.FlagDependencies));
 
-        // And the whole point: with CBBE chosen, the Fusion Girl step is not walked through.
         Assert.False(condition.IsSatisfiedBy(new Dictionary<string, string> { ["CBBE"] = "On" }));
         Assert.True(condition.IsSatisfiedBy(new Dictionary<string, string> { ["FusionGirl"] = "On" }));
     }

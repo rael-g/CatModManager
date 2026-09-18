@@ -115,7 +115,6 @@ public class NexusCollectionQueue
         {
             if (_pageOpen || _paused) return;
 
-            // Skip entries that were already cancelled
             do
             {
                 if (!_queue.TryDequeue(out next)) { NotifyCount(); return; }
@@ -126,8 +125,6 @@ public class NexusCollectionQueue
         }
 
         NotifyCount();
-        // Status only — the entry is not transferring yet, so it must not count as an active
-        // download (that would block app shutdown while merely waiting on a browser click).
         next.Entry.SetStatus("Click Download on the Nexus page ↗");
 
         _log.Log($"[NexusMods] Opening browser for collection mod: {next.Entry.ModName}");

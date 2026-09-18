@@ -174,8 +174,6 @@ public class GameSplitMigrationTests : IDisposable
         Assert.Equal("root", mining.MountPointId);
         Assert.True(heavy.Mods.Single(m => m.Name == "SFSE").IsEnabled);
 
-        // The launch line moved to the game in 005: Vanilla's "-w" belongs to the Starfield game
-        // now, and the profile no longer carries one at all.
         Assert.Equal(1, Scalar(
             """
             SELECT COUNT(*) FROM games
@@ -220,7 +218,6 @@ public class GameSplitMigrationTests : IDisposable
         Assert.Empty(modded.Mods);
     }
 
-    // ── Migration 006 ─────────────────────────────────────────────────────────
 
     /// <summary>
     /// Tools became the game's, and the two profiles held overlapping lists. The one they shared
@@ -239,9 +236,6 @@ public class GameSplitMigrationTests : IDisposable
             ORDER BY name
             """));
 
-        // Renumbered from zero and contiguous. The old positions came from two separate lists and
-        // both started at zero, so keeping them would have collided on the primary key — and the
-        // shared xEdit, which one profile had first, still leads.
         Assert.Equal(new[] { "0:xEdit", "1", "2" }, Strings(
             """
             SELECT CASE WHEN position = 0 THEN '0:' || name ELSE CAST(position AS TEXT) END
@@ -261,7 +255,6 @@ public class GameSplitMigrationTests : IDisposable
         Assert.Equal(1, Scalar("SELECT mount_before_launch FROM game_tools WHERE name = 'xEdit'"));
     }
 
-    // ── Migration 004 ─────────────────────────────────────────────────────────
 
     /// <summary>
     /// The game needs something to be called before it can be a thing the user picks. The folder's
@@ -290,7 +283,6 @@ public class GameSplitMigrationTests : IDisposable
         Assert.Equal(4, Scalar("SELECT COUNT(*) FROM profiles"));
         Assert.Equal(4, Scalar("SELECT COUNT(DISTINCT id) FROM profiles"));
 
-        // No orphans: an entry whose profile_id matches nothing would be a mod nobody can see.
         Assert.Equal(0, Scalar(
             """
             SELECT COUNT(*) FROM profile_entries e
@@ -332,7 +324,6 @@ public class GameSplitMigrationTests : IDisposable
         var snapshot = Path.Combine(_dir, "cmm.db.bak-before-003_games");
         Assert.True(File.Exists(snapshot), "No snapshot was taken before the migration.");
 
-        // The copy has to predate the migration, or it is a snapshot of the wrong thing.
         using var connection = new SqliteConnection($"Data Source={snapshot}");
         connection.Open();
         using var command = connection.CreateCommand();

@@ -89,7 +89,6 @@ public class GameDeleteTests : IDisposable
         Assert.False(Directory.Exists(game.ModsFolderPath));
         Assert.False(Directory.Exists(game.DownloadsFolderPath));
 
-        // The installation is never part of the deal, whatever the user ticked.
         Assert.True(Directory.Exists(game.BaseDataPath));
     }
 

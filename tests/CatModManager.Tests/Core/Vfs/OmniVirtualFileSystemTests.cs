@@ -49,7 +49,6 @@ public class OmniVirtualFileSystemTests : IDisposable
         var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
         var vfs = new CatVirtualFileSystem(resolver, new MockDriver());
 
-        // Create a mod with a test file so it appears in the VFS file map.
         var modDir = Path.Combine(_tempDir, "Mod1");
         Directory.CreateDirectory(modDir);
         File.WriteAllText(Path.Combine(modDir, "test.txt"), "hello");

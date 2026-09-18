@@ -36,8 +36,6 @@ public class LaunchThroughACommandTests
 
         var service = new ProcessService(new MockLogService(), runner);
 
-        // waitForChildren stays on: the point is that it finds nothing to anchor to and gives up
-        // immediately, not that the caller has to remember to switch it off.
         bool ok = await service.StartProcessAsync("steam", "-applaunch 1716740", false, waitForChildren: true);
 
         Assert.True(ok);
@@ -77,7 +75,6 @@ public class LaunchThroughACommandTests
             runner.GetProcesses().Returns(_ =>
             {
                 watched.Add(gameFolder);
-                // Nothing running there; let the watch time out rather than hang the test.
                 return Array.Empty<Process>();
             });
 
@@ -86,7 +83,6 @@ public class LaunchThroughACommandTests
 
             var launch = launcher.LaunchGameAsync("steam", "-applaunch 1716740", Support(), new List<Mod>(), gameFolder);
 
-            // The watch polls; it only needs to have started for this to be observable.
             await Task.WhenAny(launch, Task.Delay(1500));
 
             Assert.NotEmpty(watched);

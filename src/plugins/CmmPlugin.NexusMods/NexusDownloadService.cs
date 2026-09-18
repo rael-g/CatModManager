@@ -27,10 +27,6 @@ public class NexusDownloadService
     private readonly NexusCollectionResolver _resolver;
     private readonly NexusCollectionQueue _collection;
 
-    // Transfers are deliberately unthrottled: a guessed limit puts a 4 MB patch behind three
-    // multi-gigabyte archives for nothing. The symptom that would justify one is HTTP 429, and the
-    // limit then comes from what Nexus publishes.
-
     public ObservableCollection<DownloadEntry> Downloads { get; } = new();
 
     /// <summary>The profile currently shown, and the one new entries are stamped with.</summary>
@@ -60,8 +56,6 @@ public class NexusDownloadService
         _collection.CountChanged += count => CollectionQueueCountChanged?.Invoke(count);
     }
 
-    // ── Collection queue facade ───────────────────────────────────────────────
-
     /// <summary>Fired whenever the number of pending collection mods changes. Arg is the new count.</summary>
     public event Action<int>? CollectionQueueCountChanged;
 
@@ -69,8 +63,6 @@ public class NexusDownloadService
     public void PauseCollectionQueue()  => _collection.Pause();
     public void ResumeCollectionQueue() => _collection.Resume();
     public void CancelCollectionQueue() => _collection.CancelAll();
-
-    // ── Persistence ───────────────────────────────────────────────────────────
 
     /// <summary>
     /// Swaps the visible list to another profile's, keeping transfers that are still running.
@@ -92,7 +84,6 @@ public class NexusDownloadService
             Downloads.Add(entry);
         }
 
-        // After the loaded ones: they belong to another profile and are only passing through.
         foreach (var entry in carried) Downloads.Add(entry);
 
         _currentProfile = profileName;
@@ -108,7 +99,6 @@ public class NexusDownloadService
 
         foreach (var entry in Downloads.ToList())
         {
-            // An entry queued before any load has no owner yet — it belongs to whoever is open.
             entry.OwnerProfile ??= profileName;
 
             if (entry.OwnerProfile == profileName) mine.Add(entry);
@@ -118,13 +108,9 @@ public class NexusDownloadService
         _repository.Save(profileName, mine);
     }
 
-    // ── Queueing ──────────────────────────────────────────────────────────────
-
     /// <summary>Queues the download a nxm:// link refers to, reusing the collection entry if it matches.</summary>
     public void QueueDownloadFromNxm(NxmLink link, string modName, string downloadsFolder)
     {
-        // If this nxm:// matches the collection mod we opened in the browser, reuse that entry
-        // instead of creating a duplicate. This is the core of the free-user collection flow.
         var collectionEntry = _collection.TryClaim(link.ModId, link.FileId);
 
         DownloadEntry entry;
@@ -134,10 +120,6 @@ public class NexusDownloadService
         }
         else
         {
-            // Guard against duplicate NXM arrivals for the same mod+file (e.g. after Premium
-            // redirect). Only a transfer still in flight may block a new one: a *completed* entry
-            // must not, or a mod whose archive has since been deleted can never be downloaded again
-            // while its row is on the list.
             var existing = Downloads.FirstOrDefault(d => d.ModId == link.ModId && d.FileId == link.FileId);
             if (existing != null)
             {
@@ -148,8 +130,6 @@ public class NexusDownloadService
                     return;
                 }
 
-                // Settled — done, failed or cancelled. Restart it in place, carrying the fresh
-                // token, rather than stacking a second row for the same file.
                 existing.NxmKey     = link.Key;
                 existing.NxmExpires = link.Expires;
                 _log.Log($"[NexusMods] Re-downloading mod {link.ModId} file {link.FileId}.");
@@ -173,8 +153,6 @@ public class NexusDownloadService
         entry.NxmExpires = link.Expires;
 
         StartModDownload(entry, downloadsFolder,
-            // A collection mod that finishes (or fails) must release the browser slot, or the
-            // rest of the collection never opens.
             onFinished: collectionEntry != null ? _collection.OpenNext : null);
     }
 
@@ -184,7 +162,6 @@ public class NexusDownloadService
         var entry = new DownloadEntry
         {
             ModName     = modName,
-            // Named by whoever queued it, and the API does not get to argue.
             MayAdoptApiModName = false,
             FileName    = $"mod_{modId}_file_{fileId}",
             Status      = "Queued",
@@ -196,7 +173,6 @@ public class NexusDownloadService
             FomodPreset = fomodPreset
         };
 
-        // Always marshal to UI thread — this method may be called from background threads.
         AddEntry(entry);
 
         StartModDownload(entry, downloadsFolder);
@@ -212,10 +188,6 @@ public class NexusDownloadService
         // signalled — the new attempt would die before sending a byte.
         entry.ResetCancellation();
 
-        // Reuse the entry object rather than building a fresh one: the nxm key/expires and the
-        // collection's FOMOD preset live on it, and a retry that drops the key is rejected by
-        // Nexus as "premium required" — which is why retrying a collection mod always failed.
-        // Remove + re-add keeps the retried download at the end of the list, as before.
         Dispatcher.UIThread.Post(() =>
         {
             Downloads.Remove(entry);
@@ -251,8 +223,6 @@ public class NexusDownloadService
             return downloadUrl;
         }, downloadsFolder);
     }
-
-    // ── Transfer pipeline ─────────────────────────────────────────────────────
 
     /// <summary>
     /// Resolves a mod's metadata and download link, then transfers it. This is the single path
@@ -296,8 +266,6 @@ public class NexusDownloadService
 
         var resolvedCategory = await _api.ResolveCategoryAsync(entry.GameDomain, details.CategoryId, ct);
 
-        // Prefer the file-specific version over the mod-page version: authors sometimes upload
-        // "v1.2.1" as a new file but forget to bump the mod page, which would still say "1.2".
         string version = details.Version;
         NexusModFile? matched = null;
         try
@@ -309,18 +277,11 @@ public class NexusDownloadService
         catch (OperationCanceledException) { throw; }
         catch { /* best-effort; fall back to mod-page version */ }
 
-        // The file's display name, not the page's: a page names every file on it the same, and two
-        // installed mods spelled alike are two rows the user cannot tell apart. Not the archive's
-        // name either — that is the display name with the ids and the version glued on the end.
-        //
-        // Deliberately not keyed off the MAIN/OPTIONAL categories: a page may carry several main
-        // files meant to be installed side by side, and plenty of authors never set the category.
         string name = string.IsNullOrWhiteSpace(matched?.Name) ? details.Name : matched!.Name;
 
         Dispatcher.UIThread.Post(() =>
         {
             if (entry.MayAdoptApiModName) entry.ModName = name;
-            // A caller-supplied version is authoritative (e.g. the pin recorded in a collection).
             if (entry.MayAdoptApiModName || string.IsNullOrEmpty(entry.Version)) entry.Version = version;
             if (!string.IsNullOrEmpty(resolvedCategory)) entry.Category = resolvedCategory;
         });
@@ -352,8 +313,6 @@ public class NexusDownloadService
             }
             catch (UnauthorizedAccessException) when (premiumFallback)
             {
-                // Nexus Premium required — drop the entry and open the mod page so the user can
-                // click the download button and let the nxm:// handler take over.
                 Dispatcher.UIThread.Post(() => Downloads.Remove(entry));
                 OpenUrl($"https://www.nexusmods.com/{entry.GameDomain}/mods/{entry.ModId}?tab=files");
                 _log.Log($"[NexusMods] Premium required for mod {entry.ModId} — opened Nexus page in browser.");
@@ -391,7 +350,6 @@ public class NexusDownloadService
         string name = Sanitize(entry.ModName);
         if (string.IsNullOrWhiteSpace(name))
         {
-            // Nothing usable from the API — the URL's own name still beats an invented one.
             string fallback = Sanitize(Path.GetFileNameWithoutExtension(urlName));
             name = string.IsNullOrWhiteSpace(fallback) ? $"nexus_mod_{entry.ModId}" : fallback;
         }
@@ -451,8 +409,6 @@ public class NexusDownloadService
 
         _log.Log($"[NexusMods] Downloaded: {fileName} → {destPath}");
     }
-
-    // ── Collections ───────────────────────────────────────────────────────────
 
     /// <summary>
     /// Resolves a Nexus collection revision and walks its mods one page at a time.
@@ -532,8 +488,6 @@ public class NexusDownloadService
             }
         });
     }
-
-    // ── Misc ──────────────────────────────────────────────────────────────────
 
     public void Cancel(DownloadEntry entry) => entry.Cts.Cancel();
 

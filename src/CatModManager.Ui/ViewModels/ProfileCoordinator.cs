@@ -68,8 +68,6 @@ public partial class ProfileCoordinator : ObservableObject
     {
         var config = _gameConfigProvider();
 
-        // Saving is suppressed as well as detection: each assignment below would otherwise write
-        // the whole panel back to the game while it is still half filled in.
         using (config.SuppressSaving())
         using (config.SuppressDetection())
         {
@@ -122,9 +120,6 @@ public partial class ProfileCoordinator : ObservableObject
         using (modList.SuppressUpdates())
         using (config.SuppressDetection())
         {
-            // Only what a profile owns. The folders, the game mode, the launch line, the mount
-            // points and the tools all come from the game, and are applied by ApplyLoadedGame
-            // before this runs.
             modList.AllMods.Clear();
             foreach (var m in profile.Mods) modList.AllMods.Add(m);
 

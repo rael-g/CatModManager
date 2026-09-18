@@ -44,21 +44,11 @@ public class ProcessService : IProcessService
                 Verb = runAsAdmin ? "runas" : ""
             };
 
-            // Off the calling thread: this method has no await before it, so starting a process ran
-            // wherever it was called from — and spawning one is a real syscall, slower still when
-            // the target lives on a slow disk or behind Wine.
             var started = await Task.Run(() => _runner.Start(info));
             if (started == null) return new ProcessRunResult(false, false);
 
-            // An external tool is handed over and left alone. Waiting for it held the caller for as
-            // long as the user kept the tool open, which is why "Launching BodySlide…" stayed on
-            // screen for the entire session.
             if (!waitForChildren) return new ProcessRunResult(true, false, WatchHandedOver(started, filePath));
 
-            // A game launcher is different: it is a means, not the thing being run. `steam
-            // -applaunch` hands off and exits in a moment, while `distrobox-enter -n steam -- steam
-            // -applaunch` *is* the Steam session and lives as long as it does — so the game is
-            // searched for independently of whether the launcher is still around.
             bool observed = await WaitForGameDirectoryProcesses(watchFolder ?? DirectoryOf(filePath));
 
             return new ProcessRunResult(true, observed);

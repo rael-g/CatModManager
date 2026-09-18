@@ -48,9 +48,6 @@ public class GamePathResolverTests
     [Fact]
     public void GetPluginsTextPath_MatchesExistingFileCaseInsensitively()
     {
-        // Wine prefixes sit on a case-sensitive filesystem but hold paths written by Windows code,
-        // so the real file is often "plugins.txt" while we look for "Plugins.txt". Matching the
-        // wrong case would silently create a second file the game ignores.
         _tree.AddFile($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/plugins.txt");
 
         var result = _resolver.GetPluginsTextPath(Starfield, ExePath);
@@ -61,7 +58,6 @@ public class GamePathResolverTests
     [Fact]
     public void GetPluginsTextPath_ReturnsCreatablePath_WhenFileDoesNotExistYet()
     {
-        // Prefix exists (game has run once) but plugins.txt hasn't been created.
         _tree.AddDirectory($"{Prefix}/drive_c/users/steamuser/AppData/Local");
 
         var result = _resolver.GetPluginsTextPath(Starfield, ExePath);
@@ -72,8 +68,6 @@ public class GamePathResolverTests
     [Fact]
     public void GetPluginsTextPath_ProbesEveryCompatdataPrefix()
     {
-        // We don't know the AppId, so unrelated prefixes sitting next to the right one must not
-        // shadow it.
         _tree.AddDirectory("/home/u/.steam/steam/steamapps/compatdata/228980/pfx/drive_c/users/steamuser");
         _tree.AddFile($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt");
 
@@ -85,8 +79,6 @@ public class GamePathResolverTests
     [Fact]
     public void GetPluginsTextPath_ReturnsNull_WhenNoPrefixExists()
     {
-        // Game installed but never launched — better to report it than to write a file into the
-        // host's ~/.local/share where nothing will read it.
         _tree.AddDirectory("/home/u/.steam/steam/steamapps/common/Starfield");
 
         var result = _resolver.GetPluginsTextPath(Starfield, ExePath);
@@ -107,7 +99,6 @@ public class GamePathResolverTests
     [Fact]
     public void GetUserDirectory_FallsBackToNonSteamUser_ForPlainWinePrefixes()
     {
-        // Lutris/Heroic prefixes use the real login name instead of "steamuser".
         _tree.AddFile($"{Prefix}/drive_c/users/raelg/AppData/Local/Starfield/Plugins.txt");
         _tree.AddDirectory($"{Prefix}/drive_c/users/Public");
 
@@ -119,9 +110,6 @@ public class GamePathResolverTests
     [Fact]
     public void AFirstRunWritesIntoTheGamesOwnPrefix_NotTheFirstOneOnDisk()
     {
-        // Nothing has been written yet, so no prefix holds the game's folder and the resolver has to
-        // fall back — and another game's prefix sorts ahead of Starfield's, so picking the first on
-        // disk writes Plugins.txt into a prefix Starfield never reads.
         _tree.AddDirectory("/home/u/.steam/steam/steamapps/compatdata/489830/pfx/drive_c/users/steamuser");
         _tree.AddDirectory($"{Prefix}/drive_c/users/steamuser");
 
@@ -144,7 +132,6 @@ public class GamePathResolverTests
     [Fact]
     public void AManualPrefixIsUsedEvenWhenNothingWouldHaveBeenDetected()
     {
-        // No steamapps ancestor anywhere: a Heroic or Lutris install, where the sweep finds nothing.
         _tree.AddDirectory("/opt/games/Starfield");
         _tree.AddFile("/home/u/prefixes/sf/drive_c/users/raelg/AppData/Local/Starfield/Plugins.txt");
 

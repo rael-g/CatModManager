@@ -174,7 +174,6 @@ public class MountRollbackTests : IDisposable
         try { Directory.Delete(_root, true); } catch { }
     }
 
-    // ── doubles ──────────────────────────────────────────────────────────────
 
     /// <summary>Deploys for real until the chosen call, then throws — a mount failing partway through.</summary>
     private class FailingDeployDriver : HardlinkDriver

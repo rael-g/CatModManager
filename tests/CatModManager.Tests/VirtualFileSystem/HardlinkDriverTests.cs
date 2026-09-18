@@ -30,7 +30,6 @@ public class HardlinkDriverTests : IDisposable
         _store = new SqliteHardlinkStateStore(db);
     }
 
-    // ── helpers ──────────────────────────────────────────────────────────────
 
     private string BackupRoot => BackupFolder.RootFor(_gameDir, "Game Root");
 
@@ -39,7 +38,6 @@ public class HardlinkDriverTests : IDisposable
     private static IFileSystem SingleFileFs(string relPath, string physPath)
         => new StubFileSystem(relPath, physPath);
 
-    // ── tests ─────────────────────────────────────────────────────────────────
 
     [Fact]
     public void Mount_CreatesHardLink_InGameDir()
@@ -55,9 +53,6 @@ public class HardlinkDriverTests : IDisposable
         Assert.True(File.Exists(destFile), "Hard link should exist in game dir");
         Assert.Equal("mod content", File.ReadAllText(destFile));
 
-        // Prove it is a link and not a copy: writing through one name must be visible
-        // through the other, because both point at the same inode / MFT record. A silent
-        // fallback to File.Copy would pass every other assertion in this suite.
         File.WriteAllText(sourceFile, "changed via source");
         Assert.Equal("changed via source", File.ReadAllText(destFile));
 
@@ -81,7 +76,6 @@ public class HardlinkDriverTests : IDisposable
         Assert.Equal("original content", File.ReadAllText(backup));
         Assert.Equal("mod content", File.ReadAllText(gameFile));
 
-        // Nothing of ours is left beside the file a tool would read.
         Assert.False(File.Exists(Path.Combine(_gameDir, ".pak.pak")));
 
         driver.Unmount();
@@ -104,9 +98,7 @@ public class HardlinkDriverTests : IDisposable
         Assert.True(File.Exists(gameFile));
         Assert.Equal("original", File.ReadAllText(gameFile));
         Assert.False(File.Exists(Path.Combine(BackupRoot, "pak.pak")));
-        // The tree it was filed into goes with it, rather than staying as an empty skeleton.
         Assert.False(Directory.Exists(BackupRoot));
-        // No .cmm_hl.json should exist — state is in DB now
         Assert.False(File.Exists(Path.Combine(_gameDir, ".cmm_hl.json")));
     }
 
@@ -165,22 +157,17 @@ public class HardlinkDriverTests : IDisposable
         var sourceFile = Path.Combine(_modDir, "pak.pak");
         File.WriteAllText(sourceFile, "mod");
 
-        // driverA mounts but crashes (no Unmount called)
         var driverA = NewDriver();
         driverA.Mount(_gameDir, SingleFileFs("pak.pak", sourceFile));
         Assert.True(driverA.IsMounted);
 
-        // driverB is a fresh instance on app restart — same DB, no in-memory state
         var driverB = NewDriver();
         Assert.False(driverB.IsMounted);
 
-        // Crash recovery: Unmount() on fresh instance loads all stale DB entries
         driverB.Unmount();
 
-        // Original file must be restored
         Assert.True(File.Exists(gameFile));
         Assert.Equal("original", File.ReadAllText(gameFile));
-        // Backup removed
         Assert.False(File.Exists(Path.Combine(BackupRoot, "pak.pak")));
     }
 
@@ -241,8 +228,6 @@ public class HardlinkDriverTests : IDisposable
     [Fact]
     public void Mount_CrossVolumeFallback_CopiesFileWhenHardLinkFails()
     {
-        // Simulate a cross-volume scenario by using a driver subclass that always
-        // reports ERROR_NOT_SAME_DEVICE from CreateHardLinkW, forcing the copy path.
         var sourceFile = Path.Combine(_modDir, "pak.pak");
         File.WriteAllText(sourceFile, "mod content");
 
@@ -294,8 +279,6 @@ public class HardlinkDriverTests : IDisposable
         var destFile = Path.Combine(subDir, "pak.pak");
         Assert.True(File.Exists(destFile));
 
-        // Dropping write permission on the parent is what makes the unlink fail; the file itself
-        // stays perfectly readable.
         File.SetUnixFileMode(subDir, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         try
         {
@@ -309,7 +292,6 @@ public class HardlinkDriverTests : IDisposable
                 UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         }
 
-        // And once the obstacle is gone, a retry finishes the job and forgets it.
         driver.Unmount();
         Assert.False(File.Exists(destFile));
         Assert.Empty(_store.Load(_gameDir));
@@ -333,8 +315,6 @@ public class HardlinkDriverTests : IDisposable
         var driver = NewDriver();
         driver.Mount(_gameDir, SingleFileFs("pak.pak", sourceFile));
 
-        // Standing in for the filesystem being unmounted: the path stops resolving while everything
-        // under it is intact and will come back.
         var parked = Path.Combine(_root, "Parked");
         Directory.Move(_gameDir, parked);
 
@@ -345,7 +325,6 @@ public class HardlinkDriverTests : IDisposable
 
         Directory.Move(parked, _gameDir);
 
-        // Back, and the retry does the whole job: the link out, the game's own file returned.
         FileSystemFactory.CreateCrashRecoveryDriver(_store).Recover(_gameDir);
         Assert.Equal("the game's own", File.ReadAllText(gameFile));
         Assert.Empty(_store.Load(_gameDir));
@@ -356,7 +335,6 @@ public class HardlinkDriverTests : IDisposable
         try { Directory.Delete(_root, true); } catch { }
     }
 
-    // ── mocks ─────────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Simulates a cross-volume mount by always choosing the File.Copy path
@@ -427,7 +405,6 @@ public class HardlinkDriverTests : IDisposable
         Assert.Null(_store.CaptureTargetOf(Path.Combine(_root, "never mounted")));
     }
 
-    // ── stub ─────────────────────────────────────────────────────────────────
 
     private class StubFileSystem : IFileSystem
     {

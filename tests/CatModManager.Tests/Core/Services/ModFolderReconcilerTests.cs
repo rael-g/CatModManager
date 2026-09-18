@@ -25,8 +25,6 @@ public class ModFolderReconcilerTests
 
         var result = ModFolderReconciler.Reconcile([kept], [At("Alpha")]);
 
-        // Reference equality, not just "a mod named Alpha": rebuilding it from disk is exactly the
-        // bug this guards against, and a fresh Mod would carry the scanner's defaults instead.
         Assert.Same(kept, Assert.Single(result.Mods));
         Assert.True(kept.IsEnabled);
         Assert.Equal("Weapons", kept.Category);
@@ -45,7 +43,6 @@ public class ModFolderReconcilerTests
         var added = Assert.Single(result.Added);
         Assert.Equal("Gamma", added.Name);
 
-        // Disabled is what pays for the front row: it takes over no file until the user says so.
         Assert.False(added.IsEnabled);
         Assert.Equal(["Gamma", "Alpha", "Beta"], result.Mods.Select(m => m.Name));
     }
@@ -64,8 +61,6 @@ public class ModFolderReconcilerTests
     [Fact]
     public void TheExistingOrderSurvivesAdditionsAndRemovals()
     {
-        // The cheap way to pass the tests above is to return the scanned list, which would silently
-        // reset the load order to whatever order the filesystem happened to enumerate.
         var existing = new List<Mod> { At("Zulu"), At("Alpha"), At("Mike") };
 
         var result = ModFolderReconciler.Reconcile(existing, [At("Alpha"), At("Mike"), At("Zulu")]);
@@ -88,8 +83,6 @@ public class ModFolderReconcilerTests
     [Fact]
     public void PathsDifferingOnlyInCaseAreDifferentMods()
     {
-        // Linux. /mods/Alpha and /mods/alpha are two folders, and folding them would make Refresh
-        // delete one of the two and call the other a match.
         var existing = new List<Mod> { new("Alpha", "/mods/Alpha", 0) };
 
         var result = ModFolderReconciler.Reconcile(existing, [new Mod("alpha", "/mods/alpha", 0)]);

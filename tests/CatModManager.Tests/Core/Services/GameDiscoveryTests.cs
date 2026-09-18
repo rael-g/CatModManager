@@ -34,7 +34,6 @@ public class GameDiscoveryTests : IDisposable
     [Fact]
     public async Task ScanAsync_CombinesResults_FromMultipleScanners()
     {
-        // Setup dummy game files
         string steamPath = Path.Combine(_tempDir, "SteamGame");
         Directory.CreateDirectory(steamPath);
         string steamExe = Path.Combine(steamPath, "steam_game.exe");

@@ -96,7 +96,6 @@ public partial class ModInspectorViewModel : ViewModelBase
             LoadFiles(_currentMod, CurrentFolderPath);
     }
 
-    // ── Commands ──────────────────────────────────────────────────────────────
 
     [RelayCommand] private void SwitchToInfo()  => SelectedTab = 0;
 
@@ -126,7 +125,6 @@ public partial class ModInspectorViewModel : ViewModelBase
         LoadFiles(_currentMod, Path.GetDirectoryName(CurrentFolderPath) ?? "");
     }
 
-    // ── Internal ──────────────────────────────────────────────────────────────
 
     private void LoadFiles(Mod mod, string relativePath)
     {

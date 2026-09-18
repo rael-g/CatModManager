@@ -22,13 +22,10 @@ public class ProfileSelectorTests
         window.DataContext = vm;
         window.Show();
 
-        // Check for ComboBox named ProfileSelector
         var selector = window.FindControl<ComboBox>("ProfileSelector");
         Assert.NotNull(selector);
         
-        // Check bindings
         Assert.NotNull(selector.ItemsSource);
-        // ItemsSource should be bound to AvailableProfiles
     }
 
     [AvaloniaFact]
@@ -43,14 +40,11 @@ public class ProfileSelectorTests
         var selector = window.FindControl<ComboBox>("ProfileSelector");
         Assert.NotNull(selector);
 
-        // Refresh available profiles
         vm.ProfileManager.AvailableProfiles.Clear();
         vm.ProfileManager.AvailableProfiles.Add(new CatModManager.Core.Services.ProfileSummary(1, "Modded"));
 
-        // Simulate UI selection
         selector.SelectedIndex = 0; // "Modded"
         
-        // Wait for async LoadProfile
         await Task.Delay(100);
         Dispatcher.UIThread.RunJobs();
 

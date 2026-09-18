@@ -47,8 +47,6 @@ public class SteamScanner : IGameScanner
                 if (appIdStr == null || installDir == null) continue;
                 if (!uint.TryParse(appIdStr, out var appId)) continue;
 
-                // Steam stating the app is not fully installed, which is not a guess about its size
-                // or shape. Nothing else here may exclude an entry.
                 if (stateFlags != null && int.TryParse(stateFlags, out var flags) && (flags & 4) == 0)
                     continue;
 
@@ -128,10 +126,6 @@ public class SteamScanner : IGameScanner
     /// </summary>
     private IEnumerable<string?> GetSteamInstallCandidates()
     {
-        // A folder the user pointed at is treated as any other candidate: kept when it holds a
-        // steamapps folder, and its own libraryfolders.vdf followed from there. This is what reaches
-        // a library registered by a Steam client we have no way of finding — another user, a
-        // container, a drive whose client is not installed here.
         foreach (var declared in _configService?.Current.GameSearchFolders ?? [])
             yield return declared;
 

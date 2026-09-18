@@ -51,7 +51,6 @@ public static class GitHubUpdateChecker
                     return;
                 }
 
-                // Strip leading 'v' before parsing
                 var remoteStr = tag.TrimStart('v', 'V');
                 if (!Version.TryParse(remoteStr, out var remote)) return;
 
@@ -72,7 +71,6 @@ public static class GitHubUpdateChecker
             }
             catch (Exception ex)
             {
-                // Fail silently — only the internal log, never the status bar
                 log.LogError("[Update] Check failed", ex);
             }
         });

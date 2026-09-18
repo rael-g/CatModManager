@@ -93,7 +93,6 @@ public class MountOwnershipTests
         await _coordinator.ToggleMountInternal();
         Assert.False(_coordinator.IsVfsMounted);
 
-        // The tools close afterwards, and find nothing of theirs left to give up.
         await _coordinator.ReleaseAfterLaunchAsync();
         await _coordinator.ReleaseAfterLaunchAsync();
 

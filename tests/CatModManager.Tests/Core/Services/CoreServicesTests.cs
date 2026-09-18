@@ -28,7 +28,6 @@ public class CoreServicesTests : IDisposable
     [Fact]
     public void CatPathService_ShouldResolveCorrectPaths()
     {
-        // UNIT TEST: Testing path resolution logic
         var pathService = new CatPathService(_tempDir);
         
         Assert.Equal(_tempDir, pathService.BaseDataPath);
@@ -39,7 +38,6 @@ public class CoreServicesTests : IDisposable
     [Fact]
     public void ConfigService_Persistence_Integration()
     {
-        // INTEGRATION TEST: Testing SQLite persistence
         var mockPaths = Substitute.For<ICatPathService>();
         mockPaths.BaseDataPath.Returns(_tempDir);
         
@@ -49,7 +47,6 @@ public class CoreServicesTests : IDisposable
         service.Current.LastProfileName = "PersistedProfile";
         service.Save();
 
-        // Clear pools to unlock file for next check
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
 
         var newService = new ConfigService(db, new MockLogService());

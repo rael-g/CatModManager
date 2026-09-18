@@ -110,7 +110,6 @@ public class MountSurvivesTheAppClosingTests
         _coordinator.AdoptWhatIsAlreadyMounted();
         Assert.True(_coordinator.IsVfsMounted);
 
-        // A tool runs and closes against the adopted mount.
         await _coordinator.HoldForLaunchAsync();
         await _coordinator.ReleaseAfterLaunchAsync();
 

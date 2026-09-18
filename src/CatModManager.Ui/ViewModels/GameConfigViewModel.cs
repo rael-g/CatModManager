@@ -52,8 +52,6 @@ public partial class GameConfigViewModel : ViewModelBase
         {
             var result = new List<MountPointDef>();
 
-            // First game-defined additional mount points.
-            // If a UserMountPoint overrides one (same Id), the user version wins.
             foreach (var mp in ActiveGameSupport?.GameDefinedMountPoints ?? [])
             {
                 var userOverride = UserMountPoints.FirstOrDefault(u =>
@@ -61,7 +59,6 @@ public partial class GameConfigViewModel : ViewModelBase
                 result.Add(userOverride ?? mp);
             }
 
-            // Then purely user-defined mount points (IDs not already covered).
             foreach (var mp in UserMountPoints)
                 if (!result.Any(e => string.Equals(e.Id, mp.Id, StringComparison.OrdinalIgnoreCase)))
                     result.Add(mp);
@@ -90,7 +87,6 @@ public partial class GameConfigViewModel : ViewModelBase
             return (ActiveGameSupport?.GameDefinedMountPoints ?? [])
                 .Select(mp =>
                 {
-                    // Use user override path if one exists for this id.
                     var userOverride = UserMountPoints.FirstOrDefault(u =>
                         string.Equals(u.Id, mp.Id, StringComparison.OrdinalIgnoreCase));
                     var rawPath = userOverride?.Path ?? mp.Path ?? "";
@@ -174,7 +170,6 @@ public partial class GameConfigViewModel : ViewModelBase
         SaveGame?.Invoke();
     }
 
-    // ── Editing sessions ──────────────────────────────────────────────────────
 
     /// <summary>
     /// Everything the settings dialog can change, as it stood when the dialog opened.
@@ -234,11 +229,6 @@ public partial class GameConfigViewModel : ViewModelBase
     [RelayCommand]
     private void DetectGameSupport() => DetectSupport(GameExecutablePath);
 
-    // AutoDetectGame lived here and is gone. It ran the store scan and then overwrote the *open*
-    // game's executable, folders and mode in place — a leftover from when a profile was the thing
-    // being configured. Detection now produces a new installation, through Game ▸ Add Game ▸ Auto
-    // Detect, which is the only reading of "detect a game" that does not quietly repoint one the
-    // user already set up.
 
     public void DetectSupport(string? value)
     {
@@ -256,8 +246,6 @@ public partial class GameConfigViewModel : ViewModelBase
                 _logService.Log($"Auto-detected Game Support: {detected.DisplayName}");
             }
         }
-        // Through the shared rule rather than spelled out here, so that the panel and "Add Game…"
-        // cannot end up laying the folders out differently.
         var defaults = new Game
         {
             GameExecutablePath  = value               ?? "",

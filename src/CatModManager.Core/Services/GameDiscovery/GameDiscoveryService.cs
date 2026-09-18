@@ -78,8 +78,6 @@ public class GameDiscoveryService : IGameDiscoveryService
                     if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
                         exe = FindExecutable(info.InstallDir, knownSupport, info.Name);
 
-                    // Not finding one narrows what we can offer; it does not remove the game. The
-                    // user fills the field, exactly as they do for a game no store knows about.
                     if (!string.IsNullOrEmpty(exe) && !seenExes.Add(exe)) continue;
 
                     var detected = knownSupport
@@ -120,7 +118,6 @@ public class GameDiscoveryService : IGameDiscoveryService
         if (pool.Count == 0) return null;
         if (pool.Count == 1) return pool[0];
 
-        // Size only ranks candidates here; it never decides whether one is offered at all.
         var bySize = pool.Where(e => Length(e) >= MinExeSizeBytes).ToList();
         if (bySize.Count > 0) pool = bySize;
 

@@ -24,7 +24,7 @@ public class AutoSaver : IDisposable
     private string? _gameId;
     private string? _saveFolder;
     private string? _lastFingerprint;
-    private int     _ticking;   // 0/1; a slow save must not overlap the next tick
+    private int     _ticking;
 
     public AutoSaver(SaveBackupService backups, IPluginLogger log)
     {
@@ -45,8 +45,6 @@ public class AutoSaver : IDisposable
         _gameId     = gameId;
         _saveFolder = saveFolder;
 
-        // Seeded with the current state so the first tick captures a change rather than a duplicate
-        // of what the user could already have saved by hand a moment ago.
         _lastFingerprint = Fingerprint(saveFolder);
 
         var period = TimeSpan.FromMinutes(minutes);
@@ -72,8 +70,6 @@ public class AutoSaver : IDisposable
     {
         if (_gameId == null || _saveFolder == null) return false;
 
-        // A save of a large folder can outlast the interval. Skipping is right: the next tick will
-        // pick up whatever changed meanwhile, whereas queueing would fall further behind forever.
         if (Interlocked.Exchange(ref _ticking, 1) == 1) return false;
 
         try
@@ -84,8 +80,6 @@ public class AutoSaver : IDisposable
             var path = await _backups.CreateAsync(_gameId, _saveFolder, "autosave", SaveSlotKind.Auto);
             if (path == null) return false;
 
-            // Only after a successful write, so a failed snapshot is retried next tick instead of
-            // being silently treated as done.
             _lastFingerprint = now;
             SlotWritten?.Invoke();
             return true;
@@ -122,8 +116,6 @@ public class AutoSaver : IDisposable
             }
             catch
             {
-                // Vanished mid-scan. Skipping it makes the fingerprint differ from last time, which
-                // is the honest answer: something changed.
             }
         }
 

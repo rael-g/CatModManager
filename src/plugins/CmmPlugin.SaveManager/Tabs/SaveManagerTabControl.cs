@@ -180,7 +180,6 @@ public class SaveManagerTabControl : UserControl
         return stack;
     }
 
-
     /// <summary>The auto-save switch and its interval, plus a line saying what it is doing.</summary>
     private Panel BuildAutoSaveBar()
     {
@@ -199,8 +198,6 @@ public class SaveManagerTabControl : UserControl
             Maximum           = 240,
             Increment         = 1,
             FormatString      = "0",
-            // Wide enough for three digits *and* the spinner buttons. At 90 the buttons ate the
-            // field, so "240" showed up clipped in the one control whose whole job is a number.
             Width             = 130,
             FontSize          = 11,
             VerticalAlignment = VerticalAlignment.Center
@@ -237,8 +234,6 @@ public class SaveManagerTabControl : UserControl
             TextWrapping = TextWrapping.Wrap,
             Margin       = new Thickness(0, 2, 0, 0)
         };
-        // Switching profile reloads another game's settings, so the controls follow the view model
-        // rather than only driving it.
         _vm.PropertyChanged += (_, e) =>
         {
             switch (e.PropertyName)
@@ -285,14 +280,6 @@ public class SaveManagerTabControl : UserControl
         ToolTip.SetTip(choose, "Point CMM at this game's save folder — for games we don't detect, " +
                                "custom Wine prefixes, or saves on another disk.");
 
-        // Named after what it does to your settings, not after the detection that follows. It was
-        // "Auto-detect", which reads like a search — something you click to gain information, at no
-        // cost — when it is the only button here that throws a setting away.
-        //
-        // Behind the same click-to-confirm as Load and Delete, because it belongs to that group: a
-        // folder hunted down inside a Wine prefix is not something to lose to one stray click. And
-        // disabled unless there is a choice to discard, so it is never a button that looks armed and
-        // does nothing.
         var auto = CmmControls.ConfirmButton("Forget my folder", "Forget it — sure?",
                                         () => _vm.ClearSaveFolderOverride());
         auto.IsEnabled = _vm.HasSaveFolderOverride;

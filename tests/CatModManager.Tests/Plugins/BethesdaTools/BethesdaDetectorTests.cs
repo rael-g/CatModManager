@@ -28,7 +28,6 @@ public class BethesdaDetectorTests
         var fileService = Substitute.For<IFileService>();
         var detector = new BethesdaDetector(fileService);
 
-        // Assume user points to a launcher like SKSE
         string launcherPath = Path.Combine("Games", "Skyrim", "skse_loader.exe");
         string actualExePath = Path.Combine("Games", "Skyrim", "TESV.exe");
 
@@ -51,12 +50,10 @@ public class BethesdaDetectorTests
         Assert.NotNull(game);
         Assert.True(game!.UsesStarFormat);
 
-        // These are loaded by the engine itself and must never reach plugins.txt.
         Assert.True(game.IsImplicitMaster("Starfield.esm"));
         Assert.True(game.IsImplicitMaster("BlueprintShips-Starfield.esm"));
         Assert.False(game.IsImplicitMaster("SomeMod.esp"));
 
-        // Without this file Starfield ignores every loose file mounted into Data/.
         Assert.Equal("StarfieldCustom.ini", game.CustomIniFile);
     }
 

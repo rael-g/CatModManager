@@ -47,7 +47,6 @@ public class ArchiveNode
             if (segments.Length == 0) continue;
 
             var current = root;
-            // The last segment is the file. Everything before it is a folder that must exist.
             for (int i = 0; i < segments.Length - 1; i++)
             {
                 string name = segments[i];

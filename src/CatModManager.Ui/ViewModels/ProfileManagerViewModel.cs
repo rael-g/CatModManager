@@ -31,7 +31,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
     private ProfileSummary? _previousProfile;
     private bool _confirming;
 
-    // ── Events & callbacks ────────────────────────────────────────────────────
 
     /// <summary>Raised after a profile is loaded. Subscriber applies mods / tools / mount points.</summary>
     public event Action<Profile>? ProfileLoaded;
@@ -63,7 +62,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
     /// </summary>
     public Func<string, Task<bool>>? ConfirmProfileChange;
 
-    // ── Observable state ──────────────────────────────────────────────────────
 
     [ObservableProperty]
     private ProfileSummary? _currentProfile;
@@ -80,7 +78,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
     /// </summary>
     public string? CurrentProfileName => CurrentProfile?.Name;
 
-    // ── Suppression helpers (used by MainWindowViewModel too) ─────────────────
 
     public bool IsAutoSaveSuppressed => _suppressionCount > 0;
 
@@ -93,7 +90,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
         public void Dispose() => Interlocked.Decrement(ref _vm._suppressionCount);
     }
 
-    // ── Constructor ───────────────────────────────────────────────────────────
 
     public ProfileManagerViewModel(
         IProfileService profileService,
@@ -105,7 +101,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
         _logService     = logService;
     }
 
-    // ── Property changed handlers ─────────────────────────────────────────────
 
     partial void OnCurrentProfileChanged(ProfileSummary? value)
     {
@@ -137,7 +132,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
         await LoadProfileAsync(profile.Id);
     }
 
-    // ── Commands ──────────────────────────────────────────────────────────────
 
     [RelayCommand]
     public async Task NewProfile()
@@ -146,8 +140,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
         string newName = GetUniqueProfileName("NewProfile");
         long id;
 
-        // Save a blank profile — intentionally NOT using BuildSaveData to avoid
-        // copying the current profile's state into the new one.
         await _lock.WaitAsync();
         try
         {
@@ -256,9 +248,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
         {
             string newName = asked;
 
-            // One rename, not "save under the new name and delete the old one". That sequence left
-            // two profiles behind whenever the delete failed, and it also copied the *current* UI
-            // state into the new name rather than renaming what was stored.
             await _profileService.RenameProfileAsync(profile.Id, newName);
 
             _logService.Log($"Profile renamed: '{profile.Name}' → '{newName}'");
@@ -276,7 +265,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
         finally { _lock.Release(); }
     }
 
-    // ── Public helpers ────────────────────────────────────────────────────────
 
     public void AutoSave()
     {
@@ -296,8 +284,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
             AvailableProfiles.Clear();
             foreach (var p in profiles) AvailableProfiles.Add(p);
 
-            // Re-selected by id: the summaries are fresh records, so the old instance is not in the
-            // list any more and leaving it selected would show a name that no longer exists.
             CurrentProfile     = AvailableProfiles.FirstOrDefault(p => p.Id == keep);
             ProfileDisplayName = CurrentProfile?.Name;
             _previousProfile   = CurrentProfile;
@@ -326,7 +312,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
         else if (CurrentGameId?.Invoke() != null) await NewProfile();
     }
 
-    // ── Private ───────────────────────────────────────────────────────────────
 
     public async Task LoadProfileAsync(long profileId)
     {

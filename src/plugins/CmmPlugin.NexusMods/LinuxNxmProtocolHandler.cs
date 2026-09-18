@@ -75,7 +75,6 @@ internal class LinuxNxmProtocolHandler : INxmProtocolHandler
         }
         catch
         {
-            // Silently ignore registration errors
         }
     }
 
@@ -88,7 +87,6 @@ internal class LinuxNxmProtocolHandler : INxmProtocolHandler
         }
         catch
         {
-            // Silently ignore unregistration errors
         }
     }
 
@@ -106,7 +104,6 @@ internal class LinuxNxmProtocolHandler : INxmProtocolHandler
         }
         catch
         {
-            // xdg-utils may not be installed; registration best-effort only.
         }
     }
 

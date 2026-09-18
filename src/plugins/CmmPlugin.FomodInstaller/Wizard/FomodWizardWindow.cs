@@ -64,7 +64,6 @@ public class FomodWizardWindow : Window
         CanResize = true;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
-        // Header
         var header = new TextBlock
         {
             Text = config.ModuleName,
@@ -88,13 +87,10 @@ public class FomodWizardWindow : Window
             Margin = new Thickness(0, 0, 0, 8)
         };
 
-        // Step content area
         _stepContent = new ContentControl { Margin = new Thickness(8) };
 
-        // Scrollable content
         var scroll = new ScrollViewer { Content = _stepContent };
 
-        // Footer buttons
         _btnBack = new Button { Content = "← Back", Width = 90 };
         _btnNext = new Button { Content = "Next →", Width = 90 };
         _btnInstall = new Button { Content = "Install", Width = 90 };
@@ -162,9 +158,6 @@ public class FomodWizardWindow : Window
 
     private void Render()
     {
-        // The step's own name is preferred, but it is optional in the format and often blank — 43
-        // blank ones in a row leave the user with no idea where they are, so fall back to the first
-        // group's name, which authoring tools do fill in.
         string label = _vm.CurrentStep?.Name is { Length: > 0 } n
             ? n
             : _vm.CurrentStep?.Groups.FirstOrDefault()?.Name ?? string.Empty;
@@ -204,7 +197,6 @@ public class FomodWizardWindow : Window
 
         foreach (var group in step.Groups)
         {
-            // Group header
             panel.Children.Add(new TextBlock
             {
                 Text = group.Name,
@@ -212,7 +204,6 @@ public class FomodWizardWindow : Window
                 Margin = new Thickness(0, 0, 0, 4)
             });
 
-            // Group type hint
             string hint = group.Type switch
             {
                 GroupType.SelectExactlyOne => "Select one:",
@@ -245,7 +236,6 @@ public class FomodWizardWindow : Window
     {
         var row = new StackPanel { Spacing = 4, Margin = new Thickness(8, 2) };
 
-        // Radio or Checkbox
         Control selector;
         if (isSingle)
         {

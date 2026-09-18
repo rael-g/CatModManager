@@ -11,7 +11,6 @@ namespace CatModManager.Ui.ViewModels;
 
 public partial class ModListViewModel : ObservableObject
 {
-    // Callbacks wired by MainWindowViewModel
     public Action?           AutoSave         { get; set; }
     public Func<IDisposable>? SuppressAutoSave { get; set; }
     public Action?           SyncActiveMods   { get; set; }
@@ -65,12 +64,6 @@ public partial class ModListViewModel : ObservableObject
     {
         if (value)
         {
-            // Dragging only means something while the screen shows the priority order itself.
-            // Sorted by name, a drop position maps to no particular priority at all.
-            //
-            // The direction is left alone: both reorder paths move a row relative to the row it
-            // passes, so they read the same either way, and flipping the list out from under the
-            // pointer is how a drag lands on the wrong end.
             _sortBeforeReorder = (SortColumn, SortAscending);
             SortColumn = ModSortColumn.Priority;
         }
@@ -178,7 +171,6 @@ public partial class ModListViewModel : ObservableObject
         }
     }
 
-    // ── Property changed handlers ─────────────────────────────────────────────
 
     partial void OnSearchTextChanged(string? value)    => RebuildDisplayedMods();
     partial void OnSelectedCategoryChanged(string value) => RebuildDisplayedMods();
@@ -189,7 +181,6 @@ public partial class ModListViewModel : ObservableObject
         SelectedModChanged?.Invoke(value);
     }
 
-    // ── Public API ────────────────────────────────────────────────────────────
 
     public void RebuildDisplayedMods()
     {
@@ -214,8 +205,6 @@ public partial class ModListViewModel : ObservableObject
                 query = query.Where(m => m.Name.Contains(SearchText, System.StringComparison.OrdinalIgnoreCase));
             if (SelectedCategory != "All")
                 query = query.Where(m => m.Category == SelectedCategory);
-            // Priority always breaks ties, so mods sharing a name or category keep a stable,
-            // meaningful order instead of shuffling between rebuilds.
             IOrderedEnumerable<Mod> ordered = SortColumn switch
             {
                 ModSortColumn.Name => SortAscending
@@ -236,11 +225,6 @@ public partial class ModListViewModel : ObservableObject
 
             var result = ordered.ToList();
 
-            // Nothing to do when the list already reads this way, and "nothing to do" has to mean
-            // not touching the collection at all. Clearing and refilling with the same rows still
-            // tears down and recreates every container, which is visible: right after a drag the
-            // order is already correct, so this ran as a pure no-op and yet made an unrelated row
-            // flash its hover colour as the recycled containers settled.
             if (result.Count == DisplayedMods.Count &&
                 !result.Where((mod, i) => !ReferenceEquals(mod, DisplayedMods[i])).Any())
                 return;
@@ -287,8 +271,6 @@ public partial class ModListViewModel : ObservableObject
     {
         if (_updateSuppressCount > 0) return;
 
-        // Index 0 = Highest Priority (Count - 1)
-        // Last Index = Lowest Priority (0)
         for (int i = 0; i < AllMods.Count; i++)
             AllMods[i].Priority = AllMods.Count - 1 - i;
     }
@@ -362,8 +344,6 @@ public partial class ModListViewModel : ObservableObject
         int from = AllMods.IndexOf(mod);
         if (from < 0) { mod.IsPinned = pinned; return; }
 
-        // The far edge of the band as it stands: a mod joining goes under the ones pinned before it,
-        // and one leaving goes over the ones that were never pinned.
         int to = pinned ? PinnedCount : PinnedCount - 1;
 
         mod.IsPinned = pinned;
@@ -438,7 +418,6 @@ public partial class ModListViewModel : ObservableObject
         DraggingMod = null;
         _isDragging = false;
 
-        // Filters and sorting were held off during the drag; settle the view against them now.
         RebuildDisplayedMods();
         AutoSave?.Invoke();
     }
@@ -456,7 +435,6 @@ public partial class ModListViewModel : ObservableObject
         AutoSave?.Invoke();
     }
 
-    // ── Commands ──────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Moves the selection <paramref name="displayOffset"/> rows as drawn on screen.
@@ -499,7 +477,6 @@ public partial class ModListViewModel : ObservableObject
     [RelayCommand] private void MoveUp()   => MoveSelectionOnScreen(-1);
     [RelayCommand] private void MoveDown() => MoveSelectionOnScreen(+1);
 
-    // ── Internal ──────────────────────────────────────────────────────────────
 
     private void OnAllModsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
@@ -540,7 +517,6 @@ public partial class ModListViewModel : ObservableObject
 
     private void DisposeUpdateSuppressor() => EndSuppress();
 
-    // Minimal IDisposable to satisfy 'using' when no suppressor is wired in tests.
     private sealed class NullDisposable : IDisposable
     {
         public static readonly NullDisposable Instance = new();

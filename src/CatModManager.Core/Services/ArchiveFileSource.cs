@@ -23,8 +23,6 @@ public class ArchiveFileSource : IFileSource
         _entryPath = entryPath;
         _extractor = extractor;
 
-        // Note: For full correctness, we should fetch Length/Date from extractor too.
-        // For VFS performance, we usually cache these during the first scan.
         Length = 0; 
         LastWriteTime = DateTime.Now;
     }

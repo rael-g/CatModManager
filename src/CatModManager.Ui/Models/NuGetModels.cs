@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace CatModManager.Ui.Models;
 
-// ── NuGet Search API response ────────────────────────────────────────────────
 
 public class NuGetSearchResponse
 {
@@ -44,7 +43,6 @@ public class NuGetPackageData
     public string? ProjectUrl { get; set; }
 }
 
-// ── View model for a single result row ───────────────────────────────────────
 
 public class NuGetPackageEntry
 {
@@ -57,7 +55,6 @@ public class NuGetPackageEntry
     public bool IsVerified { get; init; }
     public string? ProjectUrl { get; init; }
 
-    // Set after comparing against installed manifest
     public bool IsInstalled { get; set; }
     public string? InstalledVersion { get; set; }
     public bool HasUpdate => IsInstalled && InstalledVersion != null && InstalledVersion != LatestVersion;

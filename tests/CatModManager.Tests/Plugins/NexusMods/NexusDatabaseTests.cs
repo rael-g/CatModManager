@@ -23,7 +23,6 @@ public class NexusDatabaseTests : IDisposable
     {
         if (Directory.Exists(_tempDir))
         {
-            // Close connection before deleting (though NexusDatabase uses short-lived ones)
             Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
             Directory.Delete(_tempDir, true);
         }

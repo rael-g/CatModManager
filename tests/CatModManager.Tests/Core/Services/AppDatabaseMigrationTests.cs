@@ -48,7 +48,6 @@ public class AppDatabaseMigrationTests : IDisposable
                 ('app_config', 'installed_plugins', 'hardlink_entries', 'plugin_settings');
             """));
 
-        // Created by 001 and dropped by 017: what deploying by moving folders aside wrote down.
         Assert.Equal(0, Scalar(
             """
             SELECT COUNT(*) FROM sqlite_master
@@ -71,8 +70,6 @@ public class AppDatabaseMigrationTests : IDisposable
         SqliteConnection.ClearAllPools();
         _ = new AppDatabase(_paths);
 
-        // Against the first run's own count rather than a literal: hardcoding the number means
-        // every new migration fails this test for the one reason that is not a bug.
         Assert.Equal(afterFirstRun, Scalar("SELECT COUNT(*) FROM Migrations;"));
     }
 
@@ -84,8 +81,6 @@ public class AppDatabaseMigrationTests : IDisposable
     {
         _ = new AppDatabase(_paths);
 
-        // profile_mods is deliberately absent: 003 replaced it with profile_entries, which points at
-        // the shared inventory instead of carrying a private copy of it.
         Assert.Equal(7, Scalar(
             """
             SELECT COUNT(*) FROM sqlite_master
@@ -94,9 +89,6 @@ public class AppDatabaseMigrationTests : IDisposable
                  'games', 'game_mods', 'game_mount_points', 'game_tools', 'global_tools');
             """));
 
-        // Both went to the game, in 005 and 006. A mount point is a folder of the installation and
-        // a tool is a program that operates on it — neither is an arrangement of mods. What stays
-        // on profile_entries is which mod goes into which mount point.
         Assert.Equal(0, Scalar(
             """
             SELECT COUNT(*) FROM sqlite_master
@@ -114,12 +106,10 @@ public class AppDatabaseMigrationTests : IDisposable
                  '007_global_tools.sql');
             """));
 
-        // 004's two halves: the game has a name, and the profile has an id its children point at.
         Assert.Equal(1, Scalar(
             "SELECT COUNT(*) FROM pragma_table_info('games') WHERE name = 'display_name';"));
         Assert.Equal(1, Scalar(
             "SELECT COUNT(*) FROM pragma_table_info('profiles') WHERE name = 'id';"));
-        // The child keys on that id now, and no longer carries the name.
         Assert.Equal(1, Scalar(
             "SELECT COUNT(*) FROM pragma_table_info('profile_entries') WHERE name = 'profile_id';"));
     }

@@ -95,9 +95,6 @@ public class AppDatabase
         }
         catch
         {
-            // Never the reason the application refuses to start. A missing snapshot is worse than
-            // having one and better than a database nobody can open, and the migration itself is
-            // still transactional.
         }
     }
 

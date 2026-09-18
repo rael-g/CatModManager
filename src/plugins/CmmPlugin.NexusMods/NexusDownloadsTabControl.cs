@@ -67,7 +67,6 @@ public class NexusDownloadsTabControl : UserControl
         _getDownloadsFolder = getDownloadsFolder;
         Background = BackgroundBrush;
 
-        // Active section header
         _activeCountBadge = new TextBlock
         {
             Text              = "0",
@@ -78,7 +77,6 @@ public class NexusDownloadsTabControl : UserControl
             Margin            = new Thickness(6, 0, 0, 0)
         };
 
-        // nxm:// protocol registration button
         bool isRegistered = NxmProtocolService.IsRegistered();
         _nxmBtn = new Button
         {
@@ -105,7 +103,6 @@ public class NexusDownloadsTabControl : UserControl
             catch { }
         };
 
-        // Ask to register nxm:// once the control is visible, unless suppressed
         AttachedToVisualTree += async (_, _) =>
         {
             if (NxmProtocolService.IsRegistered() || _api.NxmDontAskAgain) return;
@@ -121,7 +118,6 @@ public class NexusDownloadsTabControl : UserControl
             }
         };
 
-        // Nexus website link button
         var nexusLinkBtn = new Button
         {
             Content         = "↗",
@@ -187,7 +183,6 @@ public class NexusDownloadsTabControl : UserControl
 
         _activePanel = new StackPanel { Spacing = 4, Margin = new Thickness(8, 8, 8, 4) };
 
-        // Completed section header with Clear button
         var clearBtn = new Button
         {
             Content         = "Clear all",
@@ -230,7 +225,6 @@ public class NexusDownloadsTabControl : UserControl
 
         _completedPanel = new StackPanel { Spacing = 4, Margin = new Thickness(8, 8, 8, 4) };
 
-        // Hint text for double-click install
         var hintText = new TextBlock
         {
             Text              = "Double-click to install",
@@ -258,8 +252,6 @@ public class NexusDownloadsTabControl : UserControl
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility   = ScrollBarVisibility.Auto
         };
-
-        // ── Collection queue banner ───────────────────────────────────────────
 
         _collectionBannerText = new TextBlock
         {
@@ -324,8 +316,6 @@ public class NexusDownloadsTabControl : UserControl
         _downloadService.CollectionQueueCountChanged += count =>
             Dispatcher.UIThread.Post(() => UpdateCollectionBanner(count));
 
-        // ── Root layout ───────────────────────────────────────────────────────
-
         var root = new DockPanel();
         DockPanel.SetDock(activeHeader,      Dock.Top);
         DockPanel.SetDock(_collectionBanner, Dock.Top);
@@ -365,7 +355,6 @@ public class NexusDownloadsTabControl : UserControl
                 ToolTip.SetTip(dot, valid ? "Connected to Nexus — click to change key" : "Not connected to Nexus — click to add API key");
             });
 
-        // Popup content
         var keyBox = new TextBox
         {
             PlaceholderText       = "Paste your Nexus API key here",
@@ -443,7 +432,6 @@ public class NexusDownloadsTabControl : UserControl
 
         dot.Click += (_, _) => popup.IsOpen = !popup.IsOpen;
 
-        // Container that holds the button and anchors the popup
         var container = new Panel();
         container.Children.Add(dot);
         container.Children.Add(popup);
@@ -491,8 +479,6 @@ public class NexusDownloadsTabControl : UserControl
             .Primary("Yes, register", true)
             .ShowAsync(parent) == true;
 
-        // The checkbox answers even when the window is closed without an answer: "don't ask again"
-        // is about the question, not about this reply to it.
         return (register, dontAskCheck.IsChecked == true);
     }
 
@@ -528,7 +514,6 @@ public class NexusDownloadsTabControl : UserControl
             }
         }
 
-        // Most recent first
         for (int i = completed.Count - 1; i >= 0; i--)
             _completedPanel.Children.Add(BuildCard(completed[i]));
 
@@ -595,7 +580,6 @@ public class NexusDownloadsTabControl : UserControl
             Foreground = WhiteBrush
         };
 
-        // Retry button — a settled entry the user can start again: failed, or cancelled by hand.
         var retryBtn = new Button
         {
             Content         = "↺ Retry",
@@ -634,7 +618,6 @@ public class NexusDownloadsTabControl : UserControl
             Cursor       = (!entry.IsActive && _installCallback != null) ? new Cursor(StandardCursorType.Hand) : Cursor.Default
         };
 
-        // Double-click completed card to install
         if (!entry.IsActive && _installCallback != null)
         {
             cardBorder.DoubleTapped += (_, _) =>
@@ -644,7 +627,6 @@ public class NexusDownloadsTabControl : UserControl
             };
         }
 
-        // Right-click context menu on completed cards
         if (!entry.IsActive && _installCallback != null)
         {
             var menu = new ContextMenu();
@@ -657,7 +639,6 @@ public class NexusDownloadsTabControl : UserControl
             };
             menu.Items.Add(installItem);
 
-            // Disable install item at open-time if the archive file no longer exists on disk
             menu.Opening += (_, _) =>
                 installItem.IsEnabled = entry.LocalPath != null && File.Exists(entry.LocalPath);
 
@@ -728,4 +709,3 @@ public class NexusDownloadsTabControl : UserControl
     }
 
 }
-

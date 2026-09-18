@@ -64,7 +64,6 @@ public class VfsOrchestrationServiceTests
         var hook = new MockVfsHook();
         var service = CreateService(new[] { hook });
         
-        // Setup a valid mount point to ensure IsMounted becomes true
         await service.MountAsync(new MountOptions { 
             GameFolderPath = GameFolder, 
             ActiveMods = new List<Mod> { new Mod("T", "P", 1) },
@@ -181,8 +180,6 @@ public class VfsOrchestrationServiceTests
 
         try
         {
-            // One driver per mount point, as in production — a shared one would report itself
-            // already mounted and the second mount point would never be handed anything.
             var maps = new Dictionary<string, List<string>>();
             var service = new VfsOrchestrationService(
                 new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor()),
@@ -204,8 +201,6 @@ public class VfsOrchestrationServiceTests
                 ]
             });
 
-            // Both resolve to <game>/Data/meshes/x.hkx. B has the higher priority, so B keeps it
-            // and A's copy is dropped before anything is linked.
             var dataMap = maps[Path.Combine(game, "Data")];
             var rootMap = maps[game];
 
@@ -393,7 +388,6 @@ public class VfsOrchestrationServiceTests
         public void Dispose() => Unmount();
     }
 
-    // --- MOCKS ---
 
     /// <summary>
     /// Stands in for the real deployment driver so these tests exercise orchestration only —

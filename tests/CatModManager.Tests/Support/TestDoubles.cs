@@ -12,13 +12,6 @@ using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Tests.Support;
 
-// The doubles every view-model test needs, in one place.
-//
-// Public and shared rather than nested per file: copies drift, and a path service that is
-// accidentally the real one writes a test run into the user's own database.
-//
-// They are deliberately dumb: no behaviour beyond what an interface demands. A double that starts
-// making decisions becomes a second implementation to keep correct.
 
 public class MockPathService : ICatPathService
 {

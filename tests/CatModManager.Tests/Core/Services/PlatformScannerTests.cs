@@ -209,12 +209,10 @@ public class PlatformScannerTests
     [UnixFact("looks for the Steam root in the known Linux locations")]
     public void SteamScanner_ScansLinuxSteamRoots_WithoutRegistry()
     {
-        // .acf parsing is platform-agnostic, so Scan() must not gate itself on Windows.
 
         var fileService = Substitute.For<IFileService>();
         var registry = Substitute.For<IRegistryService>();
 
-        // No registry on Linux — discovery has to come from the well-known install locations.
         registry.GetCurrentUserValue(Arg.Any<string>(), Arg.Any<string>()).Returns((string?)null);
 
         string root = P(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -244,7 +242,6 @@ public class PlatformScannerTests
     [WindowsFact("GOG Galaxy records installs in the Windows registry")]
     public void GogScanner_Detects_Games_From_Registry()
     {
-        // GOG discovery reads the Windows registry; GOG Galaxy has no Linux client.
 
         var fileService = Substitute.For<IFileService>();
         var registry = Substitute.For<IRegistryService>();
@@ -270,7 +267,6 @@ public class PlatformScannerTests
     {
         var fileService = Substitute.For<IFileService>();
         
-        // ManifestsPath is hardcoded in EpicScanner, we just mock the directory existence
         fileService.DirectoryExists(Arg.Any<string>()).Returns(true);
         fileService.GetFiles(Arg.Any<string>(), "*.item").Returns(new[] { "manifest.item" });
         

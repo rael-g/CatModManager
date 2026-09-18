@@ -68,8 +68,6 @@ public class SaveBackupService
 
     public string BackupFolderFor(string gameId) => Path.Combine(_backupsRoot, gameId);
 
-    // ── Saving ───────────────────────────────────────────────────────────────
-
     /// <summary>
     /// Writes a new slot, or null if it could not be written. Never leaves a partial file under a
     /// name the rest of the app will treat as a slot.
@@ -90,10 +88,6 @@ public class SaveBackupService
 
         try
         {
-            // Written under a name ListSlots ignores, then renamed once it is known to be complete.
-            // Writing straight to the final name meant a crash mid-zip left a truncated archive that
-            // looked like a slot, listed like a slot, and would restore like one — right up to the
-            // point of failing after the live saves had already been cleared.
             await Task.Run(() =>
             {
                 if (File.Exists(tempPath)) File.Delete(tempPath);
@@ -114,8 +108,6 @@ public class SaveBackupService
         }
     }
 
-    // ── Loading ──────────────────────────────────────────────────────────────
-
     /// <summary>
     /// Replaces the live saves with <paramref name="slot"/>.
     ///
@@ -129,10 +121,8 @@ public class SaveBackupService
     /// </summary>
     public async Task LoadAsync(SaveSlot slot, string saveFolder, string gameId)
     {
-        VerifyArchive(slot.FilePath);   // before anything is touched
+        VerifyArchive(slot.FilePath);
 
-        // A snapshot of what is about to be overwritten. If this cannot be written we stop, because
-        // proceeding would mean the user's current progress has no way back.
         if (Directory.Exists(saveFolder) && Directory.EnumerateFileSystemEntries(saveFolder).Any())
         {
             string? safety = await CreateAsync(gameId, saveFolder, "before load", SaveSlotKind.PreLoad);
@@ -162,8 +152,6 @@ public class SaveBackupService
             }
             catch
             {
-                // Put the originals back before surfacing the failure. Without this the saves are
-                // sitting under a name the game does not know about.
                 if (hadSaves && !Directory.Exists(saveFolder)) Directory.Move(outgoing, saveFolder);
                 throw;
             }
@@ -173,8 +161,6 @@ public class SaveBackupService
 
         _log.Log($"[SaveManager] Loaded '{slot.Label}' → {saveFolder}");
     }
-
-    // ── Listing and removal ──────────────────────────────────────────────────
 
     public IReadOnlyList<SaveSlot> ListSlots(string gameId)
     {
@@ -235,10 +221,6 @@ public class SaveBackupService
             TryDelete(old.FilePath);
     }
 
-    // ── Naming ───────────────────────────────────────────────────────────────
-
-    // <timestamp>__<kind>__<label>.zip — self-describing, so the folder still makes sense to
-    // someone digging through it by hand without CMM, which is the situation this feature exists for.
     private const string Separator     = "__";
     private const string TimestampForm = "yyyy-MM-dd_HH-mm-ss";
 
@@ -276,9 +258,6 @@ public class SaveBackupService
         if (parts.Length < 3 ||
             !DateTime.TryParseExact(parts[0], TimestampForm, null,
                                     System.Globalization.DateTimeStyles.None, out var when))
-            // Anything else — a file the user dropped in, or one from an older layout — is shown as
-            // a manual slot under its own name rather than hidden. Hiding it would be the one
-            // outcome nobody wants from a folder full of saves.
             return (stem, SaveSlotKind.Manual, null);
 
         var kind = Enum.TryParse<SaveSlotKind>(parts[1], ignoreCase: true, out var k) ? k : SaveSlotKind.Manual;
@@ -290,8 +269,6 @@ public class SaveBackupService
         var invalid = Path.GetInvalidFileNameChars().Concat(['_']).ToArray();
         return string.Concat(label.Select(c => invalid.Contains(c) ? ' ' : c)).Trim();
     }
-
-    // ── Helpers ──────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Reads every entry to the end, which makes the zip's per-entry CRC check actually run.

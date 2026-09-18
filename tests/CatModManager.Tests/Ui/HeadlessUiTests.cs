@@ -37,11 +37,9 @@ public class HeadlessUiTests
     {
         var window = new MainWindow();
         var app = (App)Application.Current!;
-        // Ensure services are initialized
         var vm = (MainWindowViewModel)window.DataContext!;
         if (vm == null)
         {
-             // If not set in constructor (which it isn't), get from DI
              vm = app.Services!.GetRequiredService<MainWindowViewModel>();
              window.DataContext = vm;
         }
@@ -51,7 +49,6 @@ public class HeadlessUiTests
 
         var inspectorContent = Descendant<StackPanel>(window, "InspectorContent");
 
-        // Wait for layout/bindings
         Dispatcher.UIThread.RunJobs();
 
         Assert.False(inspectorContent.IsVisible, "Inspector should be hidden when SelectedMod is null");
@@ -73,13 +70,11 @@ public class HeadlessUiTests
         var listBox = window.FindControl<ListBox>("ModsListBox");
         Assert.NotNull(listBox);
 
-        // Column headers are TextBlocks with class col-header
         var headers = window.GetVisualDescendants()
             .OfType<TextBlock>()
             .Where(tb => tb.Classes.Contains("col-header"))
             .ToList();
 
-        // The enabled column's header is the master checkbox itself, not a label.
         Assert.Equal(4, headers.Count);
         Assert.Equal("#", headers[0].Text);
         Assert.Equal("MOD NAME", headers[1].Text);
@@ -101,14 +96,11 @@ public class HeadlessUiTests
 
         vm.Tools.SelectedTool = null;
         vm.Tools.StatusMessage = "Could not launch BodySlide";
-        // Only the selected tab is built, and the message is unreadable from any other one anyway.
         vm.Inspector.SelectedTab = 2;
         Dispatcher.UIThread.RunJobs();
 
         var status = Descendant<TextBlock>(window, "ToolStatusMessage");
 
-        // Effectively, not IsVisible: the message's own flag stayed true all along inside the
-        // collapsed panel, which is exactly how nobody noticed.
         Assert.True(status.IsEffectivelyVisible);
         Assert.Equal("Could not launch BodySlide", status.Text);
     }
@@ -149,7 +141,6 @@ public class HeadlessUiTests
         var selector = window.FindControl<ComboBox>("ProfileSelector");
         Assert.NotNull(selector);
 
-        // Populate profiles and let ItemsSource binding settle
         vm.ProfileManager.AvailableProfiles.Clear();
         var first  = new ProfileSummary(1, "Profile 1");
         var second = new ProfileSummary(2, "Profile 2");
@@ -157,7 +148,6 @@ public class HeadlessUiTests
         vm.ProfileManager.AvailableProfiles.Add(second);
         Dispatcher.UIThread.RunJobs();
 
-        // Test VM → UI direction (reliable in headless without full render pass)
         vm.ProfileManager.CurrentProfile = second;
         Dispatcher.UIThread.RunJobs();
 
@@ -180,17 +170,13 @@ public class HeadlessUiTests
         
         Assert.NotNull(launchButton);
 
-        // ACT: Execute command on the UI thread or process it correctly
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
             launchButton.Command?.Execute(null);
         });
         
-        // Wait for any async updates triggered by the command
         Dispatcher.UIThread.RunJobs();
         
-        // It might be "Launching..." or it might have already failed with "Auto-mount failed"
-        // Both prove the command was wired and executed.
         Assert.NotEqual("Ready", vm.StatusMessage);
     }
 
@@ -209,11 +195,6 @@ public class HeadlessUiTests
         
         Assert.NotNull(mountButton);
 
-        // The binding is "Vfs.ToggleMountCommand" — the coordinator's command, not the view
-        // model's own ToggleMountCommand. This test asserted the latter and so could never pass;
-        // it also fired the command, kicking off a real mount attempt for no assertion at all.
-        // Reference identity is the whole point here: it catches the binding path silently
-        // breaking when a property gets renamed, which XAML reports only at runtime.
         Assert.Same(vm.Vfs.ToggleMountCommand, mountButton.Command);
     }
 }

@@ -53,7 +53,6 @@ public class LooseFilesIniServiceTests
     [Fact]
     public void Apply_PreservesUnrelatedSections()
     {
-        // Users keep display/gameplay tweaks in this file; clobbering them would be destructive.
         _fs.FileExists(IniPath).Returns(true);
         _fs.ReadAllLines(IniPath).Returns(new[]
         {
@@ -92,7 +91,6 @@ public class LooseFilesIniServiceTests
     [Fact]
     public void Apply_OnlyTouchesKeysInsideArchiveSection()
     {
-        // A same-named key in a later section must not be mistaken for the one we manage.
         _fs.FileExists(IniPath).Returns(true);
         _fs.ReadAllLines(IniPath).Returns(new[]
         {
@@ -105,7 +103,6 @@ public class LooseFilesIniServiceTests
 
         _service.Apply(Starfield, MyGames);
 
-        // Already correct within [Archive] — nothing to do, and [General] is left alone.
         _fs.DidNotReceive().WriteAllLines(Arg.Any<string>(), Arg.Any<string[]>());
     }
 

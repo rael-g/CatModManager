@@ -66,8 +66,6 @@ public class GamePathResolver
         return myGames == null ? null : ResolveChildDirectory(myGames, game.GameFolder);
     }
 
-    // ── Roots ────────────────────────────────────────────────────────────────
-
     private string? GetLocalAppDataRoot(string? gameExecutablePath, string? installFolder, string gameFolder, int steamAppId, string? winePrefixPath)
     {
         if (OperatingSystem.IsWindows())
@@ -120,8 +118,6 @@ public class GamePathResolver
         return fallback;
     }
 
-    // ── Case-insensitive path resolution ─────────────────────────────────────
-    //
     // Wine prefixes live on a case-sensitive filesystem but hold paths written by Windows
     // code, so casing is inconsistent ("Plugins.txt" vs "plugins.txt", "AppData" vs "appdata").
     // These helpers match an existing entry regardless of case and otherwise return the

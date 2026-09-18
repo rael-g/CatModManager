@@ -31,10 +31,8 @@ public class TempWorkspaceCleanupTests : IDisposable
     [Fact]
     public void RemovesWorkspacesLeftByAPreviousRun()
     {
-        // Not disposed: this stands in for the workspace of a process that was killed.
         string orphan = new TempWorkspace(_baseDir).Path;
         File.WriteAllText(Path.Combine(orphan, "half-extracted.bin"), "junk");
-        // Predate this process, which is what marks it as another run's leftover.
         Directory.SetCreationTimeUtc(orphan, DateTime.UtcNow.AddDays(-1));
 
         TempWorkspace.CleanupStale(_baseDir);
@@ -45,8 +43,6 @@ public class TempWorkspaceCleanupTests : IDisposable
     [Fact]
     public void LeavesAWorkspaceOfTheRunningProcessAlone()
     {
-        // An install happening right now must not have its extraction folder pulled out from under
-        // it — the sweep runs on profile load, which can happen while one is in flight.
         using var live = new TempWorkspace(_baseDir);
 
         TempWorkspace.CleanupStale(_baseDir);

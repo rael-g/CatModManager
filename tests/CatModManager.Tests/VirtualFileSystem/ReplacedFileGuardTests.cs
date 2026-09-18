@@ -211,8 +211,6 @@ public class ReplacedFileGuardTests : IDisposable
     [Fact]
     public void TheDeployedLinksAreNotReportedAsHavingAppeared()
     {
-        // A file the survey would have to actively recognise as ours, rather than an empty folder
-        // that reports nothing whatever the exclusion does.
         var found = UnmountAndSurvey(Mounted("mod.esp"));
 
         Assert.Empty(found);
@@ -239,7 +237,6 @@ public class ReplacedFileGuardTests : IDisposable
         Assert.Equal("settings.ini", Assert.Single(Assert.Single(found).Appeared).RelPath);
     }
 
-    // ── helpers ──────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Reverts and then asks what is left, the way the orchestrator does: the driver takes its links

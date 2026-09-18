@@ -28,7 +28,6 @@ public class SurveyKnowsItsOwnFoldersTests : IDisposable
         _dir  = Path.Combine(Path.GetTempPath(), "CMM_Survey_" + Guid.NewGuid().ToString("N"));
         _game = Path.Combine(_dir, "game");
 
-        // Where it really lives: inside the game folder, which is the whole problem.
         _mods = Path.Combine(_game, "cmm", "mods");
 
         Directory.CreateDirectory(_mods);
@@ -79,7 +78,6 @@ public class SurveyKnowsItsOwnFoldersTests : IDisposable
         var leftover = Path.Combine(_game, "asked-last-time.log");
         File.WriteAllText(leftover, "written during an earlier session");
 
-        // A mount starting now: the file is older than the window and no scan would find it.
         var found = MountSurvey.Run(
             [new RevertedMount(_game, Now().AddMinutes(1), 0,
                                StillUnanswered: [new AppearedFile("asked-last-time.log", 34)])],

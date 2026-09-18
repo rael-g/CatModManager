@@ -359,9 +359,6 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         var captureRoots = CaptureRoots();
 
-        // First, in case this is what a crashed session left: it was held without being applied,
-        // because at recovery time nobody could say which game the answers belonged to. On the
-        // unmount path this settles nothing new and costs a pass over an empty list.
         int captured = await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
 
         var pending = _vfsOrchestrator.PendingReview;
@@ -374,9 +371,6 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             captured += await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
         }
 
-        // A capture folder holding its first file is a mod that did not exist a moment ago. Nothing
-        // else notices: the folder is created on disk and registered in the database, and the list
-        // on screen is built from neither until something asks it to look again.
         if (captured > 0 && ModsChangedOnDisk != null) await ModsChangedOnDisk();
     }
 

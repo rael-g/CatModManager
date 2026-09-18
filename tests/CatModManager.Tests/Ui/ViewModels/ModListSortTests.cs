@@ -69,7 +69,6 @@ public class ModListSortTests
 
         vm.SortByCommand.Execute(ModSortColumn.Name);
 
-        // Ordinal ordering would put "Zebra" before "apple" — uppercase sorts first.
         Assert.Equal(new[] { "apple", "Middle", "Zebra" }, vm.DisplayedMods.Select(m => m.Name));
     }
 
@@ -83,7 +82,6 @@ public class ModListSortTests
         vm.SortByCommand.Execute(ModSortColumn.Name);
         vm.SortByCommand.Execute(ModSortColumn.Category);
 
-        // Looking at the list a different way must not decide who wins a file conflict.
         Assert.Equal(before, vm.AllMods.ToDictionary(m => m.Name, m => m.Priority));
     }
 
@@ -97,7 +95,6 @@ public class ModListSortTests
 
         Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
 
-        // A drop position means nothing under a name sort, so the headers stop responding.
         vm.SortByCommand.Execute(ModSortColumn.Category);
         Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
     }
@@ -151,7 +148,6 @@ public class ModListSortTests
         Assert.Equal("▼", vm.NameSortIndicator);
     }
 
-    // ── Remembering the choice ────────────────────────────────────────────────
 
     /// <summary>
     /// Every ordering the user picks is reported, including the flip of a column already active —

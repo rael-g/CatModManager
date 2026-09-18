@@ -92,8 +92,6 @@ public class MainWindowViewModelTests : IDisposable
         Assert.Null(await vm.ScanModsFolderAsync(Path.Combine(_tempDir, "mods")));
         Assert.Single(vm.ModList.AllMods);
 
-        // The scanner really does report nothing, so the guard above is the only thing standing
-        // between an offline drive and an emptied list.
         _mockFileService.ForceExists = true;
         var scan = await vm.ScanModsFolderAsync(Path.Combine(_tempDir, "mods"));
         Assert.Equal("KeepMe", Assert.Single(scan!.Value.Removed).Name);
@@ -108,13 +106,9 @@ public class MainWindowViewModelTests : IDisposable
         string mods = Path.Combine(Path.GetTempPath(), "CMM_RemoveGuard", "mods");
         vm.GameConfig.ModsFolderPath = mods;
 
-        // An install interrupted partway leaves ModRootPath pointing at the source archive, which
-        // lives in the downloads folder. Deleting it destroys the archive the user needs to retry.
         Assert.False(vm.IsInsideModsFolder(
             Path.Combine(Path.GetTempPath(), "CMM_RemoveGuard", "downloads", "SomeMod.7z")));
 
-        // A sibling sharing a name prefix is not inside it either — plain string prefix matching
-        // would say otherwise.
         Assert.False(vm.IsInsideModsFolder(
             Path.Combine(Path.GetTempPath(), "CMM_RemoveGuard", "mods_backup", "SomeMod")));
 
@@ -134,8 +128,6 @@ public class MainWindowViewModelTests : IDisposable
         var vm = CreateViewModel();
         await vm.InitialLoadTask;
 
-        // Something has to be open for saving and loading to be attempted at all. Startup no longer
-        // conjures a profile when there is no game — a fresh install is meant to be empty.
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
 
         var logged = new List<string>();
@@ -201,8 +193,6 @@ public class MainWindowViewModelTests : IDisposable
         vm.ModList.AllMods.Add(mod1);
         vm.ModList.AllMods.Add(mod2);
 
-        // Asserted by priority rather than by naming the rows: naming them would pass on insertion
-        // order alone and say nothing about the sort.
         var displayed = vm.ModList.DisplayedMods.ToList();
         Assert.Equal(displayed.OrderBy(m => m.Priority), displayed);
         Assert.Equal(displayed.Min(m => m.Priority), displayed.First().Priority);

@@ -28,7 +28,6 @@ public class ProfileDuplicateTests
         {
             var p = call.Arg<Profile>();
             if (p.Id == 0) p.Id = _nextId++;
-            // Copied, so a later edit to the live list cannot reach what is "on disk".
             _stored[p.Id] = new Profile
             {
                 Id = p.Id, Name = p.Name, GameId = p.GameId,

@@ -75,12 +75,9 @@ public static class ListReorder
         {
             _candidate = null;
 
-            // Outside reorder mode a press is a selection, not the start of an order edit.
             if (Armed == null) return;
             if (!e.GetCurrentPoint(_list).Properties.IsLeftButtonPressed) return;
 
-            // A checkbox is a control in its own right; dragging from it would mean ticking a row
-            // and moving it at once.
             var origin = e.Source as Visual;
             while (origin != null)
             {
@@ -147,17 +144,11 @@ public static class ListReorder
 
             e.DragEffects = DragDropEffects.Move;
 
-            // Reorder as the pointer passes each row rather than waiting for the drop. Holding the
-            // change back until release means no feedback during the drag at all: the list sits
-            // still and only jumps once the button comes up.
             _animator.Update(e.GetPosition(_list).Y);
         }
 
         private void OnDrop(object? sender, DragEventArgs e)
         {
-            // One last reconcile against the release point. The animator derives the order from the
-            // absolute pointer position every time rather than from a per-event delta, so this both
-            // settles the drop and repairs anything a coalesced event skipped over.
             if (Armed != null) _animator.Update(e.GetPosition(_list).Y);
 
             EndDrag();

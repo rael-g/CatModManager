@@ -22,7 +22,6 @@ namespace CatModManager.Tests.ViewModels;
 /// </summary>
 public class FailedInstallFeedbackTests
 {
-    // AvaloniaFact, not Fact: the install path marshals list updates through Dispatcher.UIThread.
     [AvaloniaFact]
     public async Task AFailedInstallLeavesTheRowInTheListCarryingTheReason()
     {

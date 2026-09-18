@@ -111,8 +111,6 @@ public static class CmmControls
             armed          = false;
             button.Content = label;
 
-            // Cleared rather than reassigned: the resting colour belongs to the kind's style class,
-            // and a caller that wants a different one says so with the kind.
             button.ClearValue(Avalonia.Controls.Button.ForegroundProperty);
         }
 
@@ -181,9 +179,6 @@ public static class CmmControls
         _                           => "cmm-outline",
     };
 
-    // Classes rather than properties: CmmButtons.axaml is the one definition, and a button set up
-    // here is the same button as one written in XAML — including hover, which properties set from
-    // code cannot express at all.
     private static Button Styled(Button button, CmmButtonKind kind)
     {
         button.Classes.Add(ClassOf(kind));

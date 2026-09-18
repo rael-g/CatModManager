@@ -40,7 +40,6 @@ sealed class Program
             .Select(a => a.Trim('"', '\''))
             .FirstOrDefault(a => a.StartsWith("nxm://", StringComparison.OrdinalIgnoreCase));
 
-        // If another CMM instance is already running, forward the link and exit.
         // Retried with backoff because an existing instance launched moments ago
         // may not have its IPC pipe listening yet (e.g. two nxm:// clicks in a row).
         if (!string.IsNullOrEmpty(nxmArg))
@@ -53,10 +52,8 @@ sealed class Program
             }
         }
 
-        // We got here because no running instance answered, so this process owns the link.
         _pendingNxmArg = nxmArg;
 
-        // Only the instance holding the exclusive lock runs the IPC pipe server.
         // NamedPipeServerStream on Linux silently unlinks and rebinds an existing
         // socket file at the same path instead of failing to bind, so without this
         // gate a second instance can steal the first one's pipe out from under it,
@@ -72,7 +69,6 @@ sealed class Program
             WatchForInstanceLock();
         }
 
-        // Bootstrap services for emergency VFS cleanup before DI is ready
         var logger = new LogService();
         var paths  = new CatPathService();
         var db     = new AppDatabase(paths);
@@ -117,7 +113,6 @@ sealed class Program
             .WithInterFont()
             .LogToTrace();
 
-    // ── Single-instance IPC ───────────────────────────────────────────────────
 
     private static bool TryAcquireInstanceLock()
     {

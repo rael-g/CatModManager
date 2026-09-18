@@ -109,7 +109,6 @@ public partial class ModInstallationCoordinator : ObservableObject
             ? Path.GetFileName(trimmed)
             : Path.GetFileNameWithoutExtension(trimmed);
 
-        // Nothing sensible left — a filesystem root, say. Better a placeholder than a blank row.
         return string.IsNullOrWhiteSpace(name) ? "Mod" : name;
     }
 
@@ -158,14 +157,12 @@ public partial class ModInstallationCoordinator : ObservableObject
         string suggestedName = SuggestedName(sourcePath);
         var hint = _sessionState.ConsumeInstallFolderHint();
 
-        // A FOMOD wizard already asks both questions, so asking again is the user answering twice.
         if (chosenInstaller != null || AskInstallLayout == null)
         {
             await InstallOneAsync(sourcePath, suggestedName, null, mountPointId, chosenInstaller, hint);
             return;
         }
 
-        // Asked before any row exists, so cancelling leaves the list exactly as it was.
         IReadOnlyList<string> entries;
         try { entries = Entries(sourcePath); }
         catch (Exception ex)
@@ -175,10 +172,6 @@ public partial class ModInstallationCoordinator : ObservableObject
             return;
         }
 
-        // Nothing inside is a message, the same as nothing readable. A zip of zero bytes and a valid
-        // empty one both list cleanly as zero files, and carrying on offers "the archive as it came
-        // — 0 files", makes the row, and leaves an empty folder that looks installed. The browser's
-        // 0-byte placeholder beside a running .part download is exactly this file.
         if (entries.Count == 0)
         {
             StatusMessage = $"'{Path.GetFileName(sourcePath)}' has nothing in it — nothing to install.";
@@ -202,7 +195,6 @@ public partial class ModInstallationCoordinator : ObservableObject
             return;
         }
 
-        // Only the first root can be the mod the plugin pointed at; the others are new by definition.
         foreach (var root in answer.Roots)
         {
             await InstallOneAsync(sourcePath, root.Name,
@@ -240,7 +232,6 @@ public partial class ModInstallationCoordinator : ObservableObject
             targetMod = existingMod!;
             targetMod.IsInstalling = true;
             targetMod.InstallProgress = 0;
-            // Retrying is how a failed row gets cleared; it stays marked if this attempt fails too.
             targetMod.InstallError = null;
         }
         else
@@ -284,10 +275,6 @@ public partial class ModInstallationCoordinator : ObservableObject
             });
             string installedPath = string.Empty;
 
-            // Extraction is the expensive part — CPU, disk, and a decompression dictionary that can
-            // run to hundreds of megabytes per archive. Unbounded, three downloads finishing at
-            // once start three extractions at once on top of whatever is already running. The row is
-            // already in the list by now, so waiting here reads as queued rather than as ignored.
             await _concurrentInstalls.WaitAsync(cts.Token);
             holdsInstallSlot = true;
 
@@ -305,8 +292,6 @@ public partial class ModInstallationCoordinator : ObservableObject
                     var installResult = await chosenInstaller.InstallAsync(sourcePath, ctx);
                     if (installResult == null || !installResult.IsSuccess)
                     {
-                        // An installer that reports a reason failed; one that reports none was dismissed,
-                        // and a wizard the user closed should not leave a red row behind.
                         if (!string.IsNullOrWhiteSpace(installResult?.ErrorMessage))
                         {
                             await FailAsync(targetMod, new InvalidOperationException(installResult!.ErrorMessage!), "Installer reported a failure");
@@ -338,8 +323,6 @@ public partial class ModInstallationCoordinator : ObservableObject
             }
 
             lock (_activeInstallTasks) _activeInstallTasks.Add(installTask);
-            // Cancelling and failing both end with no installed path, and telling them apart is the
-            // difference between dropping the row and keeping it: the user asked for one of them.
             Exception? failure = null;
             try { installedPath = await installTask; }
             catch (OperationCanceledException) { installedPath = string.Empty; }

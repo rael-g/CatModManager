@@ -31,13 +31,9 @@ public class BugReproductionTests : IDisposable
         Directory.CreateDirectory(_pathService.BaseDataPath);
     }
 
-    // AvaloniaFact, not Fact: the install path awaits Dispatcher.UIThread.InvokeAsync to insert the
-    // new mod into the list. Without a headless session there is no thread pumping that dispatcher,
-    // so the await never completes and the test hangs forever — taking the whole run with it.
     [AvaloniaFact]
     public async Task Installation_Should_Use_Physical_Path_And_Prevent_Duplicates()
     {
-        // SETUP
         var mockScanner = new MockModScanner();
         var mockProfileService = new Support.FakeProfileService();
         var mockModManagementService = new MockModManagementService();
@@ -77,22 +73,18 @@ public class BugReproductionTests : IDisposable
         string expectedInstallPath = Path.GetFullPath(Path.Combine(modsDir, "AwesomeMod_v1"));
         mockModManagementService.ResultPath = expectedInstallPath;
 
-        // ACT 1: Install first time
         await vm.AddModCommand.ExecuteAsync(archivePath);
 
-        // ASSERT 1
         Assert.Single(vm.ModList.AllMods);
         var installed = vm.ModList.AllMods[0];
         Assert.Equal("AwesomeMod_v1", installed.Name);
         Assert.Equal(expectedInstallPath, installed.ModRootPath);
         Assert.NotEqual("default", Path.GetFileName(Path.GetDirectoryName(installed.ModRootPath)));
 
-        // ACT 2: Re-install same mod (update simulation)
         Directory.CreateDirectory(expectedInstallPath);
 
         await vm.AddModCommand.ExecuteAsync(archivePath);
 
-        // ASSERT 2: the update replaces the row it already had
         Assert.Single(vm.ModList.AllMods);
         Assert.Equal(expectedInstallPath, vm.ModList.AllMods[0].ModRootPath);
     }
@@ -162,10 +154,8 @@ public class BugReproductionTests : IDisposable
             new CatModManager.Ui.Plugins.AppSessionState(),
             new MockPluginLoader());
 
-        // ACT
         await Task.Run(() => vm.Shutdown());
 
-        // ASSERT
         Assert.True(true); 
     }
 

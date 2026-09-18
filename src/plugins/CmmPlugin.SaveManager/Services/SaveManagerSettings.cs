@@ -89,7 +89,6 @@ public class SaveManagerSettings
         }
         catch (Exception ex)
         {
-            // A settings file we cannot read must not take the tab down with it; detection still works.
             _log.LogError("[SaveManager] Could not read settings; using defaults", ex);
             _model = new Model();
         }

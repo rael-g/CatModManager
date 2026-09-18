@@ -130,7 +130,6 @@ public class MountScanTests : IDisposable
         Assert.Equal("and 2 more director(ies)", lines[^1]);
     }
 
-    // ── helpers ──────────────────────────────────────────────────────────────
 
     /// <summary>
     /// A mount instant the files written so far are strictly older than.

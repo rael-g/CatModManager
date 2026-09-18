@@ -29,8 +29,6 @@ public class NexusBrowseSidebarAction : ISidebarAction
 
     public void Execute()
     {
-        // The override first: it is the answer the user gave when the game definition had none, and
-        // it has to win over the guess that falls back to the CMM game id.
         var gameDomain = _api.GetDomainOverride(_state.GameId)
                       ?? _state.NexusDomain
                       ?? _state.GameId
@@ -47,4 +45,3 @@ public class NexusBrowseSidebarAction : ISidebarAction
             window.Show();
     }
 }
-

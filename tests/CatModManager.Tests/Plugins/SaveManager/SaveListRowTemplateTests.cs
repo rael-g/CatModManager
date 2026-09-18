@@ -20,7 +20,6 @@ public class SaveListRowTemplateTests
         var template = SaveManagerTabControl.RowTemplate(
             _ => throw new InvalidOperationException("a row was built for nothing"));
 
-        // What Avalonia does to a container it is recycling.
         var built = template.Build(null);
 
         Assert.NotNull(built);

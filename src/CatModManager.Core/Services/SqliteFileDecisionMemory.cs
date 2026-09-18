@@ -23,8 +23,6 @@ public class SqliteFileDecisionMemory : IFileDecisionMemory
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
-            // A disposition this build does not know is one a later build wrote. Skipping it leaves
-            // the path undecided, which is the only reading that touches nothing.
             if (Enum.TryParse<FileDisposition>(reader.GetString(1), out var disposition))
                 decisions.Add(new FileDecision(reader.GetString(0), disposition));
         }

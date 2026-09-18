@@ -80,8 +80,6 @@ public class SqliteProfileServiceTests : IDisposable
     [Fact]
     public async Task AnUnknownProfileIsNull()
     {
-        // Not an empty Profile named after the request. The TOML service returned one of those on a
-        // parse failure, and the next autosave wrote it over the real thing.
         Assert.Null(await _service.LoadProfileAsync(4242));
     }
 
@@ -175,9 +173,6 @@ public class SqliteProfileServiceTests : IDisposable
         Assert.Empty(await _service.ListProfilesAsync(_starfield));
         Assert.Equal(0, CountRows("profile_entries"));
 
-        // The game and its inventory outlive the profile on purpose: the mods are still installed on
-        // disk, and another profile of the same game may well be using them. Deleting a profile is
-        // not uninstalling a game.
         Assert.Equal(1, CountRows("games"));
         Assert.Equal(2, CountRows("game_mods"));
     }
@@ -206,7 +201,6 @@ public class SqliteProfileServiceTests : IDisposable
         Assert.Equal(3, loaded!.Mods.Count);
     }
 
-    // ── Game / profile split ──────────────────────────────────────────────────
 
     /// <summary>
     /// The whole point of the split: a mod installed while one profile is open belongs to the game,
@@ -225,8 +219,6 @@ public class SqliteProfileServiceTests : IDisposable
         var vanilla = (await _service.LoadProfileAsync(vanillaId))!;
         var carried = Assert.Single(vanilla.Mods.Where(m => m.Name == "NewMod"));
 
-        // Unticked: appearing in a profile the user was not looking at is fine, changing how their
-        // game runs without being asked is not.
         Assert.False(carried.IsEnabled);
     }
 
@@ -318,8 +310,6 @@ public class SqliteProfileServiceTests : IDisposable
         mine.Mods.Add(new Mod("OnlyMine", "/mods/OnlyMine", 0));
         long mineId = await _service.SaveProfileAsync(mine);
 
-        // Same game, a completely different list — which is what an import produces, because each
-        // profile is written from its own file rather than from the shared inventory.
         var theirs = Sample("Theirs");
         theirs.Mods.Clear();
         theirs.Mods.Add(new Mod("OnlyTheirs", "/mods/OnlyTheirs", 0));

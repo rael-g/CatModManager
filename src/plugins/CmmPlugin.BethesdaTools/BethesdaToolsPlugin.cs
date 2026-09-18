@@ -24,15 +24,6 @@ public class BethesdaToolsPlugin : ICmmPlugin
         var tab = new PluginsInspectorTab(vm);
         var hook = new BethesdaLaunchHook(loadOrder, context.State, context.Log, detector, paths, looseFiles);
 
-        // No mod installer is registered here on purpose. Mount points already say where a mod
-        // goes, and an installer that guesses instead — stripping a lone top-level folder as
-        // "packaging", or a "Data/" prefix — relocates files silently and invisibly: a mod shipping
-        // only SFSE/ loses that folder and leaves a Plugins/x.dll nothing loads. An oddly laid out
-        // archive is corrected in the mod's install folder, where it can be seen and undone.
-        // Without routing, archives extract verbatim through InstallModAsync.
-
-        // Both events change which plugins exist on disk, so the tab has to re-scan or it keeps
-        // showing a stale load order.
         context.State.ProfileChanged += _ => vm.Refresh();
         context.State.ModInstalled += (_, _) => vm.Refresh();
 

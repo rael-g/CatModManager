@@ -44,7 +44,6 @@ public class MountChangesQueueTests
         await _coordinator.HoldForLaunchAsync();
         Assert.Equal(1, _orchestrator.MountCount);
 
-        // The tool has closed and its unmount is under way, stopped halfway.
         _orchestrator.HoldUnmountOpen = new TaskCompletionSource();
         var unmounting = _coordinator.ReleaseAfterLaunchAsync();
 
@@ -60,8 +59,6 @@ public class MountChangesQueueTests
         Assert.True(held.IsSuccess);
         Assert.True(_coordinator.IsVfsMounted);
 
-        // The point of the whole thing: the launch put the mount back up rather than trusting the
-        // one that was on its way down.
         Assert.Equal(2, _orchestrator.MountCount);
     }
 

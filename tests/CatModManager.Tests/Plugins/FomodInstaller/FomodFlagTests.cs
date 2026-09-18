@@ -51,7 +51,6 @@ public class FomodFlagTests
 
         var vm = new FomodWizardViewModel(config);
 
-        // "Custom" is the group's first option, so it is the default: all three steps are reachable.
         Assert.Equal(3, vm.TotalSteps);
 
         vm.TogglePlugin(config.InstallSteps[0], config.InstallSteps[0].Groups[0], config.InstallSteps[0].Groups[0].Plugins[1]);
@@ -59,7 +58,6 @@ public class FomodFlagTests
         Assert.Equal(2, vm.TotalSteps);
         Assert.Equal([0, 2], vm.VisibleStepIndices);
 
-        // And Next lands past the skipped step rather than on it.
         vm.GoNext();
         Assert.Equal("Always here", vm.CurrentStep!.Name);
         Assert.True(vm.IsLastStep);

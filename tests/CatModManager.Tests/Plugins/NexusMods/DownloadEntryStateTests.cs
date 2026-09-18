@@ -14,8 +14,6 @@ public class DownloadEntryStateTests
     [Fact]
     public void QueuedEntry_IsInFlight_EvenBeforeItStartsTransferring()
     {
-        // It sits at "Queued" while waiting on the concurrency semaphore, with IsActive still false.
-        // Treating that window as settled would let a duplicate nxm:// start a second transfer.
         var entry = new DownloadEntry { Status = DownloadEntry.QueuedStatus, IsActive = false };
 
         Assert.True(entry.IsInFlight);
@@ -30,8 +28,6 @@ public class DownloadEntryStateTests
     [Fact]
     public void CompletedEntry_IsNotInFlight_SoItCanBeDownloadedAgain()
     {
-        // The case that bit: the archive was deleted from disk but the row stayed. HasFailed is
-        // false on a completed entry and nothing ever clears it, so the old guard blocked forever.
         var entry = new DownloadEntry { Status = "Done", IsActive = false, HasFailed = false };
 
         Assert.False(entry.IsInFlight);
@@ -47,8 +43,6 @@ public class DownloadEntryStateTests
     [Fact]
     public void ACancelledEntryCanBeStartedAgain()
     {
-        // Cancelled is not failed — nothing broke — but the user stopped it on purpose and wants it
-        // back. Hanging Retry off HasFailed alone leaves the row with no way forward.
         var entry = new DownloadEntry { Status = "Cancelled", IsCancelled = true, IsActive = false };
 
         Assert.True(entry.CanRestart);
@@ -65,8 +59,6 @@ public class DownloadEntryStateTests
     [Fact]
     public void ResettingCancellationHandsOutALiveToken()
     {
-        // The bug this guards: Cts was created once and never replaced, so a cancelled entry kept a
-        // signalled token forever and every retry died before sending a byte.
         var entry = new DownloadEntry();
         entry.Cts.Cancel();
 

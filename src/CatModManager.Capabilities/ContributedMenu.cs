@@ -56,7 +56,6 @@ public static class ContributedMenu
         var wanted = entries.ToList();
         if (wanted.Count == 0) return static () => { };
 
-        // A separator only where there is something to separate from.
         if (into.Items.Count > 0) into.Items.Add(Mark(new Separator()));
 
         var built = wanted.Select(e => (Entry: e, Item: Build(e, status, logError))).ToList();

@@ -60,7 +60,6 @@ public class CatVirtualFileSystem : IVirtualFileSystem, IFileSystem
             ? null
             : new Dictionary<string, Mod>(StringComparer.OrdinalIgnoreCase);
 
-        // MountPoint is now implicitly gameFolderPath (already resolved by orchestrator)
         var rawMap = _resolver.ResolveConflicts(activeMods, gameFolderPath, null, excludedPaths, rawOwners);
 
         var fileMap = new Dictionary<string, IFileSource>(StringComparer.OrdinalIgnoreCase);
@@ -105,7 +104,6 @@ public class CatVirtualFileSystem : IVirtualFileSystem, IFileSystem
 
     public void Dispose() => _driver.Dispose();
 
-    // ── IFileSystem Delegation ──────────────────────────────────────────────
 
     public FileSystemNodeInfo? GetInfo(string path) => _backend?.GetInfo(path);
     public IEnumerable<string> ReadDirectory(string path) => _backend?.ReadDirectory(path) ?? Enumerable.Empty<string>();

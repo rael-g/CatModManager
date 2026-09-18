@@ -38,9 +38,6 @@ public class SqliteProfileService : IProfileService
         using var conn = _db.Open();
         using var tx   = conn.BeginTransaction();
 
-        // The declared ON DELETE CASCADE would cover this, but only because Microsoft.Data.Sqlite
-        // happens to enable foreign keys — they are off in SQLite itself, and per-connection.
-        // Deleting the children outright does not depend on which connection this runs on.
         Db.Execute(conn, tx, "DELETE FROM profile_entries WHERE profile_id = @p", ("@p", profileId));
         Db.Execute(conn, tx, "DELETE FROM profiles WHERE id = @p", ("@p", profileId));
 
@@ -64,8 +61,6 @@ public class SqliteProfileService : IProfileService
         using var conn = _db.Open();
         using var tx   = conn.BeginTransaction();
 
-        // The entries by hand rather than through the declared cascade, for the reason
-        // DeleteProfileAsync gives: foreign keys are off in SQLite and enabled per connection.
         Db.Execute(conn, tx, """
             DELETE FROM profile_entries
              WHERE game_mod_id IN (SELECT id FROM game_mods
@@ -78,7 +73,6 @@ public class SqliteProfileService : IProfileService
         tx.Commit();
     });
 
-    // ── Save ──────────────────────────────────────────────────────────────────
 
     private long Save(Profile profile)
     {
@@ -138,9 +132,6 @@ public class SqliteProfileService : IProfileService
                 ("@archive", m.IsArchive ? 1 : 0));
         }
 
-        // A mod that left the list was uninstalled, not unticked: RemoveMod deletes the folder from
-        // disk, and unticking is what the checkbox is for. So the inventory has to shrink with it —
-        // otherwise every profile of this game keeps showing an entry whose files are gone.
         PruneInventory(conn, tx, gameId, profile.Id,
                        installed.Select(m => m.ModRootPath!).ToList());
     }
@@ -168,9 +159,6 @@ public class SqliteProfileService : IProfileService
         cmd.Parameters.AddWithValue("@g", gameId);
         cmd.Parameters.AddWithValue("@self", profileId);
 
-        // Placeholders rather than the paths concatenated into the SQL: SQLite has no array
-        // parameter, and a mod folder with an apostrophe in its name would otherwise be a syntax
-        // error at best.
         var placeholders = new List<string>();
         for (int i = 0; i < keepPaths.Count; i++)
         {
@@ -205,9 +193,6 @@ public class SqliteProfileService : IProfileService
                     "SELECT id FROM game_mods WHERE game_id = @g AND mod_root_path = @path",
                     ("@g", profile.GameId.Value), ("@path", m.ModRootPath));
             }
-            // A non-separator with no game to belong to is dropped: a parked profile has no
-            // inventory to hang mods on, and inventing one would tie them to a folder the user has
-            // not chosen yet.
             else if (!m.IsSeparator) continue;
 
             Db.Execute(conn, tx, """
@@ -223,7 +208,6 @@ public class SqliteProfileService : IProfileService
         }
     }
 
-    // ── Load ──────────────────────────────────────────────────────────────────
 
     private Profile? Load(long profileId)
     {

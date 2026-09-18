@@ -61,8 +61,6 @@ public static class MountSurvey
                 continue;
             }
 
-            // What an earlier session found and nobody answered. Dropped if it is no longer on disk:
-            // the game deletes its own leftovers, and asking about a file that is gone is noise.
             var alreadyFound = new HashSet<string>(found.Select(f => f.RelPath), HardlinkDriver.PathComparer);
             foreach (var old in mount.StillUnanswered ?? [])
                 if (!alreadyFound.Contains(old.RelPath) &&

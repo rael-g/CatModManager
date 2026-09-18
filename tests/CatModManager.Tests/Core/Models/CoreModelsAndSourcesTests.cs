@@ -32,8 +32,6 @@ public class CoreModelsAndSourcesTests : IDisposable
     [Fact]
     public void ConfigService_Load_Save_Basic()
     {
-        // A temp directory, not _pathService: that one resolves to the real ~/.local/share/
-        // catmodmanager, and AppDatabase migrates the schema of whatever it is pointed at.
         var paths = new Support.MockCatPathService(_tempDir);
 
         var configService = new ConfigService(new AppDatabase(paths), new MockLogService());

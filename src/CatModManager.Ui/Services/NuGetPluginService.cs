@@ -36,7 +36,6 @@ public class NuGetPluginService
         _db = db;
     }
 
-    // ── Manifest ─────────────────────────────────────────────────────────────
 
     public InstalledPluginManifest LoadManifest()
     {
@@ -85,7 +84,6 @@ public class NuGetPluginService
         cmd.ExecuteNonQuery();
     }
 
-    // ── Search ────────────────────────────────────────────────────────────────
 
     /// <param name="query">User text (empty = show all CMM plugins).</param>
     /// <param name="sortBy">null = relevance, "totalDownloads", "lastEdited".</param>
@@ -131,7 +129,6 @@ public class NuGetPluginService
         return (entries, response.TotalHits);
     }
 
-    // ── Install ───────────────────────────────────────────────────────────────
 
     public async Task InstallAsync(NuGetPackageEntry entry, IProgress<string>? progress = null, CancellationToken ct = default)
     {
@@ -193,7 +190,6 @@ public class NuGetPluginService
         progress?.Report($"{id} installed. Restart CMM to activate.");
     }
 
-    // ── Uninstall ─────────────────────────────────────────────────────────────
 
     public void UninstallById(string packageId)
     {
@@ -226,7 +222,6 @@ public class NuGetPluginService
         _log.Log($"[NuGet] {id} uninstalled.");
     }
 
-    // ── Update ────────────────────────────────────────────────────────────────
 
     public async Task UpdateAsync(NuGetPackageEntry entry, IProgress<string>? progress = null, CancellationToken ct = default)
     {

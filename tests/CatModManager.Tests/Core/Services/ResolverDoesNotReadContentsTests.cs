@@ -51,7 +51,6 @@ public class ResolverDoesNotReadContentsTests : IDisposable
         string modDir = Path.Combine(_tempDir, "BigMod");
         Directory.CreateDirectory(modDir);
 
-        // Not sparse — these have to be real bytes, or "we never read them" proves nothing.
         var payload = new byte[8 * 1024 * 1024];
         Random.Shared.NextBytes(payload);
         for (int i = 0; i < 24; i++)
@@ -70,8 +69,6 @@ public class ResolverDoesNotReadContentsTests : IDisposable
 
         Assert.Equal(24, map.Count);
 
-        // 192 MB of files. Anything close to that means the contents came along for the ride;
-        // the map itself is a few kilobytes of paths.
         Assert.True(grew < 32 * 1024 * 1024,
             $"Resolving 192 MB of mod files grew the heap by {grew / (1024 * 1024)} MB — contents are being read.");
     }
@@ -117,7 +114,6 @@ public class ResolverDoesNotReadContentsTests : IDisposable
         Assert.Equal(3, a.Read(bufA, 0, 3));
         Assert.Equal("456", System.Text.Encoding.ASCII.GetString(bufA));
 
-        // The second view must not have been dragged along by the first one's seek.
         var bufB = new byte[3];
         Assert.Equal(3, b.Read(bufB, 0, 3));
         Assert.Equal("012", System.Text.Encoding.ASCII.GetString(bufB));

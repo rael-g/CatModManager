@@ -58,7 +58,6 @@ public class CustomGameSupport : IGameSupport
             if (_def.MountPoints.Count > 0)
                 return _def.MountPoints.Select(mp => new MountPointDef(mp.Id, mp.Name, mp.Path, isGameDefined: true)).ToList();
 
-            // Fallback: Create a default mount point from the legacy DataSubFolder property.
             return [new MountPointDef("default", "Default", _def.DataSubFolder, isGameDefined: true)];
         }
     }

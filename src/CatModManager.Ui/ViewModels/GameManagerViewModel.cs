@@ -106,7 +106,6 @@ public partial class GameManagerViewModel : ViewModelBase
         _ = GameActivated?.Invoke(value);
     }
 
-    // ── Commands ──────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Adds a game and gives it a profile to start from.
@@ -148,10 +147,6 @@ public partial class GameManagerViewModel : ViewModelBase
         _logService.Log($"Game '{proposed.DisplayName}' added.");
         await RefreshListAsync(proposed.Id);
 
-        // Detection already knows the executable, the folder and usually the game mode, so opening
-        // the settings dialog on top of it would be asking the user to confirm what they just
-        // picked. The other two routes guessed everything from one path, and that guess is exactly
-        // what deserves a look before it is used.
         if (method != GameAddMethod.Detect && GameAdded != null) await GameAdded.Invoke();
     }
 
@@ -185,9 +180,6 @@ public partial class GameManagerViewModel : ViewModelBase
 
         if (choice == GameDeleteChoice.WithFiles)
         {
-            // Deleted even when another game points at the same folders. Sharing them is a thing the
-            // user set up on purpose, so they are the one who knows whether the files are still
-            // wanted — a manager that refuses here is just a manager that cannot finish the job.
             DeleteFolder(game.ModsFolderPath,      "mods",      game);
             DeleteFolder(game.DownloadsFolderPath, "downloads", game);
         }
@@ -256,7 +248,6 @@ public partial class GameManagerViewModel : ViewModelBase
         await RefreshListAsync(game.Id);
     }
 
-    // ── Public helpers ────────────────────────────────────────────────────────
 
     /// <summary>
     /// Writes the open game back. This is what the configuration panel saves into now — those paths

@@ -154,7 +154,6 @@ public class OneThingMountedAtATimeTests
         Assert.Equal(0, _orchestrator.UnmountCount);
     }
 
-    // ── the button ───────────────────────────────────────────────────────────
 
     /// <summary>
     /// The button offers Mount for the game on screen, not Unmount for the one that happens to be

@@ -47,7 +47,6 @@ public class DownloadFileNamingTests
     [Fact]
     public void FallsBackToTheUrlName_WhenTheApiGaveNoModName()
     {
-        // Better an opaque-but-real name than an invented one that collides with everything.
         string name = NexusDownloadService.BuildFileName(
             new DownloadEntry { ModName = "", ModId = 0, FileId = 0, Version = "" },
             "https://cdn.nexusmods.com/original-name.7z");
@@ -67,7 +66,6 @@ public class DownloadFileNamingTests
     [Fact]
     public void VariantsOfOneModAtTheSameVersion_DoNotCollide()
     {
-        // Two files of one mod can share a version, so the name alone is not unique.
         var a = NexusDownloadService.BuildFileName(Entry("Mod", fileId: 1), "https://cdn/x/a.7z");
         var b = NexusDownloadService.BuildFileName(Entry("Mod", fileId: 2), "https://cdn/x/a.7z");
 

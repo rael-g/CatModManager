@@ -109,7 +109,6 @@ public class PaletteConsistencyTests
     [Fact]
     public void NoSourceFileUsesAnAvaloniaNamedBrush()
     {
-        // Not preceded by "CmmPalette." — the palette exposes its own Brushes class by the same name.
         var named = new Regex(@"(?<!CmmPalette\.)\bBrushes\.(?!Transparent\b)([A-Z]\w+)", RegexOptions.Compiled);
 
         var offenders = Directory
@@ -149,8 +148,6 @@ public class PaletteConsistencyTests
     [Fact]
     public void PaletteEntriesAreDistinct()
     {
-        // Two names for the same colour is how a palette starts drifting: someone retunes one and
-        // not the other. Store brand colours are exempt — they are fixed by the storefronts.
         var themeColours = typeof(CmmPalette)
             .GetFields()
             .Where(f => f.FieldType == typeof(Avalonia.Media.Color))

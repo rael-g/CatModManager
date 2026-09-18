@@ -43,8 +43,6 @@ public class SqliteGameService : IGameService
 
     public Task<Game?> FindByBasePathAsync(string baseDataPath) => Task.Run(() =>
     {
-        // An empty folder identifies nothing — the unique index on base_data_path is partial for the
-        // same reason. Half-configured games would otherwise all look like each other.
         if (string.IsNullOrWhiteSpace(baseDataPath)) return null;
 
         using var conn = _db.Open();
@@ -91,10 +89,6 @@ public class SqliteGameService : IGameService
         using var conn = _db.Open();
         using var tx   = conn.BeginTransaction();
 
-        // Spelled out rather than left to ON DELETE CASCADE. The cascade is declared, but it only
-        // fires because Microsoft.Data.Sqlite happens to turn foreign keys on — they are off in
-        // SQLite itself, and per connection. Deleting a game and leaving its profiles behind would
-        // leave rows nothing can ever reach.
         Db.Execute(conn, tx, """
             DELETE FROM profile_entries
             WHERE profile_id IN (SELECT id FROM profiles WHERE game_id = @g)

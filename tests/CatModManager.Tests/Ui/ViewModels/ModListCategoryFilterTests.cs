@@ -30,8 +30,6 @@ public class ModListCategoryFilterTests
     [Fact]
     public void ALoadThatSuppressesUpdatesStillEndsWithTheCategories()
     {
-        // How a profile is applied: the list is filled in bulk with everything held back, and only
-        // the end of the suppression is allowed to touch the view.
         var vm = new ModListViewModel();
 
         using (vm.SuppressUpdates())
@@ -52,7 +50,6 @@ public class ModListCategoryFilterTests
 
         mod.Category = "Armour";
 
-        // Accumulating would leave "Weapons" in the box forever, selectable and always empty.
         Assert.Equal(["All", "Armour"], vm.Categories);
     }
 
@@ -66,8 +63,6 @@ public class ModListCategoryFilterTests
 
         vm.AllMods.Remove(mod);
 
-        // Staying on a category no mod has anymore is a list showing nothing, with a filter the
-        // user cannot see the effect of.
         Assert.Equal("All", vm.SelectedCategory);
     }
 

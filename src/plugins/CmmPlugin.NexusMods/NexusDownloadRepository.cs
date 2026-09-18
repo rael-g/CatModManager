@@ -43,8 +43,6 @@ public class NexusDownloadRepository
                 bool hasFailed = reader.GetInt32(8) != 0;
                 string path = reader.GetString(2);
 
-                // Entries with no local path and no failure flag were interrupted mid-download
-                // (app closed while queued/downloading). Show as failed so user knows to retry.
                 bool interrupted = !hasFailed && string.IsNullOrEmpty(path);
 
                 var entry = new DownloadEntry

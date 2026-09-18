@@ -53,7 +53,6 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
             if (mainFile == null)
                 return $"{mod.Name}: no files found on Nexus.";
 
-            // Compare by FileId — more reliable than version strings which authors sometimes forget to update
             if (mainFile.FileId == entry.FileId)
                 return $"{mod.Name} is up to date (v{mainFile.Version}).";
 
@@ -84,4 +83,3 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
         if (download) NexusPage.Open(nexusUrl, log);
     }
 }
-

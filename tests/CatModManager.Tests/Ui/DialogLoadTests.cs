@@ -49,7 +49,6 @@ public class DialogLoadTests
         dialog.Show();
 
         var buttons = dialog.GetVisualDescendants().OfType<Button>().ToList();
-        // One card per mount point, plus Cancel.
         Assert.Equal(3, buttons.Count);
         Assert.Contains(buttons, b => b.DataContext is MountPointChoice { Id: "data" });
         Assert.Contains(buttons, b => b.DataContext is MountPointChoice { Id: "root" });
@@ -74,7 +73,6 @@ public class DialogLoadTests
         Assert.Contains("Skyrim SE", names);
         Assert.Contains("Cyberpunk", names);
 
-        // The GOG entry has no detected support, so its badge must read "Generic".
         Assert.Contains("Generic", names);
     }
 
@@ -89,8 +87,6 @@ public class DialogLoadTests
     [AvaloniaFact]
     public void MountPointChoice_HidesThePathLineWhenThereIsNoPath()
     {
-        // The old imperative version only added the subtitle TextBlock when the path was non-empty;
-        // the XAML template always creates it, so the empty case has to be bound to IsVisible.
         Assert.False(new MountPointChoice("root", "Root", "", IsCurrent: false).HasPath);
         Assert.True(new MountPointChoice("data", "Data", "/games", IsCurrent: false).HasPath);
     }

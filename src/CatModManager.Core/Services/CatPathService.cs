@@ -43,7 +43,6 @@ public class CatPathService : ICatPathService
             ? ResolveDataHome()
             : Path.GetFullPath(overrideBaseDir);
 
-        // Ensure all critical directories exist immediately in the correct OS location
         Directory.CreateDirectory(BaseDataPath);
         Directory.CreateDirectory(GameSupportsPath);
         Directory.CreateDirectory(DownloadsPath);

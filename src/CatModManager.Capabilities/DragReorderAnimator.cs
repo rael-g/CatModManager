@@ -63,8 +63,6 @@ internal sealed class DragReorderAnimator<T> where T : class
 
         if (container != null)
         {
-            // Lifted above its neighbours: while it follows the pointer it overlaps them, and a row
-            // that slid underneath the one being carried would read as the wrong one moving.
             container.ZIndex = 100;
             _touched.Add(container);
         }
@@ -80,9 +78,6 @@ internal sealed class DragReorderAnimator<T> where T : class
 
         double desiredTop = pointerY - _grabOffset;
 
-        // Loop rather than swap once. Each pass moves at most one place, so a fast drag — or a run
-        // of pointer events coalesced into one — still lands where the pointer actually is instead
-        // of falling a row behind and staying there.
         for (int guard = 0; guard < 128; guard++)
         {
             if (!TrySwapTowards(desiredTop)) break;
@@ -141,8 +136,6 @@ internal sealed class DragReorderAnimator<T> where T : class
         double delta = beforeTop - LayoutTop(after);
         if (Math.Abs(delta) < 0.5) return;
 
-        // Snap back to the old position with transitions off — animating *into* the offset would
-        // show the row drifting away from where it belongs before coming back.
         after.Transitions = null;
         after.RenderTransform = Translate(delta);
         _touched.Add(after);
@@ -163,15 +156,11 @@ internal sealed class DragReorderAnimator<T> where T : class
         var container = ContainerOf(_dragged!);
         if (container == null) return;
 
-        // No transition here on purpose: the held row must track the pointer exactly. Easing it
-        // would make it lag behind the cursor, which reads as the drag being unresponsive.
         container.Transitions = null;
         container.ZIndex = 100;
         container.RenderTransform = Translate(desiredTop - LayoutTop(container));
         _touched.Add(container);
     }
-
-    // ── Carrying a row past the edge of the viewport ─────────────────────────
 
     /// <summary>
     /// How close to an edge the pointer has to be before the list starts carrying the row onwards,
@@ -284,8 +273,6 @@ internal sealed class DragReorderAnimator<T> where T : class
             container.ZIndex = 0;
             if (ReferenceEquals(container, dragged))
             {
-                // The one row that earns an animation on release: it is visibly off its slot, so
-                // cutting it there would undo the illusion at the last moment.
                 container.Transitions = SettleTransition();
             }
             else

@@ -64,7 +64,6 @@ public class NestedMountPointsSurveyTests : IDisposable
 
         var driver = new HardlinkDriver(_store);
 
-        // The game root's own file, which happens to live inside the Data folder.
         var fromRoot = AModCalled("FromRoot.esp");
         var rootDest = Path.Combine(_data, "FromRoot.esp");
         driver.DeployFile(fromRoot, rootDest, "Data/FromRoot.esp");

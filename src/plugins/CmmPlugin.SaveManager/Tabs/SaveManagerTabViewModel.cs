@@ -56,7 +56,6 @@ public partial class SaveManagerTabViewModel : ObservableObject
 
         _state.ProfileChanged += _ => Refresh();
 
-        // Snapshots are written on a timer thread; the list they belong to is owned by the UI one.
         _autoSaver.SlotWritten += () => Dispatcher.UIThread.Post(ReloadSlots);
     }
 
@@ -73,14 +72,12 @@ public partial class SaveManagerTabViewModel : ObservableObject
         string? gameId  = GameId;
         var     configured = _settings.For(gameId);
 
-        // Reflect the stored settings without writing them back through the property setters.
         _suppressAutoSavePersist = true;
         AutoSaveEnabled    = configured.AutoSaveEnabled;
         AutoSaveMinutes    = configured.AutoSaveMinutes;
         BackupBeforeLaunch = configured.BackupBeforeLaunch;
         _suppressAutoSavePersist = false;
 
-        // The user's own choice comes first: they can see the folder we found and know better.
         string? folder = configured.SaveFolder;
         bool    manual = folder != null;
 
@@ -146,8 +143,6 @@ public partial class SaveManagerTabViewModel : ObservableObject
         _settings.Update(GameId, s => s.SaveFolder = null);
         Refresh();
     }
-
-    // ── Auto-save ────────────────────────────────────────────────────────────
 
     /// <summary>
     /// Set while Refresh pushes stored settings into the properties, so loading a game's
@@ -275,7 +270,6 @@ public partial class SaveManagerTabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            // The save is gone either way; say so, and let a reload put the list right.
             _log.LogError($"[SaveManager] Deleted '{slot.Label}', but the list did not update", ex);
         }
     }

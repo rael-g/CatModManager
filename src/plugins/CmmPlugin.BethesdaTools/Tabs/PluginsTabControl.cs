@@ -32,8 +32,6 @@ public class PluginsTabControl : UserControl
             TextWrapping = TextWrapping.Wrap
         };
 
-        // Status also changes on its own (profile switch, mod install), not just on button clicks,
-        // so follow the property instead of sampling it once.
         _statusText.Bind(TextBlock.TextProperty,
             new Binding(nameof(PluginsTabViewModel.Status)) { Source = _vm });
 
@@ -131,12 +129,9 @@ public class PluginsTabControl : UserControl
         bar.Children.Add(btnEnableAll);
         bar.Children.Add(btnDisableAll);
 
-        // Meaningless until a supported game with a locatable plugins.txt is active.
-        // Refresh stays enabled — it's how the user re-checks after fixing the setup.
         foreach (var child in bar.Children.Where(c => c != btnRefresh))
             child.Bind(IsEnabledProperty, new Binding(nameof(PluginsTabViewModel.CanEdit)) { Source = _vm });
 
         return bar;
     }
 }
-

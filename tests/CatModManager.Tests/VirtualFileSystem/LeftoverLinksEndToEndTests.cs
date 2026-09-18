@@ -46,7 +46,6 @@ public class LeftoverLinksEndToEndTests : IDisposable
         File.WriteAllText(modFile, "mod payload");
         File.WriteAllText(Path.Combine(_dataDir, "Starfield.esm"), "REAL GAME");
 
-        // The leftover: a session deployed this and died before unmounting, so nothing recorded it.
         var leftover = Path.Combine(_dataDir, "SFSE", "Plugins", "sf360.dll");
         Directory.CreateDirectory(Path.GetDirectoryName(leftover)!);
         Assert.True(CreateHardLinkW(leftover, modFile, IntPtr.Zero), "test setup: could not create the leftover link");

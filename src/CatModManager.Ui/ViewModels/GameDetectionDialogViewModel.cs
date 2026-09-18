@@ -90,7 +90,6 @@ public partial class GameDetectionDialogViewModel : ObservableObject
 
     partial void OnSelectedInstallationChanged(GameInstallation? value)
     {
-        // Pre-select the detected game mode, or generic if none.
         SelectedGameMode = value?.DetectedSupport
             ?? AvailableSupports[0];
     }

@@ -57,7 +57,7 @@ public class LooseFilesIniService
                 ? _fileService.ReadAllLines(iniPath).ToList()
                 : new List<string>();
 
-            if (!UpsertArchiveSettings(lines)) return true; // already correct, don't touch the file
+            if (!UpsertArchiveSettings(lines)) return true;
 
             _fileService.CreateDirectory(myGamesPath);
             _fileService.WriteAllLines(iniPath, lines.ToArray());
@@ -85,7 +85,6 @@ public class LooseFilesIniService
             return true;
         }
 
-        // Bound the section at the next header so we only rewrite keys that belong to [Archive].
         int sectionEnd = lines.FindIndex(sectionStart + 1, IsAnyHeader);
         if (sectionEnd < 0) sectionEnd = lines.Count;
 

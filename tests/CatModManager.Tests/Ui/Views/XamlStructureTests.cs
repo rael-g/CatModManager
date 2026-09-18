@@ -31,14 +31,11 @@ public class XamlStructureTests
     {
         var doc = LoadMainWindow();
 
-        // Busca todos os Grid com ColumnDefinitions
         var grids = doc.Descendants(av + "Grid")
             .Select(g => g.Attribute("ColumnDefinitions")?.Value)
             .Where(v => v != null)
             .ToList();
 
-        // O valor "44, 32, *, 130, 70" deve aparecer exatamente 2 vezes
-        // (header + row template)
         var modListColDef = "44, 32, *, 100, 70";
         var count = grids.Count(v => v == modListColDef);
         Assert.Equal(2, count);
@@ -81,8 +78,6 @@ public class XamlStructureTests
             .FirstOrDefault(t => t.Attribute("Name")?.Value == "ReorderToggle");
         Assert.NotNull(reorder);
 
-        // The command bar is the Border that holds the reorder toggle. Nothing about a game or a
-        // profile belongs inside it.
         var commandBar = reorder!.Ancestors(av + "Border").First();
         var inside = commandBar.ToString();
 
@@ -185,14 +180,12 @@ public class XamlStructureTests
     {
         var doc = LoadMainWindow();
         
-        // Helper to check if a TextBox has a KeyBinding for Enter
         bool HasEnterBinding(XElement textBox)
         {
             var keyBindings = textBox.Descendants(av + "KeyBinding");
             return keyBindings.Any(kb => kb.Attribute("Gesture")?.Value == "Enter");
         }
 
-        // Search TextBox
         var searchTextBox = doc.Descendants(av + "TextBox")
             .FirstOrDefault(t => t.Attribute("PlaceholderText")?.Value == "Search mods...");
         Assert.NotNull(searchTextBox);
@@ -220,10 +213,6 @@ public class XamlStructureTests
     {
         var doc = LoadMainWindow();
         
-        // Identified by the mount indicator, not by "StatusMessage" alone: several panels have a
-        // status line of their own — the Tools editor binds Tools.StatusMessage — and matching on
-        // the first Border containing that word found whichever one happened to come first in the
-        // file. MountButtonColor belongs to the real status bar and nothing else.
         var statusBar = doc.Descendants(av + "Border")
             .FirstOrDefault(b =>
                 b.Descendants(av + "TextBlock").Any(tb => tb.Attribute("Text")?.Value.Contains("StatusMessage") == true) &&

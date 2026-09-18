@@ -49,10 +49,6 @@ public class FomodModInstaller : IModInstaller
         FomodPackage package;
         try
         {
-            // Off the calling thread on purpose. Reading anything out of a solid archive decodes
-            // the whole stream, which for a large skin set is tens of seconds — and an async method
-            // runs synchronously up to its first await, so inline means frozen on the UI thread
-            // before the wizard can even appear.
             package = await Task.Run(() => FomodParser.Read(archivePath, extractor));
         }
         catch (Exception ex)
@@ -63,7 +59,6 @@ public class FomodModInstaller : IModInstaller
 
         var config = package.Config;
 
-        // If a preset was supplied (e.g. from a Nexus Collection), auto-apply without showing the wizard.
         if (ctx.FomodPreset != null)
         {
             _log.Log($"[FOMOD] Auto-installing '{config.ModuleName}' using collection preset.");

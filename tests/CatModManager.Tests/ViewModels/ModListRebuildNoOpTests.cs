@@ -39,7 +39,6 @@ public class ModListRebuildNoOpTests
     [Fact]
     public void ARebuildThatDoesChangeTheOrderStillRebuilds()
     {
-        // The cheap way to make the test above pass is to stop rebuilding altogether.
         var vm = WithMods(5);
         var before = vm.DisplayedMods.ToList();
 

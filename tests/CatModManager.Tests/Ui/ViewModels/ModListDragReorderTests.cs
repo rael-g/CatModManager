@@ -46,7 +46,6 @@ public class ModListDragReorderTests
         vm.UpdatePriorities();
         vm.RebuildDisplayedMods();
 
-        // Building the list is itself a change; only what the drag causes is under test.
         gate.Saves.Clear();
         return (vm, gate.Saves);
     }
@@ -62,7 +61,6 @@ public class ModListDragReorderTests
         vm.BeginDragReorder(a);
         vm.DragOver(Row(vm, "C"));
 
-        // The whole point: the list has already changed before the button comes up.
         Assert.Equal(2, vm.AllMods.IndexOf(a));
     }
 
@@ -80,7 +78,6 @@ public class ModListDragReorderTests
 
         vm.EndDragReorder();
 
-        // Saving per step would rewrite the profile once per row crossed.
         Assert.Single(saves);
     }
 
@@ -96,9 +93,6 @@ public class ModListDragReorderTests
 
         vm.BeginDragReorder(b);
 
-        // DragOver fires continuously while the pointer rests on one row. Moving a mod onto its own
-        // slot leaves the order alone, so asserting only on order would not notice the list being
-        // torn down and rebuilt on every mouse event of a stationary pointer.
         for (int i = 0; i < 20; i++) vm.DragOver(b);
 
         Assert.Equal(before, vm.AllMods.Select(m => m.Name));
@@ -123,8 +117,6 @@ public class ModListDragReorderTests
     [Fact]
     public void DragOverWithoutADrag_IsIgnored()
     {
-        // A drop that lands outside the list, or a cancelled drag, must not leave the next stray
-        // DragOver rearranging the load order.
         var (vm, saves) = Build();
         var before = vm.AllMods.Select(m => m.Name).ToArray();
 
@@ -142,9 +134,6 @@ public class ModListDragReorderTests
 
         vm.BeginDragReorder(a);
 
-        // Each step must land the dragged row exactly where the row it passed was standing. If the
-        // displayed list and AllMods drift apart, the next step reads a stale position and the row
-        // walks off in its own direction instead of following the pointer.
         foreach (var name in new[] { "B", "C", "D" })
         {
             int expected = vm.DisplayedMods.IndexOf(Row(vm, name));
@@ -163,7 +152,6 @@ public class ModListDragReorderTests
         vm.DragOver(Row(vm, "C"));
         vm.EndDragReorder();
 
-        // Maintained by hand during the drag, so it has to agree with a full rebuild afterwards.
         var duringDrag = vm.DisplayedMods.Select(m => m.Name).ToArray();
         vm.RebuildDisplayedMods();
         Assert.Equal(duringDrag, vm.DisplayedMods.Select(m => m.Name));
@@ -179,8 +167,6 @@ public class ModListDragReorderTests
         vm.DragOver(Row(vm, "D"));
         vm.EndDragReorder();
 
-        // Dropped onto D's slot, which is the end of AllMods and therefore the lowest priority. The
-        // rows read lowest first, so A lands on the top row — exactly where the pointer left it.
         Assert.Equal(vm.AllMods.Min(m => m.Priority), a.Priority);
         Assert.Same(a, vm.DisplayedMods.First());
     }

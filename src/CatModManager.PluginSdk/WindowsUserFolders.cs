@@ -70,7 +70,6 @@ public class WindowsUserFolders
 
         if (variable == null)
         {
-            // Already an absolute host path, or something we cannot interpret.
             return _fileService.DirectoryExists(windowsPath) ? windowsPath : null;
         }
 
@@ -90,8 +89,6 @@ public class WindowsUserFolders
             best ??= candidate;
         }
 
-        // Only report a path that exists. A save folder that is not there yet is not a folder to
-        // back up, and pointing a restore at an invented path would write saves into nowhere.
         return best != null && _fileService.DirectoryExists(best) ? best : null;
     }
 

@@ -31,14 +31,12 @@ public class CriticalBugTests : IDisposable
     public void SimpleConflictResolver_MUST_Scan_Root_Even_With_Forbidden_Name()
     {
         var resolver = new SimpleConflictResolver(_logService, new SharpCompressArchiveExtractor());
-        // The root itself carries the reserved suffix, which the scanner also uses to skip backups.
         string backupDir = Path.Combine(_tempDir, "Game.CMM_base"); 
         Directory.CreateDirectory(backupDir);
         File.WriteAllText(Path.Combine(backupDir, "test.txt"), "data");
 
         var result = resolver.ResolveConflicts(new List<Mod>(), backupDir, null, null);
 
-        // ASSERT
         Assert.True(result.ContainsKey("test.txt"), "The scanner skipped the root because its own name contains 'CMM_base'.");
     }
 

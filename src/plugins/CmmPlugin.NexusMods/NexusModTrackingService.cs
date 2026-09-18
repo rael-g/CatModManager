@@ -149,7 +149,6 @@ public class NexusModTrackingService
                 GameDomain        = reader.GetString(3),
                 SourceArchivePath = reader.IsDBNull(4) ? null : reader.GetString(4),
             };
-            // Prefer rows whose path is a mod folder (not an archive file)
             if (!archiveExts.Contains(System.IO.Path.GetExtension(path)))
                 return entry;
             fallback ??= entry;
@@ -157,4 +156,3 @@ public class NexusModTrackingService
         return fallback;
     }
 }
-

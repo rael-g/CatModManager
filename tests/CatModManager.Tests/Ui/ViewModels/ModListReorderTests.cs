@@ -28,8 +28,6 @@ public class ModListReorderTests
 
         vm.IsReorderEnabled = true;
 
-        // AllMods is stored highest-priority-first and the rows read the other way round, so the
-        // bottom row is the one that overwrites the others.
         Assert.Equal(new[] { "C", "B", "A" }, vm.DisplayedMods.Select(m => m.Name));
         Assert.Equal(vm.DisplayedMods.Max(m => m.Priority), vm.DisplayedMods.Last().Priority);
     }
@@ -43,8 +41,6 @@ public class ModListReorderTests
         vm.IsReorderEnabled = true;
         vm.IsReorderEnabled = false;
 
-        // Sorting is a view concern. If merely looking at the list a different way re-ranked mods,
-        // the load order would drift without the user ever editing it.
         Assert.Equal(before, vm.AllMods.ToDictionary(m => m.Name, m => m.Priority));
     }
 
@@ -63,8 +59,6 @@ public class ModListReorderTests
     [Fact]
     public void MoveUp_MovesTheRowUpOnScreen_UnderEitherSortDirection()
     {
-        // The trap: AllMods is stored highest-priority-first, so under an ascending sort it is the
-        // reverse of the screen, and moving "up" by AllMods index visibly moves the row down.
         foreach (bool ascending in new[] { false, true })
         {
             var vm = WithMods("A", "B", "C");
@@ -97,8 +91,6 @@ public class ModListReorderTests
     [Fact]
     public void MovingARow_ChangesWhoWins()
     {
-        // The point of reordering at all: the mod dragged to the winning end must overwrite the
-        // rest — which under the default direction is the bottom row, not the top.
         var vm = WithMods("A", "B", "C");
         vm.IsReorderEnabled = true;
 

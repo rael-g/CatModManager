@@ -49,7 +49,7 @@ public class SaveDetector
 
                 string pattern = FindSaveFolderPattern(table);
 
-                if (string.IsNullOrWhiteSpace(pattern)) continue;  // not a save-managed game
+                if (string.IsNullOrWhiteSpace(pattern)) continue;
 
                 string gameId     = table.TryGetValue("GameId",      out var gid)  ? gid.Get<string>()  : "";
                 string display    = table.TryGetValue("DisplayName",  out var dsp)  ? dsp.Get<string>()  : gameId;
@@ -57,7 +57,6 @@ public class SaveDetector
                     ? req.Get<string[]>()
                     : [];
 
-                // Keep only the exe files as executable matchers
                 string[] exeNames = required
                     .Where(f => f.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
                     .ToArray();
@@ -72,7 +71,6 @@ public class SaveDetector
                     SaveFolderPattern = pattern
                 };
 
-                // User definitions override bundled ones with the same GameId
                 int existing = _defs.FindIndex(d => d.GameId == gameId);
                 if (existing >= 0) _defs[existing] = def;
                 else               _defs.Add(def);
@@ -167,4 +165,3 @@ public class SaveDetector
                                      int steamAppId = 0, string? winePrefixPath = null)
         => _userFolders.Resolve(def.SaveFolderPattern, gameFolder, executablePath, steamAppId, winePrefixPath);
 }
-

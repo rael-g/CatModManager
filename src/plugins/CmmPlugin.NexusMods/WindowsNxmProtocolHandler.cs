@@ -63,7 +63,6 @@ internal class WindowsNxmProtocolHandler : INxmProtocolHandler
         }
         catch
         {
-            // Silently ignore registration errors
         }
         finally
         {
@@ -79,7 +78,6 @@ internal class WindowsNxmProtocolHandler : INxmProtocolHandler
         }
         catch
         {
-            // Silently ignore unregistration errors
         }
         finally
         {

@@ -152,8 +152,6 @@ public sealed class CmmDialog<T>
 
         if (_opened is { } setup) window.Opened += (_, _) => setup(window, Answer);
 
-        // The body stretches and the buttons do not, so a list body scrolls instead of pushing the
-        // answers off the bottom of a fixed-height window.
         var grid = new Grid
         {
             Margin           = new Thickness(24),

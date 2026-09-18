@@ -49,7 +49,6 @@ public partial class MountPointEditorDialog : Window
 
     private async Task BrowseAsync()
     {
-        // Start where the mount point already points, else next to the game.
         if (await CmmPick.FolderAsync(this, "Select Mount Point Folder",
                 PathBox.Text, _fallbackStartFolder) is { } picked)
             PathBox.Text = picked;

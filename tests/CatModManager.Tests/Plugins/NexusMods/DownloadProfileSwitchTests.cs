@@ -102,7 +102,6 @@ public class DownloadProfileSwitchTests : IDisposable
 
         _service.LoadDownloads("beta");
 
-        // The transfer finishes while beta is open.
         entry.IsActive  = false;
         entry.Status    = "Done";
         entry.LocalPath = "/downloads/big.7z";

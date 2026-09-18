@@ -78,8 +78,6 @@ public partial class GameSettingsDialog : Window
         ModReconcileResult? scan = null;
         if (modsFolderMoved)
         {
-            // Pointing somewhere else invalidates every path in the list at once, so the scan is
-            // shown before it is applied. No file is touched either way — only the list changes.
             scan = await vm.ScanModsFolderAsync(chosenModsFolder);
             if (scan is not { } proposed) { vm.GameConfig.ModsFolderPath = opened.ModsFolderPath; modsFolderMoved = false; }
             else if (proposed.Added.Count > 0 || proposed.Removed.Count > 0)
@@ -93,7 +91,6 @@ public partial class GameSettingsDialog : Window
 
                 if (!confirmed)
                 {
-                    // Only this field goes back. Refusing the folder is not refusing the edit.
                     vm.GameConfig.ModsFolderPath = opened.ModsFolderPath;
                     scan = null;
                     modsFolderMoved = false;
@@ -109,8 +106,6 @@ public partial class GameSettingsDialog : Window
 
         if (scan is { } accepted) vm.ApplyModFolderScan(accepted);
 
-        // Picking the executable is what fills the three folders, so this is the moment the game
-        // first knows where its mods are — and the moment they can appear in the list.
         if (executableMoved && !modsFolderMoved) await vm.AdoptGameFoldersAsync();
 
         Close();
@@ -138,7 +133,6 @@ public partial class GameSettingsDialog : Window
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
-    // ── Folder pickers ────────────────────────────────────────────────────────
 
     private void SelectGame_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
@@ -150,8 +144,6 @@ public partial class GameSettingsDialog : Window
         if (await CmmPick.FileAsync(this, "Select Game Executable", [CmmPick.Executables], startDir)
             is not { } picked) return;
 
-        // Only the field. Adopting the folders it implies is part of Save, so that cancelling after
-        // browsing around leaves the game exactly as it was found.
         vm.GameConfig.GameExecutablePath = picked;
     });
 
@@ -171,8 +163,6 @@ public partial class GameSettingsDialog : Window
         if (await CmmPick.FolderAsync(this, "Select Mods Folder",
                 vm.GameConfig.ModsFolderPath, vm.GameConfig.BaseFolderPath) is not { } picked) return;
 
-        // Just the field: the scan, its confirmation and its rollback belong to the dialog's Save
-        // and Cancel, not to one picker.
         vm.GameConfig.ModsFolderPath = picked;
     });
 
@@ -194,7 +184,6 @@ public partial class GameSettingsDialog : Window
             vm.GameConfig.DownloadsFolderPath = picked;
     });
 
-    // ── Mount points ──────────────────────────────────────────────────────────
 
     private void AddMountPoint_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {
@@ -240,7 +229,6 @@ public partial class GameSettingsDialog : Window
 
         if (mp.IsGameDefined)
         {
-            // Game-defined: store a path override (the name stays the game definition's).
             vm.GameConfig.OverrideGameDefinedMountPointPath(mp.Id, mp.Name, result.Value.Path);
         }
         else

@@ -80,8 +80,6 @@ public static class FileFacts
         finally { try { System.IO.File.Delete(probe); } catch { } }
     }
 
-    // ── Linux ────────────────────────────────────────────────────────────────
-
     /// <summary>
     /// statx rather than stat: <c>struct stat</c> is laid out differently per architecture and libc
     /// version, while <c>struct statx</c> is fixed-width and kernel-defined, so one declaration is
@@ -113,8 +111,6 @@ public static class FileFacts
 
     [DllImport("libc", EntryPoint = "statx", SetLastError = true, CharSet = CharSet.Ansi)]
     private static extern int statx(int dirfd, string pathname, int flags, uint mask, out Statx buf);
-
-    // ── Windows ──────────────────────────────────────────────────────────────
 
     private static string? WindowsIdentity(string path)
     {

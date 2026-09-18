@@ -41,7 +41,6 @@ public class SimpleConflictResolverTests : IDisposable
         var result = resolver.ResolveConflicts(mods, baseDir);
 
         Assert.True(result.ContainsKey("file.txt"));
-        // The source carries a path, not bytes, so the mod it came from is what there is to assert.
         var source = result["file.txt"] as PhysicalFileSource;
         Assert.Contains("Mod1", source!.FilePath);
     }
@@ -231,7 +230,6 @@ public class SimpleConflictResolverTests : IDisposable
         Assert.Equal(2, ConflictsOf(reports, "High").Count);
         Assert.All(ConflictsOf(reports, "High"), c => Assert.Equal(ConflictType.Wins, c.Type));
 
-        // The middle mod loses to High and claims no win over Low, whom it does outrank.
         var mid = Assert.Single(ConflictsOf(reports, "Mid"));
         Assert.Equal(ConflictType.Loses, mid.Type);
         Assert.Equal("High", mid.OtherModName);

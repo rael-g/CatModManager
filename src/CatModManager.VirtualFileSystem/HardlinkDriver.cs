@@ -83,8 +83,6 @@ public class HardlinkDriver : IFileSystemDriver
         _backupRoot = backupRoot;
     }
 
-    // ── IFileSystemDriver ────────────────────────────────────────────────────
-
     public void Mount(string mountPoint, IFileSystem fileSystem)
     {
         if (_isMounted) return;
@@ -97,10 +95,6 @@ public class HardlinkDriver : IFileSystemDriver
         // otherwise look older than the mount that deployed it.
         _store.BeginMount(mountPoint, FileFacts.ClockOf(mountPoint));
 
-        // Everything from here to Save() is the window where the game folder is modified but
-        // nothing is recorded anywhere. Any escape from it without undoing the work leaves the
-        // user's real game files renamed to dot-backups that no future unmount and no crash
-        // recovery will ever restore, because the DB never learned they existed.
         try
         {
             WalkAndLink(this, fileSystem, "", mountPoint, entries, new HashSet<string>(PathComparer));
@@ -110,15 +104,9 @@ public class HardlinkDriver : IFileSystemDriver
         {
             var stranded = Rollback(entries);
 
-            // Whatever rollback could not undo is still sitting in the game folder. Recording it
-            // is the only way the next unmount — or the next startup's crash recovery — can find
-            // it: an unrecorded link is invisible to this driver forever, and the real game file
-            // it displaced stays a dot-backup nobody will ever restore.
             if (stranded.Count > 0)
                 try { _store.Save(mountPoint, stranded); } catch { /* nothing better to try */ }
 
-            // Losing write access to the state store is worth its own advice; anything else
-            // propagates as-is, with the diagnosis WalkAndLink already attached.
             if (ex is UnauthorizedAccessException)
                 throw new IOException(
                     $"Cannot persist crash-recovery state for '{mountPoint}'. " +
@@ -198,25 +186,15 @@ public class HardlinkDriver : IFileSystemDriver
             entries = _store.Load(_mountPoint);
         }
 
-        // "Gone" and "cannot be reached" arrive here as the same answer: File.Delete is silent about
-        // a missing file and about a missing tree, File.Exists says false for both, and Identify
-        // returns null either way. Judged per entry they all look reverted, the state is cleared, and
-        // the links and backups on the drive that is not plugged in stop being anybody's to undo.
-        //
-        // The mount point is where the difference is still visible.
         if (entries.Count > 0 && _mountPoint != null && !Directory.Exists(_mountPoint))
             throw new IOException(
                 $"'{_mountPoint}' cannot be reached, so the {entries.Count} file(s) deployed there " +
                 $"cannot be taken back out. The record of them is kept: reconnect the drive or mount " +
                 $"the filesystem and unmount again.");
 
-        // Unordered: the deepest-first pass below sorts by length anyway, and a sorted set pays a
-        // comparison per insert for every ancestor of every entry.
         var dirsToCheck = new HashSet<string>(PathComparer);
         var failed      = new List<HardlinkStateEntry>();
 
-        // Deployed by us, and no longer what we deployed. The path is ours; the file sitting at it
-        // is not, so it does not belong in the set the survey treats as already accounted for.
         var replaced = new HashSet<string>(PathComparer);
 
         foreach (var e in entries)
@@ -246,33 +224,21 @@ public class HardlinkDriver : IFileSystemDriver
             }
             catch
             {
-                // Remembered, not swallowed: a file the game still holds open must keep its record,
-                // or the link stays in the game folder with nothing saying it is ours.
                 failed.Add(e);
                 continue;
             }
 
-            // Both trees: the game folder is left with the directories a mod's files created, and
-            // the backup tree with the mirror of them the originals were filed into. Sweeping only
-            // the first one leaves a skeleton under the backup root that never shrinks.
             CollectAncestors(e.DestPath, dirsToCheck);
             if (e.BackupPath != null) CollectAncestors(e.BackupPath, dirsToCheck);
         }
 
-        // Said, not surveyed. Working out what is left in the folder needs every mount point that
-        // reaches into it to have reverted first, and this driver only knows about one of them.
         _revertedMountPoint = _mountPoint;
         foreach (var e in entries)
         {
-            // A replaced destination is left out on purpose: it holds the newer version of a file
-            // the profile owns, and the survey is the only thing that can offer to keep it. Counting
-            // it as ours is how an edit made through the game's own settings screens ends up
-            // shadowed by the older copy on every following mount, without a word.
             if (!replaced.Contains(e.DestPath)) _reverted.Add(e.DestPath);
             if (e.BackupPath != null) _reverted.Add(e.BackupPath);
         }
 
-        // Remove empty directories that were created for mod files, deepest first
         foreach (var dir in dirsToCheck.OrderByDescending(d => d.Length))
         {
             try
@@ -291,19 +257,12 @@ public class HardlinkDriver : IFileSystemDriver
             return;
         }
 
-        // Something is still deployed. Narrow the stored state down to just those entries so a
-        // retry — or the crash recovery on the next launch — knows exactly what is left to undo.
-        // In crash-recovery mode (_mountPoint == null) the entries span every mount point and
-        // carry no mount point of their own, so the whole set stays: re-reverting an entry that
-        // already succeeded is a no-op, losing one is not.
         if (_mountPoint != null)
         {
             _store.Clear(_mountPoint);
             _store.Save(_mountPoint, failed);
         }
 
-        // Thrown, not logged. The caller's retry loop only reacts to IOException, and it never
-        // fired before because every failure was absorbed here.
         throw new IOException(
             $"{failed.Count} of {entries.Count} file(s) could not be reverted; " +
             $"first: '{failed[0].DestPath}'");
@@ -376,8 +335,6 @@ public class HardlinkDriver : IFileSystemDriver
         bool restored = e.BackupPath != null && File.Exists(e.BackupPath);
         if (restored)
         {
-            // A file of the game, replaced from outside while a mod was standing in for it. That is
-            // what a platform update looks like from here, and the only evidence for saying so.
             _rewrittenGameFiles++;
             try { File.Delete(e.BackupPath!); } catch { }
         }
@@ -413,8 +370,6 @@ public class HardlinkDriver : IFileSystemDriver
 
     public void Dispose() => Unmount();
 
-    // ── Link walk ────────────────────────────────────────────────────────────
-
     /// <param name="createdDirs">
     /// Destination directories already created. <see cref="Directory.CreateDirectory"/> is a syscall
     /// even when the directory is already there, and every file in a mod shares its parent.
@@ -444,7 +399,6 @@ public class HardlinkDriver : IFileSystemDriver
 
             var destPath = Path.Combine(mountPoint, rel);
 
-            // physPath may carry a \\?\ long-path prefix; strip it for comparison.
             var physPathNorm = physPath.StartsWith(@"\\?\", StringComparison.Ordinal) ? physPath[4..] : physPath;
 
             // File is already at the destination (unoverridden base game file) — no action needed.
@@ -458,11 +412,6 @@ public class HardlinkDriver : IFileSystemDriver
             string? backupPath = null;
             if (File.Exists(destPath))
             {
-                // A destination that is already a hard link to this very mod file is this driver's
-                // own work, left behind by a session that never got to unmount. Moving it aside
-                // would file a mod file away as if it were the player's original — and the next
-                // unmount would then "restore" it over the real game file. Adopt it instead: record
-                // it so unmount removes it, and leave the link exactly where it is.
                 if (driver.IsSameFile(destPath, physPath))
                 {
                     entries.Add(new HardlinkStateEntry(
@@ -479,9 +428,6 @@ public class HardlinkDriver : IFileSystemDriver
                 }
                 catch (Exception ex)
                 {
-                    // The raw exception names one path and does not say which role it played, so a
-                    // failure here read as "could not find <backup>" — a file that is supposed not
-                    // to exist yet. Say what was being moved where, and what was actually on disk.
                     throw new IOException(
                         $"Could not set aside the existing file before linking a mod over it.\n" +
                         $"  entry:      '{rel}'\n" +
@@ -519,8 +465,6 @@ public class HardlinkDriver : IFileSystemDriver
 
             driver.DeployFile(physPath, destPath, rel);
 
-            // Identity only exists once the file does, and the entry has to be on the list before
-            // then. Amending it is what keeps both true.
             entries[^1] = entries[^1] with
             {
                 Identity  = driver.Identify(destPath),
@@ -528,8 +472,6 @@ public class HardlinkDriver : IFileSystemDriver
             };
         }
     }
-
-    // ── Deploy (overridable for testing) ─────────────────────────────────────
 
     /// <summary>
     /// Deploys <paramref name="sourcePath"/> to <paramref name="destPath"/>.
@@ -562,10 +504,6 @@ public class HardlinkDriver : IFileSystemDriver
 
         const int EEXIST = 17;
         if (errno == EEXIST)
-            // The caller only reaches here after File.Exists(destPath) came back false, so something
-            // is at that name that File.Exists does not count: a directory, a dangling symlink, or
-            // an entry created since the check. "errno 17" alone cannot tell those apart, and every
-            // occurrence so far has cost an archaeology session to guess at. Say what is there.
             throw new IOException(
                 $"link() failed for '{relPath}': errno 17 (EEXIST) — the destination name is already taken.\n" +
                 $"  source: '{sourcePath}'\n" +
@@ -593,8 +531,6 @@ public class HardlinkDriver : IFileSystemDriver
             $"Copying instead — this mount takes disk space, and edits made to the deployed files do " +
             $"not reach the mods and are lost on unmount.");
     }
-
-    // ── Helpers ──────────────────────────────────────────────────────────────
 
     /// <summary>Windows paths are case-insensitive; Linux paths are not.</summary>
     private static StringComparison PathComparison => OperatingSystem.IsWindows()
@@ -648,8 +584,6 @@ public class HardlinkDriver : IFileSystemDriver
 
             var info = new FileInfo(path);
             if (!info.Exists)
-                // Neither a file nor a directory, yet the name is taken: a dangling symlink, or an
-                // entry that appeared between the check and the call.
                 return $"  what is there: name taken but neither file nor directory " +
                        $"(dangling symlink, or created since the check).\n" +
                        $"  link target: '{info.LinkTarget ?? "<none>"}'\n{Diagnose(path, path)}";
@@ -671,8 +605,6 @@ public class HardlinkDriver : IFileSystemDriver
             var dir = Path.GetDirectoryName(source)!;
             sb.Append("  dest dir:   '").Append(dir).Append("' exists: ").AppendLine(Directory.Exists(dir).ToString());
 
-            // Every entry sharing the stem, dot-prefixed ones included. A "<stem>*" pattern skips
-            // exactly the backup names this code creates, which are the ones worth seeing here.
             var stem = Path.GetFileNameWithoutExtension(source);
             var kin = Directory.EnumerateFileSystemEntries(dir)
                                .Select(Path.GetFileName)
@@ -680,8 +612,6 @@ public class HardlinkDriver : IFileSystemDriver
                                .OrderBy(n => n, PathComparer);
             sb.Append("  siblings:   ").AppendLine(string.Join(", ", kin));
 
-            // A directory sitting where the backup should go, or a dangling symlink, both read as
-            // "does not exist" to File.Exists while still being in the way of a rename.
             sb.Append("  dest kind:  ").AppendLine(
                 File.Exists(dest) ? "file" : Directory.Exists(dest) ? "DIRECTORY" : "absent");
 

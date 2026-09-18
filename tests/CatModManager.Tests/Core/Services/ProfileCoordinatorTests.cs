@@ -81,8 +81,6 @@ public class ProfileCoordinatorTests
         Assert.Equal("wine", tool.ExecutablePath);
         Assert.True(tool.MountBeforeLaunch);
 
-        // And it comes back — the arguments especially, since a command like "wine" is useless
-        // without them.
         _tools.LoadTools([]);
         _coordinator.ApplyLoadedGame(game);
 
@@ -121,7 +119,6 @@ public class ProfileCoordinatorTests
 
         _coordinator.ApplyLoadedProfile(profile);
 
-        // The folders are not here any more: they come from the game, through ApplyLoadedGame.
         Assert.Single(_modList.AllMods);
         Assert.Equal("NewMod", _modList.AllMods[0].Name);
         Assert.True(_refreshCalled);

@@ -15,8 +15,6 @@ public class ProfileRegressionTests : IDisposable
     private readonly MockModScanner _mockScanner = new();
     private readonly IProfileService _profileService;
 
-    // A real one, on the same database as the profiles: profiles.game_id is a foreign key, so a
-    // game that exists only in a fake is a game the insert refuses.
     private readonly IGameService _gameService;
     private readonly MockModManagementService _mockModManagementService = new();
     private readonly MockProcessService _mockProcessService = new();
@@ -32,8 +30,6 @@ public class ProfileRegressionTests : IDisposable
         _pathService = new MockCatPathService(Path.Combine(_tempDir, "AppData"));
         
         var db = new AppDatabase(_pathService);
-        // Real services, not doubles: these tests are about what SQLite does with a profile, and
-        // the path service keeps cmm.db inside this test's own temp directory.
         _profileService = new SqliteProfileService(db);
         _gameService    = new SqliteGameService(db);
         _configService = new ConfigService(db, new MockLogService());
@@ -84,9 +80,6 @@ public class ProfileRegressionTests : IDisposable
     {
         var vm = CreateVm();
 
-        // The constructor starts loading the profile list in the background. Creating a profile
-        // before that finishes lets its RefreshListAsync clear the list and refill it from a
-        // snapshot taken before our profile existed — leaving AvailableProfiles empty.
         await vm.InitialLoadTask;
 
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
@@ -102,8 +95,6 @@ public class ProfileRegressionTests : IDisposable
         var vm = CreateVm();
         await vm.InitialLoadTask;
 
-        // A game first: a profile with none is parked, and a parked profile has no inventory to
-        // hang mods on — by design, since the folder they would belong to has not been chosen.
         long gameId = await _gameService.SaveGameAsync(new Game
         {
             DisplayName  = "Test game",
@@ -111,19 +102,14 @@ public class ProfileRegressionTests : IDisposable
         });
         await vm.GameManager.RefreshListAsync(gameId);
 
-        // Two profiles, each with its own mod list — which is what a profile is, now that the
-        // folders and the launch line belong to the game.
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
         long profileA = vm.ProfileManager.CurrentProfile!.Id;
         vm.ModList.AllMods.Add(new Mod("OnlyInA", "/mods/OnlyInA", 0));
         await vm.ProfileManager.SaveProfileCommand.ExecuteAsync(null);
 
-        // The second profile of the same game sees that mod too — it is installed for the game —
-        // but unticked, because nobody asked for it here.
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
         Assert.False(Assert.Single(vm.ModList.AllMods).IsEnabled);
 
-        // Switch through the method rather than the property setter, whose load is fire-and-forget.
         await vm.ProfileManager.LoadProfileAsync(profileA);
 
         var carried = Assert.Single(vm.ModList.AllMods);
@@ -137,22 +123,17 @@ public class ProfileRegressionTests : IDisposable
         var vm = CreateVm();
         await vm.InitialLoadTask;
 
-        // Create a profile with a known name
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
         string originalName = vm.ProfileManager.CurrentProfileName!;
 
-        // Set a new name and rename
         string newName = originalName + "_Renamed";
         vm.ProfileManager.ProfileDisplayName = newName;
         await vm.ProfileManager.RenameProfileCommand.ExecuteAsync(null);
 
-        // CurrentProfileName must be updated
         Assert.Equal(newName, vm.ProfileManager.CurrentProfileName);
         Assert.Contains(vm.ProfileManager.AvailableProfiles,     p => p.Name == newName);
         Assert.DoesNotContain(vm.ProfileManager.AvailableProfiles, p => p.Name == originalName);
 
-        // And in storage, not just in the list: a rename done as "save under the new name, then
-        // delete the old" leaves both behind whenever the delete fails.
         var stored = await StoredNames();
         Assert.Contains(newName, stored);
         Assert.DoesNotContain(originalName, stored);
@@ -176,7 +157,6 @@ public class ProfileRegressionTests : IDisposable
         var vm = CreateVm();
         await vm.InitialLoadTask;
 
-        // Two profiles: deleting the only one has nothing to fall back to.
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
         string survivor = vm.ProfileManager.CurrentProfileName!;
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
@@ -187,9 +167,6 @@ public class ProfileRegressionTests : IDisposable
 
         vm.ProfileManager.ConfirmDelete = _ => Task.FromResult(true);
 
-        // DeleteProfile must not block the calling thread on the confirmation dialog, or awaiting
-        // the command never returns. A timeout, not an await, is what turns that into a failed test
-        // instead of a hung run.
         var delete = vm.ProfileManager.DeleteProfileCommand.ExecuteAsync(null);
         var finished = await Task.WhenAny(delete, Task.Delay(5000));
         Assert.True(finished == delete, "DeleteProfile deadlocked.");
@@ -198,14 +175,11 @@ public class ProfileRegressionTests : IDisposable
         Assert.DoesNotContain(vm.ProfileManager.AvailableProfiles, p => p.Name == doomed);
         Assert.DoesNotContain(doomed, await StoredNames());
 
-        // Something else is open — which one does not matter, only that the window is not left
-        // pointing at a profile that no longer exists.
         Assert.NotNull(vm.ProfileManager.CurrentProfile);
         Assert.NotEqual(doomed, vm.ProfileManager.CurrentProfileName);
         Assert.Contains(survivor, await StoredNames());
     }
 
-    // MOCKS
     private class MockCatPathService : ICatPathService {
         public string BaseDataPath { get; }
         public string GameSupportsPath => Path.Combine(BaseDataPath, "game_definitions");

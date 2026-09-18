@@ -75,7 +75,6 @@ public class FomodWizardViewModel
         _config = config;
         ApplyDefaults();
 
-        // The first step is not necessarily step 0: a config may gate even that one behind a flag.
         _currentStepIndex = VisibleStepIndices.FirstOrDefault();
     }
 
@@ -90,7 +89,6 @@ public class FomodWizardViewModel
                     group.Plugins.Where(p => p.IsDefault || group.Type == GroupType.SelectAll)
                                  .Select(p => p.Name));
 
-                // SelectExactlyOne / SelectAtLeastOne with no default → select first
                 if (defaultSet.Count == 0 && group.Plugins.Count > 0 &&
                     group.Type is GroupType.SelectExactlyOne or GroupType.SelectAtLeastOne)
                     defaultSet.Add(group.Plugins[0].Name);
@@ -100,8 +98,6 @@ public class FomodWizardViewModel
         }
     }
 
-    // Move to the next/previous *reachable* step, not the next index: the skipped ones are exactly
-    // what the flags just ruled out.
     public void GoNext()
     {
         foreach (var i in VisibleStepIndices)
@@ -171,14 +167,12 @@ public class FomodWizardViewModel
         {
             case GroupType.SelectExactlyOne:
             case GroupType.SelectAtMostOne:
-                // Single-select: replace
                 set.Clear();
                 set.Add(plugin.Name);
                 break;
             case GroupType.SelectAll:
-                break; // cannot change
+                break;
             default:
-                // Multi-select: toggle
                 if (!set.Remove(plugin.Name))
                     set.Add(plugin.Name);
                 break;
@@ -193,12 +187,9 @@ public class FomodWizardViewModel
     {
         var mapping = new FileMapping();
 
-        // Required files (always installed)
         foreach (var f in _config.RequiredInstallFiles)
             AddFilesToMapping(mapping, f);
 
-        // Selected options — from the steps the user actually walked through. A selection left
-        // behind in a step that later became unreachable is not a choice the user stands by.
         var flags = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
 
         foreach (var i in VisibleStepIndices)
@@ -217,7 +208,6 @@ public class FomodWizardViewModel
             }
         }
 
-        // Conditional installs, now that the final flag state is known.
         foreach (var conditional in _config.ConditionalInstalls)
         {
             if (conditional.When != null && !conditional.When.IsSatisfiedBy(flags)) continue;
@@ -249,4 +239,3 @@ public class FomodWizardViewModel
         return $"{stepIdx}::{groupIdx}::{group.Name}";
     }
 }
-

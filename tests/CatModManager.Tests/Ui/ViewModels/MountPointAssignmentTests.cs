@@ -57,7 +57,6 @@ public class MountPointAssignmentTests : IDisposable
             new CatModManager.Ui.Plugins.AppSessionState(),
             new MockPluginLoader());
 
-        // Two mount points, no game-defined ones: the first is what "default" means here.
         _vm.GameConfig.UserMountPoints.Add(new MountPointDef { Id = "data",     Name = "Data",     Path = "Data"     });
         _vm.GameConfig.UserMountPoints.Add(new MountPointDef { Id = "override", Name = "Override", Path = "Override" });
     }

@@ -21,8 +21,6 @@ namespace CatModManager.Tests.ViewModels;
 /// </summary>
 public class InstallPersistsTests
 {
-    // AvaloniaFact, not Fact: the install path marshals list updates through
-    // Dispatcher.UIThread, which never completes without a dispatcher running.
     [AvaloniaFact]
     public async Task FinishingAnInstallNotifiesTheOwner()
     {

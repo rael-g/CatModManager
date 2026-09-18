@@ -46,36 +46,29 @@ public class VfsLifecycleCoordinatorTests
     [Fact]
     public async Task ToggleMount_Should_Fail_If_No_Game_Selected()
     {
-        // SETUP: No game support selected
         _gameConfig.ActiveGameSupport = null!; 
         _gameConfig.BaseFolderPath = "C:\\Game";
 
-        // ACT
         var result = await _coordinator.ToggleMountInternal();
         
-        // ASSERT
         Assert.False(result.IsSuccess);
         Assert.Equal("No game selected.", result.ErrorMessage);
         Assert.False(_coordinator.IsVfsMounted);
         
-        // Ensure orchestrator was NEVER called
         Assert.Equal(0, _orchestrator.MountCount);
     }
 
     [Fact]
     public async Task ToggleMount_Should_Mount_Successfully_When_Valid()
     {
-        // SETUP
         var mockGame = Substitute.For<IGameSupport>();
         mockGame.GameId.Returns("test-game");
         _gameConfig.ActiveGameSupport = mockGame;
         _gameConfig.BaseFolderPath = "C:\\Game";
         
 
-        // ACT
         var result = await _coordinator.ToggleMountInternal();
 
-        // ASSERT
         Assert.True(result.IsSuccess);
         Assert.True(_coordinator.IsVfsMounted);
         Assert.True(_syncCalled);
@@ -87,7 +80,6 @@ public class VfsLifecycleCoordinatorTests
     [Fact]
     public async Task ToggleMount_Should_Unmount_Successfully_If_Already_Mounted()
     {
-        // SETUP: Force mounted state
         var mockGame = Substitute.For<IGameSupport>();
         _gameConfig.ActiveGameSupport = mockGame;
         _gameConfig.BaseFolderPath = "C:\\Game";
@@ -96,10 +88,8 @@ public class VfsLifecycleCoordinatorTests
         Assert.True(_coordinator.IsVfsMounted);
 
 
-        // ACT: Toggle again to unmount
         var result = await _coordinator.ToggleMountInternal();
 
-        // ASSERT
         Assert.True(result.IsSuccess);
         Assert.False(_coordinator.IsVfsMounted);
         Assert.Contains("Unmounted", _coordinator.StatusMessage);

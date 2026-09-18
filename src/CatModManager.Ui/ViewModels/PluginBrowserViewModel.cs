@@ -51,7 +51,6 @@ public partial class PluginBrowserViewModel : ObservableObject
         RefreshInstalledPlugins();
     }
 
-    // ── Search ────────────────────────────────────────────────────────────────
 
     [RelayCommand]
     private Task Search() => RunSearchAsync(reset: true);
@@ -142,7 +141,6 @@ public partial class PluginBrowserViewModel : ObservableObject
         }
     }
 
-    // ── Installed tab ─────────────────────────────────────────────────────────
 
     [RelayCommand]
     public void RefreshInstalledPlugins()

@@ -120,7 +120,6 @@ public class NexusCollectionResolver
             .Select(m =>
             {
                 var src = m.Source!;
-                // Prefer the GraphQL name — it's always current, the manifest snapshot may be stale.
                 string name = byIds.TryGetValue((src.ModId, (int)src.FileId), out var g)
                     ? (g.File?.Mod?.Name ?? m.Name)
                     : m.Name;

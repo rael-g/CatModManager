@@ -60,7 +60,6 @@ public class DownloadCardSubscriptionTests : IDisposable
         int afterFirstBuild = SubscriberCount(entry);
         Assert.True(afterFirstBuild >= 1, "The card should be listening to its entry at all.");
 
-        // What a batch of downloads does to this control: many rebuilds over the same entries.
         for (int i = 0; i < 25; i++)
         {
             service.Downloads.Add(new DownloadEntry { ModName = $"Other {i}" });
