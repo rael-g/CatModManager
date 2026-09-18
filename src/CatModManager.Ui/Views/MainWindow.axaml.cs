@@ -154,18 +154,6 @@ public partial class MainWindow : Window
                 RebuildInspectorTabs(vm);
         };
 
-        var listBox = this.FindControl<ListBox>("ModsListBox");
-        if (listBox != null)
-        {
-            listBox.SelectionChanged += (_, _) =>
-                vm.ModList.SelectedMods = listBox.SelectedItems?.OfType<Mod>().ToList() ?? new System.Collections.Generic.List<Mod>();
-
-            if (listBox.ContextMenu != null)
-            {
-                listBox.ContextMenu.Opening += (_, _) => RebuildPluginContextMenuItems(vm, listBox.ContextMenu);
-            }
-        }
-
         RebuildInspectorTabs(vm);
         BuildPluginMenuActions(vm);
     }
@@ -195,7 +183,7 @@ public partial class MainWindow : Window
                 .Select(a => new MenuEntry(a.Label, () => a.IsEnabled, a.ExecuteAsync))
                 .ToList();
 
-            var refresh = Fill(vm, target, entries);
+            var refresh = ContributedMenuHost.Fill(vm, target, entries);
             target.SubmenuOpened += (_, _) => refresh();
         }
     }
@@ -203,27 +191,6 @@ public partial class MainWindow : Window
     /// <summary>The header as the contribution spells it, without the underscore Avalonia reads.</summary>
     private static string StripAccessKey(string? header) => header?.Replace("_", "") ?? "";
 
-    private void RebuildPluginContextMenuItems(MainWindowViewModel vm, ContextMenu menu)
-    {
-        IModInfo? mod = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
-
-        _ = Fill(vm, menu, mod == null
-            ? []
-            : vm.PluginModContextActions
-                .Where(a => a.IsVisible(mod))
-                .Select(a => new MenuEntry(a.Label, () => true, () => a.ExecuteAsync(mod))));
-    }
-
-    private static Action Fill(MainWindowViewModel vm, ItemsControl menu, IEnumerable<MenuEntry> entries) =>
-        ContributedMenu.Fill(menu, entries,
-            message      => vm.StatusMessage = message,
-            (label, ex)  => vm.LogError($"Menu action '{label}' failed", ex));
-
-    /// <summary>
-    /// Rebuilds the inspector strip from the registered tabs, dropping the ones that say they do not
-    /// apply to the selection. The whole strip is rebuilt rather than patched: a tab appearing or
-    /// disappearing moves the ones after it, and there is nothing here worth the bookkeeping to keep.
-    /// </summary>
     /// <summary>
     /// The position of a tab id among the tabs actually on screen, or -1 when it is not one of them.
     /// A hidden tab takes no slot, so this has to skip the same ones the strip does.
@@ -242,6 +209,11 @@ public partial class MainWindow : Window
         return -1;
     }
 
+    /// <summary>
+    /// Rebuilds the inspector strip from the registered tabs, dropping the ones that say they do not
+    /// apply to the selection. The whole strip is rebuilt rather than patched: a tab appearing or
+    /// disappearing moves the ones after it, and there is nothing here worth the bookkeeping to keep.
+    /// </summary>
     private void RebuildInspectorTabs(MainWindowViewModel vm)
     {
         var tc = this.FindControl<TabControl>("InspectorTabControl");

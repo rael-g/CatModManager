@@ -83,6 +83,34 @@ public class HeadlessUiTests
     }
 
     /// <summary>
+    /// The list lives in a control of its own, and a lookup by name from the window would silently
+    /// find nothing — which is what happened. Selecting a row has to still reach the view model.
+    /// </summary>
+    [AvaloniaFact]
+    public void SelectingARow_ReachesTheViewModel()
+    {
+        var window = new MainWindow();
+        var app = (App)Application.Current!;
+        var vm = app.Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = vm;
+        window.Show();
+
+        var listBox = window.GetVisualDescendants().OfType<ListBox>().FirstOrDefault(c => c.Name == "ModsListBox");
+        Assert.NotNull(listBox);
+        Assert.NotNull(listBox.ContextMenu);
+
+        vm.ModList.AllMods.Clear();
+        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Picked", "path", 0, true, "Cat"));
+        vm.ModList.RebuildDisplayedMods();
+        Dispatcher.UIThread.RunJobs();
+
+        listBox.SelectedIndex = 0;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal("Picked", Assert.Single(vm.ModList.SelectedMods).Name);
+    }
+
+    /// <summary>
     /// Tools are launched from the ▶ in the list, which selects nothing. A failure reported inside
     /// the editor panel — visible only while a tool is selected — is a failure reported nowhere.
     /// </summary>
