@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Threading;
 using CatModManager.Core.Services.GameDiscovery;
 using CatModManager.PluginSdk;
@@ -80,6 +81,76 @@ public class HeroicScannerTests : IDisposable
         Assert.Equal("XXMI", found.Name);
         Assert.Equal("/home/u/Games/XXMI-Launcher", found.InstallDir);
         Assert.Null(found.WinePrefix);
+    }
+
+    /// <summary>
+    /// The GOG library says where, and the file next to the game says what it is called and what to
+    /// run. Neither half is enough alone.
+    /// </summary>
+    [Fact]
+    public void FindsAGogGame_NamedAndLaunchedFromTheFileBesideIt()
+    {
+        string install = Path.Combine(_root, "games", "Grim Fandango Remastererd");
+        Write("gog_store/installed.json", $$"""
+        {
+          "installed": [
+            { "appName": "1207667183", "install_path": {{JsonSerializer.Serialize(install)}},
+              "executable": "", "is_dlc": false }
+          ]
+        }
+        """);
+        Write(Path.Combine(install, "goggame-1207667183.info"), """
+        {
+          "gameId": "1207667183",
+          "name": "Grim Fandango Remastered",
+          "playTasks": [
+            { "category": "document", "type": "URLTask", "name": "Support",
+              "link": "http://www.gog.com/support" },
+            { "category": "game", "isPrimary": true, "type": "FileTask",
+              "name": "Grim Fandango Remastered", "path": "GrimFandango.exe" }
+          ]
+        }
+        """);
+        Write("GamesConfig/1207667183.json", """
+        { "1207667183": { "winePrefix": "/home/u/Games/Heroic/Prefixes/Grim Fandango Remastered" } }
+        """);
+
+        var found = Assert.Single(Scanner().Scan(CancellationToken.None));
+
+        Assert.Equal("Grim Fandango Remastered", found.Name);
+        Assert.Equal(install, found.InstallDir);
+        Assert.Equal(Path.Combine(install, "GrimFandango.exe"), found.ExePath);
+        Assert.Equal("/home/u/Games/Heroic/Prefixes/Grim Fandango Remastered", found.WinePrefix);
+    }
+
+    /// <summary>
+    /// The install record alone carries no title and no executable, so a game whose <c>.info</c> is
+    /// missing still has to come out — with the folder standing in for the name.
+    /// </summary>
+    [Fact]
+    public void AGogGameWithoutItsInfoFile_IsStillFound()
+    {
+        string install = Path.Combine(_root, "games", "Beneath a Steel Sky");
+        Directory.CreateDirectory(install);
+        Write("gog_store/installed.json", $$"""
+        { "installed": [ { "appName": "9999", "install_path": {{JsonSerializer.Serialize(install)}} } ] }
+        """);
+
+        var found = Assert.Single(Scanner().Scan(CancellationToken.None));
+
+        Assert.Equal("Beneath a Steel Sky", found.Name);
+        Assert.Equal("", found.ExePath);
+    }
+
+    /// <summary>A DLC is installed under its own entry and is not a game to manage mods for.</summary>
+    [Fact]
+    public void AGogDlc_IsNotAGame()
+    {
+        Write("gog_store/installed.json", """
+        { "installed": [ { "appName": "8888", "install_path": "/games/Some DLC", "is_dlc": true } ] }
+        """);
+
+        Assert.Empty(Scanner().Scan(CancellationToken.None));
     }
 
     /// <summary>

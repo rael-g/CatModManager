@@ -16,7 +16,7 @@ namespace CatModManager.Core.Services.GameDiscovery;
 /// Heroic writes one per game in <c>GamesConfig/&lt;appName&gt;.json</c>, which settles it without
 /// scanning anything.
 ///
-/// Epic (through legendary) and sideloaded games are read. Heroic's GOG and Amazon libraries are not.
+/// Epic (through legendary), GOG and sideloaded games are read. Heroic's Amazon library is not.
 /// </summary>
 public class HeroicScanner : IGameScanner
 {
@@ -42,6 +42,7 @@ public class HeroicScanner : IGameScanner
 
         var results = new List<GameInstallationInfo>();
         ReadLegendary(results, ct);
+        ReadGog(results, ct);
         ReadSideloaded(results, ct);
         return results;
     }
@@ -74,6 +75,78 @@ public class HeroicScanner : IGameScanner
                     StoreName,
                     WinePrefixOf(entry.Name)));
             }
+        }
+    }
+
+    /// <summary>
+    /// The GOG library. Unlike the Epic one, it records only where each game was installed — the
+    /// title and the executable are not in it, and the library cache that does carry a title says
+    /// <c>is_installed: false</c> for a game sitting on disk.
+    ///
+    /// GOG ships both next to the game, in <c>goggame-&lt;appName&gt;.info</c>, which is what Heroic
+    /// itself launches from.
+    /// </summary>
+    private void ReadGog(List<GameInstallationInfo> into, CancellationToken ct)
+    {
+        string path = Path.Combine(_root, "gog_store", "installed.json");
+        if (Read(path) is not { } doc) return;
+
+        using (doc)
+        {
+            if (!doc.RootElement.TryGetProperty("installed", out var games)
+                || games.ValueKind != JsonValueKind.Array) return;
+
+            foreach (var game in games.EnumerateArray())
+            {
+                ct.ThrowIfCancellationRequested();
+
+                string? installPath = Text(game, "install_path");
+                string? appName     = Text(game, "app_name") ?? Text(game, "appName");
+                if (string.IsNullOrEmpty(installPath) || string.IsNullOrEmpty(appName)) continue;
+                if (game.TryGetProperty("is_dlc", out var dlc) && dlc.ValueKind == JsonValueKind.True) continue;
+
+                var (title, executable) = ReadGogGameInfo(installPath, appName);
+
+                into.Add(new GameInstallationInfo(
+                    title ?? Path.GetFileName(installPath.TrimEnd(Path.DirectorySeparatorChar)),
+                    string.IsNullOrEmpty(executable) ? "" : Path.Combine(installPath, executable),
+                    installPath,
+                    StoreName,
+                    WinePrefixOf(appName)));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The name and the executable GOG itself declares for a game. A game offers several play tasks —
+    /// the manual and the support page are tasks too — and the one to launch is the primary file task.
+    /// </summary>
+    private (string? Title, string? Executable) ReadGogGameInfo(string installPath, string appName)
+    {
+        if (Read(Path.Combine(installPath, $"goggame-{appName}.info")) is not { } doc) return (null, null);
+
+        using (doc)
+        {
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return (null, null);
+
+            string? executable = null;
+            if (doc.RootElement.TryGetProperty("playTasks", out var tasks)
+                && tasks.ValueKind == JsonValueKind.Array)
+            {
+                foreach (var task in tasks.EnumerateArray())
+                {
+                    if (Text(task, "type") != "FileTask") continue;
+                    if (Text(task, "path") is not { Length: > 0 } candidate) continue;
+
+                    bool primary = task.TryGetProperty("isPrimary", out var flag)
+                                && flag.ValueKind == JsonValueKind.True;
+
+                    executable ??= candidate;
+                    if (primary) { executable = candidate; break; }
+                }
+            }
+
+            return (Text(doc.RootElement, "name"), executable?.Replace('\\', Path.DirectorySeparatorChar));
         }
     }
 
