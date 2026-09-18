@@ -7,4 +7,6 @@ public record GameInstallation(
     string        GameFolder,
     string        StoreName,
     /// <summary>Null when no matching game support was found (user picks manually).</summary>
-    IGameSupport? DetectedSupport);
+    IGameSupport? DetectedSupport,
+    /// <summary>Null unless the store keeps a Wine prefix per game and told us which one.</summary>
+    string?       WinePrefix = null);

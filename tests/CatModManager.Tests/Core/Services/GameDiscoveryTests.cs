@@ -49,7 +49,7 @@ public class GameDiscoveryTests : IDisposable
 
         var steamScanner = Substitute.For<IGameScanner>();
         steamScanner.Scan(Arg.Any<CancellationToken>()).Returns(new[] { 
-            new GameInstallationInfo("Steam Game", steamExe, steamPath, "Steam", 123) 
+            new GameInstallationInfo("Steam Game", steamExe, steamPath, "Steam", AppId: 123) 
         });
 
         var gogScanner = Substitute.For<IGameScanner>();

@@ -295,6 +295,7 @@ public partial class MainWindow : Window
             GameExecutablePath = result.ExecutablePath,
             BaseDataPath       = result.GameFolder,
             GameSupportId      = dialogVm.ResultMode?.GameId ?? "generic",
+            WinePrefixPath     = result.WinePrefix ?? "",
         };
         GameFolderDefaults.Fill(game);
         return game;

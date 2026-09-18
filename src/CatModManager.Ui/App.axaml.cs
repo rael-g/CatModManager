@@ -88,6 +88,7 @@ public partial class App : Application
         services.AddSingleton<IGameScanner, SteamScanner>();
         services.AddSingleton<IGameScanner, GogScanner>();
         services.AddSingleton<IGameScanner, EpicScanner>();
+        services.AddSingleton<IGameScanner, HeroicScanner>();
         services.AddSingleton<IGameScanner, DeclaredFolderScanner>();
         services.AddSingleton<IGameDiscoveryService, GameDiscoveryService>();
 

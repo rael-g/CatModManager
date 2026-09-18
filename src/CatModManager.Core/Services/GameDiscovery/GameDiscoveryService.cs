@@ -84,7 +84,8 @@ public class GameDiscoveryService : IGameDiscoveryService
                         ?? (string.IsNullOrEmpty(exe) ? null : supports.FirstOrDefault(s => s.CanSupport(exe)));
 
                     results.Add(new GameInstallation(
-                        info.Name, exe ?? string.Empty, info.InstallDir, info.StoreName, detected));
+                        info.Name, exe ?? string.Empty, info.InstallDir, info.StoreName, detected,
+                        info.WinePrefix));
                 }
             }
             catch (OperationCanceledException) { throw; }

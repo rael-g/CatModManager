@@ -55,7 +55,7 @@ public class SteamScanner : IGameScanner
 
                 if (IsSteamRuntimeApp(appId, gameFolder)) continue;
 
-                results.Add(new GameInstallationInfo(name, string.Empty, gameFolder, "Steam", appId));
+                results.Add(new GameInstallationInfo(name, string.Empty, gameFolder, "Steam", AppId: appId));
             }
         }
         return results;
