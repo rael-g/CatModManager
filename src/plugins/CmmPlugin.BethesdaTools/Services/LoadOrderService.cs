@@ -39,71 +39,101 @@ public class LoadOrderService
             .Where(m => _fileService.DirectoryExists(m.ModRootPath))
             .ToList();
 
-        var modProvided = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var mod in mods)
-            modProvided.UnionWith(ScanForPlugins(mod.ModRootPath));
-
         var dataPlugins = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         if (!string.IsNullOrEmpty(dataFolderPath))
             dataPlugins.UnionWith(ScanForPlugins(dataFolderPath));
+
+        var official   = GameOwned(dataPlugins, mods, game);
+        var discovered = Discover(dataPlugins, mods, official);
+        var merged     = Merge(discovered, ReadPluginsText(pluginsTextPath));
+
+        Rebuild(merged);
+
+        _log.Log($"[BethesdaTools] Load order refreshed: {Entries.Count} plugins found " +
+                 $"({official.Count} game-owned plugins ignored).");
+    }
+
+    /// <summary>
+    /// Plugins the game itself brings, which the load order must not touch: anything in the Data
+    /// folder that no active mod also provides, plus the game's declared masters.
+    /// </summary>
+    private HashSet<string> GameOwned(HashSet<string> dataPlugins, List<IModInfo> mods, BethesdaGame? game)
+    {
+        var modProvided = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var mod in mods)
+            modProvided.UnionWith(ScanForPlugins(mod.ModRootPath));
 
         var official = new HashSet<string>(
             dataPlugins.Where(p => !modProvided.Contains(p)), StringComparer.OrdinalIgnoreCase);
         if (game != null)
             official.UnionWith(game.Masters);
 
-        // 1. Collect all plugin files available
+        return official;
+    }
+
+    /// <summary>Every plugin the load order may list: the Data folder and the enabled mods, less the game's own.</summary>
+    private HashSet<string> Discover(HashSet<string> dataPlugins, List<IModInfo> mods, HashSet<string> official)
+    {
         var discovered = new HashSet<string>(dataPlugins, StringComparer.OrdinalIgnoreCase);
         foreach (var mod in mods.Where(m => m.IsEnabled))
             discovered.UnionWith(ScanForPlugins(mod.ModRootPath));
 
         discovered.ExceptWith(official);
+        return discovered;
+    }
 
-        // 2. Read existing plugins.txt to get enabled state + order
+    /// <summary>The order and enabled state the user already has on disk. Empty when there is no file yet.</summary>
+    private List<(string FileName, bool IsEnabled)> ReadPluginsText(string? pluginsTextPath)
+    {
         var ordered = new List<(string FileName, bool IsEnabled)>();
-        if (!string.IsNullOrEmpty(pluginsTextPath) && _fileService.FileExists(pluginsTextPath))
+        if (string.IsNullOrEmpty(pluginsTextPath) || !_fileService.FileExists(pluginsTextPath))
+            return ordered;
+
+        foreach (var line in _fileService.ReadAllLines(pluginsTextPath))
         {
-            foreach (var line in _fileService.ReadAllLines(pluginsTextPath))
-            {
-                string trimmed = line.Trim();
-                if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith('#')) continue;
+            string trimmed = line.Trim();
+            if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith('#')) continue;
 
-                bool enabled = trimmed.StartsWith('*');
-                string name = enabled ? trimmed[1..] : trimmed;
+            bool enabled = trimmed.StartsWith('*');
+            string name = enabled ? trimmed[1..] : trimmed;
 
-                if (_pluginExtensions.Contains(Path.GetExtension(name)))
-                    ordered.Add((name, enabled));
-            }
+            if (_pluginExtensions.Contains(Path.GetExtension(name)))
+                ordered.Add((name, enabled));
         }
 
-        // 3. Merge: keep existing order from plugins.txt, append newly discovered files
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        return ordered;
+    }
+
+    /// <summary>
+    /// The user's existing order first, then whatever is new, alphabetically, enabled.
+    ///
+    /// The engine rejects a load order where a master sorts after a regular plugin, so masters are
+    /// hoisted at the end; the sort is stable, which keeps the user's order within each group.
+    /// </summary>
+    private static List<(string FileName, bool IsEnabled)> Merge(
+        HashSet<string> discovered, List<(string FileName, bool IsEnabled)> ordered)
+    {
+        var seen   = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var merged = new List<(string FileName, bool IsEnabled)>();
 
         foreach (var (name, enabled) in ordered)
         {
-            if (discovered.Contains(name))
-            {
-                merged.Add((name, enabled));
-                seen.Add(name);
-            }
+            if (!discovered.Contains(name)) continue;
+            merged.Add((name, enabled));
+            seen.Add(name);
         }
 
         foreach (var name in discovered.Where(d => !seen.Contains(d)).OrderBy(d => d, StringComparer.OrdinalIgnoreCase))
             merged.Add((name, true));
 
-        // The engine rejects a load order where a master sorts after a regular plugin, and newly
-        // discovered files were just appended at the end — so hoist masters back to the front.
-        // OrderBy is stable, which keeps the user's relative order within each group.
-        merged = merged.OrderBy(m => IsMaster(m.FileName) ? 0 : 1).ToList();
+        return merged.OrderBy(m => IsMaster(m.FileName) ? 0 : 1).ToList();
+    }
 
-        // 4. Rebuild observable collection
+    private void Rebuild(List<(string FileName, bool IsEnabled)> merged)
+    {
         Entries.Clear();
         for (int i = 0; i < merged.Count; i++)
             Entries.Add(new EspEntry(merged[i].FileName, merged[i].IsEnabled, i));
-
-        _log.Log($"[BethesdaTools] Load order refreshed: {Entries.Count} plugins found " +
-                 $"({official.Count} game-owned plugins ignored).");
     }
 
     /// <summary>
