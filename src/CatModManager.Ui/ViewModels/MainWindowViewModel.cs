@@ -214,9 +214,14 @@ public partial class MainWindowViewModel : ObservableObject
         ProfileManager.BuildSaveData  = () => Profiles.BuildCurrentProfile(ProfileManager.CurrentProfileName ?? "Untitled");
         ProfileManager.IsVfsMounted   = () => Vfs.IsVfsMounted;
         ProfileManager.CurrentGameId  = () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : null;
-        ProfileManager.ProfileLoaded += p =>
+        ProfileManager.ProfileLoaded = async p =>
         {
             Profiles.ApplyLoadedProfile(p);
+
+            // Which rows are capture folders is not in the profile — it is in the registry, which
+            // only a scan reads. Without one here the list is whatever was saved, and a capture
+            // folder stays a mod until the user happens to press Refresh.
+            await RefreshAdopting(null);
 
             Vfs.RefreshMountState();
         };

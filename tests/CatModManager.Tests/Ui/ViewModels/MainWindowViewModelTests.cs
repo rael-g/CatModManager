@@ -184,6 +184,33 @@ public class MainWindowViewModelTests : IDisposable
         Assert.Empty(vm.ModList.DisplayedMods);
     }
 
+    /// <summary>
+    /// And opening the profile is enough. Nothing scanned the library on the way in, so the list was
+    /// whatever had been saved: a capture folder stayed a mod, on a screen that says these are the
+    /// mods you installed, until the user happened to press Refresh.
+    /// </summary>
+    [Fact]
+    public async Task OpeningAProfileIsWhatFindsThem()
+    {
+        var vm = CreateViewModel();
+        await vm.InitialLoadTask;
+
+        _mockFileService.ForceExists = true;
+        vm.GameManager.CurrentGame = new Game { Id = 7, DisplayName = "RE" };
+
+        string mods = Path.Combine(_tempDir, "mods");
+        vm.GameConfig.ModsFolderPath = mods;
+
+        string ovr = ModFolderReconciler.PathKey(Path.Combine(mods, "[overwrite] Default — data"));
+        _mockScanner.ModsToReturn = [new Mod { Name = "[overwrite] Default — data", ModRootPath = ovr }];
+        await _overwrites.RegisterAsync(vm.CurrentGameId, ovr, "data");
+
+        await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
+        await vm.ProfileManager.LoadProfileAsync(vm.ProfileManager.CurrentProfile!.Id);
+
+        Assert.Equal([ovr], vm.Overrides.Folders.Select(m => m.ModRootPath));
+    }
+
     [Fact]
     public async Task RemoveMod_RefusesToDeleteOutsideTheModsFolder()
     {

@@ -14,7 +14,7 @@ namespace CatModManager.Ui.ViewModels;
 /// Owns all profile list / CRUD state and commands, for one game at a time.
 ///
 /// Communicates with MainWindowViewModel via events and callbacks:
-///   - ProfileLoaded  → raised when a profile is loaded; caller applies the data.
+///   - ProfileLoaded  → awaited when a profile is loaded; caller applies the data.
 ///   - BuildSaveData  → callback that returns the current Profile to persist.
 ///   - IsVfsMounted   → callback used by DeleteProfile to guard against deletion while mounted.
 ///   - ConfirmDelete  → async callback set by the View to show a confirmation dialog.
@@ -32,8 +32,12 @@ public partial class ProfileManagerViewModel : ViewModelBase
     private bool _confirming;
 
 
-    /// <summary>Raised after a profile is loaded. Subscriber applies mods / tools / mount points.</summary>
-    public event Action<Profile>? ProfileLoaded;
+    /// <summary>
+    /// Called after a profile is loaded, and awaited. The subscriber applies mods, tools and mount
+    /// points, and part of that reads the disk: leaving it unawaited would let a caller that awaited
+    /// the load act on a list still being built.
+    /// </summary>
+    public Func<Profile, Task>? ProfileLoaded;
 
     /// <summary>Called when saving — returns the Profile snapshot to persist.</summary>
     public Func<Profile>?        BuildSaveData;
@@ -336,7 +340,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
                 _configService.Save();
             }
 
-            ProfileLoaded?.Invoke(p);
+            if (ProfileLoaded != null) await ProfileLoaded(p);
             _logService.Log($"Profile '{p.Name}' loaded.");
         }
         catch (Exception ex) { _logService.LogError("Could not load the profile", ex); }
