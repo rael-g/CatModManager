@@ -23,7 +23,7 @@ public partial class ModInspectorViewModel : ViewModelBase
 
     /// <summary>
     /// Whether the mod on screen is the one CMM captures into. The Files tab shows what it kept; what
-    /// was discarded left no file to show, so the rules behind both live one click away.
+    /// was ignored left no file to show, so the rules behind both live one click away.
     /// </summary>
     [ObservableProperty] private bool _isOverwriteSelected;
 

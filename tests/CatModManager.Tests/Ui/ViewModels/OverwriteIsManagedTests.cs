@@ -107,8 +107,8 @@ public class OverwriteIsManagedTests
     }
 
     /// <summary>
-    /// The Files tab shows what was kept. What was discarded left no file to show, so the tab has to
-    /// lead to the rules — otherwise an empty list reads as "nothing is being deleted".
+    /// The Files tab shows what was kept. What was ignored left no file to show, so the tab has to
+    /// lead to the rules — otherwise an empty list reads as "no rule is being applied".
     /// </summary>
     [Fact]
     public void TheFilesTabPointsAtTheRulesOnlyForTheOverwrite()

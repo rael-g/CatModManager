@@ -55,7 +55,7 @@ public class OverwriteDialogLoadTests : IDisposable
         var summary = dialog.FindControl<TextBlock>("SummaryText")!.Text!;
         Assert.Contains("2 file(s)", summary);
         Assert.Contains("/games/skyrim", summary);
-        Assert.Contains("Nothing has been moved or deleted", summary);
+        Assert.Contains("Nothing has been moved", summary);
     }
 
     /// <summary>
@@ -87,18 +87,18 @@ public class OverwriteDialogLoadTests : IDisposable
         var dialog = new OverwriteReviewDialog(Request());
         var roots  = dialog.FindControl<TreeView>("FileTree")!.ItemsSource!.Cast<AppearedFileNode>().ToList();
 
-        roots.Single(n => n.Name == "d3d11.log").Disposition = FileDisposition.Discard;
+        roots.Single(n => n.Name == "d3d11.log").Disposition = FileDisposition.Ignore;
         await dialog.RecordAsync();
 
         var set = await _memory.LoadAsync(_game);
-        Assert.Equal(FileDisposition.Discard, set.For("d3d11.log"));
+        Assert.Equal(FileDisposition.Ignore, set.For("d3d11.log"));
         Assert.Null(set.For("enbcache/a.bin"));
     }
 
     [AvaloniaFact]
     public async Task TheManagerListsWhatWasRememberedAndChangesIt()
     {
-        await _memory.RememberAsync(_game, "d3d11.log", FileDisposition.Discard);
+        await _memory.RememberAsync(_game, "d3d11.log", FileDisposition.Ignore);
 
         var dialog = new DecisionManagerDialog(_game, _memory);
         await dialog.LoadAsync();
@@ -114,13 +114,13 @@ public class OverwriteDialogLoadTests : IDisposable
     }
 
     /// <summary>
-    /// Forget is the way out of a Discard recorded by mistake, and it is a per-row button rather than
+    /// Forget is the way out of a rule recorded by mistake, and it is a per-row button rather than
     /// a bound command — so what it is wired to only shows when the row is on screen.
     /// </summary>
     [AvaloniaFact]
     public async Task ForgettingARowTakesTheRuleOutOfTheMemory()
     {
-        await _memory.RememberAsync(_game, "d3d11.log", FileDisposition.Discard);
+        await _memory.RememberAsync(_game, "d3d11.log", FileDisposition.Ignore);
 
         var dialog = new DecisionManagerDialog(_game, _memory);
         await dialog.LoadAsync();

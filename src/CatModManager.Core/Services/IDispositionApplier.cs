@@ -8,7 +8,7 @@ namespace CatModManager.Core.Services;
 /// What nobody has ruled on. Untouched, and the only thing worth putting in front of the user.
 /// </param>
 public record DispositionOutcome(
-    int Captured, int Discarded, int Ignored, IReadOnlyList<AppearedFile> Undecided);
+    int Captured, int Ignored, IReadOnlyList<AppearedFile> Undecided);
 
 /// <summary>
 /// Carries out what the user already decided about files that appeared in the game folder.

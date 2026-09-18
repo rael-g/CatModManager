@@ -40,7 +40,7 @@ public class SurveyKnowsItsOwnFoldersTests : IDisposable
     /// <summary>
     /// The mod library lives inside the game folder by default, so a scan that does not know which
     /// folders are CMM's own offers every mod ever installed as a file somebody left behind — with
-    /// "Discard all" one click away.
+    /// "Capture all" one click away.
     /// </summary>
     [Fact]
     public void OurOwnModLibraryIsNotOfferedAsSomethingThatAppeared()

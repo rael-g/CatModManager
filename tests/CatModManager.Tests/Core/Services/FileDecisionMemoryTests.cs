@@ -36,9 +36,9 @@ public class FileDecisionMemoryTests : IDisposable
     {
         long game = await NewGame();
 
-        await _memory.RememberAsync(game, "d3d11.log", FileDisposition.Discard);
+        await _memory.RememberAsync(game, "d3d11.log", FileDisposition.Ignore);
 
-        Assert.Equal(FileDisposition.Discard, (await _memory.LoadAsync(game)).For("d3d11.log"));
+        Assert.Equal(FileDisposition.Ignore, (await _memory.LoadAsync(game)).For("d3d11.log"));
     }
 
     [Fact]
@@ -47,10 +47,10 @@ public class FileDecisionMemoryTests : IDisposable
         long game = await NewGame();
 
         await _memory.RememberAsync(game, "d3d11.log", FileDisposition.Capture);
-        await _memory.RememberAsync(game, "d3d11.log", FileDisposition.Discard);
+        await _memory.RememberAsync(game, "d3d11.log", FileDisposition.Ignore);
 
         var set = await _memory.LoadAsync(game);
-        Assert.Equal(FileDisposition.Discard, set.For("d3d11.log"));
+        Assert.Equal(FileDisposition.Ignore, set.For("d3d11.log"));
         Assert.Single(set.All());
     }
 
@@ -59,7 +59,7 @@ public class FileDecisionMemoryTests : IDisposable
     {
         long game = await NewGame();
         await _memory.RememberAsync(game, "enbcache", FileDisposition.Capture);
-        await _memory.RememberAsync(game, "enbcache/rebuild.tmp", FileDisposition.Discard);
+        await _memory.RememberAsync(game, "enbcache/rebuild.tmp", FileDisposition.Ignore);
 
         await _memory.ForgetAsync(game, "enbcache/rebuild.tmp");
 
@@ -67,7 +67,7 @@ public class FileDecisionMemoryTests : IDisposable
     }
 
     /// <summary>
-    /// Two installations of the same game are two sets of answers. A d3d11.log discarded on one is
+    /// Two installations of the same game are two sets of answers. A d3d11.log ignored on one is
     /// not evidence about the other, whose ENB may well be a different one.
     /// </summary>
     [Fact]
@@ -76,7 +76,7 @@ public class FileDecisionMemoryTests : IDisposable
         long one = await NewGame("Skyrim");
         long two = await NewGame("Skyrim, again");
 
-        await _memory.RememberAsync(one, "d3d11.log", FileDisposition.Discard);
+        await _memory.RememberAsync(one, "d3d11.log", FileDisposition.Ignore);
 
         Assert.Null((await _memory.LoadAsync(two)).For("d3d11.log"));
     }
@@ -89,7 +89,7 @@ public class FileDecisionMemoryTests : IDisposable
     public async Task DeletingTheGameTakesItsAnswersWithIt()
     {
         long game = await NewGame();
-        await _memory.RememberAsync(game, "d3d11.log", FileDisposition.Discard);
+        await _memory.RememberAsync(game, "d3d11.log", FileDisposition.Ignore);
 
         await _games.DeleteGameAsync(game);
 

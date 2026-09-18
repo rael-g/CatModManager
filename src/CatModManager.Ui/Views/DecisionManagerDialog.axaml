@@ -41,7 +41,7 @@
         <Grid Grid.Row="2" ColumnDefinitions="*, Auto">
             <TextBlock Grid.Column="0" FontSize="11" TextWrapping="Wrap" VerticalAlignment="Center"
                        Foreground="{DynamicResource TextSubtle}"
-                       Text="Forgetting a rule does not bring back what it deleted. It stops it from deciding again."/>
+                       Text="Forgetting a rule does not undo what it already did. It stops it from deciding again."/>
             <Button Grid.Column="1" Name="CloseBtn" Content="Close" Padding="20,6" IsDefault="True"
                     Background="{DynamicResource AccentColor}" Foreground="White" FontWeight="SemiBold"/>
         </Grid>

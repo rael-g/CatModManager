@@ -57,13 +57,13 @@ public class OverwriteReviewTests
     {
         var review = Review(("enbcache/deep/b.bin", 1));
 
-        Node(review.Root, "enbcache").Disposition = FileDisposition.Discard;
+        Node(review.Root, "enbcache").Disposition = FileDisposition.Ignore;
 
-        Assert.Equal(FileDisposition.Discard, Node(review.Root, "enbcache/deep/b.bin").Disposition);
+        Assert.Equal(FileDisposition.Ignore, Node(review.Root, "enbcache/deep/b.bin").Disposition);
     }
 
     /// <summary>
-    /// The exception is the point of the tree: capture the cache, delete the scratch file inside it.
+    /// The exception is the point of the tree: capture the cache, leave the scratch file inside it.
     /// The folder stops claiming an answer it no longer has.
     /// </summary>
     [Fact]
@@ -72,13 +72,13 @@ public class OverwriteReviewTests
         var review = Review(("enbcache/a.bin", 2), ("enbcache/rebuild.tmp", 1));
 
         Node(review.Root, "enbcache").Disposition = FileDisposition.Capture;
-        Node(review.Root, "enbcache/rebuild.tmp").Disposition = FileDisposition.Discard;
+        Node(review.Root, "enbcache/rebuild.tmp").Disposition = FileDisposition.Ignore;
 
         Assert.Null(Node(review.Root, "enbcache").Disposition);
         Assert.Equal(
             [
                 new FileDecision("enbcache/a.bin",       FileDisposition.Capture),
-                new FileDecision("enbcache/rebuild.tmp", FileDisposition.Discard),
+                new FileDecision("enbcache/rebuild.tmp", FileDisposition.Ignore),
             ],
             review.Decisions().OrderBy(d => d.RelPath, System.StringComparer.Ordinal));
     }
@@ -88,10 +88,10 @@ public class OverwriteReviewTests
     {
         var review = Review(("enbcache/a.bin", 2), ("enbcache/rebuild.tmp", 1));
 
-        Node(review.Root, "enbcache/a.bin").Disposition       = FileDisposition.Discard;
-        Node(review.Root, "enbcache/rebuild.tmp").Disposition = FileDisposition.Discard;
+        Node(review.Root, "enbcache/a.bin").Disposition       = FileDisposition.Ignore;
+        Node(review.Root, "enbcache/rebuild.tmp").Disposition = FileDisposition.Ignore;
 
-        Assert.Equal(FileDisposition.Discard, Node(review.Root, "enbcache").Disposition);
+        Assert.Equal(FileDisposition.Ignore, Node(review.Root, "enbcache").Disposition);
         Assert.Single(review.Decisions());
     }
 
@@ -113,14 +113,14 @@ public class OverwriteReviewTests
     /// <summary>
     /// Answering every row at once is a statement about the rows on screen. Folding it into a single
     /// decision on the game folder would make it a standing rule over files nobody has seen — the
-    /// next expansion would be captured, or deleted, without ever having been shown.
+    /// next expansion would be captured without ever having been shown.
     /// </summary>
     [Fact]
     public void AnsweringEveryRowIsNotARuleOverTheWholeGameFolder()
     {
         var review = Review(("d3d11.log", 1), ("enbcache/a.bin", 2));
 
-        review.ApplyToAll(FileDisposition.Discard);
+        review.ApplyToAll(FileDisposition.Ignore);
 
         Assert.DoesNotContain("", review.Decisions().Select(d => d.RelPath));
     }

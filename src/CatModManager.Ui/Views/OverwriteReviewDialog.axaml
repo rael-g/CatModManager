@@ -24,16 +24,12 @@
                     Background="Transparent" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"/>
             <Button Name="IgnoreAllBtn"  Content="Ignore all"  Padding="12,4" FontSize="12"
                     Background="Transparent" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"/>
-            <Button Name="DiscardAllBtn" Content="Discard all" Padding="12,4" FontSize="12"
-                    Background="Transparent" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"/>
         </StackPanel>
 
-        <Grid Grid.Row="3" ColumnDefinitions="*, 70, 70, 70" Margin="0,0,16,0">
+        <Grid Grid.Row="3" ColumnDefinitions="*, 70, 70" Margin="0,0,16,0">
             <TextBlock Grid.Column="1" Text="Capture"  FontSize="11" HorizontalAlignment="Center"
                        Foreground="{DynamicResource TextMuted}"/>
             <TextBlock Grid.Column="2" Text="Ignore"   FontSize="11" HorizontalAlignment="Center"
-                       Foreground="{DynamicResource TextMuted}"/>
-            <TextBlock Grid.Column="3" Text="Discard"  FontSize="11" HorizontalAlignment="Center"
                        Foreground="{DynamicResource TextMuted}"/>
         </Grid>
 
@@ -41,7 +37,7 @@
             <TreeView Name="FileTree" Background="Transparent" BorderThickness="0">
                 <TreeView.ItemTemplate>
                     <TreeDataTemplate x:DataType="vm:AppearedFileNode" ItemsSource="{Binding Children}">
-                        <Grid ColumnDefinitions="*, 70, 70, 70" MinHeight="24">
+                        <Grid ColumnDefinitions="*, 70, 70" MinHeight="24">
                             <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8"
                                         VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Name}" FontSize="12"
@@ -52,8 +48,6 @@
                             <RadioButton Grid.Column="1" IsChecked="{Binding IsCapture, Mode=TwoWay}"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             <RadioButton Grid.Column="2" IsChecked="{Binding IsIgnore, Mode=TwoWay}"
-                                         HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            <RadioButton Grid.Column="3" IsChecked="{Binding IsDiscard, Mode=TwoWay}"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Grid>
                     </TreeDataTemplate>
@@ -66,10 +60,8 @@
                        Text="Capture — a useful file a mod brought. It moves to the profile's overwrite folder and comes back here on the next mount."/>
             <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
                        Text="Ignore — it did not come from a mod. It stays where it is and is treated as a file of the game."/>
-            <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
-                       Text="Discard — a useless file a mod brought. It is deleted."/>
             <TextBlock FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextSubtle}"
-                       Text="The answer is remembered per path. Rows left blank are left alone and asked about again."/>
+                       Text="The answer is remembered per path. Rows left blank are left alone and asked about again. Nothing here deletes a file."/>
         </StackPanel>
 
         <Grid Grid.Row="6" ColumnDefinitions="Auto, *, Auto">

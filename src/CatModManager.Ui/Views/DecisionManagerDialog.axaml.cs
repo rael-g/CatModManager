@@ -11,8 +11,8 @@ namespace CatModManager.Ui.Views;
 /// <summary>
 /// The rules CMM applies on its own, where they can be read, changed and dropped.
 ///
-/// Discard is the one answer with no way back, and it is carried out without asking again. A memory
-/// that cannot be inspected would make that a silent deletion the user has no way to reach.
+/// An answer given once moves files on every session afterwards, without asking again. A memory that
+/// cannot be inspected would make that a decision the user has no way to reach.
 /// </summary>
 public partial class DecisionManagerDialog : Window
 {

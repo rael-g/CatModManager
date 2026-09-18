@@ -49,11 +49,10 @@ public partial class AppearedFileNode : ObservableObject
     }
 
     /// <summary>
-    /// The disposition as three radio buttons see it. A row is bound to the three, and unchecking is
-    /// something only picking another one does — clearing a choice is not an offer the dialog makes.
+    /// The disposition as the radio buttons see it. A row is bound to both, and unchecking is
+    /// something only picking the other one does — clearing a choice is not an offer the dialog makes.
     /// </summary>
     public bool IsCapture { get => Is(FileDisposition.Capture); set => Pick(FileDisposition.Capture, value); }
-    public bool IsDiscard { get => Is(FileDisposition.Discard); set => Pick(FileDisposition.Discard, value); }
     public bool IsIgnore  { get => Is(FileDisposition.Ignore);  set => Pick(FileDisposition.Ignore,  value); }
 
     private bool Is(FileDisposition d) => _disposition == d;
@@ -145,7 +144,6 @@ public partial class AppearedFileNode : ObservableObject
         if (!SetProperty(ref _disposition, disposition, nameof(Disposition))) return;
 
         OnPropertyChanged(nameof(IsCapture));
-        OnPropertyChanged(nameof(IsDiscard));
         OnPropertyChanged(nameof(IsIgnore));
     }
 

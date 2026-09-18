@@ -35,7 +35,7 @@ public partial class OverwriteReviewDialog : Window
 
             this.FindControl<TextBlock>("SummaryText")!.Text =
                 $"{_model.FileCount} file(s) appeared in '{request.MountPoint}' during this session " +
-                $"({MountScan.Bytes(_model.TotalSize)}). Nothing has been moved or deleted.";
+                $"({MountScan.Bytes(_model.TotalSize)}). Nothing has been moved.";
 
             if (_model.WarnAboutRewrites)
             {
@@ -52,7 +52,6 @@ public partial class OverwriteReviewDialog : Window
 
         this.FindControl<Button>("CaptureAllBtn")!.Click += (_, _) => _model?.ApplyToAll(FileDisposition.Capture);
         this.FindControl<Button>("IgnoreAllBtn")!.Click  += (_, _) => _model?.ApplyToAll(FileDisposition.Ignore);
-        this.FindControl<Button>("DiscardAllBtn")!.Click += (_, _) => _model?.ApplyToAll(FileDisposition.Discard);
 
         this.FindControl<Button>("ManageBtn")!.Click += async (_, _) => await ManageAsync();
         this.FindControl<Button>("OkBtn")!.Click     += async (_, _) => { await RecordAsync(); Close(); };

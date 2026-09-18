@@ -13,8 +13,8 @@ namespace CatModManager.Tests.Core.Services;
 /// <summary>
 /// Carrying out what was decided earlier, on files that are really there.
 ///
-/// This is the only part of the overwrite work that deletes anything, and it does so without asking
-/// again — so what it must never do is act on a path nobody answered for.
+/// It moves files without asking again, so what it must never do is act on a path nobody answered
+/// for.
 /// </summary>
 [Integration]
 public class DispositionApplierTests : IDisposable
@@ -23,6 +23,7 @@ public class DispositionApplierTests : IDisposable
     private readonly string _game;
     private readonly string _capture;
 
+    private readonly AppDatabase              _db;
     private readonly SqliteFileDecisionMemory _memory;
     private readonly DispositionApplier       _applier;
     private readonly List<string>             _logged = [];
@@ -35,14 +36,14 @@ public class DispositionApplierTests : IDisposable
         _capture = Path.Combine(_dir, "overwrite");
         Directory.CreateDirectory(_game);
 
-        var db  = new AppDatabase(new MockCatPathService(_dir));
-        _memory = new SqliteFileDecisionMemory(db);
+        _db     = new AppDatabase(new MockCatPathService(_dir));
+        _memory = new SqliteFileDecisionMemory(_db);
 
         var log = new MockLogService();
         log.OnLog += e => _logged.Add(e.Text);
         _applier = new DispositionApplier(_memory, log);
 
-        _gameId = new SqliteGameService(db).SaveGameAsync(new Game
+        _gameId = new SqliteGameService(_db).SaveGameAsync(new Game
         {
             DisplayName        = "Skyrim",
             BaseDataPath       = _game,
@@ -63,17 +64,21 @@ public class DispositionApplierTests : IDisposable
         Assert.Equal("d3d11.log", Assert.Single(outcome.Undecided).RelPath);
     }
 
+    /// <summary>
+    /// Deleting was an answer once, and a database written back then still holds rows saying so.
+    /// An answer that is no longer offered reads as no answer at all: the file stays, and is put in
+    /// front of the user again.
+    /// </summary>
     [Fact]
-    public async Task DiscardDeletesAndSaysWhatItDeleted()
+    public async Task AnAnswerThatNoLongerExistsLeavesTheFileAlone()
     {
         var file = Write("d3d11.log", "chatter");
-        await _memory.RememberAsync(_gameId, "d3d11.log", FileDisposition.Discard);
+        RememberRaw("d3d11.log", "Discard");
 
         var outcome = await Apply(("d3d11.log", 7));
 
-        Assert.False(File.Exists(file));
-        Assert.Equal(1, outcome.Discarded);
-        Assert.Contains(_logged, l => l.Contains("Deleted 'd3d11.log'") && l.Contains("7 B"));
+        Assert.True(File.Exists(file));
+        Assert.Equal("d3d11.log", Assert.Single(outcome.Undecided).RelPath);
     }
 
     [Fact]
@@ -114,11 +119,11 @@ public class DispositionApplierTests : IDisposable
     public async Task AFolderAnsweredOnceCoversTheFileThatShowedUpToday()
     {
         Write(Path.Combine("enbcache", "brand_new.bin"), "x");
-        await _memory.RememberAsync(_gameId, "enbcache", FileDisposition.Discard);
+        await _memory.RememberAsync(_gameId, "enbcache", FileDisposition.Capture);
 
         var outcome = await Apply((Path.Combine("enbcache", "brand_new.bin"), 1));
 
-        Assert.Equal(1, outcome.Discarded);
+        Assert.Equal(1, outcome.Captured);
         Assert.Empty(outcome.Undecided);
     }
 
@@ -130,7 +135,7 @@ public class DispositionApplierTests : IDisposable
     public async Task TheFoldersEmptiedByTheWorkGoWithIt()
     {
         Write(Path.Combine("enbcache", "deep", "a.bin"), "x");
-        await _memory.RememberAsync(_gameId, "enbcache", FileDisposition.Discard);
+        await _memory.RememberAsync(_gameId, "enbcache", FileDisposition.Capture);
 
         await Apply((Path.Combine("enbcache", "deep", "a.bin"), 1));
 
@@ -143,7 +148,7 @@ public class DispositionApplierTests : IDisposable
     {
         Write(Path.Combine("enbcache", "a.bin"), "x");
         Write(Path.Combine("enbcache", "keep.bin"), "x");
-        await _memory.RememberAsync(_gameId, "enbcache/a.bin", FileDisposition.Discard);
+        await _memory.RememberAsync(_gameId, "enbcache/a.bin", FileDisposition.Capture);
 
         await Apply((Path.Combine("enbcache", "a.bin"), 1));
 
@@ -151,8 +156,8 @@ public class DispositionApplierTests : IDisposable
     }
 
     /// <summary>
-    /// A file the game still holds open cannot be deleted, and the count has to say so — reporting a
-    /// deletion that did not happen is how a user stops trusting the log.
+    /// A file the game still holds open cannot be moved, and the count has to say so — reporting a
+    /// capture that did not happen is how a user stops trusting the log.
     /// </summary>
     [Fact]
     public async Task AFileThatCannotBeActedOnIsNotCountedAsActedOn()
@@ -190,6 +195,18 @@ public class DispositionApplierTests : IDisposable
         foreach (var (path, size) in files) appeared.Add(new AppearedFile(path, size));
 
         return _applier.ApplyAsync(_gameId, _game, _capture, appeared);
+    }
+
+    /// <summary>Writes an answer the enum cannot express, which is what an older database holds.</summary>
+    private void RememberRaw(string relPath, string disposition)
+    {
+        using var conn = _db.Open();
+        Db.Execute(conn, null, """
+            INSERT INTO file_decisions (game_id, rel_path, disposition, decided_at)
+            VALUES (@game, @path, @disposition, @at)
+            """,
+            ("@game", _gameId), ("@path", relPath),
+            ("@disposition", disposition), ("@at", DateTime.UtcNow.ToString("O")));
     }
 
     private string Write(string relPath, string content)

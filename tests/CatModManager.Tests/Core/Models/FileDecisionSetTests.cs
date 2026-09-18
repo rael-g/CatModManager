@@ -12,7 +12,7 @@ public class FileDecisionSetTests
     [Fact]
     public void APathNobodyRuledOnHasNoAnswer()
     {
-        var set = new FileDecisionSet([new FileDecision("d3d11.log", FileDisposition.Discard)]);
+        var set = new FileDecisionSet([new FileDecision("d3d11.log", FileDisposition.Ignore)]);
 
         Assert.Null(set.For("enbcache/cache_0f2a.bin"));
     }
@@ -30,22 +30,22 @@ public class FileDecisionSetTests
     {
         var set = new FileDecisionSet([
             new FileDecision("enbcache", FileDisposition.Capture),
-            new FileDecision("enbcache/rebuild.tmp", FileDisposition.Discard),
+            new FileDecision("enbcache/rebuild.tmp", FileDisposition.Ignore),
         ]);
 
-        Assert.Equal(FileDisposition.Discard, set.For("enbcache/rebuild.tmp"));
+        Assert.Equal(FileDisposition.Ignore, set.For("enbcache/rebuild.tmp"));
         Assert.Equal(FileDisposition.Capture, set.For("enbcache/cache_0f2a.bin"));
     }
 
     /// <summary>
     /// A name that only shares a prefix with a decided folder is not inside it. Comparing text
     /// rather than path segments would hand <c>enbcache-old/</c> the answer given to
-    /// <c>enbcache/</c>, and capture or delete a folder nobody was asked about.
+    /// <c>enbcache/</c>, and capture a folder nobody was asked about.
     /// </summary>
     [Fact]
     public void ASiblingWithALongerNameIsNotADescendant()
     {
-        var set = new FileDecisionSet([new FileDecision("enbcache", FileDisposition.Discard)]);
+        var set = new FileDecisionSet([new FileDecision("enbcache", FileDisposition.Ignore)]);
 
         Assert.Null(set.For("enbcache-old/cache_0f2a.bin"));
     }
@@ -63,10 +63,10 @@ public class FileDecisionSetTests
     {
         var set = new FileDecisionSet([
             new FileDecision("d3d11.log", FileDisposition.Capture),
-            new FileDecision("d3d11.log", FileDisposition.Discard),
+            new FileDecision("d3d11.log", FileDisposition.Ignore),
         ]);
 
-        Assert.Equal(FileDisposition.Discard, set.For("d3d11.log"));
+        Assert.Equal(FileDisposition.Ignore, set.For("d3d11.log"));
         Assert.Single(set.All());
     }
 

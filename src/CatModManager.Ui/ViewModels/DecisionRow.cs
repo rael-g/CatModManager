@@ -8,8 +8,8 @@ namespace CatModManager.Ui.ViewModels;
 /// <summary>
 /// One remembered answer, as the manager lists it: which path it rules over and what it says.
 ///
-/// Discard deletes files with nobody watching, so a rule that cannot be read back and changed is
-/// the worst kind of invisible state. This row is what makes it readable.
+/// A rule is applied without asking again, and a rule that cannot be read back and changed is
+/// invisible state. This row is what makes it readable.
 /// </summary>
 public partial class DecisionRow : ObservableObject
 {
