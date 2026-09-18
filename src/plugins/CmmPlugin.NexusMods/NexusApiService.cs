@@ -360,6 +360,71 @@ public class NexusApiService
         }
         """;
 
+    private const string ModDetailsGqlQuery = """
+        query ModDetails($filter: ModsFilter) {
+          mods(filter: $filter, count: 1) {
+            nodes {
+              modId name author pictureUrl
+              modRequirements {
+                nexusRequirements { nodes { modId modName externalRequirement url notes } }
+              }
+            }
+          }
+        }
+        """;
+
+    /// <summary>
+    /// Everything about one mod that the browse list does not carry: who made it, its picture, and
+    /// what it requires. No API key required.
+    /// </summary>
+    /// <returns>Null when the mod is unknown to Nexus, or when the query could not be answered.</returns>
+    public async Task<NexusModPageInfo?> GetModPageInfoAsync(
+        int gameId, int modId, CancellationToken ct = default)
+    {
+        var filter = new Dictionary<string, object>
+        {
+            ["gameId"] = new[] { new { op = "EQUALS", value = gameId.ToString() } },
+            ["modId"]  = new[] { new { op = "EQUALS", value = modId.ToString() } },
+            ["op"]     = "AND"
+        };
+
+        try
+        {
+            var payload = JsonSerializer.Serialize(new
+            {
+                query     = ModDetailsGqlQuery,
+                variables = new { filter }
+            });
+
+            using var req = new HttpRequestMessage(HttpMethod.Post, GraphQlUrl)
+            {
+                Content = new StringContent(payload, Encoding.UTF8, "application/json")
+            };
+            req.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0");
+            if (HasApiKey) req.Headers.Add("apikey", ApiKey);
+
+            var resp = await _http.SendAsync(req, ct);
+            if (!resp.IsSuccessStatusCode) return null;
+
+            var body = await resp.Content.ReadFromJsonAsync<NexusModPageResponse>(cancellationToken: ct);
+            var node = body?.Data?.Mods?.Nodes?.FirstOrDefault();
+            if (node == null) return null;
+
+            return new NexusModPageInfo
+            {
+                ModId      = node.ModId,
+                Name       = node.Name,
+                Author     = node.Author,
+                PictureUrl = node.PictureUrl,
+                Requirements = node.ModRequirements?.NexusRequirements?.Nodes ?? new List<NexusModRequirement>()
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// Full-text mod search via v2 GraphQL. No API key required.
     ///

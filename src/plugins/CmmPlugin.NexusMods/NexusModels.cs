@@ -463,3 +463,68 @@ public class NexusGraphQlMod
     [JsonPropertyName("pictureUrl")]   public string PictureUrl   { get; set; } = string.Empty;
 }
 
+/// <summary>What one mod's page says about it, beyond what a list of mods carries.</summary>
+public class NexusModPageInfo
+{
+    public int    ModId      { get; set; }
+    public string Name       { get; set; } = string.Empty;
+    public string Author     { get; set; } = string.Empty;
+    public string PictureUrl { get; set; } = string.Empty;
+    public List<NexusModRequirement> Requirements { get; set; } = new();
+}
+
+/// <summary>
+/// One mod another mod needs.
+/// </summary>
+/// <remarks>
+/// <c>Notes</c> is the author's prose — "1.2.9+", "Highly Recommended" — so neither a minimum
+/// version nor the difference between required and merely advised can be read from this reliably.
+/// </remarks>
+public class NexusModRequirement
+{
+    /// <summary>A string on the wire, unlike every other mod id the API returns.</summary>
+    [JsonPropertyName("modId")]   public string ModId   { get; set; } = string.Empty;
+    [JsonPropertyName("modName")] public string ModName { get; set; } = string.Empty;
+
+    /// <summary>Set when the requirement is not hosted on Nexus, in which case <see cref="Url"/> is where it is.</summary>
+    [JsonPropertyName("externalRequirement")] public bool ExternalRequirement { get; set; }
+
+    [JsonPropertyName("url")]   public string Url   { get; set; } = string.Empty;
+    [JsonPropertyName("notes")] public string Notes { get; set; } = string.Empty;
+}
+
+public class NexusModPageResponse
+{
+    [JsonPropertyName("data")] public NexusModPageData? Data { get; set; }
+}
+
+public class NexusModPageData
+{
+    [JsonPropertyName("mods")] public NexusModPageConnection? Mods { get; set; }
+}
+
+public class NexusModPageConnection
+{
+    [JsonPropertyName("nodes")] public List<NexusModPageNode> Nodes { get; set; } = new();
+}
+
+public class NexusModPageNode
+{
+    [JsonPropertyName("modId")]      public int    ModId      { get; set; }
+    [JsonPropertyName("name")]       public string Name       { get; set; } = string.Empty;
+    [JsonPropertyName("author")]     public string Author     { get; set; } = string.Empty;
+    [JsonPropertyName("pictureUrl")] public string PictureUrl { get; set; } = string.Empty;
+
+    [JsonPropertyName("modRequirements")] public NexusModRequirementsNode? ModRequirements { get; set; }
+}
+
+public class NexusModRequirementsNode
+{
+    [JsonPropertyName("nexusRequirements")] public NexusModRequirementPage? NexusRequirements { get; set; }
+}
+
+public class NexusModRequirementPage
+{
+    [JsonPropertyName("nodes")] public List<NexusModRequirement> Nodes { get; set; } = new();
+}
+
