@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -143,22 +144,38 @@ public class NexusModInfoSection : IInspectorSection
                 ? requirement.Url
                 : requirement.ModName;
 
-            var line = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6 };
-            line.Children.Add(new TextBlock { Text = "•", FontSize = 12, Opacity = 0.5 });
-            line.Children.Add(PageOf(requirement, gameDomain) is { } url
+            var said = new StackPanel { Spacing = 1 };
+            said.Children.Add(PageOf(requirement, gameDomain) is { } url
                 ? CmmControls.Link(name, () => NexusPage.Open(url, log))
                 : new TextBlock { Text = name, FontSize = 12, TextWrapping = TextWrapping.Wrap });
 
             if (!string.IsNullOrWhiteSpace(requirement.Notes))
-                line.Children.Add(new TextBlock
+                said.Children.Add(new TextBlock
                 {
-                    Text       = requirement.Notes,
-                    FontSize   = 10,
-                    Opacity    = 0.6,
-                    VerticalAlignment = VerticalAlignment.Center,
+                    Text         = requirement.Notes,
+                    FontSize     = 10,
+                    Opacity      = 0.6,
+                    TextWrapping = TextWrapping.Wrap,
                 });
 
-            if (Mark(StateOf(requirement)) is { } mark) line.Children.Add(mark);
+            var line = new Grid
+            {
+                ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto"),
+                Margin            = new Thickness(0, 0, 0, 2),
+            };
+
+            var bullet = new TextBlock { Text = "•", FontSize = 12, Opacity = 0.5, Margin = new Thickness(0, 0, 6, 0) };
+            Grid.SetColumn(bullet, 0);
+            Grid.SetColumn(said, 1);
+            line.Children.Add(bullet);
+            line.Children.Add(said);
+
+            if (Mark(StateOf(requirement)) is { } mark)
+            {
+                mark.Margin = new Thickness(6, 0, 0, 0);
+                Grid.SetColumn(mark, 2);
+                line.Children.Add(mark);
+            }
 
             list.Children.Add(line);
         }
@@ -227,7 +244,7 @@ public class NexusModInfoSection : IInspectorSection
             FontSize          = 10,
             FontWeight        = FontWeight.SemiBold,
             Foreground        = CmmPalette.Brushes.StatusDanger,
-            VerticalAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
         },
         RequirementState.Disabled => new TextBlock
         {
@@ -235,7 +252,7 @@ public class NexusModInfoSection : IInspectorSection
             FontSize          = 10,
             FontWeight        = FontWeight.SemiBold,
             Foreground        = CmmPalette.Brushes.StatusWarning,
-            VerticalAlignment = VerticalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
         },
         _ => null,
     };
