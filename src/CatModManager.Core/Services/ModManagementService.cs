@@ -151,12 +151,30 @@ public class ModManagementService : IModManagementService
         }
     }
 
+    /// <summary>
+    /// A folder name the filesystem will take, from a name the user or a mod page chose.
+    ///
+    /// Separators are the reason this exists and not only the illegal characters: "Armour / Weapons"
+    /// is an ordinary mod name, and combined unchanged it installs into a subfolder of a folder
+    /// nobody asked for.
+    ///
+    /// Never empty: <c>Path.Combine(baseDir, "")</c> is <c>baseDir</c>, so a name that cleans away to
+    /// nothing would make the mods root itself the mod's folder. Better a mod called "Mod".
+    /// </summary>
+    internal static string SafeFolderName(string name)
+    {
+        var rejected = Path.GetInvalidFileNameChars().Concat(['/', '\\']).ToArray();
+
+        string cleaned = new string(name.Select(c => rejected.Contains(c) ? ' ' : c).ToArray())
+            .Trim()
+            .Trim('.');
+
+        return string.IsNullOrWhiteSpace(cleaned) ? "Mod" : cleaned;
+    }
+
     private string GetUniquePath(string baseDir, string name)
     {
-        // Path.Combine(baseDir, "") is baseDir, so a blank name means the mods root itself — and
-        // since the root always exists, the dedupe suffix below would answer with a sibling
-        // "mods (1)". Better a mod called "Mod" than a second mods root.
-        if (string.IsNullOrWhiteSpace(name)) name = "Mod";
+        name = SafeFolderName(name);
 
         string path = Path.Combine(baseDir, name);
         if (!Directory.Exists(path)) return path;

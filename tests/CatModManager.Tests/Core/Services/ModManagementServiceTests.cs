@@ -156,6 +156,19 @@ public class ModManagementServiceTests : IDisposable
     }
 
 
+    /// <summary>
+    /// The name the user types is a label; the folder it lands in is a path. A separator in the
+    /// label must not become one on disk.
+    /// </summary>
+    [Theory]
+    [InlineData("Armour / Weapons", "Armour   Weapons")]
+    [InlineData("..", "Mod")]
+    [InlineData("   ", "Mod")]
+    [InlineData("Better Combat v1.2", "Better Combat v1.2")]
+    public void SafeFolderName_KeepsTheNameInsideOneFolder(string typed, string expected)
+        => Assert.Equal(expected, ModManagementService.SafeFolderName(typed));
+
+
     private class MockFileService : StubFileService
     {
         public override bool FileExists(string p) => File.Exists(p);
