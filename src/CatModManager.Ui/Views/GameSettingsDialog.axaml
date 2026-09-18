@@ -12,6 +12,33 @@
         Background="{DynamicResource SidebarBg}"
         Foreground="{DynamicResource TextPrimary}">
 
+    <Window.Resources>
+        <!-- One row for both lists: a game-defined mount point cannot be removed, only pointed
+             somewhere else, and that is the whole difference. -->
+        <DataTemplate x:Key="MountPointRow" x:DataType="models:MountPointDef">
+            <Border Background="{DynamicResource SurfaceBg}" CornerRadius="4" Padding="8,6" Margin="0,4,0,0">
+                <Grid ColumnDefinitions="*, Auto, Auto, Auto">
+                    <StackPanel Grid.Column="0" Spacing="1">
+                        <TextBlock Text="{Binding Name}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextMuted}"/>
+                        <TextBlock Text="{Binding Path}" FontSize="10" FontFamily="Cascadia Code, Consolas, monospace" Foreground="{DynamicResource TextSubtle}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
+                    </StackPanel>
+                    <Button Grid.Column="1" Tag="{Binding}" Click="OpenMountPointFolder_Click" Content="↗" Classes="small-icon" ToolTip.Tip="Open folder"/>
+                    <Button Grid.Column="2" Tag="{Binding}" Click="EditMountPoint_Click" Content="..." Classes="small-icon" ToolTip.Tip="Change where this points"/>
+                    <Button Grid.Column="3" Content="⊘" Classes="small-icon" IsHitTestVisible="False" Opacity="0.4"
+                            IsVisible="{Binding IsGameDefined}"
+                            ToolTip.Tip="Predefined by the game — cannot be removed"/>
+                    <Button Grid.Column="3"
+                            IsVisible="{Binding !IsGameDefined}"
+                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteMountPointCommand}"
+                            CommandParameter="{Binding}"
+                            Content="✕" Classes="small-icon"
+                            Foreground="{DynamicResource StatusDanger}"
+                            ToolTip.Tip="Remove mount point"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
     <Grid RowDefinitions="Auto, *, Auto" Margin="16">
 
         <StackPanel Grid.Row="0" Spacing="2" Margin="0,0,0,12">
@@ -120,48 +147,11 @@
                 </Grid>
 
                 <StackPanel Spacing="4">
-                    <!-- Game-defined (read-only path, overridable) -->
-                    <ItemsControl ItemsSource="{Binding GameConfig.ResolvedGameDefinedMountPoints}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:MountPointDef">
-                                <Border Background="{DynamicResource SurfaceBg}" CornerRadius="4" Padding="8,6" Margin="0,4,0,0">
-                                    <Grid ColumnDefinitions="*, Auto, Auto, Auto">
-                                        <StackPanel Grid.Column="0" Spacing="1">
-                                            <TextBlock Text="{Binding Name}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextMuted}"/>
-                                            <TextBlock Text="{Binding Path}" FontSize="10" FontFamily="Cascadia Code, Consolas, monospace" Foreground="{DynamicResource TextSubtle}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
-                                        </StackPanel>
-                                        <Button Grid.Column="1" Tag="{Binding}" Click="OpenMountPointFolder_Click" Content="↗" Classes="small-icon" ToolTip.Tip="Open folder"/>
-                                        <Button Grid.Column="2" Tag="{Binding}" Click="EditMountPoint_Click" Content="..." Classes="small-icon" ToolTip.Tip="Override this path"/>
-                                        <Button Grid.Column="3" Content="⊘" Classes="small-icon" IsHitTestVisible="False" Opacity="0.4" ToolTip.Tip="Predefined by the game — cannot be removed"/>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding GameConfig.ResolvedGameDefinedMountPoints}"
+                                  ItemTemplate="{StaticResource MountPointRow}"/>
 
-                    <!-- User-defined -->
-                    <ItemsControl ItemsSource="{Binding GameConfig.UserMountPoints}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="models:MountPointDef">
-                                <Border Background="{DynamicResource SurfaceBg}" CornerRadius="4" Padding="8,6" Margin="0,4,0,0">
-                                    <Grid ColumnDefinitions="*, Auto, Auto, Auto">
-                                        <StackPanel Grid.Column="0" Spacing="1">
-                                            <TextBlock Text="{Binding Name}" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextMuted}"/>
-                                            <TextBlock Text="{Binding Path}" FontSize="10" FontFamily="Cascadia Code, Consolas, monospace" Foreground="{DynamicResource TextSubtle}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Path}"/>
-                                        </StackPanel>
-                                        <Button Grid.Column="1" Tag="{Binding}" Click="OpenMountPointFolder_Click" Content="↗" Classes="small-icon" ToolTip.Tip="Open folder"/>
-                                        <Button Grid.Column="2" Tag="{Binding}" Click="EditMountPoint_Click" Content="..." Classes="small-icon" ToolTip.Tip="Edit mount point"/>
-                                        <Button Grid.Column="3"
-                                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeleteMountPointCommand}"
-                                                CommandParameter="{Binding}"
-                                                Content="✕" Classes="small-icon"
-                                                Foreground="{DynamicResource StatusDanger}"
-                                                ToolTip.Tip="Remove mount point"/>
-                                    </Grid>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ItemsControl ItemsSource="{Binding GameConfig.UserMountPoints}"
+                                  ItemTemplate="{StaticResource MountPointRow}"/>
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
