@@ -25,8 +25,7 @@ public class OverridesHaveTheirOwnScreenTests
     }
 
     private static OverridesViewModel Screen(ModListViewModel list) =>
-        new(list, _ => Task.CompletedTask,
-            mod => { list.AllMods.Remove(mod); list.RebuildDisplayedMods(); return Task.CompletedTask; });
+        new(list, _ => Task.CompletedTask);
 
     [Fact]
     public void TheModListDoesNotShowThem()
@@ -76,21 +75,5 @@ public class OverridesHaveTheirOwnScreenTests
         Assert.Equal([mod], screen.Folders);
         Assert.Empty(list.DisplayedMods);
         Assert.False(screen.IsEmpty);
-    }
-
-    /// <summary>
-    /// Removing one goes the same way as removing a mod — off the list, off the disk, out of the
-    /// inventory — and touches nothing else.
-    /// </summary>
-    [Fact]
-    public void RemovingOneLeavesTheOtherModsAlone()
-    {
-        var list   = WithBoth();
-        var screen = Screen(list);
-
-        screen.RemoveCommand.Execute(screen.Folders.Single());
-
-        Assert.Empty(screen.Folders);
-        Assert.Equal(["SkyUI"], list.AllMods.Select(m => m.Name));
     }
 }

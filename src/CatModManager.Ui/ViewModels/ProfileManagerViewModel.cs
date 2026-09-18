@@ -55,6 +55,19 @@ public partial class ProfileManagerViewModel : ViewModelBase
     public Func<string, Task<bool>>? ConfirmDelete;
 
     /// <summary>
+    /// Called with the unsaved copy, to give it its own of whatever a profile does not share with
+    /// the rest of the library. Runs before the copy is saved, so what it writes onto the copy is
+    /// part of the insert.
+    /// </summary>
+    public Func<Profile, Task>? PrepareCopy;
+
+    /// <summary>
+    /// Called before the open profile's row is deleted, to take with it what belonged to it alone.
+    /// Runs while its mod list is still on screen, which is where that is known.
+    /// </summary>
+    public Func<Task>? DiscardWhatIsOnlyMine;
+
+    /// <summary>
     /// Set by the View: asks for the new name, given the current one, and returns null if the user
     /// backed out. Renaming is reached from a menu entry, which has nowhere to type.
     /// </summary>
@@ -166,6 +179,9 @@ public partial class ProfileManagerViewModel : ViewModelBase
     /// meant re-ticking the list by hand, which for a few hundred mods is not something anyone
     /// does twice.
     ///
+    /// A capture folder is the one thing not shared: two profiles pointing at the same one would be
+    /// writing each other's kept files, so <see cref="PrepareCopy"/> gives the copy its own.
+    ///
     /// Built from <see cref="BuildSaveData"/> rather than reread from the database, so unticking
     /// something and duplicating immediately copies what the user is looking at instead of the
     /// last state that happened to be written.
@@ -180,6 +196,12 @@ public partial class ProfileManagerViewModel : ViewModelBase
         copy.Id     = 0;
         copy.Name   = GetUniqueProfileName($"{source.Name} copy");
         copy.GameId = CurrentGameId?.Invoke();
+
+        if (PrepareCopy != null)
+        {
+            try { await PrepareCopy(copy); }
+            catch (Exception ex) { _logService.LogError("Could not duplicate the profile", ex); return; }
+        }
 
         long id;
         await _lock.WaitAsync();
@@ -213,6 +235,15 @@ public partial class ProfileManagerViewModel : ViewModelBase
         {
             _logService.Log("ERROR: Cannot delete the active profile while it is mounted. Unmount first.");
             return;
+        }
+
+        if (DiscardWhatIsOnlyMine != null)
+        {
+            using (SuppressAutoSave())
+            {
+                try { await DiscardWhatIsOnlyMine(); }
+                catch (Exception ex) { _logService.LogError("Could not delete the profile", ex); return; }
+            }
         }
 
         await _lock.WaitAsync();

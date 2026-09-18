@@ -175,7 +175,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         GameConfig = new GameConfigViewModel(gameSupportService, gameDiscoveryService, logService);
         ModList    = new ModListViewModel();
-        Overrides  = new OverridesViewModel(ModList, OpenFolder, mod => RemoveModsAsync([mod]));
+        Overrides  = new OverridesViewModel(ModList, OpenFolder);
         Inspector  = new ModInspectorViewModel(logService);
         Tools      = new ExternalToolsViewModel(processService, vfsOrchestrator, logService, globalToolService);
 
@@ -213,6 +213,8 @@ public partial class MainWindowViewModel : ObservableObject
         ProfileManager = new ProfileManagerViewModel(profileService, configService, logService);
         ProfileManager.BuildSaveData  = () => Profiles.BuildCurrentProfile(ProfileManager.CurrentProfileName ?? "Untitled");
         ProfileManager.IsVfsMounted   = () => Vfs.IsVfsMounted;
+        ProfileManager.PrepareCopy    = CopyCaptureFoldersAsync;
+        ProfileManager.DiscardWhatIsOnlyMine = () => RemoveModsAsync(ModList.Overrides.ToList());
         ProfileManager.CurrentGameId  = () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : null;
         ProfileManager.ProfileLoaded = async p =>
         {
@@ -399,9 +401,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>
     /// Takes mods off the list, off the disk and out of the game's inventory.
     ///
-    /// A capture folder goes the same way as any other. It is one of these folders' whole purpose to
-    /// be removable — what is in it exists nowhere else, so leaving it listed somewhere after the
-    /// user said remove is the app deciding it knows better.
+    /// A capture folder goes the same way as any other, and nothing on screen offers to: what is in
+    /// it exists nowhere else, and the way to get rid of one is to delete the profile it belongs to,
+    /// or to empty it by hand.
     /// </summary>
     public async Task RemoveModsAsync(IReadOnlyList<Mod> toRemove)
     {
@@ -441,6 +443,42 @@ public partial class MainWindowViewModel : ObservableObject
             ProfileManager.AutoSave();
         }
         catch (Exception ex) { _logService.LogError("Remove error", ex); StatusMessage = $"ERROR: {ex.Message}"; }
+    }
+
+    /// <summary>
+    /// Gives a profile copy its own capture folders, files and all.
+    ///
+    /// New <see cref="Mod"/> rows rather than edits: the copy is built from the list on screen and
+    /// holds the very same objects, so changing one would move the open profile's folder too.
+    /// </summary>
+    private async Task CopyCaptureFoldersAsync(Profile copy)
+    {
+        string? modsFolder = GameConfig.ModsFolderPath;
+        if (string.IsNullOrWhiteSpace(modsFolder)) return;
+
+        for (int i = 0; i < copy.Mods.Count; i++)
+        {
+            var source = copy.Mods[i];
+            if (!source.IsOverwrite || string.IsNullOrEmpty(source.ModRootPath)) continue;
+
+            string mountPointId = source.MountPointId ?? "";
+            string path = OverwriteFolder.PathFor(modsFolder, copy.Name, mountPointId);
+
+            if (_fileService.DirectoryExists(source.ModRootPath))
+                await Task.Run(() => _fileService.CopyDirectory(source.ModRootPath, path));
+
+            copy.Mods[i] = new Mod(Path.GetFileName(path), path, source.Priority,
+                                   source.Category, source.Version)
+            {
+                MountPointId = source.MountPointId,
+                IsEnabled    = source.IsEnabled,
+                IsOverwrite  = true,
+                IsPinned     = true,
+            };
+
+            if (_overwrites != null && copy.GameId is { } gameId)
+                await _overwrites.RegisterAsync(gameId, path, mountPointId);
+        }
     }
 
     /// <summary>

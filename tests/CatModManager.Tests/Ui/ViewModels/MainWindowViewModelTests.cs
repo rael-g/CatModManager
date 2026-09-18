@@ -125,12 +125,78 @@ public class MainWindowViewModelTests : IDisposable
 
     /// <summary>
     /// A capture folder enters the list where it is made — the mount that filled it names it — and a
-    /// later scan finding it in the library does not put it back. Removing it from the profile has
-    /// to mean something, and a scan that adopts what it finds makes the button undo itself the next
-    /// time the profile is opened.
+    /// later scan finding it in the library does not put it back. The library is shared between
+    /// profiles, and a scan that adopted what it found would show every profile's captures in
+    /// whichever one happens to be open.
     /// </summary>
     [Fact]
-    public async Task RemovingACaptureFolderFromTheProfileKeepsItOut()
+    public async Task AScanDoesNotAdoptACaptureFolderItDidNotFill()
+    {
+        var vm = await WithACaptureFolder();
+        string mods = vm.GameConfig.ModsFolderPath!;
+        string ovr  = vm.Overrides.Folders[0].ModRootPath;
+
+        vm.ModList.AllMods.Clear();
+        vm.ModList.RebuildDisplayedMods();
+
+        vm.ApplyModFolderScan((await vm.ScanModsFolderAsync(mods))!.Value);
+
+        Assert.Empty(vm.Overrides.Folders);
+        Assert.Empty(vm.ModList.DisplayedMods);
+
+        vm.ApplyModFolderScan((await vm.ScanModsFolderAsync(mods, [ovr]))!.Value);
+        Assert.Equal([ovr], vm.Overrides.Folders.Select(m => m.ModRootPath));
+    }
+
+    /// <summary>
+    /// The folder belongs to the profile that filled it, so it goes when the profile goes. Left
+    /// behind it is a folder no profile lists, holding files the game will never see again.
+    /// </summary>
+    [Fact]
+    public async Task DeletingAProfileTakesItsCaptureFoldersWithIt()
+    {
+        var vm = await WithACaptureFolder();
+        string ovr = vm.Overrides.Folders[0].ModRootPath;
+
+        vm.ProfileManager.ConfirmDelete = _ => Task.FromResult(true);
+        await vm.ProfileManager.DeleteProfileCommand.ExecuteAsync(null);
+
+        Assert.Contains(ovr, _mockFileService.DeletedDirectories);
+        Assert.Empty(await _overwrites.LoadAsync(7));
+    }
+
+    /// <summary>
+    /// Duplicating copies the folder rather than pointing at it. Two profiles on one capture folder
+    /// means each one's next session writes over what the other kept.
+    /// </summary>
+    [Fact]
+    public async Task DuplicatingAProfileGivesTheCopyItsOwnCaptureFolder()
+    {
+        var vm = await WithACaptureFolder();
+        string source = vm.Overrides.Folders[0].ModRootPath;
+        string name   = vm.ProfileManager.CurrentProfileName!;
+
+        string copied = ModFolderReconciler.PathKey(
+            OverwriteFolder.PathFor(vm.GameConfig.ModsFolderPath!, $"{name} copy", "data"));
+
+        // The scan that follows the duplicate reads a disk where the copy is already there.
+        _mockScanner.ModsToReturn =
+        [
+            new Mod { Name = Path.GetFileName(source), ModRootPath = source },
+            new Mod { Name = Path.GetFileName(copied), ModRootPath = copied },
+        ];
+
+        await vm.ProfileManager.DuplicateProfileCommand.ExecuteAsync(null);
+
+        Assert.Contains((source, copied), _mockFileService.CopiedDirectories);
+        Assert.Equal([source, copied], (await _overwrites.LoadAsync(7)).Keys.Order());
+
+        var copy = _mockProfileService.ByName($"{name} copy")!;
+        Assert.Equal([copied], copy.Mods.Where(m => m.IsOverwrite).Select(m => m.ModRootPath));
+    }
+
+    /// <summary>A game, a profile, and one capture folder in the list that the mount just filled.</summary>
+    private async Task<MainWindowViewModel> WithACaptureFolder()
     {
         var vm = CreateViewModel();
         await vm.InitialLoadTask;
@@ -141,21 +207,17 @@ public class MainWindowViewModelTests : IDisposable
         string mods = Path.Combine(_tempDir, "mods");
         vm.GameConfig.ModsFolderPath = mods;
 
-        string ovr = ModFolderReconciler.PathKey(Path.Combine(mods, "[overwrite] Default — data"));
-        _mockScanner.ModsToReturn = [new Mod { Name = "[overwrite] Default — data", ModRootPath = ovr }];
+        await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
+
+        string ovr = ModFolderReconciler.PathKey(
+            OverwriteFolder.PathFor(mods, vm.ProfileManager.CurrentProfileName!, "data"));
+        _mockScanner.ModsToReturn = [new Mod { Name = Path.GetFileName(ovr), ModRootPath = ovr }];
         await _overwrites.RegisterAsync(7, ovr, "data");
 
-        // The mount that just captured is the one that may bring it in.
         vm.ApplyModFolderScan((await vm.ScanModsFolderAsync(mods, [ovr]))!.Value);
         Assert.Equal([ovr], vm.Overrides.Folders.Select(m => m.ModRootPath));
 
-        await vm.RemoveModsAsync([vm.Overrides.Folders[0]]);
-        Assert.Empty(vm.Overrides.Folders);
-
-        vm.ApplyModFolderScan((await vm.ScanModsFolderAsync(mods))!.Value);
-
-        Assert.Empty(vm.Overrides.Folders);
-        Assert.Empty(vm.ModList.DisplayedMods);
+        return vm;
     }
 
     [Fact]

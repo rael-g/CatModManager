@@ -94,8 +94,16 @@ public class MockFileService : StubFileService
     /// <summary>Makes every path appear to exist, for tests about what happens when it does.</summary>
     public bool ForceExists { get; set; }
 
+    /// <summary>Directories this was told to delete, and what it was told to copy where.</summary>
+    public List<string> DeletedDirectories { get; } = new();
+    public List<(string From, string To)> CopiedDirectories { get; } = new();
+
     public override bool FileExists(string path)      => ForceExists;
     public override bool DirectoryExists(string path) => ForceExists;
+
+    public override void DeleteDirectory(string path, bool recursive) => DeletedDirectories.Add(path);
+    public override void CopyDirectory(string source, string destination) =>
+        CopiedDirectories.Add((source, destination));
 }
 
 public class MockConfigService : IConfigService

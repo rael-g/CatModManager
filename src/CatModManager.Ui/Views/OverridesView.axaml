@@ -10,7 +10,7 @@
         <Border Grid.Row="0" Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource BorderColor}"
                 BorderThickness="0,0,0,1" Padding="16,10">
             <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextMuted}"
-                       Text="What this profile kept out of the game folder. These deploy above every mod, and the files in them exist nowhere else — removing one here only takes it out of the list."/>
+                       Text="What this profile kept out of the game folder. These deploy above every mod, and the files in them exist nowhere else. One belongs to the profile that filled it: deleting the profile deletes it, duplicating the profile copies it."/>
         </Border>
 
         <TextBlock Grid.Row="1" IsVisible="{Binding Overrides.IsEmpty}" Margin="16,24"
@@ -23,7 +23,7 @@
                     <DataTemplate x:DataType="models:Mod">
                         <Border Background="{DynamicResource SidebarHeaderBg}" BorderBrush="{DynamicResource BorderColor}"
                                 BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,8">
-                            <Grid ColumnDefinitions="*, Auto, Auto">
+                            <Grid ColumnDefinitions="*, Auto">
                                 <StackPanel Spacing="3">
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12"/>
                                     <TextBlock Text="{Binding MountPointId}" FontSize="10"
@@ -35,12 +35,6 @@
                                 <Button Grid.Column="1" Content="Open" Margin="8,0,0,0" FontSize="11"
                                         VerticalAlignment="Center"
                                         Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Overrides.OpenFolderCommand}"
-                                        CommandParameter="{Binding}"/>
-
-                                <Button Grid.Column="2" Content="Remove" Margin="8,0,0,0" FontSize="11"
-                                        VerticalAlignment="Center"
-                                        ToolTip.Tip="Deletes the folder and everything captured into it. These files exist nowhere else."
-                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Overrides.RemoveCommand}"
                                         CommandParameter="{Binding}"/>
                             </Grid>
                         </Border>

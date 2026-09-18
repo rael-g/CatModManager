@@ -1,6 +1,5 @@
 using System;
 using System.Collections.ObjectModel;
-using System.Linq;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -12,21 +11,18 @@ namespace CatModManager.Ui.ViewModels;
 /// What this profile kept out of the game folder, away from the mods it was kept from.
 ///
 /// A capture folder deploys like a mod and used to be shown as one, which made a list of things the
-/// user installed include a thing he never installed — and one he must not delete by reflex, because
-/// the files in it exist nowhere else.
+/// user installed include a thing he never installed. It belongs to the profile that filled it and
+/// goes with it: there is nothing to remove here, only somewhere to open.
 /// </summary>
 public partial class OverridesViewModel : ObservableObject
 {
     private readonly ModListViewModel _mods;
     private readonly Func<string, Task> _openFolder;
-    private readonly Func<Mod, Task>    _remove;
 
-    public OverridesViewModel(ModListViewModel mods, Func<string, Task> openFolder,
-                              Func<Mod, Task> remove)
+    public OverridesViewModel(ModListViewModel mods, Func<string, Task> openFolder)
     {
         _mods       = mods;
         _openFolder = openFolder;
-        _remove     = remove;
 
         Folders.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
     }
@@ -44,16 +40,5 @@ public partial class OverridesViewModel : ObservableObject
     private async Task OpenFolder(Mod? folder)
     {
         if (folder != null) await _openFolder(folder.ModRootPath);
-    }
-
-    /// <summary>
-    /// Removes the folder, the same way removing a mod does: off the list, off the disk, out of the
-    /// game's inventory. What is in it exists nowhere else, and that is what makes it a removal and
-    /// not a hiding.
-    /// </summary>
-    [RelayCommand]
-    private async Task Remove(Mod? folder)
-    {
-        if (folder != null) await _remove(folder);
     }
 }
