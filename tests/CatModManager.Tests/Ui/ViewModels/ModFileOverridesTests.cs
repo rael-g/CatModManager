@@ -57,7 +57,7 @@ public class ModFileOverridesTests : IDisposable
 
         Assert.True(steel.IsLost);
         Assert.Equal("Better Armours", steel.LosesTo);
-        Assert.Contains("overridden by Better Armours", steel.Details);
+        Assert.Contains("lost to Better Armours", steel.Details);
     }
 
     /// <summary>Winning is worth saying too: it is how the user sees what this mod is replacing.</summary>
@@ -86,7 +86,7 @@ public class ModFileOverridesTests : IDisposable
 
         Assert.Equal(2, Node(root, "meshes").LostCount);
         Assert.Equal(2, root.LostCount);
-        Assert.Contains("2 overridden", Node(root, "meshes/armor").Details);
+        Assert.Contains("2 lost", Node(root, "meshes/armor").Details);
     }
 
     /// <summary>A file nobody disputes reads exactly as it did before any of this existed.</summary>
@@ -96,6 +96,7 @@ public class ModFileOverridesTests : IDisposable
         var details = Node(Marked(), "readme.txt").Details;
 
         Assert.DoesNotContain("overrid", details, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("lost",    details, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
