@@ -154,6 +154,7 @@ public class UnmountAfterPlayingTests : IDisposable
         public IReadOnlyList<MountAftermath> PendingReview => [];
         public Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) => Task.FromResult(0);
         public int CapturedWhileUnmounting { get; set; }
+        public IReadOnlyList<string> EditedInPlace { get; set; } = [];
 
         public int UnmountCount { get; set; }
 

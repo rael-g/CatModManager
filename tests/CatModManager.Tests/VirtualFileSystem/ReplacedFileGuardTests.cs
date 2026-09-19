@@ -135,7 +135,8 @@ public class ReplacedFileGuardTests : IDisposable
     /// <summary>
     /// The same write, from the other side: the link comes out and the mod folder keeps the edit,
     /// because the two names were always one file. Nothing can undo that at unmount — the copy the
-    /// mod shipped is gone — so the least that has to happen is saying it happened.
+    /// mod shipped is gone — so the least that has to happen is handing the path to somebody who
+    /// can say which mod it belongs to.
     /// </summary>
     [Fact]
     public void AFileWrittenThroughTheLinkIsReportedAsEdited()
@@ -148,7 +149,6 @@ public class ReplacedFileGuardTests : IDisposable
 
         Assert.Equal("enbseries.ini", Assert.Single(driver.EditedInPlace));
         Assert.Contains("mod: enbseries.ini\nTechnique=4", File.ReadAllText(Path.Combine(_modDir, "enbseries.ini")));
-        Assert.Contains(_log, m => m.Contains("enbseries.ini") && m.Contains("part of the mod"));
     }
 
     /// <summary>A link nobody touched is not reported as edited, or the report means nothing.</summary>

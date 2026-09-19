@@ -63,9 +63,9 @@ public class HardlinkDriver : IFileSystemDriver
     /// session — the deployed file, and therefore the mod's own copy of it, is no longer what the
     /// mod shipped.
     ///
-    /// Reported, not acted on. The link still comes out at unmount: it is a second name for a file
-    /// that lives in the mod folder, so removing it loses nothing. What is left is the mod carrying
-    /// an edit it did not ship, in every profile that uses it.
+    /// Collected, not acted on, and not logged here: which mod provided the path is what makes this
+    /// worth telling, and this has no way to know. The link still comes out at unmount — it is a
+    /// second name for a file that lives in the mod folder, so removing it loses nothing.
     /// </summary>
     public IReadOnlyList<string> EditedInPlace => _edited;
     public int                         RewrittenGameFiles => _rewrittenGameFiles;
@@ -208,7 +208,7 @@ public class HardlinkDriver : IFileSystemDriver
                     continue;
                 }
 
-                if (WasEditedInPlace(e)) ReportEdit(e);
+                if (WasEditedInPlace(e)) _edited.Add(e.RelPath);
 
                 // Delete straight out: File.Delete is silent about a file that is already gone, and
                 // probing first doubles the syscalls for every entry. It is not silent about a
@@ -313,16 +313,6 @@ public class HardlinkDriver : IFileSystemDriver
         if (Identify(e.DestPath) is not { } now || now != e.Identity) return false;
 
         return FileFacts.ChangedAtUtc(e.DestPath) is { } changed && changed != e.ChangedAt;
-    }
-
-    private void ReportEdit(HardlinkStateEntry e)
-    {
-        _edited.Add(e.RelPath);
-
-        _log?.Invoke(
-            $"[VFS] '{e.RelPath}' was written to while it was deployed. The deployed file is the " +
-            $"mod's own file, so the change is now part of the mod and every profile using it " +
-            $"carries it.");
     }
 
     /// <summary>

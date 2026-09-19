@@ -99,6 +99,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// <inheritdoc/>
     public int CapturedWhileUnmounting { get; private set; }
 
+    /// <inheritdoc/>
+    public IReadOnlyList<string> EditedInPlace { get; private set; } = [];
+
     public bool IsMounted => _adopted.Count > 0 || AllPoints.Any(v => v.IsMounted);
 
     public IReadOnlyList<MountOwner?> MountedOwners
@@ -268,6 +271,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
         var reverted = new List<RevertedMount>();
         var ours     = new HashSet<string>();
+        var edited   = new List<string>();
 
         foreach (var mountPoint in mountPoints)
         {
@@ -280,6 +284,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             driver.Recover(mountPoint);
 
             foreach (var path in driver.RevertedPaths) ours.Add(path);
+            edited.AddRange(driver.EditedInPlace);
+
             if (since != null)
                 reverted.Add(new RevertedMount(
                     mountPoint, since.Value, driver.RewrittenGameFiles,
@@ -287,6 +293,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
             _adopted.Remove(mountPoint);
         }
+
+        EditedInPlace = edited;
 
         foreach (var aftermath in MountSurvey.Run(reverted, ours, _logService.Log))
             Collect(aftermath);
@@ -829,10 +837,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         var mounts = new List<RevertedMount>();
         var ours   = new HashSet<string>();
+        var edited = new List<string>();
 
         foreach (var vfs in reverted)
         {
             foreach (var path in vfs.Driver.RevertedPaths) ours.Add(path);
+            edited.AddRange(vfs.Driver.EditedInPlace);
 
             var mp = vfs.Driver.RevertedMountPoint ?? vfs.MountPoint;
             if (mp != null && startedAt.TryGetValue(mp, out var since))
@@ -840,6 +850,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                     mp, since, vfs.Driver.RewrittenGameFiles,
                     _stateStore.WorkingFolders(mp), _stateStore.Unanswered(mp)));
         }
+
+        EditedInPlace = edited;
 
         if (mounts.Count == 0) return;
 

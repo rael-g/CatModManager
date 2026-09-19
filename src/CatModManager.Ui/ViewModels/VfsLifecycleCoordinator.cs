@@ -354,6 +354,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// </summary>
     public async Task ReviewWhatAppearedAsync()
     {
+        NameWhatWasEditedInPlace();
+
         if (ReviewAppearedFiles == null || _decisions == null) return;
 
         long gameId = _currentGameId?.Invoke() ?? 0;
@@ -376,6 +378,38 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         if (captured > 0 && ModsChangedOnDisk != null)
             await ModsChangedOnDisk(captureRoots.Values.Select(t => t.Root).ToList());
+    }
+
+    /// <summary>
+    /// Says which mod is carrying an edit the game wrote through its deployed file.
+    ///
+    /// The deploy map that knew who provided each path died with the mount, so the provider is asked
+    /// again the way the mount asked it: the enabled mod highest in the list that has the file. Only
+    /// the handful of paths actually written to are looked up.
+    ///
+    /// Naming the mod is the whole use of knowing: what the user does with this is reinstall one mod
+    /// rather than wonder which of two hundred is dirty.
+    /// </summary>
+    private void NameWhatWasEditedInPlace()
+    {
+        var edited = _vfsOrchestrator.EditedInPlace;
+        if (edited.Count == 0) return;
+
+        var mods = _modListProvider().AllMods
+                       .Where(m => m.IsEnabled && m.IsUsable)
+                       .OrderByDescending(m => m.Priority)
+                       .ToList();
+
+        foreach (var relPath in edited)
+        {
+            var owner = mods.FirstOrDefault(
+                m => System.IO.File.Exists(System.IO.Path.Combine(m.ModRootPath, relPath)));
+
+            _logService.Log(
+                $"[VFS] '{relPath}' was written to while it was deployed, so the copy in " +
+                $"{(owner == null ? "the mod that provided it" : $"'{owner.Name}'")} is no longer " +
+                $"what it shipped. Reinstall it to get that file back.");
+        }
     }
 
     /// <summary>

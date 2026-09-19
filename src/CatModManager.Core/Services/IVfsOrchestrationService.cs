@@ -54,6 +54,18 @@ public interface IVfsOrchestrationService
     /// to learn about the folder all the same.
     /// </summary>
     int CapturedWhileUnmounting { get; }
+
+    /// <summary>
+    /// Paths, relative to their mount point, written through the link during the session that just
+    /// came down. The deployed file is the mod's own file, so the mod now carries an edit it did not
+    /// ship, in every profile that uses it.
+    ///
+    /// Told, not acted on, and no promise is broken by it: what CMM undertakes is to give the game
+    /// folder back, not to keep a mod's files as they were downloaded. It is here so the one mod
+    /// worth reinstalling can be named. Only where the platform can see it — Linux, via ctime.
+    /// </summary>
+    IReadOnlyList<string> EditedInPlace { get; }
+
     Task<OperationResult> MountAsync(MountOptions options);
     /// <param name="only">
     /// Which mount to take down, or null for all of them. A mount point whose owner is not known

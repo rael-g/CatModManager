@@ -74,6 +74,13 @@ public interface IFileSystemDriver : IDisposable
     /// <summary>Files of the game that something outside CMM replaced while this mount was up.</summary>
     int RewrittenGameFiles => 0;
 
+    /// <summary>
+    /// Paths, relative to the mount point, written to through the file this driver deployed rather
+    /// than over it — so the mod's own copy is no longer what it shipped. A driver that cannot tell
+    /// the difference answers empty.
+    /// </summary>
+    IReadOnlyList<string> EditedInPlace => [];
+
     /// <summary>The mount point this driver last reverted, or null if it never held one.</summary>
     string? RevertedMountPoint => null;
 }
