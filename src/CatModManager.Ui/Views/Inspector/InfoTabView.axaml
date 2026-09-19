@@ -8,22 +8,22 @@
              x:DataType="vm:MainWindowViewModel">
     <Grid RowDefinitions="*, Auto">
         <ScrollViewer Grid.Row="0" Padding="16">
-            <StackPanel Name="InspectorContent" Spacing="20" IsVisible="{Binding ModList.SelectedMod, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
+            <StackPanel Name="InspectorContent" Spacing="20" IsVisible="{Binding Inspector.Mod, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
                 <StackPanel Spacing="4">
                     <TextBlock Text="DISPLAY NAME" Classes="inspector-field-label"/>
-                    <TextBox Text="{Binding ModList.SelectedMod.Name, UpdateSourceTrigger=LostFocus}" Classes="path-field">
+                    <TextBox Text="{Binding Inspector.Mod.Name, UpdateSourceTrigger=LostFocus}" Classes="path-field">
                         <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ClearFocusCommand}"/></TextBox.KeyBindings>
                     </TextBox>
                 </StackPanel>
                 <StackPanel Spacing="4">
                     <TextBlock Text="VERSION" Classes="inspector-field-label"/>
-                    <TextBox Text="{Binding ModList.SelectedMod.Version, UpdateSourceTrigger=LostFocus}" Classes="path-field">
+                    <TextBox Text="{Binding Inspector.Mod.Version, UpdateSourceTrigger=LostFocus}" Classes="path-field">
                         <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ClearFocusCommand}"/></TextBox.KeyBindings>
                     </TextBox>
                 </StackPanel>
                 <StackPanel Spacing="4">
                     <TextBlock Text="CATEGORY" Classes="inspector-field-label"/>
-                    <TextBox Text="{Binding ModList.SelectedMod.Category, UpdateSourceTrigger=LostFocus}" Classes="path-field">
+                    <TextBox Text="{Binding Inspector.Mod.Category, UpdateSourceTrigger=LostFocus}" Classes="path-field">
                         <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ClearFocusCommand}"/></TextBox.KeyBindings>
                     </TextBox>
                 </StackPanel>
@@ -45,7 +45,7 @@
                 </StackPanel>
                 <StackPanel Spacing="4">
                     <TextBlock Text="PHYSICAL PATH" Classes="inspector-field-label"/>
-                    <TextBlock Text="{Binding ModList.SelectedMod.ModRootPath}" FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource TextSubtle}" FontFamily="Consolas"/>
+                    <TextBlock Text="{Binding Inspector.Mod.ModRootPath}" FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource TextSubtle}" FontFamily="Consolas"/>
                 </StackPanel>
                 <cap:CmmSectionHost/>
             </StackPanel>
@@ -59,7 +59,8 @@
                         <TextBlock Text="OPEN FOLDER" FontSize="11" FontWeight="Bold"/>
                     </StackPanel>
                 </Button>
-                <Button Command="{Binding RemoveModCommand}" Classes="cmm-danger-outline" HorizontalAlignment="Stretch" Padding="8">
+                <Button Command="{Binding RemoveModCommand}" Classes="cmm-danger-outline" HorizontalAlignment="Stretch" Padding="8"
+                        IsVisible="{Binding !Inspector.IsOverwriteSelected}">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
                         <TextBlock Text="✕"/>
                         <TextBlock Text="REMOVE MOD" FontSize="11" FontWeight="Bold"/>

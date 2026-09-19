@@ -50,13 +50,13 @@ public partial class ModInspectorViewModel : ViewModelBase
     [RelayCommand]
     private async Task PromoteToMod(ModFileNode node)
     {
-        if (Promote != null && PathOf(node) is { } rel) await Promote(_currentMod!, rel);
+        if (Promote != null && PathOf(node) is { } rel) await Promote(Mod!, rel);
     }
 
     [RelayCommand]
     private async Task SendBackToGameFolder(ModFileNode node)
     {
-        if (ReturnToOrigin != null && PathOf(node) is { } rel) await ReturnToOrigin(_currentMod!, rel);
+        if (ReturnToOrigin != null && PathOf(node) is { } rel) await ReturnToOrigin(Mod!, rel);
     }
 
     /// <summary>
@@ -64,22 +64,27 @@ public partial class ModInspectorViewModel : ViewModelBase
     /// mod folder itself, and moving it out of itself means nothing.
     /// </summary>
     private string? PathOf(ModFileNode node) =>
-        _currentMod == null || node.ModPath.Length == 0 ? null : node.ModPath;
+        Mod == null || node.ModPath.Length == 0 ? null : node.ModPath;
 
     /// <summary>Re-reads the mod folder after something was taken out of it.</summary>
     public void Refresh()
     {
-        if (_currentMod != null) LoadFiles(_currentMod);
+        if (Mod != null) LoadFiles(Mod);
     }
 
-    private Mod? _currentMod;
+    /// <summary>
+    /// What the inspector is showing. Its own, not the mod list's: a capture folder is never in that
+    /// list, and a screen that cannot reach the inspector is a screen whose rows cannot be read.
+    /// </summary>
+    [ObservableProperty] private Mod? _mod;
+
 
     public ModInspectorViewModel(ILogService logService) => _logService = logService;
 
-    /// <summary>Called by ModListViewModel (via event) when SelectedMod changes.</summary>
-    public void OnModChanged(Mod? mod)
+    /// <summary>Points the inspector at a mod. Called by whichever screen the user clicked in.</summary>
+    public void Show(Mod? mod)
     {
-        _currentMod      = mod;
+        Mod                 = mod;
         IsOverwriteSelected = mod?.IsOverwrite ?? false;
         Files.Clear();
         if (mod != null) LoadFiles(mod);
@@ -96,8 +101,8 @@ public partial class ModInspectorViewModel : ViewModelBase
     partial void OnSelectedTabChanged(int value)
     {
         if (IndexOfTab?.Invoke(FilesTabId) != value) return;
-        if (_currentMod != null && Files.Count == 0)
-            LoadFiles(_currentMod);
+        if (Mod != null && Files.Count == 0)
+            LoadFiles(Mod);
     }
 
     /// <summary>

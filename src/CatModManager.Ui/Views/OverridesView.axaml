@@ -18,8 +18,16 @@
                    Text="Nothing kept yet. When a session leaves a file in the game folder and you choose to keep it, it lands here."/>
 
         <ScrollViewer Grid.Row="1" IsVisible="{Binding !Overrides.IsEmpty}">
-            <ItemsControl ItemsSource="{Binding Overrides.Folders}" Margin="16">
-                <ItemsControl.ItemTemplate>
+            <ListBox ItemsSource="{Binding Overrides.Folders}" Margin="16"
+                     SelectedItem="{Binding Overrides.Selected}" SelectionMode="Single"
+                     Background="Transparent" BorderThickness="0">
+                <ListBox.Styles>
+                    <Style Selector="ListBoxItem">
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Background" Value="Transparent"/>
+                    </Style>
+                </ListBox.Styles>
+                <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="models:Mod">
                         <Border Background="{DynamicResource SidebarHeaderBg}" BorderBrush="{DynamicResource BorderColor}"
                                 BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,8">
@@ -39,8 +47,8 @@
                             </Grid>
                         </Border>
                     </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
+                </ListBox.ItemTemplate>
+            </ListBox>
         </ScrollViewer>
     </Grid>
 </UserControl>

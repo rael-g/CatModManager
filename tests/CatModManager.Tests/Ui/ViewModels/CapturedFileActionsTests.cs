@@ -30,7 +30,7 @@ public class CapturedFileActionsTests : IDisposable
 
         _overwrite = new Mod("captures", _dir, 0) { IsOverwrite = true };
         _inspector = new ModInspectorViewModel(new MockLogService());
-        _inspector.OnModChanged(_overwrite);
+        _inspector.Show(_overwrite);
     }
 
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }

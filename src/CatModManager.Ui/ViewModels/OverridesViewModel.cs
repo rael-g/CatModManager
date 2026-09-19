@@ -36,6 +36,20 @@ public partial class OverridesViewModel : ObservableObject
 
     public bool IsEmpty => Folders.Count == 0;
 
+    /// <summary>
+    /// The folder whose contents the inspector is showing. A capture folder is never in the mod
+    /// list, so selecting one here is the only way to read what is in it.
+    /// </summary>
+    [ObservableProperty] private Mod? _selected;
+
+    /// <summary>Points the inspector at a folder. Wired by the host, which owns the inspector.</summary>
+    public Action<Mod?>? Inspect { get; set; }
+
+    partial void OnSelectedChanged(Mod? value)
+    {
+        if (value != null) Inspect?.Invoke(value);
+    }
+
     [RelayCommand]
     private async Task OpenFolder(Mod? folder)
     {

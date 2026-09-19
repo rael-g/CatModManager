@@ -109,6 +109,18 @@ public partial class MainWindowViewModel : ObservableObject
     public void NotifySelectedModMountPointChanged() => OnPropertyChanged(nameof(SelectedModMountPointName));
 
     /// <summary>
+    /// Puts a mod on the inspector, whichever screen it was clicked in. The two that can are the mod
+    /// list and the capture folders, and each clears the other's selection first — two highlighted
+    /// rows and one inspector is a screen saying two things at once.
+    /// </summary>
+    private void ShowInInspector(Mod? mod)
+    {
+        Inspector.Show(mod);
+        OnPropertyChanged(nameof(SelectedModMountPointName));
+        OnPropertyChanged(nameof(SelectedModIsPinned));
+    }
+
+    /// <summary>
     /// Republishes a coordinator's notifications as our own, copying its status text into
     /// <see cref="StatusMessage"/> by value rather than passing the colliding name through.
     /// </summary>
@@ -269,9 +281,14 @@ public partial class MainWindowViewModel : ObservableObject
 
         ModList.SelectedModChanged += mod =>
         {
-            Inspector.OnModChanged(mod);
-            OnPropertyChanged(nameof(SelectedModMountPointName));
-            OnPropertyChanged(nameof(SelectedModIsPinned));
+            if (mod != null) Overrides.Selected = null;
+            ShowInInspector(mod);
+        };
+
+        Overrides.Inspect = folder =>
+        {
+            ModList.SelectedMod = null;
+            ShowInInspector(folder);
         };
 
         Tools.IsVfsMounted   = () => Vfs.IsVfsMounted;
@@ -697,14 +714,14 @@ public partial class MainWindowViewModel : ObservableObject
             ? Path.GetDirectoryName(GameConfig.GameExecutablePath) ?? "" : "");
     [RelayCommand] private async Task OpenSelectedModFolder()
     {
-        if (ModList.SelectedMod == null) return;
-        string path = ModList.SelectedMod.ModRootPath;
+        if (Inspector.Mod == null) return;
+        string path = Inspector.Mod.ModRootPath;
         if (File.Exists(path)) path = Path.GetDirectoryName(path)!;
         await _processService.OpenFolderAsync(path);
     }
 
 
-    public string SelectedModMountPointName => ModList.SelectedMod?.MountPointId ?? "Default";
+    public string SelectedModMountPointName => Inspector.Mod?.MountPointId ?? "Default";
 
     /// <summary>
     /// Turns a captured entry into a mod of its own, named after the entry. The name is the user's
@@ -761,10 +778,10 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public bool SelectedModIsPinned
     {
-        get => ModList.SelectedMod?.IsPinned ?? false;
+        get => Inspector.Mod?.IsPinned ?? false;
         set
         {
-            if (ModList.SelectedMod is not { } mod || mod.IsPinned == value) return;
+            if (Inspector.Mod is not { } mod || mod.IsPinned == value) return;
             ModList.SetPinned(mod, value);
             OnPropertyChanged();
         }
@@ -782,7 +799,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public void AssignMountPointToSelectedMod(string chosenId)
     {
-        if (ModList.SelectedMod is not { } mod) return;
+        if (Inspector.Mod is not { } mod) return;
 
         var points    = GameConfig.EffectiveMountPoints;
         var defaultId = points.Count > 0 ? points[0].Id : null;
