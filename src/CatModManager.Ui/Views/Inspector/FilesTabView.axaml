@@ -16,7 +16,7 @@
             </TreeView.Styles>
             <TreeView.ItemTemplate>
                 <TreeDataTemplate x:DataType="vm:ModFileNode" ItemsSource="{Binding Children}">
-                    <DockPanel MinHeight="32" LastChildFill="True"
+                    <DockPanel MinHeight="32" LastChildFill="True" Margin="0,3"
                                Classes.lost="{Binding IsLost}"
                                ToolTip.Tip="{Binding Details}">
                         <DockPanel.ContextMenu>
@@ -39,9 +39,9 @@
                                    IsVisible="{Binding IsLost}"/>
                         <StackPanel VerticalAlignment="Center">
                             <TextBlock Text="{Binding Name}" FontSize="12"
-                                       TextTrimming="CharacterEllipsis"/>
+                                       TextWrapping="Wrap"/>
                             <TextBlock Text="{Binding Details}" FontSize="10"
-                                       TextTrimming="CharacterEllipsis"
+                                       TextWrapping="Wrap"
                                        Foreground="{DynamicResource TextSubtle}"/>
                         </StackPanel>
                     </DockPanel>

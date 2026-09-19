@@ -45,7 +45,7 @@
                                            Margin="8,0,0,0"
                                            Foreground="{DynamicResource TextSubtle}"/>
                                 <TextBlock Text="{Binding Name}" FontSize="12"
-                                           TextTrimming="CharacterEllipsis"/>
+                                           TextWrapping="Wrap"/>
                             </DockPanel>
                             <RadioButton Grid.Column="1" IsChecked="{Binding IsCapture, Mode=TwoWay}"
                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
