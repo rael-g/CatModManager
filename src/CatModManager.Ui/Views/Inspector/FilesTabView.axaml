@@ -10,13 +10,13 @@
                 <Style Selector="TreeViewItem" x:DataType="vm:ModFileNode">
                     <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
                 </Style>
-                <Style Selector="DockPanel.lost > TextBlock">
+                <Style Selector="DockPanel.lost TextBlock">
                     <Setter Property="Opacity" Value="0.5"/>
                 </Style>
             </TreeView.Styles>
             <TreeView.ItemTemplate>
                 <TreeDataTemplate x:DataType="vm:ModFileNode" ItemsSource="{Binding Children}">
-                    <DockPanel MinHeight="26" LastChildFill="True"
+                    <DockPanel MinHeight="32" LastChildFill="True"
                                Classes.lost="{Binding IsLost}"
                                ToolTip.Tip="{Binding Details}">
                         <DockPanel.ContextMenu>
@@ -37,12 +37,13 @@
                                    VerticalAlignment="Center"
                                    Foreground="{DynamicResource StatusWarning}"
                                    IsVisible="{Binding IsLost}"/>
-                        <TextBlock DockPanel.Dock="Left" Text="{Binding Name}" FontSize="12"
-                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                   MaxWidth="260"/>
-                        <TextBlock Text="{Binding Details}" FontSize="10" Margin="8,0,0,0"
-                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                   Foreground="{DynamicResource TextSubtle}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontSize="12"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Details}" FontSize="10"
+                                       TextTrimming="CharacterEllipsis"
+                                       Foreground="{DynamicResource TextSubtle}"/>
+                        </StackPanel>
                     </DockPanel>
                 </TreeDataTemplate>
             </TreeView.ItemTemplate>
