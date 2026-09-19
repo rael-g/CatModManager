@@ -423,7 +423,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         // Last, so a plugin renames the one file that survived rather than files that were about to
         // lose anyway.
         foreach (var p in planned)
-            ApplyPathRewriters(p.Map, p.Owners, RelativeKey(options.GameFolderPath, p.Target));
+            ApplyPathRewriters(p.Map, p.Owners, MountPrefix(p, options.GameFolderPath));
     }
 
     /// <summary>Puts the settled plan on disk, one mount point at a time, recording each as it lands.</summary>
@@ -552,19 +552,36 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         Dictionary<string, Mod> Owners);
 
     /// <summary>
-    /// Lets plugins rename what a mount is about to deploy, in paths relative to the game folder:
-    /// the same file reached through two mount points would otherwise be two different questions.
+    /// What every path this mount deploys is spelled under in the namespace plugins are asked in:
+    /// the mount's own path below the game folder, or <c>id:</c> when it lives somewhere else
+    /// entirely. Empty for a mount at the game root.
+    ///
+    /// A colon cannot appear in a path segment, so the qualified form can never be read as a folder
+    /// that happens to share the mount point's id.
+    /// </summary>
+    private static string MountPrefix(PlannedMount mount, string gameFolderPath)
+    {
+        string relative = RelativeKey(gameFolderPath, mount.Target);
+
+        if (relative == ".." || relative.StartsWith(@"..\", StringComparison.Ordinal)
+            || Path.IsPathRooted(relative))
+            return mount.Mp.Id + ":";
+
+        return relative.Length == 0 ? "" : relative + "\\";
+    }
+
+    /// <summary>
+    /// Lets plugins rename what a mount is about to deploy, in one namespace: the same file reached
+    /// through two mount points would otherwise be two different questions.
     ///
     /// A rename onto a path the map already holds is refused, because the file standing there also
-    /// has to be deployed. So is one that leaves <paramref name="mountPrefix"/>, which this mount
-    /// has no way to write to.
+    /// has to be deployed. So is one that leaves <paramref name="prefix"/>, which this mount has no
+    /// way to write to.
     /// </summary>
     private void ApplyPathRewriters(
-        Dictionary<string, IFileSource> map, Dictionary<string, Mod> owners, string mountPrefix)
+        Dictionary<string, IFileSource> map, Dictionary<string, Mod> owners, string prefix)
     {
         if (_pathRewriters.Count == 0) return;
-
-        string prefix = mountPrefix.Length == 0 ? "" : mountPrefix + "\\";
 
         foreach (var key in map.Keys.ToList())
         {

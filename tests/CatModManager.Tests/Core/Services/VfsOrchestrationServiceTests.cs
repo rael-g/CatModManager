@@ -357,6 +357,54 @@ public class VfsOrchestrationServiceTests
             });
     }
 
+    /// <summary>
+    /// Dragon Age reads from Documents, and a path relative to the game folder for a mount point
+    /// that is not below it is a climb out of it — a spelling that says nothing about the file and
+    /// changes with where the game happens to be installed. The mount point's own id says it.
+    /// </summary>
+    [Fact]
+    public async Task AMountPointOutsideTheGameFolderIsNamedByItsId()
+    {
+        string outside = Path.Combine(
+            Path.GetTempPath(), "CMM_Outside_" + Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            await WithRewriter(
+                rewriter: new FixedNameRewriter(
+                    @"mp:seen.pak", onlyWhenAsked: @"mp:icons.pak"),
+                mods: [("Mod", 3, ["icons.pak"])],
+                mountPath: outside,
+                assert: (deployed, _) => Assert.Contains("seen.pak", deployed));
+        }
+        finally { try { Directory.Delete(outside, true); } catch { } }
+    }
+
+    /// <summary>
+    /// The guard holds in the qualified namespace too: a rename spelled without the id names a file
+    /// below the game folder, which this mount point cannot write to any more than it could before.
+    /// </summary>
+    [Fact]
+    public async Task ARenameThatDropsTheMountPointIdIsRefused()
+    {
+        string outside = Path.Combine(
+            Path.GetTempPath(), "CMM_Outside_" + Guid.NewGuid().ToString("N"));
+
+        try
+        {
+            await WithRewriter(
+                rewriter: new FixedNameRewriter(@"Data\icons.pak"),
+                mods: [("Mod", 1, ["icons.pak"])],
+                mountPath: outside,
+                assert: (deployed, log) =>
+                {
+                    Assert.Contains("icons.pak", deployed);
+                    Assert.Contains(log, m => m.Contains("outside this mount point"));
+                });
+        }
+        finally { try { Directory.Delete(outside, true); } catch { } }
+    }
+
     /// <summary>Records what each mount point was actually handed, without touching the disk.</summary>
     private class CapturingDriver : CatModManager.VirtualFileSystem.IFileSystemDriver
     {
