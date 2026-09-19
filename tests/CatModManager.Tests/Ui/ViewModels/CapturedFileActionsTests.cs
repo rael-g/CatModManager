@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
+using CatModManager.Capabilities;
 using CatModManager.Core.Models;
 using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
@@ -10,7 +12,7 @@ namespace CatModManager.Tests.Ui.ViewModels;
 
 /// <summary>
 /// The Files tab is where the capture folder is emptied. What it hands the host is a path inside the
-/// mod, built from the folder on screen — the one thing between a right-click and a file moving.
+/// mod — the one thing between a right-click and a file moving.
 /// </summary>
 [Integration]
 public class CapturedFileActionsTests : IDisposable
@@ -33,58 +35,70 @@ public class CapturedFileActionsTests : IDisposable
 
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
+    private ModFileNode Root => _inspector.Files.Single();
+
+    private ModFileNode Node(string relPath) =>
+        (ModFileNode)relPath.Split('/')
+            .Aggregate((FileTreeNode)Root, (n, name) => n.Children.Single(c => c.Name == name));
+
     [Fact]
     public async Task ActingOnAnEntryAtTheRootPassesItsName()
     {
         string? asked = null;
         _inspector.Promote = (_, rel) => { asked = rel; return Task.CompletedTask; };
 
-        await _inspector.PromoteToModCommand.ExecuteAsync(new ModFileItem("d3d11.log", false, 1));
+        await _inspector.PromoteToModCommand.ExecuteAsync(Node("d3d11.log"));
 
         Assert.Equal("d3d11.log", asked);
     }
 
+    /// <summary>
+    /// A row deep in the tree names itself in full. There is no folder "on screen" to build a path
+    /// from any more — the node is the path.
+    /// </summary>
     [Fact]
     public async Task ActingInsideAFolderPassesTheWholePathBelowTheMod()
     {
-        _inspector.NavigateIntoCommand.Execute(new ModFileItem("SKSE", true, 0));
-        _inspector.NavigateIntoCommand.Execute(new ModFileItem("Plugins", true, 0));
-
         string? asked = null;
         _inspector.ReturnToOrigin = (_, rel) => { asked = rel; return Task.CompletedTask; };
 
-        await _inspector.SendBackToGameFolderCommand.ExecuteAsync(new ModFileItem("enb.ini", false, 1));
+        await _inspector.SendBackToGameFolderCommand.ExecuteAsync(Node("SKSE/Plugins/enb.ini"));
 
         Assert.Equal(Path.Combine("SKSE", "Plugins", "enb.ini"), asked);
     }
 
-    /// <summary>The way back up is a row like any other, and it names no file.</summary>
+    /// <summary>
+    /// The root row stands for the mod folder itself. Moving it out of itself means nothing, so it
+    /// names no file and the action does not fire.
+    /// </summary>
     [Fact]
-    public async Task TheRowThatGoesUpIsNotSomethingToActOn()
+    public async Task TheModsOwnRowIsNotSomethingToActOn()
     {
-        _inspector.NavigateIntoCommand.Execute(new ModFileItem("SKSE", true, 0));
-
         bool asked = false;
         _inspector.Promote = (_, _) => { asked = true; return Task.CompletedTask; };
 
-        await _inspector.PromoteToModCommand.ExecuteAsync(new ModFileItem("..", true, 0));
+        await _inspector.PromoteToModCommand.ExecuteAsync(Root);
 
         Assert.False(asked);
     }
 
-    /// <summary>
-    /// Taking the last file out of a folder takes the folder with it, and the tab was standing in it.
-    /// </summary>
+    /// <summary>Whatever the folder holds after a file leaves it is what the tab shows next.</summary>
     [Fact]
-    public void RefreshingClimbsOutOfAFolderThatIsNoLongerThere()
+    public void RefreshingShowsTheFolderAsItIsNow()
     {
-        _inspector.NavigateIntoCommand.Execute(new ModFileItem("SKSE", true, 0));
-        _inspector.NavigateIntoCommand.Execute(new ModFileItem("Plugins", true, 0));
-
         Directory.Delete(Path.Combine(_dir, "SKSE"), true);
         _inspector.Refresh();
 
-        Assert.Equal("", _inspector.CurrentFolderPath);
-        Assert.Contains(_inspector.Files, f => f.Name == "d3d11.log");
+        Assert.Equal(["d3d11.log"], Root.Children.Select(c => c.Name));
+    }
+
+    /// <summary>
+    /// The capture folder is worth seeing whole: a file three levels down is exactly the one nobody
+    /// would have gone looking for.
+    /// </summary>
+    [Fact]
+    public void TheWholeFolderIsOnScreenAtOnce()
+    {
+        Assert.Equal("SKSE/Plugins/enb.ini", Node("SKSE/Plugins/enb.ini").RelPath);
     }
 }

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using CatModManager.Capabilities;
 using CatModManager.Core.Models;
 using CatModManager.Ui.ViewModels;
 using CatModManager.VirtualFileSystem;
@@ -17,7 +18,8 @@ public class OverwriteReviewTests
         new(files.Select(f => new AppearedFile(f.Path, f.Size)).ToList(), "/games/skyrim");
 
     private static AppearedFileNode Node(AppearedFileNode root, string relPath) =>
-        relPath.Split('/').Aggregate(root, (n, name) => n.Children.Single(c => c.Name == name));
+        (AppearedFileNode)relPath.Split('/')
+            .Aggregate((FileTreeNode)root, (n, name) => n.Children.Single(c => c.Name == name));
 
     [Fact]
     public void NothingDecidedRecordsNothing()

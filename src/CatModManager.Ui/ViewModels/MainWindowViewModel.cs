@@ -878,19 +878,3 @@ public partial class MainWindowViewModel : ObservableObject
     }
 }
 
-public class ModFileItem
-{
-    public string Name { get; }
-    public bool IsDirectory { get; }
-    public long RawSize { get; }
-    public string Size => IsDirectory ? "" : FormatSize(RawSize);
-    public ModFileItem(string name, bool isDir, long size) { Name = name; IsDirectory = isDir; RawSize = size; }
-    private static string FormatSize(long bytes)
-    {
-        string[] units = { "B", "KB", "MB", "GB", "TB" };
-        double size = bytes;
-        int unitIndex = 0;
-        while (size >= 1024 && unitIndex < units.Length - 1) { size /= 1024; unitIndex++; }
-        return $"{size:F1} {units[unitIndex]}";
-    }
-}

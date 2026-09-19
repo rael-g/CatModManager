@@ -6,10 +6,10 @@ using Xunit;
 namespace CatModManager.Tests.Core.Models;
 
 /// <summary>
-/// The folder tree the install dialog shows, and the mapping that installs the folder the user
-/// pointed at. Built from a file list, because that is all an extractor promises.
+/// The mapping that installs the folder the user pointed at inside an archive, built from a file
+/// list, because that is all an extractor promises.
 /// </summary>
-public class ArchiveNodeTests
+public class ArchiveLayoutTests
 {
     private static readonly string[] Wrapped =
     [
@@ -18,35 +18,11 @@ public class ArchiveNodeTests
         @"MyMod\readme.txt",
     ];
 
-    [Fact]
-    public void FoldersComeFromThePathsOfTheFiles()
-    {
-        var root = ArchiveNode.Build(Wrapped);
-
-        var myMod = Assert.Single(root.Children);
-        Assert.Equal("MyMod", myMod.Name);
-        Assert.Equal(1, myMod.FileCount);
-        Assert.Equal(3, myMod.TotalFileCount);
-
-        var data = Assert.Single(myMod.Children);
-        Assert.Equal(@"MyMod\Data", data.Path);
-        Assert.Equal(1, data.FileCount);
-        Assert.Equal(2, data.TotalFileCount);
-    }
-
-    [Fact]
-    public void ForwardSlashesAreTheSameTree()
-    {
-        var root = ArchiveNode.Build(["MyMod/Data/thing.esp"]);
-
-        Assert.Equal(@"MyMod\Data", root.Children.Single().Children.Single().Path);
-    }
-
     /// <summary>Pressing Enter on the archive as it came: every top-level entry keeps its place.</summary>
     [Fact]
     public void TheArchiveRootMapsEveryTopLevelEntryOntoItself()
     {
-        var mapping = ArchiveNode.MappingForRoot("", Wrapped);
+        var mapping = ArchiveLayout.MappingForRoot("", Wrapped);
 
         Assert.Equal(new[] { "MyMod" }, mapping.Select(m => m.Source));
         Assert.Equal("MyMod", Destination(mapping, "MyMod"));
@@ -56,7 +32,7 @@ public class ArchiveNodeTests
     [Fact]
     public void PointingAtAFolderLiftsItsChildrenToTheModRoot()
     {
-        var mapping = ArchiveNode.MappingForRoot("MyMod", Wrapped);
+        var mapping = ArchiveLayout.MappingForRoot("MyMod", Wrapped);
 
         Assert.Equal(@"Data",       Destination(mapping, @"MyMod\Data"));
         Assert.Equal(@"readme.txt", Destination(mapping, @"MyMod\readme.txt"));
@@ -67,7 +43,7 @@ public class ArchiveNodeTests
     [Fact]
     public void ADeeperFolderWorksTheSameWay()
     {
-        var mapping = ArchiveNode.MappingForRoot(@"MyMod\Data", Wrapped);
+        var mapping = ArchiveLayout.MappingForRoot(@"MyMod\Data", Wrapped);
 
         Assert.Equal("Textures",  Destination(mapping, @"MyMod\Data\Textures"));
         Assert.Equal("thing.esp", Destination(mapping, @"MyMod\Data\thing.esp"));
@@ -78,7 +54,7 @@ public class ArchiveNodeTests
     [Fact]
     public void EntriesOutsideTheChosenRootAreNotInstalled()
     {
-        var mapping = ArchiveNode.MappingForRoot("Main", [@"Main\a.esp", @"Optional\b.esp"]);
+        var mapping = ArchiveLayout.MappingForRoot("Main", [@"Main\a.esp", @"Optional\b.esp"]);
 
         Assert.Equal("a.esp", Assert.Single(mapping).Destination);
     }
