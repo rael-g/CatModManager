@@ -15,14 +15,14 @@ namespace CatModManager.Tests.Ui.ViewModels;
 /// same rows, because the second question is about the first one's files.
 /// </summary>
 [Integration]
-public class ModFileOverridesTests : IDisposable
+public class ModFilePrecedenceTests : IDisposable
 {
     private readonly string _dir;
     private readonly Mod    _mod;
 
-    public ModFileOverridesTests()
+    public ModFilePrecedenceTests()
     {
-        _dir = Path.Combine(Path.GetTempPath(), "CMM_Overrides_" + Guid.NewGuid().ToString("N"));
+        _dir = Path.Combine(Path.GetTempPath(), "CMM_Precedence_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(Path.Combine(_dir, "meshes", "armor"));
         File.WriteAllText(Path.Combine(_dir, "meshes", "armor", "steel.nif"), "x");
         File.WriteAllText(Path.Combine(_dir, "meshes", "armor", "iron.nif"),  "x");
@@ -69,7 +69,7 @@ public class ModFileOverridesTests : IDisposable
         var steel = Node(root, "meshes/armor/steel.nif");
 
         Assert.False(steel.IsLost);
-        Assert.Contains("overrides Vanilla Fixes", steel.Details);
+        Assert.Contains("wins over Vanilla Fixes", steel.Details);
     }
 
     /// <summary>
@@ -91,12 +91,12 @@ public class ModFileOverridesTests : IDisposable
 
     /// <summary>A file nobody disputes reads exactly as it did before any of this existed.</summary>
     [Fact]
-    public void AnUndisputedFileSaysNothingAboutOverrides()
+    public void AnUndisputedFileSaysNothingAboutPrecedence()
     {
         var details = Node(Marked(), "readme.txt").Details;
 
-        Assert.DoesNotContain("overrid", details, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("lost",    details, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("lost", details, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("wins", details, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
