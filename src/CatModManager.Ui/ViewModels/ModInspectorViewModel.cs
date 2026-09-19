@@ -100,17 +100,40 @@ public partial class ModInspectorViewModel : ViewModelBase
             LoadFiles(_currentMod);
     }
 
+    /// <summary>
+    /// Who disputes the selected mod's files. Wired by the host, which is what knows the whole mod
+    /// list. Unset, the tree shows the files and says nothing about overrides.
+    /// </summary>
+    public ModConflictIndex? Conflicts { get; set; }
+
     private void LoadFiles(Mod mod)
     {
         try
         {
             Files.Clear();
-            Files.Add(ModFileNode.Of(mod));
+
+            var root = ModFileNode.Of(mod);
+            Files.Add(root);
+
+            _ = MarkConflictsAsync(mod, root);
         }
         catch (Exception ex)
         {
             _logService.LogError("Failed to list mod files", ex);
             SetStatusMessage?.Invoke($"ERROR: {ex.Message}");
         }
+    }
+
+    /// <summary>
+    /// The files arrive before the overrides do, because listing one folder is cheap and comparing
+    /// every mod against every other one is not. A tree the user has already moved on from gets
+    /// marked anyway — it is off screen and nobody is left holding it.
+    /// </summary>
+    private async Task MarkConflictsAsync(Mod mod, ModFileNode root)
+    {
+        if (Conflicts == null) return;
+
+        try { root.Mark(await Conflicts.ForAsync(mod)); }
+        catch (Exception ex) { _logService.LogError("Failed to read the conflict report", ex); }
     }
 }

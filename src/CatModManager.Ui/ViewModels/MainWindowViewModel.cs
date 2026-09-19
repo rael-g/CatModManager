@@ -125,6 +125,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// registered a memory, which leaves the screens that read it closed.</summary>
     public IFileDecisionMemory? FileDecisions { get; }
 
+    private readonly ModConflictIndex?     _conflicts;
     private readonly IOverwriteRegistry?   _overwrites;
     private readonly ICapturedFileService? _capturedFiles;
 
@@ -153,7 +154,8 @@ public partial class MainWindowViewModel : ObservableObject
         PluginBrowserViewModel?  pluginBrowserVm = null,
         IFileDecisionMemory?     fileDecisions   = null,
         IOverwriteRegistry?      overwrites      = null,
-        ICapturedFileService?    capturedFiles   = null)
+        ICapturedFileService?    capturedFiles   = null,
+        IConflictResolver?       conflictResolver = null)
     {
         _modScanner           = modScanner;
         _modManagementService = modManagementService;
@@ -252,6 +254,12 @@ public partial class MainWindowViewModel : ObservableObject
         GameConfig.Initialize();
 
         Inspector.SetStatusMessage = msg => StatusMessage = msg;
+
+        if (conflictResolver != null)
+        {
+            _conflicts = new ModConflictIndex(conflictResolver, () => ModList.AllMods);
+            Inspector.Conflicts = _conflicts;
+        }
 
         ModList.AutoSave         = () => ProfileManager.AutoSave();
         ModList.SuppressAutoSave = () => ProfileManager.SuppressAutoSave();
@@ -798,8 +806,16 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Everything that changes which mods reach the game folder, and in what order, comes through
+    /// here — reordering, enabling, installing, removing, rescanning. Which is exactly the list of
+    /// things that can change who overwrites whom, so the conflict index is dropped here and nowhere
+    /// else. Nothing is recomputed until the Files tab asks.
+    /// </summary>
     private void SyncActiveModsToState()
     {
+        _conflicts?.Invalidate();
+
         var active = ModList.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).OrderBy(m => m.Priority).ToList();
         _sessionState.ActiveMods = active;
         _sessionState.NexusDomain = GameConfig.ActiveGameSupport?.NexusDomain;

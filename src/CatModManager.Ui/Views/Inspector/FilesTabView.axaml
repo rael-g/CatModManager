@@ -10,10 +10,14 @@
                 <Style Selector="TreeViewItem" x:DataType="vm:ModFileNode">
                     <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
                 </Style>
+                <Style Selector="StackPanel.lost > TextBlock">
+                    <Setter Property="Opacity" Value="0.5"/>
+                </Style>
             </TreeView.Styles>
             <TreeView.ItemTemplate>
                 <TreeDataTemplate x:DataType="vm:ModFileNode" ItemsSource="{Binding Children}">
-                    <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="26">
+                    <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="26"
+                                Classes.lost="{Binding IsLost}">
                         <StackPanel.ContextMenu>
                             <ContextMenu IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Inspector.IsOverwriteSelected}">
                                 <MenuItem Header="Promote to a mod of its own"
@@ -30,6 +34,10 @@
                                    IsVisible="{Binding !IsDirectory}"/>
                         <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
                                    TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="⊘" FontSize="11" VerticalAlignment="Center"
+                                   Foreground="{DynamicResource StatusWarning}"
+                                   IsVisible="{Binding IsLost}"
+                                   ToolTip.Tip="{Binding LosesTo, StringFormat='This file never reaches the game: {0} deploys its own over it.'}"/>
                         <TextBlock Text="{Binding Details}" FontSize="10" VerticalAlignment="Center"
                                    Foreground="{DynamicResource TextSubtle}"/>
                     </StackPanel>
