@@ -61,7 +61,7 @@ public partial class InstallLayoutDialog : Window
             _archiveName = request.SuggestedName;
             this.FindControl<TextBlock>("SourceText")!.Text = _archiveName;
 
-            var root = ArchiveTreeNode.Build(request.Entries, "(the archive as it came)");
+            var root = ArchiveTreeNode.Build(request.Entries, _archiveName);
 
             _tree.ItemsSource = new[] { root };
             _tree.SelectedItem = root;
