@@ -93,7 +93,7 @@ public class SimpleConflictResolver : IConflictResolver
 
         return mods.Select(m => new ConflictReport
         {
-            ModName   = m.Name,
+            Mod       = m,
             Conflicts = reports[m].OrderBy(c => c.FilePath, StringComparer.OrdinalIgnoreCase).ToList()
         }).ToList();
     }
