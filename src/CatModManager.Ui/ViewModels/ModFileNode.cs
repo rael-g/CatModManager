@@ -36,17 +36,17 @@ public class ModFileNode : FileTreeNode
         : $"{MountScan.Bytes(Size)}{Claims}";
 
     /// <summary>
-    /// Counts only what this mod loses. "overridden" would read as the count of rows below saying
-    /// "overrides", which is the opposite set.
+    /// Counts only what this mod loses. "overridden" alone would read as the count of the rows
+    /// below saying "overrides", which is the opposite set.
     /// </summary>
-    private string Lost => LostCount == 0 ? "" : $", {LostCount} lost";
+    private string Lost => LostCount == 0 ? "" : $", {LostCount} overridden away";
 
     private string Claims => (LosesTo, Beats.Count) switch
     {
         (null, 0)   => "",
         (null, _)   => $" · overrides {string.Join(", ", Beats)}",
-        (var m, 0)  => $" · lost to {m}",
-        (var m, _)  => $" · lost to {m}, overrides {string.Join(", ", Beats)}"
+        (var m, 0)  => $" · overridden by {m}",
+        (var m, _)  => $" · overridden by {m}, overrides {string.Join(", ", Beats)}"
     };
 
     /// <summary>

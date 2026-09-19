@@ -57,7 +57,7 @@ public class ModFilePrecedenceTests : IDisposable
 
         Assert.True(steel.IsLost);
         Assert.Equal("Better Armours", steel.LosesTo);
-        Assert.Contains("lost to Better Armours", steel.Details);
+        Assert.Contains("overridden by Better Armours", steel.Details);
     }
 
     /// <summary>Winning is worth saying too: it is how the user sees what this mod is replacing.</summary>
@@ -69,7 +69,7 @@ public class ModFilePrecedenceTests : IDisposable
         var steel = Node(root, "meshes/armor/steel.nif");
 
         Assert.False(steel.IsLost);
-        Assert.Contains("wins over Vanilla Fixes", steel.Details);
+        Assert.Contains("overrides Vanilla Fixes", steel.Details);
     }
 
     /// <summary>
@@ -86,7 +86,7 @@ public class ModFilePrecedenceTests : IDisposable
 
         Assert.Equal(2, Node(root, "meshes").LostCount);
         Assert.Equal(2, root.LostCount);
-        Assert.Contains("2 lost", Node(root, "meshes/armor").Details);
+        Assert.Contains("2 overridden away", Node(root, "meshes/armor").Details);
     }
 
     /// <summary>A file nobody disputes reads exactly as it did before any of this existed.</summary>
@@ -95,8 +95,7 @@ public class ModFilePrecedenceTests : IDisposable
     {
         var details = Node(Marked(), "readme.txt").Details;
 
-        Assert.DoesNotContain("lost", details, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("wins", details, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("overrid", details, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
