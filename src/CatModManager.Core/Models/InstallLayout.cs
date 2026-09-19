@@ -7,13 +7,16 @@ namespace CatModManager.Core.Models;
 /// mount point the mod goes to.
 /// </summary>
 /// <param name="SourcePath">The archive or folder being installed. Shown as the dialog's subject.</param>
-/// <param name="Tree">The folders inside it, for the user to point at.</param>
+/// <param name="Entries">
+/// Every file in it, by path from its root. The dialog builds its own tree out of these: a folder is
+/// whatever a path implies, which is all an extractor promises.
+/// </param>
 /// <param name="MountPoints">Every mount point this game offers.</param>
 /// <param name="DefaultMountPointId">Preselected. Null means the game's first mount point.</param>
 /// <param name="SuggestedName">What to call the mod before the user types over it.</param>
 public sealed record InstallLayoutRequest(
     string SourcePath,
-    ArchiveNode Tree,
+    IReadOnlyList<string> Entries,
     IReadOnlyList<MountPointDef> MountPoints,
     string? DefaultMountPointId,
     string SuggestedName);

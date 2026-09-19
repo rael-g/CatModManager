@@ -86,7 +86,7 @@ public class InstallLayoutDialogTests
 
         Assert.NotNull(seen);
         Assert.Equal("root", seen!.DefaultMountPointId);
-        Assert.Equal("WrappedMod", Assert.Single(seen.Tree.Children).Name);
+        Assert.Equal([@"WrappedMod\Data\thing.esp"], seen.Entries);
     }
 
     /// <summary>
@@ -203,15 +203,9 @@ public class InstallLayoutDialogTests
     [AvaloniaFact]
     public void AFolderInsideAnAlreadyChosenOneReplacesIt()
     {
-        var tree = ArchiveNode.Build([@"Mod\Main\a.esp", @"Mod\Optional\b.esp"]);
-        var dialog = new InstallLayoutDialog(
-            new InstallLayoutRequest("/tmp/Mod.zip", tree, [new MountPointDef("data", "Data", "Data")], "data", "Mod"));
+        var dialog = DialogOver(@"Mod\Main\a.esp", @"Mod\Optional\b.esp");
 
-        var view = dialog.FolderTreeView;
-        var root = view.Items.OfType<Avalonia.Controls.TreeViewItem>().Single();
-        var mod  = root.Items.OfType<Avalonia.Controls.TreeViewItem>().Single();
-
-        view.SelectedItems!.Add(mod);
+        dialog.FolderTreeView.SelectedItems!.Add(Folders(dialog)["Mod"]);
 
         Assert.Equal(["Mod"], dialog.SelectedRootPaths);
     }
@@ -292,16 +286,47 @@ public class InstallLayoutDialogTests
         Assert.Equal(["Main", "Extra"], dialog.SelectedRootPaths);
     }
 
+    /// <summary>
+    /// The files are on screen because the folder name alone is what is unreliable about a badly
+    /// packed archive — "Data" holding three .esp is a mod root, "Data" holding a readme is not.
+    /// </summary>
+    [AvaloniaFact]
+    public void TheFilesInTheArchiveAreShownAlongsideTheFolders()
+    {
+        var dialog = DialogOver(@"Main\a.esp", "readme.txt");
+
+        var root = dialog.FolderTreeView.Items.OfType<ArchiveTreeNode>().Single();
+
+        Assert.Equal(["Main", "readme.txt"], root.Children.Select(c => c.Name));
+    }
+
+    /// <summary>
+    /// A mod root is a folder, so clicking a file cannot answer the question the dialog is asking.
+    /// The row stays readable and the selection is refused.
+    /// </summary>
+    [AvaloniaFact]
+    public void AFileCannotBeAModRoot()
+    {
+        var dialog = DialogOver(@"Main\a.esp", "readme.txt");
+
+        var root = dialog.FolderTreeView.Items.OfType<ArchiveTreeNode>().Single();
+        var file = root.Children.OfType<ArchiveTreeNode>().Single(c => c.Name == "readme.txt");
+
+        dialog.FolderTreeView.SelectedItems!.Add(file);
+
+        Assert.DoesNotContain(file, dialog.FolderTreeView.SelectedItems!.OfType<ArchiveTreeNode>());
+        Assert.Equal([""], dialog.SelectedRootPaths);
+    }
+
     private static InstallLayoutDialog DialogOver(params string[] entries) =>
-        new(new InstallLayoutRequest("/tmp/Mod.zip", ArchiveNode.Build(entries),
+        new(new InstallLayoutRequest("/tmp/Mod.zip", entries,
             [new MountPointDef("data", "Data", "Data")], "data", "Mod"));
 
-    private static Dictionary<string, Avalonia.Controls.TreeViewItem> Folders(InstallLayoutDialog dialog)
-    {
-        var root = dialog.FolderTreeView.Items.OfType<Avalonia.Controls.TreeViewItem>().Single();
-        return root.Items.OfType<Avalonia.Controls.TreeViewItem>()
-            .ToDictionary(i => ((ArchiveNode)i.Tag!).Name);
-    }
+    /// <summary>The rows directly inside the archive, by name. The tree is bound to nodes now.</summary>
+    private static Dictionary<string, ArchiveTreeNode> Folders(InstallLayoutDialog dialog) =>
+        dialog.FolderTreeView.Items.OfType<ArchiveTreeNode>().Single()
+            .Children.OfType<ArchiveTreeNode>()
+            .ToDictionary(n => n.Name);
 
     private sealed class ClaimsEverything : IModInstaller
     {

@@ -47,6 +47,13 @@ public partial class FileTreeNode : ObservableObject
     /// <summary>The subdued text beside the name. Empty says nothing, which is a valid answer.</summary>
     public virtual string Details => "";
 
+    /// <summary>
+    /// Whether this row is open. Lives on the node rather than in the tree so that what opens on
+    /// first sight is decided where the tree is built, by whoever knows how deep the answer is.
+    /// </summary>
+    [ObservableProperty]
+    public partial bool IsExpanded { get; set; }
+
     public FileTreeNode(string relPath, string name)
     {
         RelPath = relPath;

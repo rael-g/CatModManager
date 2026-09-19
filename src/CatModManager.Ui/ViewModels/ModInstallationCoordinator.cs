@@ -180,7 +180,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         }
 
         var answer  = await AskInstallLayout(new InstallLayoutRequest(
-            sourcePath, ArchiveNode.Build(entries), config.EffectiveMountPoints, mountPointId, suggestedName));
+            sourcePath, entries, config.EffectiveMountPoints, mountPointId, suggestedName));
 
         if (answer == null || answer.Roots.Count == 0) { StatusMessage = "Install cancelled."; return; }
 
@@ -188,7 +188,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         {
             var merged = new FileMapping();
             foreach (var root in answer.Roots)
-                merged.AddRange(ArchiveNode.MappingForRoot(root.Path, entries));
+                merged.AddRange(ArchiveLayout.MappingForRoot(root.Path, entries));
 
             await InstallOneAsync(sourcePath, answer.Primary.Name, merged,
                                   answer.Primary.MountPointId, null, hint);
@@ -198,7 +198,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         foreach (var root in answer.Roots)
         {
             await InstallOneAsync(sourcePath, root.Name,
-                                  ArchiveNode.MappingForRoot(root.Path, entries), root.MountPointId, null, hint);
+                                  ArchiveLayout.MappingForRoot(root.Path, entries), root.MountPointId, null, hint);
             hint = default;
         }
     }
@@ -308,7 +308,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                 }
                 else
                 {
-                    mapping = layoutMapping ?? ArchiveNode.MappingForRoot("", Entries(sourcePath));
+                    mapping = layoutMapping ?? ArchiveLayout.MappingForRoot("", Entries(sourcePath));
                 }
 
                 foreach (var stage in stages)

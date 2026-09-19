@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using CatModManager.Core.Models;
+using CatModManager.Capabilities;
 using CatModManager.Ui.ViewModels;
 
 namespace CatModManager.Ui.Views;
@@ -33,7 +34,7 @@ public partial class InstallLayoutDialog : Window
     private readonly TextBlock _mergeHint;
 
     /// <summary>The folders the user picked, in the order they picked them, which decides overrides.</summary>
-    private readonly List<ArchiveNode> _order = [];
+    private readonly List<ArchiveTreeNode> _order = [];
 
     private InstallLayoutChoice? _choice;
     private bool _pruning;
@@ -60,11 +61,13 @@ public partial class InstallLayoutDialog : Window
             _archiveName = request.SuggestedName;
             this.FindControl<TextBlock>("SourceText")!.Text = _archiveName;
 
-            var root = BuildItem(request.Tree, isRoot: true);
+            var root = ArchiveTreeNode.Build(request.Entries, "(the archive as it came)");
+
             _tree.ItemsSource = new[] { root };
             _tree.SelectedItem = root;
         }
 
+        FileTreeSelection.RefuseUnselectable(_tree);
         _tree.SelectionChanged += (_, e) => { TrackOrder(e); if (!DropOverlapping(e)) RebuildRows(); };
         _separate.IsCheckedChanged += (_, _) => ShowMergeState();
         RebuildRows();
@@ -90,12 +93,20 @@ public partial class InstallLayoutDialog : Window
     /// </summary>
     private void TrackOrder(SelectionChangedEventArgs e)
     {
-        foreach (var node in e.RemovedItems.OfType<TreeViewItem>().Select(i => i.Tag).OfType<ArchiveNode>())
-            _order.RemoveAll(n => n.Path == node.Path);
+        foreach (var node in e.RemovedItems.OfType<ArchiveTreeNode>())
+            _order.RemoveAll(n => n.ArchivePath == node.ArchivePath);
 
-        foreach (var node in e.AddedItems.OfType<TreeViewItem>().Select(i => i.Tag).OfType<ArchiveNode>())
-            if (!_order.Any(n => n.Path == node.Path)) _order.Add(node);
+        foreach (var node in Picked(e.AddedItems))
+            if (!_order.Any(n => n.ArchivePath == node.ArchivePath)) _order.Add(node);
     }
+
+    /// <summary>
+    /// The folders among what was just selected. A file is on screen to be read, and the selection
+    /// of one is about to be refused — counting it as a pick would drop the folder it sits in, which
+    /// is a click undoing an answer the user never replaced.
+    /// </summary>
+    private static IEnumerable<ArchiveTreeNode> Picked(System.Collections.IList items) =>
+        items.OfType<ArchiveTreeNode>().Where(n => n.IsSelectable);
 
     /// <summary>The folders that would become mods if Install were pressed now.</summary>
     internal IReadOnlyList<string> SelectedRootPaths => _rows.Select(r => r.Path).ToList();
@@ -119,11 +130,12 @@ public partial class InstallLayoutDialog : Window
     {
         if (_pruning || _tree.SelectedItems == null) return false;
 
-        var added = e.AddedItems.OfType<TreeViewItem>().Select(i => i.Tag).OfType<ArchiveNode>().ToList();
+        var added = Picked(e.AddedItems).ToList();
         if (added.Count == 0) return false;
 
-        var overlapping = _tree.SelectedItems.OfType<TreeViewItem>()
-            .Where(i => i.Tag is ArchiveNode node && added.Any(a => a.Path != node.Path && Overlaps(a.Path, node.Path)))
+        var overlapping = _tree.SelectedItems.OfType<ArchiveTreeNode>()
+            .Where(node => added.Any(a => a.ArchivePath != node.ArchivePath
+                                       && Overlaps(a.ArchivePath, node.ArchivePath)))
             .ToList();
 
         if (overlapping.Count == 0) return false;
@@ -150,23 +162,21 @@ public partial class InstallLayoutDialog : Window
     private void RebuildRows()
     {
         var selected = (_tree.SelectedItems ?? new List<object>())
-            .OfType<TreeViewItem>()
-            .Select(i => i.Tag)
-            .OfType<ArchiveNode>()
+            .OfType<ArchiveTreeNode>()
             .ToList();
 
-        _order.RemoveAll(n => selected.All(s => s.Path != n.Path));
+        _order.RemoveAll(n => selected.All(s => s.ArchivePath != n.ArchivePath));
         foreach (var node in selected)
-            if (!_order.Any(n => n.Path == node.Path)) _order.Add(node);
+            if (!_order.Any(n => n.ArchivePath == node.ArchivePath)) _order.Add(node);
 
         var kept = _rows.ToDictionary(r => r.Path, r => r);
         _rows.Clear();
 
         foreach (var node in _order)
         {
-            var row = kept.TryGetValue(node.Path, out var existing)
+            var row = kept.TryGetValue(node.ArchivePath, out var existing)
                 ? existing
-                : new InstallRootRow(node.Path, _archiveName, _mountPoints, _defaultMountPoint);
+                : new InstallRootRow(node.ArchivePath, _archiveName, _mountPoints, _defaultMountPoint);
 
             row.Position = _rows.Count + 1;
             _rows.Add(row);
@@ -204,24 +214,6 @@ public partial class InstallLayoutDialog : Window
     {
         string folder = path.Split('\\').LastOrDefault() ?? "";
         return !sharingTheList || folder.Length == 0 ? _archiveName : $"{_archiveName} — {folder}";
-    }
-
-    /// <summary>
-    /// Only the first level is expanded. A deep archive expanded whole is a wall of folders, and the
-    /// answer is nearly always at the top.
-    /// </summary>
-    private static TreeViewItem BuildItem(ArchiveNode node, bool isRoot = false)
-    {
-        var item = new TreeViewItem
-        {
-            Tag        = node,
-            Header     = isRoot ? $"(the archive as it came) — {node.TotalFileCount} files"
-                                : $"{node.Name} — {node.TotalFileCount} files",
-            IsExpanded = isRoot,
-        };
-
-        foreach (var child in node.Children) item.Items.Add(BuildItem(child));
-        return item;
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
