@@ -18,8 +18,12 @@ public partial class ModInspectorViewModel : ViewModelBase
     public Action<string>? SetStatusMessage { get; set; }
 
     [ObservableProperty] private int _selectedTab = 0;
-    [ObservableProperty] private string _currentFolderPath = "";
-    [ObservableProperty] private ObservableCollection<ModFileItem> _files = new();
+
+    /// <summary>
+    /// The mod's folder as a tree, held in a collection because that is what a TreeView binds to.
+    /// Empty until a mod is on screen.
+    /// </summary>
+    [ObservableProperty] private ObservableCollection<ModFileNode> _files = new();
 
     /// <summary>
     /// Whether the mod on screen is the one CMM captures into. The Files tab shows what it kept; what
@@ -44,36 +48,28 @@ public partial class ModInspectorViewModel : ViewModelBase
     }
 
     [RelayCommand]
-    private async Task PromoteToMod(ModFileItem item)
+    private async Task PromoteToMod(ModFileNode node)
     {
-        if (Promote != null && PathOf(item) is { } rel) await Promote(_currentMod!, rel);
+        if (Promote != null && PathOf(node) is { } rel) await Promote(_currentMod!, rel);
     }
 
     [RelayCommand]
-    private async Task SendBackToGameFolder(ModFileItem item)
+    private async Task SendBackToGameFolder(ModFileNode node)
     {
-        if (ReturnToOrigin != null && PathOf(item) is { } rel) await ReturnToOrigin(_currentMod!, rel);
+        if (ReturnToOrigin != null && PathOf(node) is { } rel) await ReturnToOrigin(_currentMod!, rel);
     }
 
-    /// <summary>Where an entry on screen sits inside the mod, or null when it is the way back up.</summary>
-    private string? PathOf(ModFileItem item) =>
-        _currentMod == null || item.Name == ".."
-            ? null
-            : string.IsNullOrEmpty(CurrentFolderPath) ? item.Name : Path.Combine(CurrentFolderPath, item.Name);
-
     /// <summary>
-    /// Re-reads the folder on screen after something was taken out of it, climbing out of it first
-    /// if taking that something away is what emptied it.
+    /// Where an entry sits inside the mod, or null when there is nothing to act on — the root is the
+    /// mod folder itself, and moving it out of itself means nothing.
     /// </summary>
+    private string? PathOf(ModFileNode node) =>
+        _currentMod == null || node.ModPath.Length == 0 ? null : node.ModPath;
+
+    /// <summary>Re-reads the mod folder after something was taken out of it.</summary>
     public void Refresh()
     {
-        if (_currentMod == null) return;
-
-        string rel = CurrentFolderPath;
-        while (rel.Length > 0 && !Directory.Exists(Path.Combine(_currentMod.ModRootPath, rel)))
-            rel = Path.GetDirectoryName(rel) ?? "";
-
-        LoadFiles(_currentMod, rel);
+        if (_currentMod != null) LoadFiles(_currentMod);
     }
 
     private Mod? _currentMod;
@@ -85,9 +81,8 @@ public partial class ModInspectorViewModel : ViewModelBase
     {
         _currentMod      = mod;
         IsOverwriteSelected = mod?.IsOverwrite ?? false;
-        CurrentFolderPath = "";
         Files.Clear();
-        if (mod != null) LoadFiles(mod, "");
+        if (mod != null) LoadFiles(mod);
     }
 
     public const string FilesTabId = "cmm.files";
@@ -102,43 +97,15 @@ public partial class ModInspectorViewModel : ViewModelBase
     {
         if (IndexOfTab?.Invoke(FilesTabId) != value) return;
         if (_currentMod != null && Files.Count == 0)
-            LoadFiles(_currentMod, CurrentFolderPath);
+            LoadFiles(_currentMod);
     }
 
-    [RelayCommand]
-    private void NavigateInto(ModFileItem item)
-    {
-        if (!item.IsDirectory || _currentMod == null) return;
-        if (item.Name == "..") { NavigateUp(); return; }
-        string rel = string.IsNullOrEmpty(CurrentFolderPath)
-            ? item.Name
-            : Path.Combine(CurrentFolderPath, item.Name);
-        LoadFiles(_currentMod, rel);
-    }
-
-    [RelayCommand]
-    private void NavigateUp()
-    {
-        if (string.IsNullOrEmpty(CurrentFolderPath) || _currentMod == null) return;
-        LoadFiles(_currentMod, Path.GetDirectoryName(CurrentFolderPath) ?? "");
-    }
-
-
-    private void LoadFiles(Mod mod, string relativePath)
+    private void LoadFiles(Mod mod)
     {
         try
         {
-            CurrentFolderPath = relativePath;
             Files.Clear();
-            string fullPath = Path.Combine(mod.ModRootPath, relativePath);
-            if (!Directory.Exists(fullPath)) return;
-
-            if (!string.IsNullOrEmpty(relativePath))
-                Files.Add(new ModFileItem("..", true, 0));
-            foreach (var d in Directory.GetDirectories(fullPath).OrderBy(x => x))
-                Files.Add(new ModFileItem(Path.GetFileName(d), true, 0));
-            foreach (var f in Directory.GetFiles(fullPath).OrderBy(x => x))
-                Files.Add(new ModFileItem(Path.GetFileName(f), false, new FileInfo(f).Length));
+            Files.Add(ModFileNode.Of(mod));
         }
         catch (Exception ex)
         {
