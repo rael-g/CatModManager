@@ -78,6 +78,8 @@ public partial class ModInspectorViewModel : ViewModelBase
     /// </summary>
     [ObservableProperty] private Mod? _mod;
 
+    /// <summary>The groups the shown mod is in, and the way to change them.</summary>
+    public ModGroupsEditorViewModel Groups { get; } = new();
 
     public ModInspectorViewModel(ILogService logService) => _logService = logService;
 
@@ -86,6 +88,7 @@ public partial class ModInspectorViewModel : ViewModelBase
     {
         Mod                 = mod;
         IsOverwriteSelected = mod?.IsOverwrite ?? false;
+        Groups.Show(mod);
         Files.Clear();
         if (mod != null) LoadFiles(mod);
     }

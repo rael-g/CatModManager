@@ -266,6 +266,7 @@ public partial class MainWindowViewModel : ObservableObject
         GameConfig.Initialize();
 
         Inspector.SetStatusMessage = msg => StatusMessage = msg;
+        Inspector.Groups.KnownGroups = () => ModList.AllMods.SelectMany(m => m.Groups);
 
         if (conflictResolver != null)
         {

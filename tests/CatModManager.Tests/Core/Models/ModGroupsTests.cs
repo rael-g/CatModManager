@@ -29,14 +29,14 @@ public class ModGroupsTests
     }
 
     [Fact]
-    public void ChangingTheMainGroupReplacesTheOldOne()
+    public void PromotingAGroupKeepsTheOneItReplaced()
     {
         var mod = new Mod { Group = "Gameplay" };
 
         mod.Group = "Armor";
 
         Assert.Equal("Armor", mod.Group);
-        Assert.Equal(["Armor"], mod.Groups);
+        Assert.Equal(["Gameplay", "Armor"], mod.Groups);
     }
 
     [Fact]
@@ -47,7 +47,7 @@ public class ModGroupsTests
 
         mod.Group = "Armor";
 
-        Assert.Equal(["Armor", "My Collection"], mod.Groups.Order());
+        Assert.Equal(["Armor", "Gameplay", "My Collection"], mod.Groups.Order());
     }
 
     [Fact]
@@ -58,7 +58,7 @@ public class ModGroupsTests
 
         mod.Group = "Armor";
 
-        Assert.Equal(["Armor"], mod.Groups);
+        Assert.Equal(["Gameplay", "Armor"], mod.Groups);
     }
 
     [Fact]
@@ -156,7 +156,7 @@ public class ModGroupsTests
 
         mod.Group = "Armor";
 
-        Assert.Equal("Armor", whenAnnounced);
+        Assert.Equal("Gameplay, Armor", whenAnnounced);
     }
 
     [Fact]

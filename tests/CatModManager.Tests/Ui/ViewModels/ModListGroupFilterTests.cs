@@ -65,7 +65,7 @@ public class ModListGroupFilterTests
     }
 
     [Fact]
-    public void RenamingTheLastModOfAGroupRetiresIt()
+    public void PromotingAGroupOffersItAlongsideTheOldMainOne()
     {
         var vm = new ModListViewModel();
         var mod = InGroup("Alpha", "Weapons");
@@ -73,7 +73,7 @@ public class ModListGroupFilterTests
 
         mod.Group = "Armour";
 
-        Assert.Equal(["Armour"], Offered(vm));
+        Assert.Equal(["Armour", "Weapons"], Offered(vm));
     }
 
     [Fact]

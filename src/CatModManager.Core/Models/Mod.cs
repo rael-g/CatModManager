@@ -53,8 +53,8 @@ public class Mod : ObservableObject, IModInfo
 
     /// <summary>
     /// The mod's main group: the one the list sections by and the one a mod always has. Setting it
-    /// replaces the previous main group — it is the answer to "what kind of thing is this", not one
-    /// more membership. Blank is read as <see cref="NoGroup"/>.
+    /// promotes — the mod joins the group if it is not in it, and keeps every group it was already
+    /// in. Use <see cref="LeaveGroup"/> to drop one. Blank is read as <see cref="NoGroup"/>.
     /// </summary>
     public string Group
     {
@@ -66,11 +66,20 @@ public class Mod : ObservableObject, IModInfo
 
             // The membership is settled before the change is announced: whoever listens for the main
             // group reads the groups, and would read the previous ones.
-            Remove(_group);
             if (!Contains(wanted)) _groups.Add(wanted);
+            DropNoGroup();
 
             SetProperty(ref _group, wanted);
         }
+    }
+
+    /// <summary>
+    /// Takes away "no group" once the mod is in a real one. It is the absence of a group, so it
+    /// cannot sit beside one.
+    /// </summary>
+    private void DropNoGroup()
+    {
+        if (_groups.Count > 1) Remove(NoGroup);
     }
 
     /// <summary>
@@ -82,12 +91,24 @@ public class Mod : ObservableObject, IModInfo
     /// <summary>Every group the mod is in, as the list column shows it.</summary>
     public string GroupsLabel => string.Join(", ", _groups);
 
-    /// <summary>Adds a group the mod is not already in. Blank and duplicates are ignored.</summary>
+    /// <summary>
+    /// Adds a group the mod is not already in. Blank and duplicates are ignored. Joining the first
+    /// real group also makes it the main one, since "no group" stops being an answer.
+    /// </summary>
     public void JoinGroup(string group)
     {
         var wanted = Normalize(group);
         if (Contains(wanted)) return;
+
+        if (string.Equals(_group, NoGroup, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(wanted, NoGroup, StringComparison.OrdinalIgnoreCase))
+        {
+            Group = wanted;
+            return;
+        }
+
         _groups.Add(wanted);
+        DropNoGroup();
     }
 
     /// <summary>
