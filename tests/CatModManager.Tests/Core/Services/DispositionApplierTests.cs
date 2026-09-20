@@ -189,6 +189,50 @@ public class DispositionApplierTests : IDisposable
         Assert.Equal(Path.Combine("enbcache", "a.bin"), Assert.Single(outcome.Undecided).RelPath);
     }
 
+    /// <summary>
+    /// One folder rule answers for everything that ever lands in the folder, so a survey that is
+    /// wrong about what appeared is carried out in full and without a word. Past a point, the rule
+    /// is being asked to do something no session's leavings look like.
+    /// </summary>
+    [Fact]
+    public async Task ARuleIsNotTrustedToMoveMoreThanASessionCouldHaveLeft()
+    {
+        await _memory.RememberAsync(_gameId, "SKSE", FileDisposition.Capture);
+
+        var files = new (string, long)[DispositionApplier.SilentCaptureLimit + 1];
+        for (int i = 0; i < files.Length; i++)
+        {
+            var rel = Path.Combine("SKSE", $"{i}.dll");
+            Write(rel, "x");
+            files[i] = (rel, 1);
+        }
+
+        var outcome = await Apply(files);
+
+        Assert.Equal(0, outcome.Captured);
+        Assert.Equal(files.Length, outcome.Undecided.Count);
+        Assert.True(File.Exists(Path.Combine(_game, "SKSE", "0.dll")));
+    }
+
+    [Fact]
+    public async Task WhatOneSessionCouldHaveLeftIsStillCarriedOut()
+    {
+        await _memory.RememberAsync(_gameId, "SKSE", FileDisposition.Capture);
+
+        var files = new (string, long)[DispositionApplier.SilentCaptureLimit];
+        for (int i = 0; i < files.Length; i++)
+        {
+            var rel = Path.Combine("SKSE", $"{i}.dll");
+            Write(rel, "x");
+            files[i] = (rel, 1);
+        }
+
+        var outcome = await Apply(files);
+
+        Assert.Equal(files.Length, outcome.Captured);
+        Assert.Empty(outcome.Undecided);
+    }
+
     private Task<DispositionOutcome> Apply(params (string Path, long Size)[] files)
     {
         var appeared = new List<AppearedFile>();
