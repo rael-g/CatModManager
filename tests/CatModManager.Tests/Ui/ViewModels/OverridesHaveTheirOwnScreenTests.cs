@@ -76,4 +76,34 @@ public class OverridesHaveTheirOwnScreenTests
         Assert.Empty(list.DisplayedMods);
         Assert.False(screen.IsEmpty);
     }
+
+    /// <summary>
+    /// Being off the mod list left the folder unreachable by the one panel that reads what is inside
+    /// a mod. Picking it here is the only way in, so it has to be a way in.
+    /// </summary>
+    [Fact]
+    public void PickingOneHandsItToWhoeverShowsIt()
+    {
+        var screen = Screen(WithBoth());
+        Mod? shown  = null;
+        screen.Inspect = m => shown = m;
+
+        screen.Selected = screen.Folders[0];
+
+        Assert.Equal(screen.Folders[0], shown);
+    }
+
+    /// <summary>Clearing the selection is not a request to show nothing — it is the other screen taking over.</summary>
+    [Fact]
+    public void LettingGoOfOneAsksForNothing()
+    {
+        var screen = Screen(WithBoth());
+        screen.Selected = screen.Folders[0];
+
+        bool asked = false;
+        screen.Inspect = _ => asked = true;
+        screen.Selected = null;
+
+        Assert.False(asked);
+    }
 }

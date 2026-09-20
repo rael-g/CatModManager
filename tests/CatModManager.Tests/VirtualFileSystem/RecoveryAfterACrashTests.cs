@@ -144,6 +144,26 @@ public class RecoveryAfterACrashTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_data, "d3d11.log")));
     }
 
+    /// <summary>
+    /// The mount was standing and the record of what was deployed into it is gone — the two are kept
+    /// apart and cleared at different moments, so one can outlive the other. With nothing known to be
+    /// ours, every deployed link in the folder answers "arrived during the session, nobody claims it",
+    /// and the survey offers the whole deployment up as files somebody left behind.
+    /// </summary>
+    [Fact]
+    public async Task AMountWhoseDeployedFilesAreUnknownIsNotSurveyed()
+    {
+        _store.BeginMount(_data, FileFacts.ClockOf(_data));
+        Thread.Sleep(20);
+        File.WriteAllText(Path.Combine(_data, "SKSE.dll"), "deployed by the dead session");
+
+        var service = Service();
+        service.AdoptExistingMounts();
+        await service.UnmountAsync();
+
+        Assert.Empty(service.PendingReview);
+    }
+
     [Fact]
     public void AMountPointNothingWasRecordedForIsNotInvented()
     {

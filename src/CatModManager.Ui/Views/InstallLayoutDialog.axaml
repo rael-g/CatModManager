@@ -20,28 +20,31 @@
 
         <Border Grid.Row="1" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1">
             <TreeView Name="FolderTree" SelectionMode="Multiple"
-                      Background="Transparent" BorderThickness="0">
+                      Background="Transparent" BorderThickness="0"
+                      ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                 <TreeView.Styles>
                     <Style Selector="TreeViewItem" x:DataType="vm:ArchiveTreeNode">
                         <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
                     </Style>
-                    <Style Selector="StackPanel.unpickable > TextBlock">
+                    <Style Selector="DockPanel.unpickable TextBlock">
                         <Setter Property="Opacity" Value="0.5"/>
                     </Style>
                 </TreeView.Styles>
                 <TreeView.ItemTemplate>
                     <TreeDataTemplate x:DataType="vm:ArchiveTreeNode" ItemsSource="{Binding Children}">
-                        <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="24"
-                                    Classes.unpickable="{Binding !IsSelectable}">
-                            <TextBlock Text="📁" FontSize="12" VerticalAlignment="Center"
-                                       IsVisible="{Binding IsDirectory}"/>
-                            <TextBlock Text="📄" FontSize="12" VerticalAlignment="Center"
-                                       IsVisible="{Binding !IsDirectory}"/>
-                            <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
-                                       TextTrimming="CharacterEllipsis"/>
-                            <TextBlock Text="{Binding Details}" FontSize="11" VerticalAlignment="Center"
+                        <DockPanel MinHeight="24" LastChildFill="True"
+                                   Classes.unpickable="{Binding !IsSelectable}"
+                                   ToolTip.Tip="{Binding Name}">
+                            <TextBlock DockPanel.Dock="Left" Text="📁" FontSize="12" Margin="0,0,8,0"
+                                       VerticalAlignment="Center" IsVisible="{Binding IsDirectory}"/>
+                            <TextBlock DockPanel.Dock="Left" Text="📄" FontSize="12" Margin="0,0,8,0"
+                                       VerticalAlignment="Center" IsVisible="{Binding !IsDirectory}"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding Details}" FontSize="11"
+                                       Margin="8,0,0,0" VerticalAlignment="Center"
                                        Foreground="{DynamicResource TextSubtle}"/>
-                        </StackPanel>
+                            <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
+                                       TextWrapping="Wrap"/>
+                        </DockPanel>
                     </TreeDataTemplate>
                 </TreeView.ItemTemplate>
             </TreeView>

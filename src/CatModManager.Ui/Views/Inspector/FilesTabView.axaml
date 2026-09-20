@@ -5,16 +5,21 @@
              x:DataType="vm:MainWindowViewModel">
     <Grid RowDefinitions="*, Auto">
         <TreeView Grid.Row="0" ItemsSource="{Binding Inspector.Files}" Background="Transparent"
-                  BorderThickness="0">
+                  BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <TreeView.Styles>
                 <Style Selector="TreeViewItem" x:DataType="vm:ModFileNode">
                     <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
                 </Style>
+                <Style Selector="DockPanel.lost TextBlock">
+                    <Setter Property="Opacity" Value="0.5"/>
+                </Style>
             </TreeView.Styles>
             <TreeView.ItemTemplate>
                 <TreeDataTemplate x:DataType="vm:ModFileNode" ItemsSource="{Binding Children}">
-                    <StackPanel Orientation="Horizontal" Spacing="8" MinHeight="26">
-                        <StackPanel.ContextMenu>
+                    <DockPanel MinHeight="32" LastChildFill="True" Margin="0,3"
+                               Classes.lost="{Binding IsLost}"
+                               ToolTip.Tip="{Binding Details}">
+                        <DockPanel.ContextMenu>
                             <ContextMenu IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Inspector.IsOverwriteSelected}">
                                 <MenuItem Header="Promote to a mod of its own"
                                           Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Inspector.PromoteToModCommand}"
@@ -23,16 +28,23 @@
                                           Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Inspector.SendBackToGameFolderCommand}"
                                           CommandParameter="{Binding}"/>
                             </ContextMenu>
-                        </StackPanel.ContextMenu>
-                        <TextBlock Text="📁" FontSize="12" VerticalAlignment="Center"
-                                   IsVisible="{Binding IsDirectory}"/>
-                        <TextBlock Text="📄" FontSize="12" VerticalAlignment="Center"
-                                   IsVisible="{Binding !IsDirectory}"/>
-                        <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
-                                   TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Details}" FontSize="10" VerticalAlignment="Center"
-                                   Foreground="{DynamicResource TextSubtle}"/>
-                    </StackPanel>
+                        </DockPanel.ContextMenu>
+                        <TextBlock DockPanel.Dock="Left" Text="📁" FontSize="12" Margin="0,0,8,0"
+                                   VerticalAlignment="Center" IsVisible="{Binding IsDirectory}"/>
+                        <TextBlock DockPanel.Dock="Left" Text="📄" FontSize="12" Margin="0,0,8,0"
+                                   VerticalAlignment="Center" IsVisible="{Binding !IsDirectory}"/>
+                        <TextBlock DockPanel.Dock="Left" Text="⊘" FontSize="11" Margin="0,0,6,0"
+                                   VerticalAlignment="Center"
+                                   Foreground="{DynamicResource StatusWarning}"
+                                   IsVisible="{Binding IsLost}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Name}" FontSize="12"
+                                       TextWrapping="Wrap"/>
+                            <TextBlock Text="{Binding Details}" FontSize="10"
+                                       TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSubtle}"/>
+                        </StackPanel>
+                    </DockPanel>
                 </TreeDataTemplate>
             </TreeView.ItemTemplate>
         </TreeView>

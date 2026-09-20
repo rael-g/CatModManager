@@ -14,7 +14,14 @@ public record ModConflictInfo(string FilePath, string OtherModName, ConflictType
 
 public class ConflictReport
 {
-    public string ModName { get; init; } = string.Empty;
+    /// <summary>
+    /// The mod this is about. Carried as the mod and not as its name because two mods may be called
+    /// the same thing, and a caller looking up its own report by name would read the other one's.
+    /// </summary>
+    public required Mod Mod { get; init; }
+
+    public string ModName => Mod.Name;
+
     public List<ModConflictInfo> Conflicts { get; init; } = new();
     public bool HasConflicts => Conflicts.Count > 0;
 }

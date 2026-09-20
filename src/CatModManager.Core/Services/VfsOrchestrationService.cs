@@ -286,7 +286,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             foreach (var path in driver.RevertedPaths) ours.Add(path);
             edited.AddRange(driver.EditedInPlace);
 
-            if (since != null)
+            if (driver.RevertedPaths.Count == 0)
+                _logService.Log(
+                    $"'{mountPoint}' was standing from an earlier session and no record of what was " +
+                    $"deployed there survived. What is in it cannot be told apart from what CMM put " +
+                    $"there, so it is not surveyed.");
+            else if (since != null)
                 reverted.Add(new RevertedMount(
                     mountPoint, since.Value, driver.RewrittenGameFiles,
                     _stateStore.WorkingFolders(mountPoint), _stateStore.Unanswered(mountPoint)));

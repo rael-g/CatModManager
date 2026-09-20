@@ -11,6 +11,13 @@ namespace CatModManager.Core.Services;
 /// <summary>Applies the decision memory to the game folder. See <see cref="IDispositionApplier"/>.</summary>
 public class DispositionApplier : IDispositionApplier
 {
+    /// <summary>
+    /// How many files a recorded rule may move without the user being asked again. A rule is written
+    /// over a folder and then answers for everything that ever lands in it, so a wrong survey is
+    /// carried out in full and in silence.
+    /// </summary>
+    public const int SilentCaptureLimit = 500;
+
     private readonly IFileDecisionMemory _memory;
     private readonly ILogService         _log;
 
@@ -29,12 +36,24 @@ public class DispositionApplier : IDispositionApplier
         var undecided = new List<AppearedFile>();
         var emptied   = new List<string>();
 
+        int toCapture = appeared.Count(f => decisions.For(f.RelPath) == FileDisposition.Capture);
+        bool tooMany  = toCapture > SilentCaptureLimit;
+
+        if (tooMany)
+            _log.Log($"[VFS] {toCapture} file(s) in '{mountPoint}' match a recorded Capture rule, " +
+                     $"which is more than one session's leavings. None of them are moved: they are " +
+                     $"put up for review instead.");
+
         foreach (var file in appeared)
         {
             var source = Path.Combine(mountPoint, file.RelPath);
 
             switch (decisions.For(file.RelPath))
             {
+                case FileDisposition.Capture when tooMany:
+                    undecided.Add(file);
+                    break;
+
                 case FileDisposition.Capture when captureRoot.Length == 0:
                     _log.Log($"[VFS] '{file.RelPath}' is recorded as Capture, but no overwrite folder " +
                              $"is configured. Leaving it in the game folder, still pending.");

@@ -115,10 +115,10 @@ public class OverwriteIsManagedTests
     {
         var inspector = new ModInspectorViewModel(new Support.MockLogService());
 
-        inspector.OnModChanged(new Mod("anything", Path, 0) { IsOverwrite = true });
+        inspector.Show(new Mod("anything", Path, 0) { IsOverwrite = true });
         Assert.True(inspector.IsOverwriteSelected);
 
-        inspector.OnModChanged(new Mod("SkyUI", "/mods/SkyUI", 0));
+        inspector.Show(new Mod("SkyUI", "/mods/SkyUI", 0));
         Assert.False(inspector.IsOverwriteSelected);
     }
 }
