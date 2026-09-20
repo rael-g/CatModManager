@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CatModManager.Core.Models;
@@ -180,7 +182,9 @@ public partial class ModListViewModel : ObservableObject
     public ModListViewModel()
     {
         AllMods.CollectionChanged += OnAllModsChanged;
-        GroupFilter.Changed += RebuildDisplayedMods;
+        GroupFilter.Changed  += RebuildDisplayedMods;
+        GroupFilter.Rename    = group => RenameGroupCommand.Execute(group);
+        GroupFilter.Dissolve  = group => DissolveGroupCommand.Execute(group);
     }
 
     public IDisposable SuppressUpdates()
@@ -331,6 +335,57 @@ public partial class ModListViewModel : ObservableObject
     /// just its main one.
     /// </summary>
     public void UpdateGroups() => GroupFilter.Sync(AllMods.SelectMany(m => m.Groups));
+
+    /// <summary>
+    /// Asks for what a group should be called instead, given its current name. Wired by the host,
+    /// which owns the window a dialog needs. Unset, renaming does nothing.
+    /// </summary>
+    public Func<string, Task<string?>>? RequestGroupName;
+
+    /// <summary>Asks whether a group should stop existing. Unset, nothing is dissolved.</summary>
+    public Func<string, int, Task<bool>>? ConfirmGroupRemoval;
+
+    /// <summary>
+    /// Renames a group across every mod in it. Renaming onto a name already in use merges the two,
+    /// which is what fixes an installation that has both "Textures" and "textures".
+    /// </summary>
+    [RelayCommand]
+    private async Task RenameGroup(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group) || RequestGroupName == null) return;
+
+        var asked = await RequestGroupName(group);
+        if (string.IsNullOrWhiteSpace(asked) ||
+            string.Equals(asked, group, StringComparison.Ordinal)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ModsIn(group)) mod.RenameGroup(group, asked);
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>
+    /// Dissolves a group: every mod leaves it and stays installed. A mod left with no group at all
+    /// falls back to <see cref="Mod.NoGroup"/> rather than pointing at a group that is gone.
+    /// </summary>
+    [RelayCommand]
+    private async Task DissolveGroup(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        var affected = ModsIn(group);
+        if (affected.Count == 0) return;
+
+        if (ConfirmGroupRemoval != null && !await ConfirmGroupRemoval(group, affected.Count)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in affected) mod.LeaveGroup(group);
+
+        AutoSave?.Invoke();
+    }
+
+    private List<Mod> ModsIn(string group) =>
+        AllMods.Where(m => m.Groups.Contains(group, StringComparer.OrdinalIgnoreCase)).ToList();
 
     public void UpdatePriorities()
     {

@@ -10,19 +10,26 @@ namespace CatModManager.Ui.ViewModels;
 /// <summary>One group the user can tick, and whether it is ticked.</summary>
 public partial class GroupChoice : ObservableObject
 {
-    public GroupChoice(string name, Action onChanged)
+    public GroupChoice(string name, GroupFilterViewModel owner)
     {
-        Name       = name;
-        _onChanged = onChanged;
+        Name   = name;
+        _owner = owner;
     }
 
-    private readonly Action _onChanged;
+    private readonly GroupFilterViewModel _owner;
 
     public string Name { get; }
 
     [ObservableProperty] private bool _isSelected;
 
-    partial void OnIsSelectedChanged(bool value) => _onChanged();
+    /// <summary>
+    /// Renaming and dissolving reach the mods through the filter's owner. The choice knows a group's
+    /// name and nothing about who is in it.
+    /// </summary>
+    [RelayCommand] private void Rename()   => _owner.Rename?.Invoke(Name);
+    [RelayCommand] private void Dissolve() => _owner.Dissolve?.Invoke(Name);
+
+    partial void OnIsSelectedChanged(bool value) => _owner.OnChoiceChanged();
 }
 
 /// <summary>
@@ -34,6 +41,13 @@ public partial class GroupFilterViewModel : ObservableObject
 {
     /// <summary>Raised when the ticked set or the match rule changes.</summary>
     public event Action? Changed;
+
+    /// <summary>
+    /// What a group offers beyond being ticked, wired by whoever owns the mods. Unset, the menu
+    /// items do nothing, because the filter has no mods to rewrite.
+    /// </summary>
+    public Action<string>? Rename   { get; set; }
+    public Action<string>? Dissolve { get; set; }
 
     public ObservableCollection<GroupChoice> Choices { get; } = new();
 
@@ -93,7 +107,7 @@ public partial class GroupFilterViewModel : ObservableObject
 
         Choices.Clear();
         foreach (var name in wanted)
-            Choices.Add(new GroupChoice(name, OnChoiceChanged) { IsSelected = ticked.Contains(name) });
+            Choices.Add(new GroupChoice(name, this) { IsSelected = ticked.Contains(name) });
 
         OnPropertyChanged(nameof(VisibleChoices));
         OnChoiceChanged();
@@ -108,7 +122,7 @@ public partial class GroupFilterViewModel : ObservableObject
     partial void OnMatchAllChanged(bool value)      => OnChoiceChanged();
     partial void OnSearchTextChanged(string? value) => OnPropertyChanged(nameof(VisibleChoices));
 
-    private void OnChoiceChanged()
+    internal void OnChoiceChanged()
     {
         OnPropertyChanged(nameof(Selected));
         OnPropertyChanged(nameof(IsFiltering));

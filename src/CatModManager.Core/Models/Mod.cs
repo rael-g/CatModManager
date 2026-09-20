@@ -112,6 +112,24 @@ public class Mod : ObservableObject, IModInfo
     }
 
     /// <summary>
+    /// Swaps one group for another in place. The main group stays the main one, renaming onto a
+    /// group the mod is already in merges the two, and a rename that only changes case still
+    /// rewrites the stored name. Does nothing when the mod is not in the group.
+    /// </summary>
+    public void RenameGroup(string from, string to)
+    {
+        var oldName = Normalize(from);
+        var newName = Normalize(to);
+        if (string.Equals(oldName, newName, StringComparison.Ordinal) || !Remove(oldName)) return;
+
+        if (!Contains(newName)) _groups.Add(newName);
+        DropNoGroup();
+
+        if (string.Equals(oldName, _group, StringComparison.OrdinalIgnoreCase))
+            SetProperty(ref _group, newName, nameof(Group));
+    }
+
+    /// <summary>
     /// Drops a group. Leaving the main group promotes another one the mod is in, or
     /// <see cref="NoGroup"/> when it was the only one — a mod never points at a group it left.
     /// </summary>

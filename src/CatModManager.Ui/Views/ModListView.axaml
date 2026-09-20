@@ -42,7 +42,16 @@
                                         <ItemsControl ItemsSource="{Binding ModList.GroupFilter.VisibleChoices}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="vm:GroupChoice">
-                                                    <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Name}" FontSize="11"/>
+                                                    <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Name}" FontSize="11">
+                                                        <CheckBox.ContextMenu>
+                                                            <ContextMenu>
+                                                                <MenuItem Header="_Rename..." Command="{Binding RenameCommand}"
+                                                                          ToolTip.Tip="Renames the group on every mod in it. Renaming onto an existing name merges the two."/>
+                                                                <MenuItem Header="_Dissolve" Command="{Binding DissolveCommand}"
+                                                                          ToolTip.Tip="Every mod leaves the group. Nothing is uninstalled."/>
+                                                            </ContextMenu>
+                                                        </CheckBox.ContextMenu>
+                                                    </CheckBox>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
