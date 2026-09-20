@@ -10,6 +10,5 @@ namespace CatModManager.Ui.ViewModels;
 public enum ModSortColumn
 {
     Priority,
-    Name,
-    Category
+    Name
 }

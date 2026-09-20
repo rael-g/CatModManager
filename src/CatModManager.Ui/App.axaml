@@ -215,6 +215,30 @@
             <Setter Property="TextBlock.Foreground" Value="{DynamicResource TextMuted}"/>
         </Style>
 
+        <!-- A group chip: the name promotes it to main, the ✕ leaves the group. -->
+        <Style Selector="Button.chip-name">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        </Style>
+        <Style Selector="Button.chip-name.main">
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentColor}"/>
+            <Setter Property="Opacity" Value="1"/>
+        </Style>
+        <Style Selector="Button.chip-name:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="Button.chip-remove">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinWidth" Value="0"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextSubtle}"/>
+        </Style>
+
         <!-- The title-bar menu. Sized down to sit inside 32px without making the bar taller. -->
         <Style Selector="Menu">
             <Setter Property="Background" Value="Transparent"/>

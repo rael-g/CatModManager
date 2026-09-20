@@ -195,13 +195,16 @@ public class GameSplitMigrationTests : IDisposable
         Assert.True(vanilla.Mods.Single(m => m.Name == "SFSE").IsEnabled);
     }
 
+    /// <summary>
+    /// The old profiles carried heading rows. They are gone, and the point of the assertion is what
+    /// it always was: one never became a mod in the inventory on its way through.
+    /// </summary>
     [Fact]
-    public async Task SeparatorsSurviveWithoutBecomingInventory()
+    public async Task ASeparatorInTheOldDataNeverBecameInventory()
     {
         var vanilla = await Load(Migrated(), "Vanilla");
 
-        var separator = Assert.Single(vanilla.Mods.Where(m => m.IsSeparator));
-        Assert.Equal("UI stuff", separator.Name);
+        Assert.DoesNotContain(vanilla.Mods, m => m.Name == "UI stuff");
         Assert.Equal(0, Scalar("SELECT COUNT(*) FROM game_mods WHERE mod_root_path = ''"));
     }
 
@@ -290,7 +293,7 @@ public class GameSplitMigrationTests : IDisposable
             """));
 
         var heavy = await Load(service, "Heavy");
-        Assert.Equal(2, heavy.Mods.Count(m => !m.IsSeparator));
+        Assert.Equal(2, heavy.Mods.Count);
     }
 
     /// <summary>

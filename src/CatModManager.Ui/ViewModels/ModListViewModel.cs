@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CatModManager.Core.Models;
@@ -20,8 +22,10 @@ public partial class ModListViewModel : ObservableObject
 
     [ObservableProperty] private ObservableCollection<Mod> _allMods = new();
     [ObservableProperty] private string? _searchText;
-    [ObservableProperty] private string _selectedCategory = "All";
     [ObservableProperty] private Mod? _selectedMod;
+
+    /// <summary>Which groups the list is narrowed to. Ticking none shows every mod.</summary>
+    public GroupFilterViewModel GroupFilter { get; } = new();
 
     /// <summary>
     /// Whether dragging rows re-orders the load order. Off by default: position <em>is</em> priority
@@ -91,7 +95,6 @@ public partial class ModListViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(PrioritySortIndicator));
         OnPropertyChanged(nameof(NameSortIndicator));
-        OnPropertyChanged(nameof(CategorySortIndicator));
     }
 
     /// <summary>
@@ -111,13 +114,30 @@ public partial class ModListViewModel : ObservableObject
 
     public string PrioritySortIndicator => IndicatorFor(ModSortColumn.Priority);
     public string NameSortIndicator     => IndicatorFor(ModSortColumn.Name);
-    public string CategorySortIndicator => IndicatorFor(ModSortColumn.Category);
 
     private string IndicatorFor(ModSortColumn column) =>
         SortColumn != column ? string.Empty : SortAscending ? "▲" : "▼";
 
-    public ObservableCollection<string> Categories    { get; } = new() { "All", "Uncategorized" };
-    public ObservableCollection<Mod>    DisplayedMods { get; } = new();
+    public ObservableCollection<Mod> DisplayedMods { get; } = new();
+
+    /// <summary>
+    /// What the list actually shows: the displayed mods, with a <see cref="ModGroupHeader"/> above
+    /// each run of them when the list is grouped. Mirrors <see cref="DisplayedMods"/> otherwise,
+    /// move for move, so a drag can keep maintaining that one.
+    /// </summary>
+    public ObservableCollection<object> DisplayedRows { get; } = new();
+
+    /// <summary>
+    /// Whether the list is divided into sections by main group. Dragging orders the load order, and
+    /// a section says nothing about it, so the two modes are exclusive: grouping disarms reordering.
+    /// </summary>
+    [ObservableProperty] private bool _isGrouped;
+
+    partial void OnIsGroupedChanged(bool value)
+    {
+        if (value) IsReorderEnabled = false;
+        RebuildRows();
+    }
 
     /// <summary>
     /// The capture folders, which are shown on a screen of their own rather than among the mods.
@@ -153,7 +173,57 @@ public partial class ModListViewModel : ObservableObject
         }
     }
 
-    public System.Collections.Generic.List<Mod> SelectedMods { get; set; } = new();
+    /// <summary>
+    /// Every mod the list has selected, kept by the view. <see cref="SelectedMod"/> is the anchor
+    /// among them — the one the inspector shows.
+    /// </summary>
+    public List<Mod> SelectedMods
+    {
+        get => _selectedMods;
+        set
+        {
+            _selectedMods = value;
+            OnPropertyChanged(nameof(HasManySelected));
+            OnPropertyChanged(nameof(SelectionSummary));
+            OnPropertyChanged(nameof(SelectionEnabledSummary));
+            OnPropertyChanged(nameof(GroupsInUse));
+        }
+    }
+
+    private List<Mod> _selectedMods = new();
+
+    /// <summary>
+    /// Whether the selection is worth speaking of as a group rather than as a mod. The inspector
+    /// reads it: one mod is a mod, and five is a count.
+    /// </summary>
+    public bool HasManySelected => SelectedMods.Count > 1;
+
+    public string SelectionSummary => $"{SelectedMods.Count} mods selected";
+
+    public string SelectionEnabledSummary
+    {
+        get
+        {
+            var on = SelectedMods.Count(m => m.IsEnabled);
+            return $"{on} enabled · {SelectedMods.Count - on} disabled";
+        }
+    }
+
+    /// <summary>The groups a bulk action can name, which are the ones some mod is already in.</summary>
+    public IEnumerable<string> GroupsInUse => GroupFilter.Choices.Select(c => c.Name);
+
+    /// <summary>What the group buttons in the selection summary act with.</summary>
+    [ObservableProperty] private string? _groupDraft;
+
+    /// <summary>
+    /// What a bulk action acts on: the selection, or the anchor alone when the list has no real
+    /// selection to speak of. Never the displayed set — that is what the column header acts on, and
+    /// confusing the two is how a menu item reaches a mod the user cannot see.
+    /// </summary>
+    public IReadOnlyList<Mod> ActionTargets =>
+        SelectedMods.Count > 0 ? SelectedMods
+        : SelectedMod != null  ? [SelectedMod]
+        : [];
 
     private bool _isRebuilding;
     private bool _isDragging;
@@ -162,6 +232,9 @@ public partial class ModListViewModel : ObservableObject
     public ModListViewModel()
     {
         AllMods.CollectionChanged += OnAllModsChanged;
+        GroupFilter.Changed  += RebuildDisplayedMods;
+        GroupFilter.Rename    = group => RenameGroupCommand.Execute(group);
+        GroupFilter.Dissolve  = group => DissolveGroupCommand.Execute(group);
     }
 
     public IDisposable SuppressUpdates()
@@ -176,19 +249,32 @@ public partial class ModListViewModel : ObservableObject
         if (_updateSuppressCount == 0)
         {
             UpdatePriorities();
-            UpdateCategories();
+            UpdateGroups();
             RebuildDisplayedMods();
         }
     }
 
 
-    partial void OnSearchTextChanged(string? value)    => RebuildDisplayedMods();
-    partial void OnSelectedCategoryChanged(string value) => RebuildDisplayedMods();
+    partial void OnSearchTextChanged(string? value) => RebuildDisplayedMods();
 
     partial void OnSelectedModChanged(Mod? value)
     {
+        SelectedRow = value;
+
         if (_isRebuilding || _updateSuppressCount > 0) return;
         SelectedModChanged?.Invoke(value);
+    }
+
+    /// <summary>
+    /// What the list has selected, which is a heading as readily as a mod. A heading names a group
+    /// and owns nothing, so clicking one leaves the selected mod where it was.
+    /// </summary>
+    [ObservableProperty] private object? _selectedRow;
+
+    partial void OnSelectedRowChanged(object? value)
+    {
+        if (value is Mod mod) SelectedMod = mod;
+        else if (value is ModGroupHeader) SelectedRow = SelectedMod;
     }
 
 
@@ -230,17 +316,13 @@ public partial class ModListViewModel : ObservableObject
             var query = AllMods.Where(m => !m.IsOverwrite);
             if (!string.IsNullOrWhiteSpace(SearchText))
                 query = query.Where(m => m.Name.Contains(SearchText, System.StringComparison.OrdinalIgnoreCase));
-            if (SelectedCategory != "All")
-                query = query.Where(m => m.Category == SelectedCategory);
+            if (GroupFilter.IsFiltering)
+                query = query.Where(m => GroupFilter.Admits(m.Groups));
             IOrderedEnumerable<Mod> ordered = SortColumn switch
             {
                 ModSortColumn.Name => SortAscending
                     ? query.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                     : query.OrderByDescending(m => m.Name, StringComparer.OrdinalIgnoreCase),
-
-                ModSortColumn.Category => SortAscending
-                    ? query.OrderBy(m => m.Category, StringComparer.OrdinalIgnoreCase)
-                    : query.OrderByDescending(m => m.Category, StringComparer.OrdinalIgnoreCase),
 
                 _ => SortAscending
                     ? query.OrderBy(m => m.Priority)
@@ -252,15 +334,19 @@ public partial class ModListViewModel : ObservableObject
 
             var result = ordered.ToList();
 
-            if (result.Count == DisplayedMods.Count &&
-                !result.Where((mod, i) => !ReferenceEquals(mod, DisplayedMods[i])).Any())
-                return;
-
-            DisplayedMods.Clear();
-            foreach (var mod in result)
-                DisplayedMods.Add(mod);
+            if (result.Count != DisplayedMods.Count ||
+                result.Where((mod, i) => !ReferenceEquals(mod, DisplayedMods[i])).Any())
+            {
+                DisplayedMods.Clear();
+                foreach (var mod in result)
+                    DisplayedMods.Add(mod);
+            }
         }
         finally { _isRebuilding = false; }
+
+        // Unconditional: the same mods in the same order still make different rows once a heading
+        // names a group one of them just moved to.
+        RebuildRows();
 
         if (savedMod != null && DisplayedMods.Contains(savedMod))
             SelectedMod = savedMod;
@@ -272,27 +358,149 @@ public partial class ModListViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Rebuilds the category filter from the mods currently in the list: "All", then every category
-    /// in use, sorted. A category nobody uses anymore goes away, and if it was the one selected the
-    /// filter falls back to "All" rather than leaving the list showing nothing.
+    /// Lays the displayed mods out as rows: flat, or under a heading per main group. Sections are
+    /// ordered by name and each mod falls under exactly one, which is what the main group is for.
     /// </summary>
-    public void UpdateCategories()
+    private void RebuildRows()
     {
-        var wanted = AllMods.Select(m => m.Category)
-                            .Where(c => !string.IsNullOrWhiteSpace(c))
-                            .Distinct(StringComparer.OrdinalIgnoreCase)
-                            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
-                            .Prepend("All")
-                            .ToList();
+        DisplayedRows.Clear();
 
-        if (Categories.SequenceEqual(wanted, StringComparer.Ordinal)) return;
+        if (!IsGrouped)
+        {
+            foreach (var mod in DisplayedMods) DisplayedRows.Add(mod);
+            return;
+        }
 
-        string selected = SelectedCategory;
-        Categories.Clear();
-        foreach (var cat in wanted) Categories.Add(cat);
-
-        SelectedCategory = Categories.Contains(selected) ? selected : "All";
+        foreach (var section in DisplayedMods
+                     .GroupBy(m => m.Group, StringComparer.OrdinalIgnoreCase)
+                     .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            DisplayedRows.Add(new ModGroupHeader(section.Key, section.Count()));
+            foreach (var mod in section) DisplayedRows.Add(mod);
+        }
     }
+
+    /// <summary>
+    /// Offers the filter every group the list is actually using — each mod's whole membership, not
+    /// just its main one.
+    /// </summary>
+    public void UpdateGroups()
+    {
+        GroupFilter.Sync(AllMods.SelectMany(m => m.Groups));
+        OnPropertyChanged(nameof(GroupsInUse));
+    }
+
+    /// <summary>
+    /// Asks for what a group should be called instead, given its current name. Wired by the host,
+    /// which owns the window a dialog needs. Unset, renaming does nothing.
+    /// </summary>
+    public Func<string, Task<string?>>? RequestGroupName;
+
+    /// <summary>Asks whether a group should stop existing. Unset, nothing is dissolved.</summary>
+    public Func<string, int, Task<bool>>? ConfirmGroupRemoval;
+
+    /// <summary>
+    /// Renames a group across every mod in it. Renaming onto a name already in use merges the two,
+    /// which is what fixes an installation that has both "Textures" and "textures".
+    /// </summary>
+    [RelayCommand]
+    private async Task RenameGroup(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group) || RequestGroupName == null) return;
+
+        var asked = await RequestGroupName(group);
+        if (string.IsNullOrWhiteSpace(asked) ||
+            string.Equals(asked, group, StringComparison.Ordinal)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ModsIn(group)) mod.RenameGroup(group, asked);
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>
+    /// Dissolves a group: every mod leaves it and stays installed. A mod left with no group at all
+    /// falls back to <see cref="Mod.NoGroup"/> rather than pointing at a group that is gone.
+    /// </summary>
+    [RelayCommand]
+    private async Task DissolveGroup(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        var affected = ModsIn(group);
+        if (affected.Count == 0) return;
+
+        if (ConfirmGroupRemoval != null && !await ConfirmGroupRemoval(group, affected.Count)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in affected) mod.LeaveGroup(group);
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>
+    /// Makes one group the main one for everything selected. A mod not in the group joins it, which
+    /// is what makes this a one-step answer to "these five are weapons".
+    /// </summary>
+    [RelayCommand]
+    private void SetMainGroupOnSelection(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ActionTargets) mod.Group = group;
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>Puts everything selected in a group, leaving each mod's main group alone.</summary>
+    [RelayCommand]
+    private void JoinGroupOnSelection(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ActionTargets) mod.JoinGroup(group);
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>Takes everything selected out of a group.</summary>
+    [RelayCommand]
+    private void LeaveGroupOnSelection(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ActionTargets) mod.LeaveGroup(group);
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>
+    /// Names a group that does not exist yet and makes it the main one for everything selected.
+    /// Creating from here is what saves opening each mod to type the same word.
+    /// </summary>
+    [RelayCommand]
+    private async Task SetNewMainGroupOnSelection()
+    {
+        if (RequestGroupName == null || ActionTargets.Count == 0) return;
+
+        var asked = await RequestGroupName(string.Empty);
+        if (!string.IsNullOrWhiteSpace(asked)) SetMainGroupOnSelection(asked);
+    }
+
+    /// <summary>Turns everything selected on or off, which the column header cannot do.</summary>
+    [RelayCommand]
+    private void SetSelectionEnabled(string? enabled)
+    {
+        var wanted = string.Equals(enabled, bool.TrueString, StringComparison.OrdinalIgnoreCase);
+
+        foreach (var mod in ActionTargets) mod.IsEnabled = wanted;
+    }
+
+    private List<Mod> ModsIn(string group) =>
+        AllMods.Where(m => m.Groups.Contains(group, StringComparer.OrdinalIgnoreCase)).ToList();
 
     public void UpdatePriorities()
     {
@@ -435,7 +643,10 @@ public partial class ModListViewModel : ObservableObject
         }
 
         if (shownFrom >= 0 && shownTo >= 0 && shownFrom != shownTo)
+        {
             DisplayedMods.Move(shownFrom, shownTo);
+            DisplayedRows.Move(shownFrom, shownTo);
+        }
     }
 
     /// <summary>Ends the drag, resyncs the view and persists the load order it produced.</summary>
@@ -485,7 +696,7 @@ public partial class ModListViewModel : ObservableObject
     /// <summary>
     /// Turns on or off every mod the list is currently showing.
     ///
-    /// Bound to the displayed rows, not to <c>AllMods</c>: with a category or a search active, "all"
+    /// Bound to the displayed rows, not to <c>AllMods</c>: with a group or a search active, "all"
     /// means what the user can see. Reaching the hidden rows too would be a way to disable a mod
     /// without ever having laid eyes on it.
     /// </summary>
@@ -518,19 +729,43 @@ public partial class ModListViewModel : ObservableObject
         AutoSave?.Invoke();
         if (_updateSuppressCount == 0)
         {
-            UpdateCategories();
+            UpdateGroups();
             RebuildDisplayedMods();
         }
     }
 
+    /// <summary>
+    /// A checkbox on a selected row speaks for the whole selection: ticking one of five ticks five.
+    /// A row outside the selection speaks only for itself.
+    /// </summary>
+    private void SpreadEnabledAcrossSelection(Mod source)
+    {
+        if (_isSpreadingEnabled || SelectedMods.Count < 2 || !SelectedMods.Contains(source)) return;
+
+        _isSpreadingEnabled = true;
+        try
+        {
+            foreach (var mod in SelectedMods) mod.IsEnabled = source.IsEnabled;
+        }
+        finally { _isSpreadingEnabled = false; }
+    }
+
+    private bool _isSpreadingEnabled;
+
     private void OnModPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Mod.IsEnabled) or nameof(Mod.Priority) or nameof(Mod.Name) or nameof(Mod.Version) or nameof(Mod.Category))
+        if (e.PropertyName is nameof(Mod.IsEnabled) or nameof(Mod.Priority) or nameof(Mod.Name)
+                           or nameof(Mod.Version) or nameof(Mod.Group) or nameof(Mod.Groups))
         {
-            if (e.PropertyName == nameof(Mod.IsEnabled)) SyncActiveMods?.Invoke();
+            if (e.PropertyName == nameof(Mod.IsEnabled))
+            {
+                if (sender is Mod source) SpreadEnabledAcrossSelection(source);
+                OnPropertyChanged(nameof(SelectionEnabledSummary));
+                SyncActiveMods?.Invoke();
+            }
             AutoSave?.Invoke();
-            if (e.PropertyName == nameof(Mod.Category)) UpdateCategories();
-            
+            if (e.PropertyName is nameof(Mod.Group) or nameof(Mod.Groups)) UpdateGroups();
+
             if (_updateSuppressCount == 0) RebuildDisplayedMods();
         }
     }

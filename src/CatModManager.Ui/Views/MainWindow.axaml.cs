@@ -94,6 +94,21 @@ public partial class MainWindow : Window
         vm.ProfileManager.RequestRename = currentName =>
             CmmAsk.ForTextAsync(this, $"Rename profile \"{currentName}\"", currentName);
 
+        vm.ModList.RequestGroupName = currentName =>
+            CmmAsk.ForTextAsync(this, $"Rename group \"{currentName}\"", currentName);
+
+        vm.ModList.ConfirmGroupRemoval = (groupName, modCount) =>
+            CmmAsk.ConfirmAsync(this, $"Dissolve group \"{groupName}\"?",
+                $"{modCount} mod(s) leave the group. Nothing is uninstalled.",
+                confirmLabel: "Dissolve");
+
+        vm.ConfirmModRemoval = mods => CmmAsk.ConfirmAsync(this,
+            mods.Count == 1 ? $"Uninstall \"{mods[0].Name}\"?" : $"Uninstall {mods.Count} mods?",
+            mods.Count == 1
+                ? "Its folder is deleted. This cannot be undone."
+                : $"{mods.Count} mod folders are deleted. This cannot be undone.",
+            confirmLabel: "Uninstall", destructive: true);
+
         vm.GameManager.RequestNewGame = method => method switch
         {
             GameAddMethod.Detect     => DetectGameAsync(vm),

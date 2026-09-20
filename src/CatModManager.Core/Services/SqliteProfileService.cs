@@ -114,7 +114,7 @@ public class SqliteProfileService : IProfileService
         if (profile.GameId is not { } gameId) return;
 
         var installed = (profile.Mods ?? new List<Mod>())
-            .Where(m => !m.IsSeparator && !string.IsNullOrEmpty(m.ModRootPath))
+            .Where(m => !string.IsNullOrEmpty(m.ModRootPath))
             .GroupBy(m => m.ModRootPath).Select(g => g.Last())
             .ToList();
 
@@ -128,11 +128,34 @@ public class SqliteProfileService : IProfileService
                     version = excluded.version
                 """,
                 ("@g", gameId), ("@path", m.ModRootPath!), ("@name", m.Name ?? ""),
-                ("@cat", m.Category ?? "Uncategorized"), ("@ver", m.Version ?? "1.0.0"));
+                ("@cat", m.Group ?? Mod.NoGroup), ("@ver", m.Version ?? "1.0.0"));
+
+            SaveGroups(conn, tx, gameId, m);
         }
 
         PruneInventory(conn, tx, gameId, profile.Id,
                        installed.Select(m => m.ModRootPath!).ToList());
+    }
+
+    /// <summary>
+    /// Rewrites the mod's extra groups. The main group is the inventory row's own column, so it is
+    /// not written here — what is stored is the membership that column cannot hold.
+    /// </summary>
+    private static void SaveGroups(SqliteConnection conn, SqliteTransaction tx, long gameId, Mod mod)
+    {
+        if (Db.ScalarLongOrNull(conn, tx,
+                "SELECT id FROM game_mods WHERE game_id = @g AND mod_root_path = @path",
+                ("@g", gameId), ("@path", mod.ModRootPath!)) is not long gameModId) return;
+
+        Db.Execute(conn, tx, "DELETE FROM game_mod_groups WHERE game_mod_id = @m", ("@m", gameModId));
+
+        foreach (var group in mod.Groups)
+        {
+            if (string.Equals(group, mod.Group, StringComparison.OrdinalIgnoreCase)) continue;
+            Db.Execute(conn, tx,
+                "INSERT OR IGNORE INTO game_mod_groups (game_mod_id, name) VALUES (@m, @name)",
+                ("@m", gameModId), ("@name", group));
+        }
     }
 
     /// <summary>
@@ -185,22 +208,18 @@ public class SqliteProfileService : IProfileService
         {
             var m = mods[i];
 
-            object gameModId = DBNull.Value;
-            if (!m.IsSeparator && profile.GameId != null && !string.IsNullOrEmpty(m.ModRootPath))
-            {
-                gameModId = Db.ScalarLong(conn, tx,
-                    "SELECT id FROM game_mods WHERE game_id = @g AND mod_root_path = @path",
-                    ("@g", profile.GameId.Value), ("@path", m.ModRootPath));
-            }
-            else if (!m.IsSeparator) continue;
+            if (profile.GameId == null || string.IsNullOrEmpty(m.ModRootPath)) continue;
+
+            var gameModId = Db.ScalarLong(conn, tx,
+                "SELECT id FROM game_mods WHERE game_id = @g AND mod_root_path = @path",
+                ("@g", profile.GameId.Value), ("@path", m.ModRootPath));
 
             Db.Execute(conn, tx, """
-                INSERT INTO profile_entries (profile_id, position, game_mod_id, separator_name,
+                INSERT INTO profile_entries (profile_id, position, game_mod_id,
                                              is_enabled, priority, mount_point_id, is_pinned)
-                VALUES (@p, @pos, @gm, @sep, @enabled, @prio, @mount, @pinned)
+                VALUES (@p, @pos, @gm, @enabled, @prio, @mount, @pinned)
                 """,
                 ("@p", profile.Id), ("@pos", i), ("@gm", gameModId),
-                ("@sep", m.IsSeparator ? (object)(m.Name ?? "") : DBNull.Value),
                 ("@enabled", m.IsEnabled ? 1 : 0), ("@prio", m.Priority),
                 ("@mount", (object?)m.MountPointId ?? DBNull.Value),
                 ("@pinned", m.IsPinned ? 1 : 0));
@@ -244,17 +263,18 @@ public class SqliteProfileService : IProfileService
     /// </summary>
     private static void LoadMods(SqliteConnection conn, Profile profile)
     {
-        var seen = new HashSet<long>();
+        var seen   = new HashSet<long>();
+        var extras = ExtraGroups(conn, profile.GameId);
 
         using (var cmd = conn.CreateCommand())
         {
             cmd.CommandText = """
-                SELECT e.game_mod_id, e.separator_name, e.is_enabled, e.priority, e.mount_point_id,
-                       COALESCE(m.name, ''), COALESCE(m.mod_root_path, ''),
+                SELECT e.game_mod_id, e.is_enabled, e.priority, e.mount_point_id,
+                       m.name, m.mod_root_path,
                        COALESCE(m.category, 'Uncategorized'), COALESCE(m.version, '1.0.0'),
                        e.is_pinned
                 FROM profile_entries e
-                LEFT JOIN game_mods m ON m.id = e.game_mod_id
+                JOIN game_mods m ON m.id = e.game_mod_id
                 WHERE e.profile_id = @p
                 ORDER BY e.position
                 """;
@@ -262,22 +282,20 @@ public class SqliteProfileService : IProfileService
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                bool isSeparator = reader.IsDBNull(0);
-                if (!isSeparator) seen.Add(reader.GetInt64(0));
+                seen.Add(reader.GetInt64(0));
 
-                profile.Mods.Add(new Mod
+                var mod = new Mod
                 {
-                    IsSeparator  = isSeparator,
-                    Name         = isSeparator ? (reader.IsDBNull(1) ? "" : reader.GetString(1))
-                                               : reader.GetString(5),
-                    ModRootPath  = reader.GetString(6),
-                    IsEnabled    = reader.GetInt32(2) != 0,
-                    Priority     = reader.GetInt32(3),
-                    MountPointId = reader.IsDBNull(4) ? null : reader.GetString(4),
-                    Category     = reader.GetString(7),
-                    Version      = reader.GetString(8),
-                    IsPinned     = reader.GetInt32(9) != 0,
-                });
+                    Name         = reader.GetString(4),
+                    ModRootPath  = reader.GetString(5),
+                    IsEnabled    = reader.GetInt32(1) != 0,
+                    Priority     = reader.GetInt32(2),
+                    MountPointId = reader.IsDBNull(3) ? null : reader.GetString(3),
+                    Version      = reader.GetString(7),
+                    IsPinned     = reader.GetInt32(8) != 0,
+                };
+                mod.SetGroups(reader.GetString(6), extras.GetValueOrDefault(reader.GetInt64(0), []));
+                profile.Mods.Add(mod);
             }
         }
 
@@ -303,17 +321,47 @@ public class SqliteProfileService : IProfileService
             {
                 if (seen.Contains(reader.GetInt64(0))) continue;
 
-                profile.Mods.Add(new Mod
+                var mod = new Mod
                 {
                     Name        = reader.GetString(1),
                     ModRootPath = reader.GetString(2),
-                    Category    = reader.GetString(3),
                     Version     = reader.GetString(4),
                     IsEnabled   = false,
                     Priority    = profile.Mods.Count,
-                });
+                };
+                mod.SetGroups(reader.GetString(3), extras.GetValueOrDefault(reader.GetInt64(0), []));
+                profile.Mods.Add(mod);
             }
         }
+    }
+
+    /// <summary>
+    /// The extra groups of every mod in the game's inventory, by inventory id. Empty for a parked
+    /// profile, which has no inventory to read.
+    /// </summary>
+    private static Dictionary<long, List<string>> ExtraGroups(SqliteConnection conn, long? gameId)
+    {
+        var byMod = new Dictionary<long, List<string>>();
+        if (gameId is not { } id) return byMod;
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT g.game_mod_id, g.name
+            FROM game_mod_groups g
+            JOIN game_mods m ON m.id = g.game_mod_id
+            WHERE m.game_id = @g
+            ORDER BY g.name
+            """;
+        cmd.Parameters.AddWithValue("@g", id);
+
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            if (!byMod.TryGetValue(reader.GetInt64(0), out var groups))
+                byMod[reader.GetInt64(0)] = groups = new List<string>();
+            groups.Add(reader.GetString(1));
+        }
+        return byMod;
     }
 
     private IReadOnlyList<ProfileSummary> List(string where, (string Name, object Value)[] parameters)

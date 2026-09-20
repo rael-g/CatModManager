@@ -21,11 +21,52 @@
                         <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ClearFocusCommand}"/></TextBox.KeyBindings>
                     </TextBox>
                 </StackPanel>
-                <StackPanel Spacing="4">
-                    <TextBlock Text="CATEGORY" Classes="inspector-field-label"/>
-                    <TextBox Text="{Binding Inspector.Mod.Category, UpdateSourceTrigger=LostFocus}" Classes="path-field">
-                        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ClearFocusCommand}"/></TextBox.KeyBindings>
-                    </TextBox>
+                <StackPanel Spacing="4" DataContext="{Binding Inspector.Groups}" x:DataType="vm:ModGroupsEditorViewModel">
+                    <TextBlock Text="GROUPS" Classes="inspector-field-label"/>
+
+                    <ItemsControl ItemsSource="{Binding Chips}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ModGroupChip">
+                                <Border Background="{DynamicResource SurfaceBg}" CornerRadius="10" Margin="0,0,4,4"
+                                        Padding="8,2" BorderThickness="1"
+                                        BorderBrush="{DynamicResource BorderColor}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button Classes="chip-name" Classes.main="{Binding IsMain}"
+                                                Command="{Binding $parent[ItemsControl].((vm:ModGroupsEditorViewModel)DataContext).MakeMainCommand}"
+                                                CommandParameter="{Binding}"
+                                                IsEnabled="{Binding !IsMain}"
+                                                Content="{Binding Name}" FontSize="11"
+                                                ToolTip.Tip="Make this the main group, the one the list sections the mod under"/>
+                                        <Button Classes="chip-remove" Content="✕" FontSize="9"
+                                                Command="{Binding $parent[ItemsControl].((vm:ModGroupsEditorViewModel)DataContext).LeaveCommand}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip.Tip="Take the mod out of this group"/>
+                                    </StackPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <Grid ColumnDefinitions="*, Auto">
+                        <AutoCompleteBox Grid.Column="0" Text="{Binding Draft}"
+                                         ItemsSource="{Binding Suggestions}"
+                                         FilterMode="None" MinimumPrefixLength="0"
+                                         Watermark="Join a group..." FontSize="11">
+                            <AutoCompleteBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding JoinDraftCommand}"/>
+                            </AutoCompleteBox.KeyBindings>
+                        </AutoCompleteBox>
+                        <Button Grid.Column="1" Margin="6,0,0,0" FontSize="11"
+                                Command="{Binding JoinDraftCommand}">
+                            <Panel>
+                                <TextBlock Text="Add"    IsVisible="{Binding !IsNewGroup}"/>
+                                <TextBlock Text="Create" IsVisible="{Binding IsNewGroup}"/>
+                            </Panel>
+                        </Button>
+                    </Grid>
                 </StackPanel>
                 <StackPanel Spacing="4">
                     <TextBlock Text="MOUNT POINT" Classes="inspector-field-label"/>

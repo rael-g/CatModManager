@@ -52,9 +52,8 @@ public class SqliteProfileServiceTests : IDisposable
         GameId = gameId ?? _starfield,
         Mods =
         {
-            new Mod("FasterMining", "/mods/FasterMining", 0) { Category = "Gameplay", Version = "2.1" },
+            new Mod("FasterMining", "/mods/FasterMining", 0) { Group = "Gameplay", Version = "2.1" },
             new Mod("SFSE", "/mods/SFSE", 1) { IsEnabled = false, MountPointId = "root" },
-            new Mod { Name = "── UI ──", Priority = 2, IsSeparator = true },
         },
     };
 
@@ -69,12 +68,65 @@ public class SqliteProfileServiceTests : IDisposable
         Assert.Equal("Starfield", loaded!.Name);
         Assert.Equal(_starfield, loaded.GameId);
 
-        Assert.Equal(new[] { "FasterMining", "SFSE", "── UI ──" }, loaded.Mods.Select(m => m.Name));
+        Assert.Equal(new[] { "FasterMining", "SFSE" }, loaded.Mods.Select(m => m.Name));
         Assert.False(loaded.Mods[1].IsEnabled);
         Assert.Equal("root", loaded.Mods[1].MountPointId);
         Assert.Null(loaded.Mods[0].MountPointId);
-        Assert.True(loaded.Mods[2].IsSeparator);
-        Assert.Equal("Gameplay", loaded.Mods[0].Category);
+        Assert.Equal("Gameplay", loaded.Mods[0].Group);
+    }
+
+    /// <summary>
+    /// The main group is the inventory row's own column and the extras are rows of their own, so the
+    /// round trip is the only place that proves the two halves come back as one membership.
+    /// </summary>
+    [Fact]
+    public async Task AModComesBackInEveryGroupItWasIn()
+    {
+        var profile = Sample();
+        profile.Mods[0].JoinGroup("My Collection");
+        profile.Mods[0].JoinGroup("Needs Patching");
+
+        var loaded = await _service.LoadProfileAsync(await _service.SaveProfileAsync(profile));
+
+        Assert.Equal("Gameplay", loaded!.Mods[0].Group);
+        Assert.Equal(["Gameplay", "My Collection", "Needs Patching"], loaded.Mods[0].Groups.Order());
+    }
+
+    /// <summary>
+    /// Save rewrites the extras wholesale. Leaving a group has to reach the database, which a save
+    /// that only inserts would never do.
+    /// </summary>
+    [Fact]
+    public async Task AGroupTheModLeftDoesNotComeBack()
+    {
+        var profile = Sample();
+        profile.Mods[0].JoinGroup("My Collection");
+        profile.Id = await _service.SaveProfileAsync(profile);
+
+        profile.Mods[0].LeaveGroup("My Collection");
+        await _service.SaveProfileAsync(profile);
+
+        var loaded = await _service.LoadProfileAsync(profile.Id);
+        Assert.Equal(["Gameplay"], loaded!.Mods[0].Groups);
+    }
+
+    /// <summary>
+    /// Groups belong to the mod in the game's inventory, not to the profile that named them — a mod
+    /// another profile installed is offered here with its groups.
+    /// </summary>
+    [Fact]
+    public async Task GroupsFollowTheModIntoAProfileThatNeverSawIt()
+    {
+        var first = Sample();
+        first.Mods[0].JoinGroup("My Collection");
+        await _service.SaveProfileAsync(first);
+
+        long second = await _service.SaveProfileAsync(
+            new Profile { Name = "Second", GameId = _starfield });
+
+        var loaded = await _service.LoadProfileAsync(second);
+        var mod    = loaded!.Mods.Single(m => m.Name == "FasterMining");
+        Assert.Equal(["Gameplay", "My Collection"], mod.Groups.Order());
     }
 
     [Fact]
@@ -93,11 +145,11 @@ public class SqliteProfileServiceTests : IDisposable
 
         var second = Sample();
         second.Id = id;
-        second.Mods.RemoveAt(2);
+        second.Mods.RemoveAt(1);
         await _service.SaveProfileAsync(second);
 
         var loaded = await _service.LoadProfileAsync(id);
-        Assert.Equal(2, loaded!.Mods.Count);
+        Assert.Single(loaded!.Mods);
     }
 
     /// <summary>
@@ -198,7 +250,7 @@ public class SqliteProfileServiceTests : IDisposable
         Assert.Equal(new[] { "Starfield 2" },
                      (await _service.ListProfilesAsync(_starfield)).Select(p => p.Name));
         var loaded = await _service.LoadProfileAsync(id);
-        Assert.Equal(3, loaded!.Mods.Count);
+        Assert.Equal(2, loaded!.Mods.Count);
     }
 
 
@@ -244,7 +296,7 @@ public class SqliteProfileServiceTests : IDisposable
         Assert.Equal(2, CountRows("games"));
         Assert.Equal(4, CountRows("game_mods"));
 
-        Assert.Equal(3, (await _service.LoadProfileAsync(starfieldId))!.Mods.Count);
+        Assert.Equal(2, (await _service.LoadProfileAsync(starfieldId))!.Mods.Count);
     }
 
     /// <summary>
@@ -281,20 +333,16 @@ public class SqliteProfileServiceTests : IDisposable
     }
 
     /// <summary>
-    /// Separators are the user's own labels: no files, no game, but a place in the list. They are
-    /// the reason profile_entries.game_mod_id is nullable.
+    /// Two profiles of the same game listing the same mods share the inventory rather than each
+    /// getting a copy of it.
     /// </summary>
     [Fact]
-    public async Task SeparatorsStayWithTheProfileAndNotTheInventory()
+    public async Task TwoProfilesOfOneGameShareTheInventory()
     {
-        long vanillaId = await _service.SaveProfileAsync(Sample("Vanilla"));
+        await _service.SaveProfileAsync(Sample("Vanilla"));
         await _service.SaveProfileAsync(Sample("Heavy"));
 
         Assert.Equal(2, CountRows("game_mods"));
-
-        var vanilla = (await _service.LoadProfileAsync(vanillaId))!;
-        Assert.Equal("── UI ──", vanilla.Mods[2].Name);
-        Assert.True(vanilla.Mods[2].IsSeparator);
     }
 
     /// <summary>

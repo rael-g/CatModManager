@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using CatModManager.PluginSdk;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -42,11 +45,136 @@ public class Mod : ObservableObject, IModInfo
 
     public bool IsDirectory => Directory.Exists(ModRootPath);
 
-    private string _category = "Uncategorized";
-    public string Category 
-    { 
-        get => _category; 
-        set => SetProperty(ref _category, value); 
+    public const string NoGroup = "Uncategorized";
+
+    private readonly ObservableCollection<string> _groups = new() { NoGroup };
+
+    private string _group = NoGroup;
+
+    /// <summary>
+    /// The mod's main group: the one the list sections by and the one a mod always has. Setting it
+    /// promotes — the mod joins the group if it is not in it, and keeps every group it was already
+    /// in. Use <see cref="LeaveGroup"/> to drop one. Blank is read as <see cref="NoGroup"/>.
+    /// </summary>
+    public string Group
+    {
+        get => _group;
+        set
+        {
+            var wanted = Normalize(value);
+            if (string.Equals(wanted, _group, StringComparison.Ordinal)) return;
+
+            // The membership is settled before the change is announced: whoever listens for the main
+            // group reads the groups, and would read the previous ones.
+            if (!Contains(wanted)) _groups.Add(wanted);
+            DropNoGroup();
+
+            SetProperty(ref _group, wanted);
+        }
+    }
+
+    /// <summary>
+    /// Takes away "no group" once the mod is in a real one. It is the absence of a group, so it
+    /// cannot sit beside one.
+    /// </summary>
+    private void DropNoGroup()
+    {
+        if (_groups.Count > 1) Remove(NoGroup);
+    }
+
+    /// <summary>
+    /// Every group this mod belongs to, its main one included. Join and leave through
+    /// <see cref="JoinGroup"/> and <see cref="LeaveGroup"/>, which keep the main group a member.
+    /// </summary>
+    public IReadOnlyList<string> Groups => _groups;
+
+    /// <summary>Every group the mod is in, as the list column shows it.</summary>
+    public string GroupsLabel => string.Join(", ", _groups);
+
+    /// <summary>
+    /// Adds a group the mod is not already in. Blank and duplicates are ignored. Joining the first
+    /// real group also makes it the main one, since "no group" stops being an answer.
+    /// </summary>
+    public void JoinGroup(string group)
+    {
+        var wanted = Normalize(group);
+        if (Contains(wanted)) return;
+
+        if (string.Equals(_group, NoGroup, StringComparison.OrdinalIgnoreCase) &&
+            !string.Equals(wanted, NoGroup, StringComparison.OrdinalIgnoreCase))
+        {
+            Group = wanted;
+            return;
+        }
+
+        _groups.Add(wanted);
+        DropNoGroup();
+    }
+
+    /// <summary>
+    /// Swaps one group for another in place. The main group stays the main one, renaming onto a
+    /// group the mod is already in merges the two, and a rename that only changes case still
+    /// rewrites the stored name. Does nothing when the mod is not in the group.
+    /// </summary>
+    public void RenameGroup(string from, string to)
+    {
+        var oldName = Normalize(from);
+        var newName = Normalize(to);
+        if (string.Equals(oldName, newName, StringComparison.Ordinal) || !Remove(oldName)) return;
+
+        if (!Contains(newName)) _groups.Add(newName);
+        DropNoGroup();
+
+        if (string.Equals(oldName, _group, StringComparison.OrdinalIgnoreCase))
+            SetProperty(ref _group, newName, nameof(Group));
+    }
+
+    /// <summary>
+    /// Drops a group. Leaving the main group promotes another one the mod is in, or
+    /// <see cref="NoGroup"/> when it was the only one — a mod never points at a group it left.
+    /// </summary>
+    public void LeaveGroup(string group)
+    {
+        var wanted = Normalize(group);
+        if (!Remove(wanted)) return;
+
+        if (!string.Equals(wanted, _group, StringComparison.OrdinalIgnoreCase)) return;
+
+        var promoted = _groups.Count > 0 ? _groups[0] : NoGroup;
+        SetProperty(ref _group, promoted, nameof(Group));
+        if (!Contains(promoted)) _groups.Add(promoted);
+    }
+
+    /// <summary>
+    /// Replaces the whole membership, with <paramref name="main"/> as the main group. Used when the
+    /// mod is read back from storage, where the two are kept apart.
+    /// </summary>
+    public void SetGroups(string main, IEnumerable<string> others)
+    {
+        var wanted = Normalize(main);
+
+        _groups.Clear();
+        _groups.Add(wanted);
+        foreach (var other in others) JoinGroup(other);
+
+        SetProperty(ref _group, wanted, nameof(Group));
+    }
+
+    private static string Normalize(string? group) =>
+        string.IsNullOrWhiteSpace(group) ? NoGroup : group.Trim();
+
+    private bool Contains(string group) =>
+        _groups.Any(g => string.Equals(g, group, StringComparison.OrdinalIgnoreCase));
+
+    private bool Remove(string group)
+    {
+        for (int i = 0; i < _groups.Count; i++)
+            if (string.Equals(_groups[i], group, StringComparison.OrdinalIgnoreCase))
+            {
+                _groups.RemoveAt(i);
+                return true;
+            }
+        return false;
     }
 
     private string _version = "1.0.0";
@@ -66,13 +194,6 @@ public class Mod : ObservableObject, IModInfo
     {
         get => _isPinned;
         set => SetProperty(ref _isPinned, value);
-    }
-
-    private bool _isSeparator;
-    public bool IsSeparator 
-    { 
-        get => _isSeparator; 
-        set => SetProperty(ref _isSeparator, value); 
     }
 
     private string? _mountPointId;
@@ -166,14 +287,22 @@ public class Mod : ObservableObject, IModInfo
         }
     }
 
-    public Mod() { }
+    public Mod()
+    {
+        _groups.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(Groups));
+            OnPropertyChanged(nameof(GroupsLabel));
+        };
+    }
 
-    public Mod(string name, string modRootPath, int priority, string category = "Uncategorized", string version = "1.0.0")
+    public Mod(string name, string modRootPath, int priority, string group = NoGroup, string version = "1.0.0")
+        : this()
     {
         Name = name;
         ModRootPath = modRootPath;
         Priority = priority;
-        Category = category;
+        Group = group;
         Version = version;
     }
 }

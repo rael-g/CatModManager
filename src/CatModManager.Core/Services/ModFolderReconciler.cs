@@ -10,7 +10,7 @@ namespace CatModManager.Core.Services;
 /// Works out what changed between the mod list a profile remembers and what is actually on disk.
 ///
 /// The profile is the source of truth for everything the user decided — order, enabled state,
-/// category, mount point — and the folder is the source of truth for what exists. So a mod present
+/// group, mount point — and the folder is the source of truth for what exists. So a mod present
 /// in both is kept untouched: re-reading it from disk would silently throw away those decisions.
 /// Only the difference is applied.
 /// </summary>

@@ -245,7 +245,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                 // defines — KOTOR uses "override", Skyrim/Starfield "data"/"root" — so it would
                 // match no mount point at all and the mod would silently never mount.
                 MountPointId = mountPoint?.Id,
-                Category = "Uncategorized"
+                Group = "Uncategorized"
             };
 
             _sessionState.NotifyModInstalled(targetMod, sourcePath);
@@ -357,7 +357,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
                 modList.UpdatePriorities();
-                modList.UpdateCategories();
+                modList.UpdateGroups();
                 modList.RebuildDisplayedMods();
             });
             
