@@ -1,5 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Windows.Input;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -30,12 +32,70 @@ public partial class ModListView : UserControl
 
         modsList.SelectionChanged += (_, _) =>
         {
+            DropSelectedHeadings(modsList);
+
             if (DataContext is MainWindowViewModel vm)
                 vm.ModList.SelectedMods = modsList.SelectedItems?.OfType<Mod>().ToList() ?? new List<Mod>();
         };
 
         if (modsList.ContextMenu is { } menu)
-            menu.Opening += (_, _) => RebuildPluginContextMenuItems(menu);
+            menu.Opening += (_, _) =>
+            {
+                RebuildGroupMenuItems();
+                RebuildPluginContextMenuItems(menu);
+            };
+    }
+
+    /// <summary>
+    /// Unselects any heading a range selection swept up. A heading names a group and owns nothing,
+    /// so a bulk action must never find one among its targets.
+    /// </summary>
+    private static void DropSelectedHeadings(ListBox list)
+    {
+        if (list.SelectedItems is not { } selected) return;
+
+        foreach (var heading in selected.OfType<ModGroupHeader>().ToList())
+            selected.Remove(heading);
+    }
+
+    /// <summary>
+    /// Refills the three group submenus from the groups in use. Built on opening rather than kept:
+    /// a group exists only while a mod points at it, so the list is never settled.
+    /// </summary>
+    private void RebuildGroupMenuItems()
+    {
+        if (DataContext is not MainWindowViewModel vm) return;
+
+        var list   = vm.ModList;
+        var inUse  = list.GroupFilter.Choices.Select(c => c.Name).ToList();
+        var chosen = list.ActionTargets;
+
+        Fill("MainGroupMenu",  inUse, list.SetMainGroupOnSelectionCommand,
+             new MenuItem { Header = "New group...", Command = list.SetNewMainGroupOnSelectionCommand });
+
+        Fill("JoinGroupMenu",  inUse.Where(g => chosen.Any(m => !m.Groups.Contains(g, StringComparer.OrdinalIgnoreCase))),
+             list.JoinGroupOnSelectionCommand);
+
+        Fill("LeaveGroupMenu", inUse.Where(g => chosen.Any(m => m.Groups.Contains(g, StringComparer.OrdinalIgnoreCase))),
+             list.LeaveGroupOnSelectionCommand);
+
+        void Fill(string name, IEnumerable<string> groups, ICommand command, MenuItem? tail = null)
+        {
+            if (this.FindControl<MenuItem>(name) is not { } menu) return;
+
+            var items = groups
+                .Select(g => (object)new MenuItem { Header = g, Command = command, CommandParameter = g })
+                .ToList();
+
+            if (tail != null)
+            {
+                if (items.Count > 0) items.Add(new Separator());
+                items.Add(tail);
+            }
+
+            menu.ItemsSource = items;
+            menu.IsEnabled   = items.Count > 0 && chosen.Count > 0;
+        }
     }
 
     /// <summary>

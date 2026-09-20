@@ -173,7 +173,21 @@ public partial class ModListViewModel : ObservableObject
         }
     }
 
-    public System.Collections.Generic.List<Mod> SelectedMods { get; set; } = new();
+    /// <summary>
+    /// Every mod the list has selected, kept by the view. <see cref="SelectedMod"/> is the anchor
+    /// among them — the one the inspector shows.
+    /// </summary>
+    public List<Mod> SelectedMods { get; set; } = new();
+
+    /// <summary>
+    /// What a bulk action acts on: the selection, or the anchor alone when the list has no real
+    /// selection to speak of. Never the displayed set — that is what the column header acts on, and
+    /// confusing the two is how a menu item reaches a mod the user cannot see.
+    /// </summary>
+    public IReadOnlyList<Mod> ActionTargets =>
+        SelectedMods.Count > 0 ? SelectedMods
+        : SelectedMod != null  ? [SelectedMod]
+        : [];
 
     private bool _isRebuilding;
     private bool _isDragging;
@@ -382,6 +396,67 @@ public partial class ModListViewModel : ObservableObject
             foreach (var mod in affected) mod.LeaveGroup(group);
 
         AutoSave?.Invoke();
+    }
+
+    /// <summary>
+    /// Makes one group the main one for everything selected. A mod not in the group joins it, which
+    /// is what makes this a one-step answer to "these five are weapons".
+    /// </summary>
+    [RelayCommand]
+    private void SetMainGroupOnSelection(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ActionTargets) mod.Group = group;
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>Puts everything selected in a group, leaving each mod's main group alone.</summary>
+    [RelayCommand]
+    private void JoinGroupOnSelection(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ActionTargets) mod.JoinGroup(group);
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>Takes everything selected out of a group.</summary>
+    [RelayCommand]
+    private void LeaveGroupOnSelection(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ActionTargets) mod.LeaveGroup(group);
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>
+    /// Names a group that does not exist yet and makes it the main one for everything selected.
+    /// Creating from here is what saves opening each mod to type the same word.
+    /// </summary>
+    [RelayCommand]
+    private async Task SetNewMainGroupOnSelection()
+    {
+        if (RequestGroupName == null || ActionTargets.Count == 0) return;
+
+        var asked = await RequestGroupName(string.Empty);
+        if (!string.IsNullOrWhiteSpace(asked)) SetMainGroupOnSelection(asked);
+    }
+
+    /// <summary>Turns everything selected on or off, which the column header cannot do.</summary>
+    [RelayCommand]
+    private void SetSelectionEnabled(string? enabled)
+    {
+        var wanted = string.Equals(enabled, bool.TrueString, StringComparison.OrdinalIgnoreCase);
+
+        foreach (var mod in ActionTargets) mod.IsEnabled = wanted;
     }
 
     private List<Mod> ModsIn(string group) =>

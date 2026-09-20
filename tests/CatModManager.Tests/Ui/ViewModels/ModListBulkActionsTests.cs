@@ -1,0 +1,182 @@
+using System.Linq;
+using System.Threading.Tasks;
+using CatModManager.Core.Models;
+using CatModManager.Ui.ViewModels;
+using Xunit;
+
+namespace CatModManager.Tests.Ui.ViewModels;
+
+/// <summary>
+/// What the context menu does to a selection. The chip editor speaks for the mod in the inspector
+/// and only for that one, so "these five are weapons" has no other answer.
+/// </summary>
+public class ModListBulkActionsTests
+{
+    private static Mod InGroup(string name, string group, params string[] others)
+    {
+        var mod = new Mod(name, "/mods/" + name, 0, group);
+        foreach (var other in others) mod.JoinGroup(other);
+        return mod;
+    }
+
+    private static ModListViewModel Selecting(params Mod[] mods)
+    {
+        var vm = new ModListViewModel();
+        foreach (var mod in mods) vm.AllMods.Add(mod);
+        vm.SelectedMods = mods.ToList();
+        return vm;
+    }
+
+    [Fact]
+    public void SettingTheMainGroupReachesEveryModSelected()
+    {
+        var alpha = InGroup("Alpha", "Uncategorized");
+        var beta  = InGroup("Beta",  "Armour");
+        var vm    = Selecting(alpha, beta);
+
+        vm.SetMainGroupOnSelectionCommand.Execute("Weapons");
+
+        Assert.Equal("Weapons", alpha.Group);
+        Assert.Equal("Weapons", beta.Group);
+    }
+
+    /// <summary>Promoting keeps what was there, so a mod does not silently leave a group.</summary>
+    [Fact]
+    public void SettingTheMainGroupKeepsTheGroupsTheModWasIn()
+    {
+        var beta = InGroup("Beta", "Armour", "My Collection");
+        var vm   = Selecting(beta);
+
+        vm.SetMainGroupOnSelectionCommand.Execute("Weapons");
+
+        Assert.Equal(["Armour", "My Collection", "Weapons"], beta.Groups.Order());
+    }
+
+    [Fact]
+    public void JoiningAGroupLeavesEachMainGroupAlone()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var beta  = InGroup("Beta",  "Armour");
+        var vm    = Selecting(alpha, beta);
+
+        vm.JoinGroupOnSelectionCommand.Execute("My Collection");
+
+        Assert.Equal("Weapons", alpha.Group);
+        Assert.Equal("Armour",  beta.Group);
+        Assert.All([alpha, beta], m => Assert.Contains("My Collection", m.Groups));
+    }
+
+    [Fact]
+    public void LeavingAGroupTakesEveryModSelectedOutOfIt()
+    {
+        var alpha = InGroup("Alpha", "Weapons", "My Collection");
+        var beta  = InGroup("Beta",  "Armour",  "My Collection");
+        var vm    = Selecting(alpha, beta);
+
+        vm.LeaveGroupOnSelectionCommand.Execute("My Collection");
+
+        Assert.DoesNotContain("My Collection", vm.GroupFilter.Choices.Select(c => c.Name));
+    }
+
+    [Fact]
+    public void EnablingAndDisablingReachTheWholeSelection()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var beta  = InGroup("Beta",  "Armour");
+        var vm    = Selecting(alpha, beta);
+
+        vm.SetSelectionEnabledCommand.Execute("False");
+        Assert.All([alpha, beta], m => Assert.False(m.IsEnabled));
+
+        vm.SetSelectionEnabledCommand.Execute("True");
+        Assert.All([alpha, beta], m => Assert.True(m.IsEnabled));
+    }
+
+    /// <summary>
+    /// With nothing multi-selected the menu still has to act on the row that was right-clicked, or
+    /// every item is dead until the user learns to ctrl-click first.
+    /// </summary>
+    [Fact]
+    public void WithNoSelectionTheActionsFallBackToTheAnchor()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var beta  = InGroup("Beta",  "Armour");
+        var vm    = new ModListViewModel();
+        vm.AllMods.Add(alpha);
+        vm.AllMods.Add(beta);
+        vm.SelectedMod = beta;
+
+        vm.SetMainGroupOnSelectionCommand.Execute("Quests");
+
+        Assert.Equal("Quests",  beta.Group);
+        Assert.Equal("Weapons", alpha.Group);
+    }
+
+    [Fact]
+    public void WithNothingSelectedAtAllNothingIsTouched()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var vm    = new ModListViewModel();
+        vm.AllMods.Add(alpha);
+        vm.SelectedMod = null;
+
+        vm.SetMainGroupOnSelectionCommand.Execute("Quests");
+
+        Assert.Equal("Weapons", alpha.Group);
+    }
+
+    /// <summary>
+    /// The list's own selection wins over the anchor: the anchor is one of the selected mods, so
+    /// acting on it alone would silently skip the other four.
+    /// </summary>
+    [Fact]
+    public void TheSelectionWinsOverTheAnchor()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var beta  = InGroup("Beta",  "Armour");
+        var vm    = Selecting(alpha, beta);
+        vm.SelectedMod = beta;
+
+        Assert.Equal(["Alpha", "Beta"], vm.ActionTargets.Select(m => m.Name).Order());
+    }
+
+    [Fact]
+    public async Task CreatingAGroupFromTheMenuMakesItTheMainOne()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var vm    = Selecting(alpha);
+        vm.RequestGroupName = _ => Task.FromResult<string?>("Quests");
+
+        await vm.SetNewMainGroupOnSelectionCommand.ExecuteAsync(null);
+
+        Assert.Equal("Quests", alpha.Group);
+    }
+
+    [Fact]
+    public async Task DecliningTheNewGroupChangesNothing()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var vm    = Selecting(alpha);
+        vm.RequestGroupName = _ => Task.FromResult<string?>(null);
+
+        await vm.SetNewMainGroupOnSelectionCommand.ExecuteAsync(null);
+
+        Assert.Equal("Weapons", alpha.Group);
+    }
+
+    /// <summary>
+    /// The filter is rebuilt from the mods, so a bulk change has to leave it consistent — the menu
+    /// reads its group list from there.
+    /// </summary>
+    [Fact]
+    public void ABulkChangeLeavesTheOfferedGroupsConsistent()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var beta  = InGroup("Beta",  "Weapons");
+        var vm    = Selecting(alpha, beta);
+
+        vm.SetMainGroupOnSelectionCommand.Execute("Quests");
+
+        Assert.Equal(["Quests", "Weapons"], vm.GroupFilter.Choices.Select(c => c.Name));
+    }
+}
