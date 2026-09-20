@@ -417,11 +417,20 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand] private async Task AddMod(string? path = null) => await Installer.InstallModAtMountPointAsync(path ?? "", null);
     [RelayCommand] private async Task AddModFromFolder() { /* handled in coordinator-like flow in view if needed, or proxy here */ }
 
+    /// <summary>
+    /// Asks whether the named mods should be uninstalled. Wired by the host, which owns the window a
+    /// dialog needs. Unset, nothing is asked.
+    /// </summary>
+    public Func<IReadOnlyList<Mod>, Task<bool>>? ConfirmModRemoval;
+
     [RelayCommand]
-    private Task RemoveMod()
+    private async Task RemoveMod()
     {
-        var toRemove = (ModList.SelectedMods is { Count: > 1 }) ? ModList.SelectedMods.ToList() : ModList.SelectedMod != null ? new List<Mod> { ModList.SelectedMod } : new List<Mod>();
-        return RemoveModsAsync(toRemove);
+        var toRemove = ModList.ActionTargets.ToList();
+        if (toRemove.Count == 0) return;
+        if (ConfirmModRemoval != null && !await ConfirmModRemoval(toRemove)) return;
+
+        await RemoveModsAsync(toRemove);
     }
 
     /// <summary>

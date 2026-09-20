@@ -164,7 +164,44 @@
 
             <!-- Inspector Panel -->
             <Border Grid.Column="2" Background="{DynamicResource SidebarHeaderBg}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1,0,0,0">
+              <Panel>
+                <!-- With many rows selected the inspector stops speaking for one mod: it would show
+                     the last one clicked and say nothing about the other four. -->
+                <StackPanel IsVisible="{Binding ModList.HasManySelected}" Margin="14" Spacing="10">
+                    <TextBlock Text="{Binding ModList.SelectionSummary}" FontWeight="Bold" FontSize="14"/>
+                    <TextBlock Text="{Binding ModList.SelectionEnabledSummary}" FontSize="11"
+                               Foreground="{DynamicResource TextMuted}"/>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button Content="Enable"  FontSize="11" Command="{Binding ModList.SetSelectionEnabledCommand}" CommandParameter="True"/>
+                        <Button Content="Disable" FontSize="11" Command="{Binding ModList.SetSelectionEnabledCommand}" CommandParameter="False"/>
+                    </StackPanel>
+
+                    <TextBlock Text="GROUP" Classes="inspector-field-label"/>
+                    <AutoCompleteBox Text="{Binding ModList.GroupDraft}"
+                                     ItemsSource="{Binding ModList.GroupsInUse}"
+                                     FilterMode="Contains" MinimumPrefixLength="0"
+                                     Watermark="Name a group..." FontSize="11"/>
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Button Content="Make main" FontSize="11"
+                                Command="{Binding ModList.SetMainGroupOnSelectionCommand}"
+                                CommandParameter="{Binding ModList.GroupDraft}"/>
+                        <Button Content="Add" FontSize="11"
+                                Command="{Binding ModList.JoinGroupOnSelectionCommand}"
+                                CommandParameter="{Binding ModList.GroupDraft}"/>
+                        <Button Content="Remove" FontSize="11"
+                                Command="{Binding ModList.LeaveGroupOnSelectionCommand}"
+                                CommandParameter="{Binding ModList.GroupDraft}"/>
+                    </StackPanel>
+
+                    <Button Content="Uninstall these mods" FontSize="11" HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Center"
+                            Foreground="{DynamicResource StatusDanger}"
+                            Command="{Binding RemoveModCommand}"/>
+                </StackPanel>
+
                 <TabControl Name="InspectorTabControl" TabStripPlacement="Top" Background="Transparent" Padding="0"
+                            IsVisible="{Binding !ModList.HasManySelected}"
                             SelectedIndex="{Binding Inspector.SelectedTab}">
                     <TabControl.Styles>
                         <Style Selector="TabItem">
@@ -179,6 +216,7 @@
                          MainWindow.axaml.cs, ours no differently from a plugin's. -->
 
                 </TabControl>
+              </Panel>
             </Border>
         </Grid>
 

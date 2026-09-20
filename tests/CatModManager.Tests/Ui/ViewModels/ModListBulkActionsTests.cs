@@ -179,4 +179,57 @@ public class ModListBulkActionsTests
 
         Assert.Equal(["Quests", "Weapons"], vm.GroupFilter.Choices.Select(c => c.Name));
     }
+    /// <summary>
+    /// The row checkbox is the fastest way to turn a mod off, and with five rows highlighted it has
+    /// to mean the five. Otherwise the selection is decoration on that one gesture.
+    /// </summary>
+    [Fact]
+    public void TickingOneSelectedRowTicksThemAll()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var beta  = InGroup("Beta",  "Armour");
+        var vm    = Selecting(alpha, beta);
+
+        alpha.IsEnabled = false;
+
+        Assert.False(beta.IsEnabled);
+    }
+
+    [Fact]
+    public void ARowOutsideTheSelectionSpeaksOnlyForItself()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var beta  = InGroup("Beta",  "Armour");
+        var gamma = InGroup("Gamma", "Quests");
+        var vm    = Selecting(alpha, beta);
+        vm.AllMods.Add(gamma);
+
+        gamma.IsEnabled = false;
+
+        Assert.True(alpha.IsEnabled);
+        Assert.True(beta.IsEnabled);
+    }
+
+    [Fact]
+    public void TheSummaryCountsWhatIsSelectedAndHowMuchOfItIsOn()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var beta  = InGroup("Beta",  "Armour");
+        var vm    = Selecting(alpha, beta);
+
+        Assert.True(vm.HasManySelected);
+        Assert.Equal("2 mods selected", vm.SelectionSummary);
+
+        vm.SetSelectionEnabledCommand.Execute("False");
+        Assert.Equal("0 enabled \u00b7 2 disabled", vm.SelectionEnabledSummary);
+    }
+
+    /// <summary>One mod is a mod, not a count: the inspector keeps speaking for it.</summary>
+    [Fact]
+    public void OneSelectedModIsNotASelection()
+    {
+        var vm = Selecting(InGroup("Alpha", "Weapons"));
+
+        Assert.False(vm.HasManySelected);
+    }
 }
