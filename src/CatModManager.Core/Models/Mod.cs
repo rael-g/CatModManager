@@ -79,6 +79,9 @@ public class Mod : ObservableObject, IModInfo
     /// </summary>
     public IReadOnlyList<string> Groups => _groups;
 
+    /// <summary>Every group the mod is in, as the list column shows it.</summary>
+    public string GroupsLabel => string.Join(", ", _groups);
+
     /// <summary>Adds a group the mod is not already in. Blank and duplicates are ignored.</summary>
     public void JoinGroup(string group)
     {
@@ -252,9 +255,17 @@ public class Mod : ObservableObject, IModInfo
         }
     }
 
-    public Mod() { }
+    public Mod()
+    {
+        _groups.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(Groups));
+            OnPropertyChanged(nameof(GroupsLabel));
+        };
+    }
 
-    public Mod(string name, string modRootPath, int priority, string group = "Uncategorized", string version = "1.0.0")
+    public Mod(string name, string modRootPath, int priority, string group = NoGroup, string version = "1.0.0")
+        : this()
     {
         Name = name;
         ModRootPath = modRootPath;

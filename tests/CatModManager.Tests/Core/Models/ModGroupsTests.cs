@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using CatModManager.Core.Models;
 using Xunit;
@@ -124,6 +125,38 @@ public class ModGroupsTests
 
         Assert.Equal("Gameplay", mod.Group);
         Assert.Equal(["Gameplay"], mod.Groups);
+    }
+
+    /// <summary>
+    /// The list column reads the whole membership, so joining a group has to reach whoever is bound
+    /// to it — the main group alone announcing itself leaves the row showing the previous set.
+    /// </summary>
+    [Fact]
+    public void JoiningAGroupAnnouncesTheNewMembership()
+    {
+        var mod  = new Mod { Group = "Gameplay" };
+        var seen = new List<string>();
+        mod.PropertyChanged += (_, e) => seen.Add(e.PropertyName!);
+
+        mod.JoinGroup("Armor");
+
+        Assert.Contains(nameof(Mod.Groups), seen);
+        Assert.Equal("Gameplay, Armor", mod.GroupsLabel);
+    }
+
+    [Fact]
+    public void TheMainGroupIsAnnouncedOnlyOnceTheMembershipIsSettled()
+    {
+        var mod = new Mod { Group = "Gameplay" };
+        string? whenAnnounced = null;
+        mod.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(Mod.Group)) whenAnnounced = mod.GroupsLabel;
+        };
+
+        mod.Group = "Armor";
+
+        Assert.Equal("Armor", whenAnnounced);
     }
 
     [Fact]

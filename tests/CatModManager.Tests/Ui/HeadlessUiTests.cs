@@ -78,7 +78,7 @@ public class HeadlessUiTests
         Assert.Equal(4, headers.Count);
         Assert.Equal("#", headers[0].Text);
         Assert.Equal("MOD NAME", headers[1].Text);
-        Assert.Equal("GROUP", headers[2].Text);
+        Assert.Equal("GROUPS", headers[2].Text);
         Assert.Equal("VERSION", headers[3].Text);
     }
 

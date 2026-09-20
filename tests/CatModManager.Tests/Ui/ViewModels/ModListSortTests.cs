@@ -80,7 +80,7 @@ public class ModListSortTests
 
         vm.SortByCommand.Execute(ModSortColumn.Name);
         vm.SortByCommand.Execute(ModSortColumn.Name);
-        vm.SortByCommand.Execute(ModSortColumn.Group);
+        vm.SortByCommand.Execute(ModSortColumn.Name);
 
         Assert.Equal(before, vm.AllMods.ToDictionary(m => m.Name, m => m.Priority));
     }
@@ -95,7 +95,7 @@ public class ModListSortTests
 
         Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
 
-        vm.SortByCommand.Execute(ModSortColumn.Group);
+        vm.SortByCommand.Execute(ModSortColumn.Name);
         Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
     }
 
@@ -142,7 +142,6 @@ public class ModListSortTests
 
         Assert.Equal("▲", vm.NameSortIndicator);
         Assert.Equal("", vm.PrioritySortIndicator);
-        Assert.Equal("", vm.GroupSortIndicator);
 
         vm.SortByCommand.Execute(ModSortColumn.Name);
         Assert.Equal("▼", vm.NameSortIndicator);
@@ -196,9 +195,9 @@ public class ModListSortTests
         int reports = 0;
         vm.SortPreferenceChanged = (_, _) => reports++;
 
-        vm.ApplySavedSort(ModSortColumn.Group, ascending: false);
+        vm.ApplySavedSort(ModSortColumn.Name, ascending: false);
 
-        Assert.Equal(ModSortColumn.Group, vm.SortColumn);
+        Assert.Equal(ModSortColumn.Name, vm.SortColumn);
         Assert.False(vm.SortAscending);
         Assert.Equal(0, reports);
     }

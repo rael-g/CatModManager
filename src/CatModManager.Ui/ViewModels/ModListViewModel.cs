@@ -93,7 +93,6 @@ public partial class ModListViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(PrioritySortIndicator));
         OnPropertyChanged(nameof(NameSortIndicator));
-        OnPropertyChanged(nameof(GroupSortIndicator));
     }
 
     /// <summary>
@@ -113,7 +112,6 @@ public partial class ModListViewModel : ObservableObject
 
     public string PrioritySortIndicator => IndicatorFor(ModSortColumn.Priority);
     public string NameSortIndicator     => IndicatorFor(ModSortColumn.Name);
-    public string GroupSortIndicator => IndicatorFor(ModSortColumn.Group);
 
     private string IndicatorFor(ModSortColumn column) =>
         SortColumn != column ? string.Empty : SortAscending ? "▲" : "▼";
@@ -238,10 +236,6 @@ public partial class ModListViewModel : ObservableObject
                 ModSortColumn.Name => SortAscending
                     ? query.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                     : query.OrderByDescending(m => m.Name, StringComparer.OrdinalIgnoreCase),
-
-                ModSortColumn.Group => SortAscending
-                    ? query.OrderBy(m => m.Group, StringComparer.OrdinalIgnoreCase)
-                    : query.OrderByDescending(m => m.Group, StringComparer.OrdinalIgnoreCase),
 
                 _ => SortAscending
                     ? query.OrderBy(m => m.Priority)
@@ -509,12 +503,13 @@ public partial class ModListViewModel : ObservableObject
 
     private void OnModPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Mod.IsEnabled) or nameof(Mod.Priority) or nameof(Mod.Name) or nameof(Mod.Version) or nameof(Mod.Group))
+        if (e.PropertyName is nameof(Mod.IsEnabled) or nameof(Mod.Priority) or nameof(Mod.Name)
+                           or nameof(Mod.Version) or nameof(Mod.Group) or nameof(Mod.Groups))
         {
             if (e.PropertyName == nameof(Mod.IsEnabled)) SyncActiveMods?.Invoke();
             AutoSave?.Invoke();
-            if (e.PropertyName == nameof(Mod.Group)) UpdateGroups();
-            
+            if (e.PropertyName is nameof(Mod.Group) or nameof(Mod.Groups)) UpdateGroups();
+
             if (_updateSuppressCount == 0) RebuildDisplayedMods();
         }
     }
