@@ -153,6 +153,10 @@ public class XamlStructureTests
         "PromoteToModCommand",
         "SendBackToGameFolderCommand",
         "RemoveToolCommand",
+        "SetSelectionEnabledCommand",
+        "SetMainGroupOnSelectionCommand",
+        "JoinGroupOnSelectionCommand",
+        "LeaveGroupOnSelectionCommand",
     ];
 
     /// <summary>The command's own name, dropping whatever view model path leads to it.</summary>

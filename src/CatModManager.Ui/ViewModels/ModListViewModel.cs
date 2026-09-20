@@ -173,7 +173,57 @@ public partial class ModListViewModel : ObservableObject
         }
     }
 
-    public System.Collections.Generic.List<Mod> SelectedMods { get; set; } = new();
+    /// <summary>
+    /// Every mod the list has selected, kept by the view. <see cref="SelectedMod"/> is the anchor
+    /// among them — the one the inspector shows.
+    /// </summary>
+    public List<Mod> SelectedMods
+    {
+        get => _selectedMods;
+        set
+        {
+            _selectedMods = value;
+            OnPropertyChanged(nameof(HasManySelected));
+            OnPropertyChanged(nameof(SelectionSummary));
+            OnPropertyChanged(nameof(SelectionEnabledSummary));
+            OnPropertyChanged(nameof(GroupsInUse));
+        }
+    }
+
+    private List<Mod> _selectedMods = new();
+
+    /// <summary>
+    /// Whether the selection is worth speaking of as a group rather than as a mod. The inspector
+    /// reads it: one mod is a mod, and five is a count.
+    /// </summary>
+    public bool HasManySelected => SelectedMods.Count > 1;
+
+    public string SelectionSummary => $"{SelectedMods.Count} mods selected";
+
+    public string SelectionEnabledSummary
+    {
+        get
+        {
+            var on = SelectedMods.Count(m => m.IsEnabled);
+            return $"{on} enabled · {SelectedMods.Count - on} disabled";
+        }
+    }
+
+    /// <summary>The groups a bulk action can name, which are the ones some mod is already in.</summary>
+    public IEnumerable<string> GroupsInUse => GroupFilter.Choices.Select(c => c.Name);
+
+    /// <summary>What the group buttons in the selection summary act with.</summary>
+    [ObservableProperty] private string? _groupDraft;
+
+    /// <summary>
+    /// What a bulk action acts on: the selection, or the anchor alone when the list has no real
+    /// selection to speak of. Never the displayed set — that is what the column header acts on, and
+    /// confusing the two is how a menu item reaches a mod the user cannot see.
+    /// </summary>
+    public IReadOnlyList<Mod> ActionTargets =>
+        SelectedMods.Count > 0 ? SelectedMods
+        : SelectedMod != null  ? [SelectedMod]
+        : [];
 
     private bool _isRebuilding;
     private bool _isDragging;
@@ -334,7 +384,11 @@ public partial class ModListViewModel : ObservableObject
     /// Offers the filter every group the list is actually using — each mod's whole membership, not
     /// just its main one.
     /// </summary>
-    public void UpdateGroups() => GroupFilter.Sync(AllMods.SelectMany(m => m.Groups));
+    public void UpdateGroups()
+    {
+        GroupFilter.Sync(AllMods.SelectMany(m => m.Groups));
+        OnPropertyChanged(nameof(GroupsInUse));
+    }
 
     /// <summary>
     /// Asks for what a group should be called instead, given its current name. Wired by the host,
@@ -382,6 +436,67 @@ public partial class ModListViewModel : ObservableObject
             foreach (var mod in affected) mod.LeaveGroup(group);
 
         AutoSave?.Invoke();
+    }
+
+    /// <summary>
+    /// Makes one group the main one for everything selected. A mod not in the group joins it, which
+    /// is what makes this a one-step answer to "these five are weapons".
+    /// </summary>
+    [RelayCommand]
+    private void SetMainGroupOnSelection(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ActionTargets) mod.Group = group;
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>Puts everything selected in a group, leaving each mod's main group alone.</summary>
+    [RelayCommand]
+    private void JoinGroupOnSelection(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ActionTargets) mod.JoinGroup(group);
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>Takes everything selected out of a group.</summary>
+    [RelayCommand]
+    private void LeaveGroupOnSelection(string? group)
+    {
+        if (string.IsNullOrWhiteSpace(group)) return;
+
+        using (SuppressUpdates())
+            foreach (var mod in ActionTargets) mod.LeaveGroup(group);
+
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>
+    /// Names a group that does not exist yet and makes it the main one for everything selected.
+    /// Creating from here is what saves opening each mod to type the same word.
+    /// </summary>
+    [RelayCommand]
+    private async Task SetNewMainGroupOnSelection()
+    {
+        if (RequestGroupName == null || ActionTargets.Count == 0) return;
+
+        var asked = await RequestGroupName(string.Empty);
+        if (!string.IsNullOrWhiteSpace(asked)) SetMainGroupOnSelection(asked);
+    }
+
+    /// <summary>Turns everything selected on or off, which the column header cannot do.</summary>
+    [RelayCommand]
+    private void SetSelectionEnabled(string? enabled)
+    {
+        var wanted = string.Equals(enabled, bool.TrueString, StringComparison.OrdinalIgnoreCase);
+
+        foreach (var mod in ActionTargets) mod.IsEnabled = wanted;
     }
 
     private List<Mod> ModsIn(string group) =>
@@ -619,12 +734,35 @@ public partial class ModListViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// A checkbox on a selected row speaks for the whole selection: ticking one of five ticks five.
+    /// A row outside the selection speaks only for itself.
+    /// </summary>
+    private void SpreadEnabledAcrossSelection(Mod source)
+    {
+        if (_isSpreadingEnabled || SelectedMods.Count < 2 || !SelectedMods.Contains(source)) return;
+
+        _isSpreadingEnabled = true;
+        try
+        {
+            foreach (var mod in SelectedMods) mod.IsEnabled = source.IsEnabled;
+        }
+        finally { _isSpreadingEnabled = false; }
+    }
+
+    private bool _isSpreadingEnabled;
+
     private void OnModPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(Mod.IsEnabled) or nameof(Mod.Priority) or nameof(Mod.Name)
                            or nameof(Mod.Version) or nameof(Mod.Group) or nameof(Mod.Groups))
         {
-            if (e.PropertyName == nameof(Mod.IsEnabled)) SyncActiveMods?.Invoke();
+            if (e.PropertyName == nameof(Mod.IsEnabled))
+            {
+                if (sender is Mod source) SpreadEnabledAcrossSelection(source);
+                OnPropertyChanged(nameof(SelectionEnabledSummary));
+                SyncActiveMods?.Invoke();
+            }
             AutoSave?.Invoke();
             if (e.PropertyName is nameof(Mod.Group) or nameof(Mod.Groups)) UpdateGroups();
 
