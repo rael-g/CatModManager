@@ -157,13 +157,6 @@ public class Mod : ObservableObject, IModInfo
         set => SetProperty(ref _isPinned, value);
     }
 
-    private bool _isSeparator;
-    public bool IsSeparator 
-    { 
-        get => _isSeparator; 
-        set => SetProperty(ref _isSeparator, value); 
-    }
-
     private string? _mountPointId;
     public string? MountPointId 
     { 

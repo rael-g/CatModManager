@@ -114,7 +114,7 @@ public class SqliteProfileService : IProfileService
         if (profile.GameId is not { } gameId) return;
 
         var installed = (profile.Mods ?? new List<Mod>())
-            .Where(m => !m.IsSeparator && !string.IsNullOrEmpty(m.ModRootPath))
+            .Where(m => !string.IsNullOrEmpty(m.ModRootPath))
             .GroupBy(m => m.ModRootPath).Select(g => g.Last())
             .ToList();
 
@@ -208,22 +208,18 @@ public class SqliteProfileService : IProfileService
         {
             var m = mods[i];
 
-            object gameModId = DBNull.Value;
-            if (!m.IsSeparator && profile.GameId != null && !string.IsNullOrEmpty(m.ModRootPath))
-            {
-                gameModId = Db.ScalarLong(conn, tx,
-                    "SELECT id FROM game_mods WHERE game_id = @g AND mod_root_path = @path",
-                    ("@g", profile.GameId.Value), ("@path", m.ModRootPath));
-            }
-            else if (!m.IsSeparator) continue;
+            if (profile.GameId == null || string.IsNullOrEmpty(m.ModRootPath)) continue;
+
+            var gameModId = Db.ScalarLong(conn, tx,
+                "SELECT id FROM game_mods WHERE game_id = @g AND mod_root_path = @path",
+                ("@g", profile.GameId.Value), ("@path", m.ModRootPath));
 
             Db.Execute(conn, tx, """
-                INSERT INTO profile_entries (profile_id, position, game_mod_id, separator_name,
+                INSERT INTO profile_entries (profile_id, position, game_mod_id,
                                              is_enabled, priority, mount_point_id, is_pinned)
-                VALUES (@p, @pos, @gm, @sep, @enabled, @prio, @mount, @pinned)
+                VALUES (@p, @pos, @gm, @enabled, @prio, @mount, @pinned)
                 """,
                 ("@p", profile.Id), ("@pos", i), ("@gm", gameModId),
-                ("@sep", m.IsSeparator ? (object)(m.Name ?? "") : DBNull.Value),
                 ("@enabled", m.IsEnabled ? 1 : 0), ("@prio", m.Priority),
                 ("@mount", (object?)m.MountPointId ?? DBNull.Value),
                 ("@pinned", m.IsPinned ? 1 : 0));
@@ -273,12 +269,12 @@ public class SqliteProfileService : IProfileService
         using (var cmd = conn.CreateCommand())
         {
             cmd.CommandText = """
-                SELECT e.game_mod_id, e.separator_name, e.is_enabled, e.priority, e.mount_point_id,
-                       COALESCE(m.name, ''), COALESCE(m.mod_root_path, ''),
+                SELECT e.game_mod_id, e.is_enabled, e.priority, e.mount_point_id,
+                       m.name, m.mod_root_path,
                        COALESCE(m.category, 'Uncategorized'), COALESCE(m.version, '1.0.0'),
                        e.is_pinned
                 FROM profile_entries e
-                LEFT JOIN game_mods m ON m.id = e.game_mod_id
+                JOIN game_mods m ON m.id = e.game_mod_id
                 WHERE e.profile_id = @p
                 ORDER BY e.position
                 """;
@@ -286,23 +282,19 @@ public class SqliteProfileService : IProfileService
             using var reader = cmd.ExecuteReader();
             while (reader.Read())
             {
-                bool isSeparator = reader.IsDBNull(0);
-                if (!isSeparator) seen.Add(reader.GetInt64(0));
+                seen.Add(reader.GetInt64(0));
 
                 var mod = new Mod
                 {
-                    IsSeparator  = isSeparator,
-                    Name         = isSeparator ? (reader.IsDBNull(1) ? "" : reader.GetString(1))
-                                               : reader.GetString(5),
-                    ModRootPath  = reader.GetString(6),
-                    IsEnabled    = reader.GetInt32(2) != 0,
-                    Priority     = reader.GetInt32(3),
-                    MountPointId = reader.IsDBNull(4) ? null : reader.GetString(4),
-                    Version      = reader.GetString(8),
-                    IsPinned     = reader.GetInt32(9) != 0,
+                    Name         = reader.GetString(4),
+                    ModRootPath  = reader.GetString(5),
+                    IsEnabled    = reader.GetInt32(1) != 0,
+                    Priority     = reader.GetInt32(2),
+                    MountPointId = reader.IsDBNull(3) ? null : reader.GetString(3),
+                    Version      = reader.GetString(7),
+                    IsPinned     = reader.GetInt32(8) != 0,
                 };
-                mod.SetGroups(reader.GetString(7),
-                              isSeparator ? [] : extras.GetValueOrDefault(reader.GetInt64(0), []));
+                mod.SetGroups(reader.GetString(6), extras.GetValueOrDefault(reader.GetInt64(0), []));
                 profile.Mods.Add(mod);
             }
         }
