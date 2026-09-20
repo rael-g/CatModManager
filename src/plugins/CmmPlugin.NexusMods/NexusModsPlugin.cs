@@ -82,7 +82,7 @@ public class NexusModsPlugin : ICmmPlugin
             if (download != null)
             {
                 if (!string.IsNullOrEmpty(download.Version))  mod.Version  = download.Version;
-                if (!string.IsNullOrEmpty(download.Category)) mod.Category = download.Category;
+                if (!string.IsNullOrEmpty(download.Category)) mod.Group = download.Category;
             }
         };
 

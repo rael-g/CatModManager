@@ -20,14 +20,14 @@ public class ModFolderReconcilerTests
     {
         var kept = At("Alpha", priority: 7);
         kept.IsEnabled    = true;
-        kept.Category     = "Weapons";
+        kept.Group     = "Weapons";
         kept.MountPointId = "data";
 
         var result = ModFolderReconciler.Reconcile([kept], [At("Alpha")]);
 
         Assert.Same(kept, Assert.Single(result.Mods));
         Assert.True(kept.IsEnabled);
-        Assert.Equal("Weapons", kept.Category);
+        Assert.Equal("Weapons", kept.Group);
         Assert.Equal("data", kept.MountPointId);
         Assert.Empty(result.Added);
         Assert.Empty(result.Removed);

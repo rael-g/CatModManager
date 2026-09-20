@@ -493,7 +493,7 @@ public partial class MainWindowViewModel : ObservableObject
                 await Task.Run(() => _fileService.CopyDirectory(source.ModRootPath, path));
 
             copy.Mods[i] = new Mod(Path.GetFileName(path), path, source.Priority,
-                                   source.Category, source.Version)
+                                   source.Group, source.Version)
             {
                 MountPointId = source.MountPointId,
                 IsEnabled    = source.IsEnabled,
@@ -600,7 +600,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         ModList.EnforcePinnedBand();
         ModList.UpdatePriorities();
-        ModList.UpdateCategories();
+        ModList.UpdateGroups();
         ModList.RebuildDisplayedMods();
         RefreshModMountPointDisplayNames();
         ProfileManager.AutoSave();

@@ -52,7 +52,7 @@ public class SqliteProfileServiceTests : IDisposable
         GameId = gameId ?? _starfield,
         Mods =
         {
-            new Mod("FasterMining", "/mods/FasterMining", 0) { Category = "Gameplay", Version = "2.1" },
+            new Mod("FasterMining", "/mods/FasterMining", 0) { Group = "Gameplay", Version = "2.1" },
             new Mod("SFSE", "/mods/SFSE", 1) { IsEnabled = false, MountPointId = "root" },
             new Mod { Name = "── UI ──", Priority = 2, IsSeparator = true },
         },
@@ -74,7 +74,7 @@ public class SqliteProfileServiceTests : IDisposable
         Assert.Equal("root", loaded.Mods[1].MountPointId);
         Assert.Null(loaded.Mods[0].MountPointId);
         Assert.True(loaded.Mods[2].IsSeparator);
-        Assert.Equal("Gameplay", loaded.Mods[0].Category);
+        Assert.Equal("Gameplay", loaded.Mods[0].Group);
     }
 
     [Fact]

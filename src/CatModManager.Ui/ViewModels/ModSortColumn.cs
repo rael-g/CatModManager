@@ -11,5 +11,5 @@ public enum ModSortColumn
 {
     Priority,
     Name,
-    Category
+    Group
 }

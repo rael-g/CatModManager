@@ -5,7 +5,7 @@ public interface IModInfo
 {
     string Name     { get; set; }
     string Version  { get; set; }
-    string Category { get; set; }
+    string Group    { get; set; }
     string ModRootPath { get; }
     bool   IsEnabled { get; }
     int    Priority  { get; }

@@ -128,7 +128,7 @@ public class SqliteProfileService : IProfileService
                     version = excluded.version
                 """,
                 ("@g", gameId), ("@path", m.ModRootPath!), ("@name", m.Name ?? ""),
-                ("@cat", m.Category ?? "Uncategorized"), ("@ver", m.Version ?? "1.0.0"));
+                ("@cat", m.Group ?? "Uncategorized"), ("@ver", m.Version ?? "1.0.0"));
         }
 
         PruneInventory(conn, tx, gameId, profile.Id,
@@ -274,7 +274,7 @@ public class SqliteProfileService : IProfileService
                     IsEnabled    = reader.GetInt32(2) != 0,
                     Priority     = reader.GetInt32(3),
                     MountPointId = reader.IsDBNull(4) ? null : reader.GetString(4),
-                    Category     = reader.GetString(7),
+                    Group     = reader.GetString(7),
                     Version      = reader.GetString(8),
                     IsPinned     = reader.GetInt32(9) != 0,
                 });
@@ -307,7 +307,7 @@ public class SqliteProfileService : IProfileService
                 {
                     Name        = reader.GetString(1),
                     ModRootPath = reader.GetString(2),
-                    Category    = reader.GetString(3),
+                    Group    = reader.GetString(3),
                     Version     = reader.GetString(4),
                     IsEnabled   = false,
                     Priority    = profile.Mods.Count,

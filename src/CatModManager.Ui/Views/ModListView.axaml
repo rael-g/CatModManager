@@ -23,8 +23,8 @@
 
                     <Separator Width="1" Background="{DynamicResource BorderColor}" Margin="8,8"/>
 
-                    <!-- Category Filter -->
-                    <ComboBox ItemsSource="{Binding ModList.Categories}" SelectedItem="{Binding ModList.SelectedCategory}"
+                    <!-- Group filter -->
+                    <ComboBox ItemsSource="{Binding ModList.Groups}" SelectedItem="{Binding ModList.SelectedGroup}"
                               Width="120" Background="Transparent" BorderThickness="0" VerticalAlignment="Center" FontSize="11"/>
 
                     <Separator Width="1" Background="{DynamicResource BorderColor}" Margin="8,8"/>
@@ -81,11 +81,11 @@
 
                     <Button Grid.Column="3" Classes="sort-header" HorizontalAlignment="Left"
                             Command="{Binding ModList.SortByCommand}"
-                            CommandParameter="{x:Static vm:ModSortColumn.Category}"
+                            CommandParameter="{x:Static vm:ModSortColumn.Group}"
                             IsEnabled="{Binding !ModList.IsReorderEnabled}">
                         <StackPanel Orientation="Horizontal" Spacing="4">
-                            <TextBlock Text="CATEGORY" Classes="col-header" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding ModList.CategorySortIndicator}" FontSize="7" VerticalAlignment="Center"/>
+                            <TextBlock Text="GROUP" Classes="col-header" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding ModList.GroupSortIndicator}" FontSize="7" VerticalAlignment="Center"/>
                         </StackPanel>
                     </Button>
 
@@ -215,10 +215,10 @@
                                     </Border>
                                 </StackPanel>
 
-                                <!-- Column 3: Category -->
+                                <!-- Column 3: Group -->
                                 <Border Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Left" 
                                         Background="{DynamicResource SurfaceBg}" CornerRadius="3" Padding="8,2">
-                                    <TextBlock Text="{Binding Category}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"/>
+                                    <TextBlock Text="{Binding Group}" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextMuted}"/>
                                 </Border>
 
                                 <!-- Column 4: Version -->

@@ -53,12 +53,12 @@ public class CoreModelsAndSourcesTests : IDisposable
         var paths = new Support.MockCatPathService(_tempDir);
 
         var configService = new ConfigService(new AppDatabase(paths), new MockLogService());
-        configService.Current.ModSortColumn    = "Category";
+        configService.Current.ModSortColumn    = "Group";
         configService.Current.ModSortAscending = false;
         configService.Save();
 
         var reopened = new ConfigService(new AppDatabase(paths), new MockLogService());
-        Assert.Equal("Category", reopened.Current.ModSortColumn);
+        Assert.Equal("Group", reopened.Current.ModSortColumn);
         Assert.False(reopened.Current.ModSortAscending);
     }
 

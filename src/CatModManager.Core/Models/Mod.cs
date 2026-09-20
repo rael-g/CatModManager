@@ -42,11 +42,11 @@ public class Mod : ObservableObject, IModInfo
 
     public bool IsDirectory => Directory.Exists(ModRootPath);
 
-    private string _category = "Uncategorized";
-    public string Category 
+    private string _group = "Uncategorized";
+    public string Group 
     { 
-        get => _category; 
-        set => SetProperty(ref _category, value); 
+        get => _group; 
+        set => SetProperty(ref _group, value); 
     }
 
     private string _version = "1.0.0";
@@ -168,12 +168,12 @@ public class Mod : ObservableObject, IModInfo
 
     public Mod() { }
 
-    public Mod(string name, string modRootPath, int priority, string category = "Uncategorized", string version = "1.0.0")
+    public Mod(string name, string modRootPath, int priority, string group = "Uncategorized", string version = "1.0.0")
     {
         Name = name;
         ModRootPath = modRootPath;
         Priority = priority;
-        Category = category;
+        Group = group;
         Version = version;
     }
 }

@@ -7,12 +7,12 @@ namespace CatModManager.Tests.Ui.ViewModels;
 
 /// <summary>
 /// The master checkbox of the ✓ column acts on what is on screen. The whole point of it is the
-/// filtered case: a mod hidden by a category or a search must come out of it untouched.
+/// filtered case: a mod hidden by a group or a search must come out of it untouched.
 /// </summary>
 public class ModListEnableAllTests
 {
-    private static Mod Make(string name, string category) =>
-        new(name, "/mods/" + name, 0, category) { IsEnabled = false };
+    private static Mod Make(string name, string group) =>
+        new(name, "/mods/" + name, 0, group) { IsEnabled = false };
 
     private static ModListViewModel Filled()
     {
@@ -34,10 +34,10 @@ public class ModListEnableAllTests
     }
 
     [Fact]
-    public void ACategoryFilterKeepsTheHiddenModsOutOfIt()
+    public void AGroupFilterKeepsTheHiddenModsOutOfIt()
     {
         var vm = Filled();
-        vm.SelectedCategory = "Weapons";
+        vm.SelectedGroup = "Weapons";
 
         vm.AllDisplayedEnabled = true;
 

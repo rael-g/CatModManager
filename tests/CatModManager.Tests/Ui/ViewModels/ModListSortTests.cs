@@ -16,9 +16,9 @@ public class ModListSortTests
     private static ModListViewModel Build()
     {
         var vm = new ModListViewModel();
-        vm.AllMods.Add(new Mod("Zebra",  "/mods/z", 0) { Category = "Gameplay" });
-        vm.AllMods.Add(new Mod("apple",  "/mods/a", 0) { Category = "Visuals"  });
-        vm.AllMods.Add(new Mod("Middle", "/mods/m", 0) { Category = "Audio"    });
+        vm.AllMods.Add(new Mod("Zebra",  "/mods/z", 0) { Group = "Gameplay" });
+        vm.AllMods.Add(new Mod("apple",  "/mods/a", 0) { Group = "Visuals"  });
+        vm.AllMods.Add(new Mod("Middle", "/mods/m", 0) { Group = "Audio"    });
         vm.UpdatePriorities();
         vm.RebuildDisplayedMods();
         return vm;
@@ -80,7 +80,7 @@ public class ModListSortTests
 
         vm.SortByCommand.Execute(ModSortColumn.Name);
         vm.SortByCommand.Execute(ModSortColumn.Name);
-        vm.SortByCommand.Execute(ModSortColumn.Category);
+        vm.SortByCommand.Execute(ModSortColumn.Group);
 
         Assert.Equal(before, vm.AllMods.ToDictionary(m => m.Name, m => m.Priority));
     }
@@ -95,7 +95,7 @@ public class ModListSortTests
 
         Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
 
-        vm.SortByCommand.Execute(ModSortColumn.Category);
+        vm.SortByCommand.Execute(ModSortColumn.Group);
         Assert.Equal(ModSortColumn.Priority, vm.SortColumn);
     }
 
@@ -142,7 +142,7 @@ public class ModListSortTests
 
         Assert.Equal("▲", vm.NameSortIndicator);
         Assert.Equal("", vm.PrioritySortIndicator);
-        Assert.Equal("", vm.CategorySortIndicator);
+        Assert.Equal("", vm.GroupSortIndicator);
 
         vm.SortByCommand.Execute(ModSortColumn.Name);
         Assert.Equal("▼", vm.NameSortIndicator);
@@ -196,9 +196,9 @@ public class ModListSortTests
         int reports = 0;
         vm.SortPreferenceChanged = (_, _) => reports++;
 
-        vm.ApplySavedSort(ModSortColumn.Category, ascending: false);
+        vm.ApplySavedSort(ModSortColumn.Group, ascending: false);
 
-        Assert.Equal(ModSortColumn.Category, vm.SortColumn);
+        Assert.Equal(ModSortColumn.Group, vm.SortColumn);
         Assert.False(vm.SortAscending);
         Assert.Equal(0, reports);
     }

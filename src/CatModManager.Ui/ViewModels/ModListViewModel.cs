@@ -20,7 +20,7 @@ public partial class ModListViewModel : ObservableObject
 
     [ObservableProperty] private ObservableCollection<Mod> _allMods = new();
     [ObservableProperty] private string? _searchText;
-    [ObservableProperty] private string _selectedCategory = "All";
+    [ObservableProperty] private string _selectedGroup = "All";
     [ObservableProperty] private Mod? _selectedMod;
 
     /// <summary>
@@ -91,7 +91,7 @@ public partial class ModListViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(PrioritySortIndicator));
         OnPropertyChanged(nameof(NameSortIndicator));
-        OnPropertyChanged(nameof(CategorySortIndicator));
+        OnPropertyChanged(nameof(GroupSortIndicator));
     }
 
     /// <summary>
@@ -111,12 +111,12 @@ public partial class ModListViewModel : ObservableObject
 
     public string PrioritySortIndicator => IndicatorFor(ModSortColumn.Priority);
     public string NameSortIndicator     => IndicatorFor(ModSortColumn.Name);
-    public string CategorySortIndicator => IndicatorFor(ModSortColumn.Category);
+    public string GroupSortIndicator => IndicatorFor(ModSortColumn.Group);
 
     private string IndicatorFor(ModSortColumn column) =>
         SortColumn != column ? string.Empty : SortAscending ? "▲" : "▼";
 
-    public ObservableCollection<string> Categories    { get; } = new() { "All", "Uncategorized" };
+    public ObservableCollection<string> Groups    { get; } = new() { "All", "Uncategorized" };
     public ObservableCollection<Mod>    DisplayedMods { get; } = new();
 
     /// <summary>
@@ -176,14 +176,14 @@ public partial class ModListViewModel : ObservableObject
         if (_updateSuppressCount == 0)
         {
             UpdatePriorities();
-            UpdateCategories();
+            UpdateGroups();
             RebuildDisplayedMods();
         }
     }
 
 
     partial void OnSearchTextChanged(string? value)    => RebuildDisplayedMods();
-    partial void OnSelectedCategoryChanged(string value) => RebuildDisplayedMods();
+    partial void OnSelectedGroupChanged(string value) => RebuildDisplayedMods();
 
     partial void OnSelectedModChanged(Mod? value)
     {
@@ -230,17 +230,17 @@ public partial class ModListViewModel : ObservableObject
             var query = AllMods.Where(m => !m.IsOverwrite);
             if (!string.IsNullOrWhiteSpace(SearchText))
                 query = query.Where(m => m.Name.Contains(SearchText, System.StringComparison.OrdinalIgnoreCase));
-            if (SelectedCategory != "All")
-                query = query.Where(m => m.Category == SelectedCategory);
+            if (SelectedGroup != "All")
+                query = query.Where(m => m.Group == SelectedGroup);
             IOrderedEnumerable<Mod> ordered = SortColumn switch
             {
                 ModSortColumn.Name => SortAscending
                     ? query.OrderBy(m => m.Name, StringComparer.OrdinalIgnoreCase)
                     : query.OrderByDescending(m => m.Name, StringComparer.OrdinalIgnoreCase),
 
-                ModSortColumn.Category => SortAscending
-                    ? query.OrderBy(m => m.Category, StringComparer.OrdinalIgnoreCase)
-                    : query.OrderByDescending(m => m.Category, StringComparer.OrdinalIgnoreCase),
+                ModSortColumn.Group => SortAscending
+                    ? query.OrderBy(m => m.Group, StringComparer.OrdinalIgnoreCase)
+                    : query.OrderByDescending(m => m.Group, StringComparer.OrdinalIgnoreCase),
 
                 _ => SortAscending
                     ? query.OrderBy(m => m.Priority)
@@ -272,26 +272,26 @@ public partial class ModListViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Rebuilds the category filter from the mods currently in the list: "All", then every category
-    /// in use, sorted. A category nobody uses anymore goes away, and if it was the one selected the
+    /// Rebuilds the group filter from the mods currently in the list: "All", then every group
+    /// in use, sorted. A group nobody uses anymore goes away, and if it was the one selected the
     /// filter falls back to "All" rather than leaving the list showing nothing.
     /// </summary>
-    public void UpdateCategories()
+    public void UpdateGroups()
     {
-        var wanted = AllMods.Select(m => m.Category)
+        var wanted = AllMods.Select(m => m.Group)
                             .Where(c => !string.IsNullOrWhiteSpace(c))
                             .Distinct(StringComparer.OrdinalIgnoreCase)
                             .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
                             .Prepend("All")
                             .ToList();
 
-        if (Categories.SequenceEqual(wanted, StringComparer.Ordinal)) return;
+        if (Groups.SequenceEqual(wanted, StringComparer.Ordinal)) return;
 
-        string selected = SelectedCategory;
-        Categories.Clear();
-        foreach (var cat in wanted) Categories.Add(cat);
+        string selected = SelectedGroup;
+        Groups.Clear();
+        foreach (var group in wanted) Groups.Add(group);
 
-        SelectedCategory = Categories.Contains(selected) ? selected : "All";
+        SelectedGroup = Groups.Contains(selected) ? selected : "All";
     }
 
     public void UpdatePriorities()
@@ -485,7 +485,7 @@ public partial class ModListViewModel : ObservableObject
     /// <summary>
     /// Turns on or off every mod the list is currently showing.
     ///
-    /// Bound to the displayed rows, not to <c>AllMods</c>: with a category or a search active, "all"
+    /// Bound to the displayed rows, not to <c>AllMods</c>: with a group or a search active, "all"
     /// means what the user can see. Reaching the hidden rows too would be a way to disable a mod
     /// without ever having laid eyes on it.
     /// </summary>
@@ -518,18 +518,18 @@ public partial class ModListViewModel : ObservableObject
         AutoSave?.Invoke();
         if (_updateSuppressCount == 0)
         {
-            UpdateCategories();
+            UpdateGroups();
             RebuildDisplayedMods();
         }
     }
 
     private void OnModPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Mod.IsEnabled) or nameof(Mod.Priority) or nameof(Mod.Name) or nameof(Mod.Version) or nameof(Mod.Category))
+        if (e.PropertyName is nameof(Mod.IsEnabled) or nameof(Mod.Priority) or nameof(Mod.Name) or nameof(Mod.Version) or nameof(Mod.Group))
         {
             if (e.PropertyName == nameof(Mod.IsEnabled)) SyncActiveMods?.Invoke();
             AutoSave?.Invoke();
-            if (e.PropertyName == nameof(Mod.Category)) UpdateCategories();
+            if (e.PropertyName == nameof(Mod.Group)) UpdateGroups();
             
             if (_updateSuppressCount == 0) RebuildDisplayedMods();
         }

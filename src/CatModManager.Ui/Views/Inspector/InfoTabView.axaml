@@ -22,8 +22,8 @@
                     </TextBox>
                 </StackPanel>
                 <StackPanel Spacing="4">
-                    <TextBlock Text="CATEGORY" Classes="inspector-field-label"/>
-                    <TextBox Text="{Binding Inspector.Mod.Category, UpdateSourceTrigger=LostFocus}" Classes="path-field">
+                    <TextBlock Text="GROUP" Classes="inspector-field-label"/>
+                    <TextBox Text="{Binding Inspector.Mod.Group, UpdateSourceTrigger=LostFocus}" Classes="path-field">
                         <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ClearFocusCommand}"/></TextBox.KeyBindings>
                     </TextBox>
                 </StackPanel>

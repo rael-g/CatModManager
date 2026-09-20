@@ -72,7 +72,7 @@ public class XamlStructureTests
     /// <summary>
     /// The split the window is built on: configuring a game or a profile lives in the menus, the
     /// sidebar picks what is open and acts on it, and the command bar only touches the mod list.
-    /// Regressions here are how the command bar grew to hold search, profile, category, reorder,
+    /// Regressions here are how the command bar grew to hold search, profile, group, reorder,
     /// add, mount and launch all at once.
     /// </summary>
     [Fact]
