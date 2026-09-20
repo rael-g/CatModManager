@@ -119,6 +119,25 @@ public partial class ModListViewModel : ObservableObject
     public ObservableCollection<Mod> DisplayedMods { get; } = new();
 
     /// <summary>
+    /// What the list actually shows: the displayed mods, with a <see cref="ModGroupHeader"/> above
+    /// each run of them when the list is grouped. Mirrors <see cref="DisplayedMods"/> otherwise,
+    /// move for move, so a drag can keep maintaining that one.
+    /// </summary>
+    public ObservableCollection<object> DisplayedRows { get; } = new();
+
+    /// <summary>
+    /// Whether the list is divided into sections by main group. Dragging orders the load order, and
+    /// a section says nothing about it, so the two modes are exclusive: grouping disarms reordering.
+    /// </summary>
+    [ObservableProperty] private bool _isGrouped;
+
+    partial void OnIsGroupedChanged(bool value)
+    {
+        if (value) IsReorderEnabled = false;
+        RebuildRows();
+    }
+
+    /// <summary>
     /// The capture folders, which are shown on a screen of their own rather than among the mods.
     ///
     /// Kept here, and refreshed by the same pass that builds <see cref="DisplayedMods"/>, because
@@ -186,8 +205,22 @@ public partial class ModListViewModel : ObservableObject
 
     partial void OnSelectedModChanged(Mod? value)
     {
+        SelectedRow = value;
+
         if (_isRebuilding || _updateSuppressCount > 0) return;
         SelectedModChanged?.Invoke(value);
+    }
+
+    /// <summary>
+    /// What the list has selected, which is a heading as readily as a mod. A heading names a group
+    /// and owns nothing, so clicking one leaves the selected mod where it was.
+    /// </summary>
+    [ObservableProperty] private object? _selectedRow;
+
+    partial void OnSelectedRowChanged(object? value)
+    {
+        if (value is Mod mod) SelectedMod = mod;
+        else if (value is ModGroupHeader) SelectedRow = SelectedMod;
     }
 
 
@@ -247,15 +280,19 @@ public partial class ModListViewModel : ObservableObject
 
             var result = ordered.ToList();
 
-            if (result.Count == DisplayedMods.Count &&
-                !result.Where((mod, i) => !ReferenceEquals(mod, DisplayedMods[i])).Any())
-                return;
-
-            DisplayedMods.Clear();
-            foreach (var mod in result)
-                DisplayedMods.Add(mod);
+            if (result.Count != DisplayedMods.Count ||
+                result.Where((mod, i) => !ReferenceEquals(mod, DisplayedMods[i])).Any())
+            {
+                DisplayedMods.Clear();
+                foreach (var mod in result)
+                    DisplayedMods.Add(mod);
+            }
         }
         finally { _isRebuilding = false; }
+
+        // Unconditional: the same mods in the same order still make different rows once a heading
+        // names a group one of them just moved to.
+        RebuildRows();
 
         if (savedMod != null && DisplayedMods.Contains(savedMod))
             SelectedMod = savedMod;
@@ -264,6 +301,29 @@ public partial class ModListViewModel : ObservableObject
         // Again, now that the rows are the new ones: the master checkbox reads the displayed set, and
         // above it was still reading the previous one.
         OnPropertyChanged(nameof(AllDisplayedEnabled));
+    }
+
+    /// <summary>
+    /// Lays the displayed mods out as rows: flat, or under a heading per main group. Sections are
+    /// ordered by name and each mod falls under exactly one, which is what the main group is for.
+    /// </summary>
+    private void RebuildRows()
+    {
+        DisplayedRows.Clear();
+
+        if (!IsGrouped)
+        {
+            foreach (var mod in DisplayedMods) DisplayedRows.Add(mod);
+            return;
+        }
+
+        foreach (var section in DisplayedMods
+                     .GroupBy(m => m.Group, StringComparer.OrdinalIgnoreCase)
+                     .OrderBy(g => g.Key, StringComparer.OrdinalIgnoreCase))
+        {
+            DisplayedRows.Add(new ModGroupHeader(section.Key, section.Count()));
+            foreach (var mod in section) DisplayedRows.Add(mod);
+        }
     }
 
     /// <summary>
@@ -413,7 +473,10 @@ public partial class ModListViewModel : ObservableObject
         }
 
         if (shownFrom >= 0 && shownTo >= 0 && shownFrom != shownTo)
+        {
             DisplayedMods.Move(shownFrom, shownTo);
+            DisplayedRows.Move(shownFrom, shownTo);
+        }
     }
 
     /// <summary>Ends the drag, resyncs the view and persists the load order it produced.</summary>
