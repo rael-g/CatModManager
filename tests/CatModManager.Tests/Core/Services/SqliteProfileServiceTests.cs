@@ -77,6 +77,60 @@ public class SqliteProfileServiceTests : IDisposable
         Assert.Equal("Gameplay", loaded.Mods[0].Group);
     }
 
+    /// <summary>
+    /// The main group is the inventory row's own column and the extras are rows of their own, so the
+    /// round trip is the only place that proves the two halves come back as one membership.
+    /// </summary>
+    [Fact]
+    public async Task AModComesBackInEveryGroupItWasIn()
+    {
+        var profile = Sample();
+        profile.Mods[0].JoinGroup("My Collection");
+        profile.Mods[0].JoinGroup("Needs Patching");
+
+        var loaded = await _service.LoadProfileAsync(await _service.SaveProfileAsync(profile));
+
+        Assert.Equal("Gameplay", loaded!.Mods[0].Group);
+        Assert.Equal(["Gameplay", "My Collection", "Needs Patching"], loaded.Mods[0].Groups.Order());
+    }
+
+    /// <summary>
+    /// Save rewrites the extras wholesale. Leaving a group has to reach the database, which a save
+    /// that only inserts would never do.
+    /// </summary>
+    [Fact]
+    public async Task AGroupTheModLeftDoesNotComeBack()
+    {
+        var profile = Sample();
+        profile.Mods[0].JoinGroup("My Collection");
+        profile.Id = await _service.SaveProfileAsync(profile);
+
+        profile.Mods[0].LeaveGroup("My Collection");
+        await _service.SaveProfileAsync(profile);
+
+        var loaded = await _service.LoadProfileAsync(profile.Id);
+        Assert.Equal(["Gameplay"], loaded!.Mods[0].Groups);
+    }
+
+    /// <summary>
+    /// Groups belong to the mod in the game's inventory, not to the profile that named them — a mod
+    /// another profile installed is offered here with its groups.
+    /// </summary>
+    [Fact]
+    public async Task GroupsFollowTheModIntoAProfileThatNeverSawIt()
+    {
+        var first = Sample();
+        first.Mods[0].JoinGroup("My Collection");
+        await _service.SaveProfileAsync(first);
+
+        long second = await _service.SaveProfileAsync(
+            new Profile { Name = "Second", GameId = _starfield });
+
+        var loaded = await _service.LoadProfileAsync(second);
+        var mod    = loaded!.Mods.Single(m => m.Name == "FasterMining");
+        Assert.Equal(["Gameplay", "My Collection"], mod.Groups.Order());
+    }
+
     [Fact]
     public async Task AnUnknownProfileIsNull()
     {

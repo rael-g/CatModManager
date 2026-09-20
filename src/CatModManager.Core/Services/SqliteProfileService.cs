@@ -128,11 +128,34 @@ public class SqliteProfileService : IProfileService
                     version = excluded.version
                 """,
                 ("@g", gameId), ("@path", m.ModRootPath!), ("@name", m.Name ?? ""),
-                ("@cat", m.Group ?? "Uncategorized"), ("@ver", m.Version ?? "1.0.0"));
+                ("@cat", m.Group ?? Mod.NoGroup), ("@ver", m.Version ?? "1.0.0"));
+
+            SaveGroups(conn, tx, gameId, m);
         }
 
         PruneInventory(conn, tx, gameId, profile.Id,
                        installed.Select(m => m.ModRootPath!).ToList());
+    }
+
+    /// <summary>
+    /// Rewrites the mod's extra groups. The main group is the inventory row's own column, so it is
+    /// not written here — what is stored is the membership that column cannot hold.
+    /// </summary>
+    private static void SaveGroups(SqliteConnection conn, SqliteTransaction tx, long gameId, Mod mod)
+    {
+        if (Db.ScalarLongOrNull(conn, tx,
+                "SELECT id FROM game_mods WHERE game_id = @g AND mod_root_path = @path",
+                ("@g", gameId), ("@path", mod.ModRootPath!)) is not long gameModId) return;
+
+        Db.Execute(conn, tx, "DELETE FROM game_mod_groups WHERE game_mod_id = @m", ("@m", gameModId));
+
+        foreach (var group in mod.Groups)
+        {
+            if (string.Equals(group, mod.Group, StringComparison.OrdinalIgnoreCase)) continue;
+            Db.Execute(conn, tx,
+                "INSERT OR IGNORE INTO game_mod_groups (game_mod_id, name) VALUES (@m, @name)",
+                ("@m", gameModId), ("@name", group));
+        }
     }
 
     /// <summary>
@@ -244,7 +267,8 @@ public class SqliteProfileService : IProfileService
     /// </summary>
     private static void LoadMods(SqliteConnection conn, Profile profile)
     {
-        var seen = new HashSet<long>();
+        var seen   = new HashSet<long>();
+        var extras = ExtraGroups(conn, profile.GameId);
 
         using (var cmd = conn.CreateCommand())
         {
@@ -265,7 +289,7 @@ public class SqliteProfileService : IProfileService
                 bool isSeparator = reader.IsDBNull(0);
                 if (!isSeparator) seen.Add(reader.GetInt64(0));
 
-                profile.Mods.Add(new Mod
+                var mod = new Mod
                 {
                     IsSeparator  = isSeparator,
                     Name         = isSeparator ? (reader.IsDBNull(1) ? "" : reader.GetString(1))
@@ -274,10 +298,12 @@ public class SqliteProfileService : IProfileService
                     IsEnabled    = reader.GetInt32(2) != 0,
                     Priority     = reader.GetInt32(3),
                     MountPointId = reader.IsDBNull(4) ? null : reader.GetString(4),
-                    Group     = reader.GetString(7),
                     Version      = reader.GetString(8),
                     IsPinned     = reader.GetInt32(9) != 0,
-                });
+                };
+                mod.SetGroups(reader.GetString(7),
+                              isSeparator ? [] : extras.GetValueOrDefault(reader.GetInt64(0), []));
+                profile.Mods.Add(mod);
             }
         }
 
@@ -303,17 +329,47 @@ public class SqliteProfileService : IProfileService
             {
                 if (seen.Contains(reader.GetInt64(0))) continue;
 
-                profile.Mods.Add(new Mod
+                var mod = new Mod
                 {
                     Name        = reader.GetString(1),
                     ModRootPath = reader.GetString(2),
-                    Group    = reader.GetString(3),
                     Version     = reader.GetString(4),
                     IsEnabled   = false,
                     Priority    = profile.Mods.Count,
-                });
+                };
+                mod.SetGroups(reader.GetString(3), extras.GetValueOrDefault(reader.GetInt64(0), []));
+                profile.Mods.Add(mod);
             }
         }
+    }
+
+    /// <summary>
+    /// The extra groups of every mod in the game's inventory, by inventory id. Empty for a parked
+    /// profile, which has no inventory to read.
+    /// </summary>
+    private static Dictionary<long, List<string>> ExtraGroups(SqliteConnection conn, long? gameId)
+    {
+        var byMod = new Dictionary<long, List<string>>();
+        if (gameId is not { } id) return byMod;
+
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT g.game_mod_id, g.name
+            FROM game_mod_groups g
+            JOIN game_mods m ON m.id = g.game_mod_id
+            WHERE m.game_id = @g
+            ORDER BY g.name
+            """;
+        cmd.Parameters.AddWithValue("@g", id);
+
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            if (!byMod.TryGetValue(reader.GetInt64(0), out var groups))
+                byMod[reader.GetInt64(0)] = groups = new List<string>();
+            groups.Add(reader.GetString(1));
+        }
+        return byMod;
     }
 
     private IReadOnlyList<ProfileSummary> List(string where, (string Name, object Value)[] parameters)

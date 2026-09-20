@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
 using System.IO;
+using System.Linq;
 using CatModManager.PluginSdk;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -42,11 +45,88 @@ public class Mod : ObservableObject, IModInfo
 
     public bool IsDirectory => Directory.Exists(ModRootPath);
 
-    private string _group = "Uncategorized";
-    public string Group 
-    { 
-        get => _group; 
-        set => SetProperty(ref _group, value); 
+    public const string NoGroup = "Uncategorized";
+
+    private readonly ObservableCollection<string> _groups = new() { NoGroup };
+
+    private string _group = NoGroup;
+
+    /// <summary>
+    /// The mod's main group: the one the list sections by and the one a mod always has. Setting it
+    /// replaces the previous main group — it is the answer to "what kind of thing is this", not one
+    /// more membership. Blank is read as <see cref="NoGroup"/>.
+    /// </summary>
+    public string Group
+    {
+        get => _group;
+        set
+        {
+            var wanted = Normalize(value);
+            var previous = _group;
+            if (!SetProperty(ref _group, wanted)) return;
+
+            Remove(previous);
+            if (!Contains(wanted)) _groups.Add(wanted);
+        }
+    }
+
+    /// <summary>
+    /// Every group this mod belongs to, its main one included. Join and leave through
+    /// <see cref="JoinGroup"/> and <see cref="LeaveGroup"/>, which keep the main group a member.
+    /// </summary>
+    public IReadOnlyList<string> Groups => _groups;
+
+    /// <summary>Adds a group the mod is not already in. Blank and duplicates are ignored.</summary>
+    public void JoinGroup(string group)
+    {
+        var wanted = Normalize(group);
+        if (Contains(wanted)) return;
+        _groups.Add(wanted);
+    }
+
+    /// <summary>
+    /// Drops a group. Leaving the main group promotes another one the mod is in, or
+    /// <see cref="NoGroup"/> when it was the only one — a mod never points at a group it left.
+    /// </summary>
+    public void LeaveGroup(string group)
+    {
+        var wanted = Normalize(group);
+        if (!Remove(wanted)) return;
+
+        if (!string.Equals(wanted, _group, StringComparison.OrdinalIgnoreCase)) return;
+
+        var promoted = _groups.Count > 0 ? _groups[0] : NoGroup;
+        SetProperty(ref _group, promoted, nameof(Group));
+        if (!Contains(promoted)) _groups.Add(promoted);
+    }
+
+    /// <summary>
+    /// Replaces the whole membership, with <paramref name="main"/> as the main group. Used when the
+    /// mod is read back from storage, where the two are kept apart.
+    /// </summary>
+    public void SetGroups(string main, IEnumerable<string> others)
+    {
+        _groups.Clear();
+        SetProperty(ref _group, Normalize(main), nameof(Group));
+        _groups.Add(_group);
+        foreach (var other in others) JoinGroup(other);
+    }
+
+    private static string Normalize(string? group) =>
+        string.IsNullOrWhiteSpace(group) ? NoGroup : group.Trim();
+
+    private bool Contains(string group) =>
+        _groups.Any(g => string.Equals(g, group, StringComparison.OrdinalIgnoreCase));
+
+    private bool Remove(string group)
+    {
+        for (int i = 0; i < _groups.Count; i++)
+            if (string.Equals(_groups[i], group, StringComparison.OrdinalIgnoreCase))
+            {
+                _groups.RemoveAt(i);
+                return true;
+            }
+        return false;
     }
 
     private string _version = "1.0.0";
