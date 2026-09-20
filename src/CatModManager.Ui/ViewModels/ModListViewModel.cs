@@ -20,8 +20,10 @@ public partial class ModListViewModel : ObservableObject
 
     [ObservableProperty] private ObservableCollection<Mod> _allMods = new();
     [ObservableProperty] private string? _searchText;
-    [ObservableProperty] private string _selectedGroup = "All";
     [ObservableProperty] private Mod? _selectedMod;
+
+    /// <summary>Which groups the list is narrowed to. Ticking none shows every mod.</summary>
+    public GroupFilterViewModel GroupFilter { get; } = new();
 
     /// <summary>
     /// Whether dragging rows re-orders the load order. Off by default: position <em>is</em> priority
@@ -116,8 +118,7 @@ public partial class ModListViewModel : ObservableObject
     private string IndicatorFor(ModSortColumn column) =>
         SortColumn != column ? string.Empty : SortAscending ? "▲" : "▼";
 
-    public ObservableCollection<string> Groups    { get; } = new() { "All", "Uncategorized" };
-    public ObservableCollection<Mod>    DisplayedMods { get; } = new();
+    public ObservableCollection<Mod> DisplayedMods { get; } = new();
 
     /// <summary>
     /// The capture folders, which are shown on a screen of their own rather than among the mods.
@@ -162,6 +163,7 @@ public partial class ModListViewModel : ObservableObject
     public ModListViewModel()
     {
         AllMods.CollectionChanged += OnAllModsChanged;
+        GroupFilter.Changed += RebuildDisplayedMods;
     }
 
     public IDisposable SuppressUpdates()
@@ -182,8 +184,7 @@ public partial class ModListViewModel : ObservableObject
     }
 
 
-    partial void OnSearchTextChanged(string? value)    => RebuildDisplayedMods();
-    partial void OnSelectedGroupChanged(string value) => RebuildDisplayedMods();
+    partial void OnSearchTextChanged(string? value) => RebuildDisplayedMods();
 
     partial void OnSelectedModChanged(Mod? value)
     {
@@ -230,8 +231,8 @@ public partial class ModListViewModel : ObservableObject
             var query = AllMods.Where(m => !m.IsOverwrite);
             if (!string.IsNullOrWhiteSpace(SearchText))
                 query = query.Where(m => m.Name.Contains(SearchText, System.StringComparison.OrdinalIgnoreCase));
-            if (SelectedGroup != "All")
-                query = query.Where(m => m.Group == SelectedGroup);
+            if (GroupFilter.IsFiltering)
+                query = query.Where(m => GroupFilter.Admits(m.Groups));
             IOrderedEnumerable<Mod> ordered = SortColumn switch
             {
                 ModSortColumn.Name => SortAscending
@@ -272,27 +273,10 @@ public partial class ModListViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Rebuilds the group filter from the mods currently in the list: "All", then every group
-    /// in use, sorted. A group nobody uses anymore goes away, and if it was the one selected the
-    /// filter falls back to "All" rather than leaving the list showing nothing.
+    /// Offers the filter every group the list is actually using — each mod's whole membership, not
+    /// just its main one.
     /// </summary>
-    public void UpdateGroups()
-    {
-        var wanted = AllMods.Select(m => m.Group)
-                            .Where(c => !string.IsNullOrWhiteSpace(c))
-                            .Distinct(StringComparer.OrdinalIgnoreCase)
-                            .OrderBy(c => c, StringComparer.OrdinalIgnoreCase)
-                            .Prepend("All")
-                            .ToList();
-
-        if (Groups.SequenceEqual(wanted, StringComparer.Ordinal)) return;
-
-        string selected = SelectedGroup;
-        Groups.Clear();
-        foreach (var group in wanted) Groups.Add(group);
-
-        SelectedGroup = Groups.Contains(selected) ? selected : "All";
-    }
+    public void UpdateGroups() => GroupFilter.Sync(AllMods.SelectMany(m => m.Groups));
 
     public void UpdatePriorities()
     {

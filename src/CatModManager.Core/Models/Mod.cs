@@ -62,11 +62,14 @@ public class Mod : ObservableObject, IModInfo
         set
         {
             var wanted = Normalize(value);
-            var previous = _group;
-            if (!SetProperty(ref _group, wanted)) return;
+            if (string.Equals(wanted, _group, StringComparison.Ordinal)) return;
 
-            Remove(previous);
+            // The membership is settled before the change is announced: whoever listens for the main
+            // group reads the groups, and would read the previous ones.
+            Remove(_group);
             if (!Contains(wanted)) _groups.Add(wanted);
+
+            SetProperty(ref _group, wanted);
         }
     }
 
@@ -106,10 +109,13 @@ public class Mod : ObservableObject, IModInfo
     /// </summary>
     public void SetGroups(string main, IEnumerable<string> others)
     {
+        var wanted = Normalize(main);
+
         _groups.Clear();
-        SetProperty(ref _group, Normalize(main), nameof(Group));
-        _groups.Add(_group);
+        _groups.Add(wanted);
         foreach (var other in others) JoinGroup(other);
+
+        SetProperty(ref _group, wanted, nameof(Group));
     }
 
     private static string Normalize(string? group) =>

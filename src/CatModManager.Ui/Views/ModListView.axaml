@@ -24,8 +24,36 @@
                     <Separator Width="1" Background="{DynamicResource BorderColor}" Margin="8,8"/>
 
                     <!-- Group filter -->
-                    <ComboBox ItemsSource="{Binding ModList.Groups}" SelectedItem="{Binding ModList.SelectedGroup}"
-                              Width="120" Background="Transparent" BorderThickness="0" VerticalAlignment="Center" FontSize="11"/>
+                    <Button Classes="sort-header" VerticalAlignment="Center" MinWidth="120"
+                            ToolTip.Tip="Show only the mods in the groups you tick">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="{Binding ModList.GroupFilter.Summary}" FontSize="11" VerticalAlignment="Center"/>
+                            <TextBlock Text="▾" FontSize="9" VerticalAlignment="Center"/>
+                        </StackPanel>
+                        <Button.Flyout>
+                            <Flyout Placement="BottomEdgeAlignedLeft">
+                                <StackPanel Width="240" Spacing="8">
+                                    <TextBox Text="{Binding ModList.GroupFilter.SearchText}"
+                                             PlaceholderText="Find a group..." FontSize="11"/>
+                                    <CheckBox IsChecked="{Binding ModList.GroupFilter.MatchAll}" FontSize="11"
+                                              Content="In every ticked group"
+                                              ToolTip.Tip="Off shows a mod in any of them; on shows only the mods in all of them."/>
+                                    <ScrollViewer MaxHeight="260">
+                                        <ItemsControl ItemsSource="{Binding ModList.GroupFilter.VisibleChoices}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:GroupChoice">
+                                                    <CheckBox IsChecked="{Binding IsSelected}" Content="{Binding Name}" FontSize="11"/>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <Button Command="{Binding ModList.GroupFilter.ClearSelectionCommand}"
+                                            Content="Clear" HorizontalAlignment="Stretch" FontSize="11"
+                                            IsEnabled="{Binding ModList.GroupFilter.IsFiltering}"/>
+                                </StackPanel>
+                            </Flyout>
+                        </Button.Flyout>
+                    </Button>
 
                     <Separator Width="1" Background="{DynamicResource BorderColor}" Margin="8,8"/>
 

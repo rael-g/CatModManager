@@ -37,7 +37,7 @@ public class ModListEnableAllTests
     public void AGroupFilterKeepsTheHiddenModsOutOfIt()
     {
         var vm = Filled();
-        vm.SelectedGroup = "Weapons";
+        vm.GroupFilter.Choices.Single(c => c.Name == "Weapons").IsSelected = true;
 
         vm.AllDisplayedEnabled = true;
 
