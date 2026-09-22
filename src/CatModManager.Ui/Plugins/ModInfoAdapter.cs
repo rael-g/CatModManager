@@ -13,6 +13,6 @@ internal sealed class ModInfoAdapter : IModInfo
     public string Version  { get => _mod.Version  ?? ""; set => _mod.Version  = value; }
     public string Group { get => _mod.Group ?? ""; set => _mod.Group = value; }
     public string ModRootPath => _mod.ModRootPath;
-    public bool   IsEnabled => _mod.IsEnabled;
+    public bool   IsEnabled { get => _mod.IsEnabled; set => _mod.IsEnabled = value; }
     public int    Priority  => _mod.Priority;
 }

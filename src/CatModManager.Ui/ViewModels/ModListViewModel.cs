@@ -511,6 +511,45 @@ public partial class ModListViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Rearranges the given mods into the given order, leaving every other mod where it is.
+    ///
+    /// Only the slots those mods already hold are refilled, which is what lets something that sorts
+    /// one kind of file — a plugin ordering the plugins, say — reorder that kind without disturbing
+    /// the rest of the list. Anything named that is not in the list, or named a second time, is
+    /// skipped. The pinned band is restored afterwards, so this cannot pin or unpin anything.
+    /// </summary>
+    public void ApplyLoadOrder(IEnumerable<Mod> ordered)
+    {
+        var wanted = new List<Mod>();
+        var seen   = new HashSet<Mod>();
+
+        foreach (var mod in ordered)
+            if (AllMods.Contains(mod) && seen.Add(mod)) wanted.Add(mod);
+
+        var slots = wanted.Select(m => AllMods.IndexOf(m)).OrderBy(i => i).ToList();
+        if (slots.Count == 0) return;
+
+        var target = AllMods.ToList();
+        for (int i = 0; i < slots.Count; i++) target[slots[i]] = wanted[i];
+        if (target.SequenceEqual(AllMods)) return;
+
+        using (SuppressAutoSave?.Invoke() ?? NullDisposable.Instance)
+        {
+            for (int i = 0; i < target.Count; i++)
+            {
+                int from = AllMods.IndexOf(target[i]);
+                if (from != i) AllMods.Move(from, i);
+            }
+
+            UpdatePriorities();
+            EnforcePinnedBand();
+        }
+
+        RebuildDisplayedMods();
+        AutoSave?.Invoke();
+    }
+
+    /// <summary>
     /// How many mods are held in the high-priority band, which is the prefix of <c>AllMods</c>.
     ///
     /// Read as an index it is also where the band ends: the first unpinned mod sits here.

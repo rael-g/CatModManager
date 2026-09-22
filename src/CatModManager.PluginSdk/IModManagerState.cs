@@ -3,10 +3,16 @@ using System.Collections.Generic;
 
 namespace CatModManager.PluginSdk;
 
-/// <summary>Read-only snapshot of the current CMM session state, available to all plugins.</summary>
+/// <summary>The current CMM session as a plugin sees it, and what it may ask CMM to change.</summary>
 public interface IModManagerState
 {
     IReadOnlyList<IModInfo> ActiveMods          { get; }
+
+    /// <summary>
+    /// Every installed mod in load order, highest priority first, including the disabled ones —
+    /// which <see cref="ActiveMods"/> leaves out and a sorter still has to be able to reach.
+    /// </summary>
+    IReadOnlyList<IModInfo> AllMods             { get; }
     string?                 DataFolderPath      { get; }
     string?                 ModsFolderPath      { get; }
     string?                 DownloadsFolderPath { get; }
@@ -36,6 +42,17 @@ public interface IModManagerState
 
     /// <summary>Raised after a mod is successfully installed. Arguments: installed mod, source archive path.</summary>
     event Action<IModInfo, string>? ModInstalled;
+
+    /// <summary>
+    /// Puts the named mods in the given order, highest priority first.
+    ///
+    /// Only the positions those mods already occupy are refilled, so a plugin that sorts one kind of
+    /// file reorders that kind and moves nothing else. A mod not named keeps its place; one that is
+    /// named twice, or is no longer installed, is dropped from the sequence.
+    ///
+    /// The pinned band still wins: a mod cannot be ordered into or out of it this way.
+    /// </summary>
+    void SetLoadOrder(IEnumerable<IModInfo> ordered);
 
     /// <summary>Requests CMM to install the given archive as a mod.</summary>
     void RequestInstallMod(string archivePath);

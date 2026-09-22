@@ -114,7 +114,7 @@ public class NexusRequirementStateTests : IDisposable
         public string Version     { get; set; } = "1.0.0";
         public string Group    { get; set; } = "Uncategorized";
         public string ModRootPath { get; }      = path;
-        public bool   IsEnabled   => true;
+        public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => 0;
     }
 
@@ -127,6 +127,7 @@ public class NexusRequirementStateTests : IDisposable
     private sealed class FakeState : IModManagerState
     {
         public IReadOnlyList<IModInfo> ActiveMods { get; set; } = [];
+        public IReadOnlyList<IModInfo> AllMods    => ActiveMods;
 
         public string? DataFolderPath      => null;
         public string? ModsFolderPath      => null;
@@ -141,6 +142,7 @@ public class NexusRequirementStateTests : IDisposable
         public event Action<string>?           ProfileChanged;
         public event Action<IModInfo, string>? ModInstalled;
 
+        public void SetLoadOrder(IEnumerable<IModInfo> ordered) { }
         public void RequestInstallMod(string archivePath) { }
         public void RequestInstallMod(string archivePath, FomodPreset? fomodPreset) { }
         public void SetInstallFolderHint(string? existingFolderPath) { }

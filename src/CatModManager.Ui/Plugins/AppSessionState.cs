@@ -12,6 +12,7 @@ public sealed class AppSessionState
 {
 
     public IReadOnlyList<IModInfo> ActiveMods        { get; set; } = [];
+    public IReadOnlyList<IModInfo> AllMods           { get; set; } = [];
     public string?                 DataFolderPath    { get; set; }
     public string?                 ModsFolderPath    { get; set; }
     public string?                 DownloadsFolderPath { get; set; }
@@ -28,6 +29,11 @@ public sealed class AppSessionState
 
     /// <summary>Wired by MainWindowViewModel to execute AddModCommand on the UI thread.</summary>
     public Action<string, FomodPreset?>? RequestInstallModAction { get; set; }
+
+    /// <summary>Wired by MainWindowViewModel to reorder the mod list on the UI thread.</summary>
+    public Action<IEnumerable<IModInfo>>? SetLoadOrderAction { get; set; }
+
+    internal void SetLoadOrder(IEnumerable<IModInfo> ordered) => SetLoadOrderAction?.Invoke(ordered);
 
     /// <summary>
     /// Temporarily holds a FOMOD preset between RequestInstallMod and the actual install.
