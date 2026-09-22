@@ -85,16 +85,42 @@ public class OverwriteReviewTests
             review.Decisions().OrderBy(d => d.RelPath, System.StringComparer.Ordinal));
     }
 
+    /// <summary>
+    /// Rows answered one by one stay one by one. Folding them because they happen to agree would
+    /// promote them into a rule over the folder — and the folder keeps files nobody has seen yet.
+    /// </summary>
     [Fact]
-    public void AgreeingAgainFoldsTheFolderBackIntoOneDecision()
+    public void AnsweringEveryRowOfAFolderIsNotARuleOverTheFolder()
     {
         var review = Review(("enbcache/a.bin", 2), ("enbcache/rebuild.tmp", 1));
 
         Node(review.Root, "enbcache/a.bin").Disposition       = FileDisposition.Ignore;
         Node(review.Root, "enbcache/rebuild.tmp").Disposition = FileDisposition.Ignore;
 
-        Assert.Equal(FileDisposition.Ignore, Node(review.Root, "enbcache").Disposition);
-        Assert.Single(review.Decisions());
+        Assert.Null(Node(review.Root, "enbcache").Disposition);
+        Assert.Equal(
+            [
+                new FileDecision("enbcache/a.bin",       FileDisposition.Ignore),
+                new FileDecision("enbcache/rebuild.tmp", FileDisposition.Ignore),
+            ],
+            review.Decisions().OrderBy(d => d.RelPath, System.StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    /// The lone file in a chain of folders is still just that file. Its answer cannot become a rule
+    /// over the game's own mod folder, where the next thing to appear would be swept up unseen.
+    /// </summary>
+    [Fact]
+    public void AnsweringTheOnlyFileDecidesTheFileAndNotItsFolders()
+    {
+        var review = Review(("archive/pc/mod/modlist.txt", 378));
+
+        Node(review.Root, "archive/pc/mod/modlist.txt").Disposition = FileDisposition.Capture;
+
+        Assert.Equal(
+            new FileDecision("archive/pc/mod/modlist.txt", FileDisposition.Capture),
+            Assert.Single(review.Decisions()));
+        Assert.Null(Node(review.Root, "archive").Disposition);
     }
 
     [Fact]

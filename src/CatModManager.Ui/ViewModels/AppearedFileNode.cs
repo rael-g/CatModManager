@@ -10,13 +10,15 @@ namespace CatModManager.Ui.ViewModels;
 /// A file or folder that turned up in the game folder during the session, and what the user has said
 /// should become of it.
 ///
-/// A folder has no disposition of its own: it shows what its children agree on, and null when they
-/// do not — or when nobody has decided yet. Setting one on a folder sets it on everything under it,
-/// which is what lets a cache of a thousand files be answered with one click and one exception.
+/// Answering a folder answers everything under it, which is what lets a cache of a thousand files be
+/// answered with one click and one exception. A folder never adopts what its children happen to
+/// agree on: a decision on a folder is a standing rule over paths nobody has seen yet, and only the
+/// user asking for one makes it one.
 /// </summary>
 public class AppearedFileNode : FileTreeNode
 {
     private FileDisposition? _disposition;
+    private bool             _answered;
 
     /// <summary>
     /// What is to become of this. Null is the answer nobody gave — the file stays where it is and
@@ -27,8 +29,8 @@ public class AppearedFileNode : FileTreeNode
         get => _disposition;
         set
         {
-            Apply(value);
-            (Parent as AppearedFileNode)?.Recompute();
+            Answer(value);
+            (Parent as AppearedFileNode)?.Reconsider();
         }
     }
 
@@ -64,9 +66,9 @@ public class AppearedFileNode : FileTreeNode
               (relPath, name) => new AppearedFileNode(relPath, name));
 
     /// <summary>
-    /// The decisions to record, folded to the shallowest path that carries them: a folder everything
-    /// under which was answered the same way is one decision, not one per file. Undecided branches
-    /// yield nothing.
+    /// The decisions to record, folded to the shallowest path the user actually answered: a folder
+    /// answered as a folder is one decision, not one per file. Rows answered one by one stay one by
+    /// one, even when they all say the same thing. Undecided branches yield nothing.
     ///
     /// The root never folds. A decision on it would read as a standing rule over the whole game
     /// folder, covering files nobody has seen — and answering for what was on screen is the only
@@ -77,7 +79,7 @@ public class AppearedFileNode : FileTreeNode
 
     private IEnumerable<FileDecision> Fold()
     {
-        if (_disposition is { } d)
+        if (_answered && _disposition is { } d)
         {
             yield return new FileDecision(RelPath, d);
             yield break;
@@ -87,10 +89,12 @@ public class AppearedFileNode : FileTreeNode
             yield return decision;
     }
 
-    private void Apply(FileDisposition? disposition)
+    private void Answer(FileDisposition? disposition)
     {
         Set(disposition);
-        foreach (var child in Kids) child.Apply(disposition);
+        _answered = disposition is not null;
+
+        foreach (var child in Kids) child.Answer(disposition);
     }
 
     private void Set(FileDisposition? disposition)
@@ -101,13 +105,22 @@ public class AppearedFileNode : FileTreeNode
         OnPropertyChanged(nameof(IsIgnore));
     }
 
-    /// <summary>What the children agree on, or null when they do not. Folders only reflect.</summary>
-    private void Recompute()
+    /// <summary>
+    /// A folder stops claiming an answer the moment anything under it stops matching it, so that the
+    /// exception is recorded instead of being swallowed by the rule it contradicts.
+    /// </summary>
+    private void Reconsider()
     {
-        var first = Kids.First()._disposition;
-        var agreed = Kids.All(c => c._disposition == first) ? first : null;
+        if (_answered && !AgreesWith(_disposition))
+        {
+            Set(null);
+            _answered = false;
+        }
 
-        Set(agreed);
-        (Parent as AppearedFileNode)?.Recompute();
+        (Parent as AppearedFileNode)?.Reconsider();
     }
+
+    private bool AgreesWith(FileDisposition? disposition) => IsDirectory
+        ? Kids.All(c => c.AgreesWith(disposition))
+        : _disposition == disposition;
 }
