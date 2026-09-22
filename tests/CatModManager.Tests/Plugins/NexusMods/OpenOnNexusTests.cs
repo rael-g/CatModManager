@@ -67,7 +67,7 @@ public class OpenOnNexusTests : IDisposable
         public string Version     { get; set; } = "1.0";
         public string Group    { get; set; } = "Uncategorized";
         public string ModRootPath => path;
-        public bool   IsEnabled   => true;
+        public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => 0;
     }
 

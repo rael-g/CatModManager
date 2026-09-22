@@ -167,7 +167,7 @@ public class PakOrderRewriterTests : IDisposable
         public string Version     { get; set; } = "1.0.0";
         public string Group    { get; set; } = "Uncategorized";
         public string ModRootPath => "";
-        public bool   IsEnabled   => true;
+        public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => priority;
     }
 }

@@ -304,6 +304,10 @@ public partial class MainWindowViewModel : ObservableObject
                 catch (Exception ex) { _logService.LogError($"Install of '{path}' failed", ex); }
             });
 
+        _sessionState.SetLoadOrderAction = ordered =>
+            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
+                ModList.ApplyLoadOrder(ordered.OfType<Mod>()));
+
         _logService.OnLog += AddLog;
         RegisterOwnFolderTargets();
         Vfs.AdoptWhatIsAlreadyMounted();
@@ -845,6 +849,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         var active = ModList.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).OrderBy(m => m.Priority).ToList();
         _sessionState.ActiveMods = active;
+        _sessionState.AllMods    = ModList.AllMods.ToList();
         _sessionState.NexusDomain = GameConfig.ActiveGameSupport?.NexusDomain;
         _sessionState.SteamAppId = GameConfig.ActiveGameSupport?.SteamAppId ?? 0;
         _sessionState.GameId = GameConfig.ActiveGameSupport?.GameId;

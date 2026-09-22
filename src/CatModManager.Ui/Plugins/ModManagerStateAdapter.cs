@@ -15,6 +15,7 @@ public class ModManagerStateAdapter : IModManagerState
     public ModManagerStateAdapter(AppSessionState state) => _state = state;
 
     public IReadOnlyList<IModInfo> ActiveMods        => _state.ActiveMods;
+    public IReadOnlyList<IModInfo> AllMods           => _state.AllMods;
     public string? DataFolderPath      => _state.DataFolderPath;
     public string? ModsFolderPath      => _state.ModsFolderPath;
     public string? DownloadsFolderPath => _state.DownloadsFolderPath;
@@ -32,6 +33,9 @@ public class ModManagerStateAdapter : IModManagerState
         add    => _state.ModInstalled += value;
         remove => _state.ModInstalled -= value;
     }
+
+    public void SetLoadOrder(IEnumerable<IModInfo> ordered) =>
+        _state.SetLoadOrder(ordered);
 
     public void RequestInstallMod(string archivePath) =>
         _state.RequestInstall(archivePath);
