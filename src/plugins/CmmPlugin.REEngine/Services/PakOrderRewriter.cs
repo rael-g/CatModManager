@@ -32,7 +32,7 @@ public sealed class PakOrderRewriter(IPluginLogger log) : IDeployPathRewriter, I
     /// </summary>
     public Task OnBeforeMountAsync(MountInfo info)
     {
-        _isReEngine = ReEngineDetector.Detect(null, info.GameFolderPath) != null;
+        _isReEngine = ReEngineDetector.Detect(info.GameExecutablePath, info.GameFolderPath) != null;
 
         int highest = info.ActiveMods.Count == 0 ? 0 : info.ActiveMods.Max(m => m.Priority);
         _width = Math.Max(MinWidth, highest.ToString(CultureInfo.InvariantCulture).Length);

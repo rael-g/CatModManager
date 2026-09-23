@@ -363,8 +363,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         var mountInfo = new MountInfo
         {
-            GameFolderPath = options.GameFolderPath,
-            ActiveMods     = options.ActiveMods.Cast<IModInfo>().ToList()
+            GameFolderPath     = options.GameFolderPath,
+            ActiveMods         = options.ActiveMods.Cast<IModInfo>().ToList(),
+            GameId             = options.GameDefinitionId,
+            GameExecutablePath = options.GameExecutablePath
         };
         foreach (var hook in _vfsHooks)
             await hook.OnBeforeMountAsync(mountInfo);

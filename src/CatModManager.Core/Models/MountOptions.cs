@@ -7,6 +7,12 @@ public class MountOptions
     /// <summary>Real game root folder (e.g. C:\Games\Skyrim\). Never touched by the VFS.</summary>
     public string? GameFolderPath { get; set; }
 
+    /// <summary>The game definition in force, or null when the game is managed generically.</summary>
+    public string? GameDefinitionId { get; set; }
+
+    /// <summary>The executable named for this game, which may be a launcher or a wrapper.</summary>
+    public string? GameExecutablePath { get; set; }
+
     public List<Mod> ActiveMods { get; set; } = new();
 
     /// <summary>
