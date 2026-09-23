@@ -331,7 +331,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         var res = await _vfsOrchestrator.MountAsync(new MountOptions
         {
-            GameFolderPath = config.BaseFolderPath,
+            GameFolderPath     = config.BaseFolderPath,
+            GameDefinitionId   = config.ActiveGameSupport?.GameId,
+            GameExecutablePath = config.GameExecutablePath,
             ActiveMods     = modList.AllMods.Where(m => m.IsEnabled && m.IsUsable).ToList(),
             MountPoints    = config.EffectiveMountPoints.ToList(),
             WorkingFolders = new List<string> { config.ModsFolderPath ?? "", config.DownloadsFolderPath ?? "" },

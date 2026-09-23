@@ -49,6 +49,28 @@ public class PakOrderRewriterTests : IDisposable
         }).GetAwaiter().GetResult();
 
     /// <summary>
+    /// The engine's own archive is what a launcher-started game does not have next to it, and the
+    /// executable the user named is then the only thing that identifies the game. The hook is told
+    /// which one that is, so it recognises what a look at the folder alone would miss.
+    /// </summary>
+    [Fact]
+    public void TheNamedExecutableIdentifiesTheGameWhenTheFolderDoesNot()
+    {
+        string elsewhere = Path.Combine(_gameFolder, "Launched");
+        Directory.CreateDirectory(elsewhere);
+
+        var rewriter = new PakOrderRewriter(_log);
+        rewriter.OnBeforeMountAsync(new MountInfo
+        {
+            GameFolderPath     = elsewhere,
+            GameExecutablePath = Path.Combine(_gameFolder, "re4.exe"),
+            ActiveMods         = [new StubMod(7)]
+        }).GetAwaiter().GetResult();
+
+        Assert.Equal(@"pak_mods\007_mod.pak", rewriter.Rewrite(@"pak_mods\mod.pak", new StubMod(7)));
+    }
+
+    /// <summary>
     /// Unreal ships .pak too, and a folder called pak_mods means nothing to it. Prefixing those
     /// would rename files of a game this plugin knows nothing about.
     /// </summary>

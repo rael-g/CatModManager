@@ -7,5 +7,22 @@ public sealed class MountInfo
 {
     public string? GameFolderPath { get; init; }
     public IReadOnlyList<IModInfo> ActiveMods { get; init; } = [];
+
+    /// <summary>
+    /// The game definition in force, or null when the game is being managed generically. It says
+    /// what the user configured, which is not the same as what the folder contains — a hook that
+    /// needs to know the engine still has to look.
+    /// </summary>
+    public string? GameId { get; init; }
+
+    /// <summary>
+    /// The executable the user named for this game, or null when they named none.
+    ///
+    /// Carried because it is not derivable from <see cref="GameFolderPath"/> and it is often the
+    /// only thing that names the title: a folder holds the engine's files, while the executable is
+    /// what distinguishes two games built on it. It may also be a launcher or a wrapper script
+    /// rather than the game.
+    /// </summary>
+    public string? GameExecutablePath { get; init; }
 }
 
