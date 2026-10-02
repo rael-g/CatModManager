@@ -186,8 +186,8 @@ public partial class InstallLayoutDialog : Window
     }
 
     /// <summary>
-    /// Says on screen what the picks add up to: which one is the mod, which ones fold into it, and
-    /// that the last pick is the one that wins a file two of them both carry.
+    /// Says on screen what the picks add up to: how many folders are becoming one mod, and that the
+    /// last pick is the one that wins a file two of them both carry.
     /// </summary>
     private void ShowMergeState()
     {
@@ -196,7 +196,7 @@ public partial class InstallLayoutDialog : Window
         _separate.IsVisible  = _rows.Count > 1;
         _mergeHint.IsVisible = merging;
         _mergeHint.Text      = merging
-            ? $"One mod, built in this order. A file in more than one folder comes from {_rows.Count}."
+            ? $"{_rows.Count} folders, one mod. A file in more than one of them comes from the last you picked."
             : "";
 
         foreach (var row in _rows)

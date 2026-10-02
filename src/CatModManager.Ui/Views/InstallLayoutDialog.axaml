@@ -50,10 +50,13 @@
             </TreeView>
         </Border>
 
-        <ItemsControl Grid.Row="2" Name="RootRows">
+        <ScrollViewer Grid.Row="2" MaxHeight="170" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl Name="RootRows">
             <ItemsControl.ItemTemplate>
                 <DataTemplate x:DataType="vm:InstallRootRow">
-                    <Grid ColumnDefinitions="Auto, *, 160" ColumnSpacing="8" Margin="0,0,0,4">
+                    <Grid ColumnDefinitions="Auto, *, 160" ColumnSpacing="8" Margin="0,0,0,4"
+                          IsVisible="{Binding IsOwnMod}">
                         <TextBlock Grid.Column="0" Text="{Binding Position}" FontSize="12" MinWidth="14"
                                    VerticalAlignment="Center" HorizontalAlignment="Right"
                                    Foreground="{DynamicResource TextMuted}"/>
@@ -73,6 +76,7 @@
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
         </ItemsControl>
+        </ScrollViewer>
 
         <StackPanel Grid.Row="3" Spacing="4">
             <TextBlock Name="MergeHint" FontSize="11" TextWrapping="Wrap"
