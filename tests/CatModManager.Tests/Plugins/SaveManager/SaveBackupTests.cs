@@ -52,6 +52,27 @@ public class SaveBackupTests : IDisposable
     }
 
     /// <summary>
+    /// A folder picker hands back a path ending in a separator, which is the same folder — the load
+    /// must not build its staging and outgoing directories inside the saves it is replacing.
+    /// </summary>
+    [Fact]
+    public async Task Load_IntoAPathEndingInASeparator_ReplacesTheSaves_AndLeavesNothingInside()
+    {
+        string saves = MakeSaves("Saves", ("progress.dat", "chapter one"));
+        var service = new SaveBackupService(_tempDir, _log);
+
+        await service.CreateAsync("game", saves, "before the ending");
+
+        File.WriteAllText(Path.Combine(saves, "progress.dat"), "chapter two");
+
+        var slot = service.ListSlots("game").Single(s => s.Label == "before the ending");
+        await service.LoadAsync(slot, saves + Path.DirectorySeparatorChar, "game");
+
+        Assert.Equal("chapter one", File.ReadAllText(Path.Combine(saves, "progress.dat")));
+        Assert.Empty(Directory.GetDirectories(saves));
+    }
+
+    /// <summary>
     /// The whole point of the feature: a slot the user named is theirs until they delete it. The
     /// previous implementation capped every backup at 15 and pruned the oldest, so the save someone
     /// made before an ending would silently disappear after enough launches.
