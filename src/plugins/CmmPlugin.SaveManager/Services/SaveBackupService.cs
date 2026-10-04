@@ -123,6 +123,10 @@ public class SaveBackupService
     {
         VerifyArchive(slot.FilePath);
 
+        // A trailing separator would turn both siblings below into children, and moving the folder
+        // into itself fails with the saves half-replaced.
+        saveFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(saveFolder));
+
         if (Directory.Exists(saveFolder) && Directory.EnumerateFileSystemEntries(saveFolder).Any())
         {
             string? safety = await CreateAsync(gameId, saveFolder, "before load", SaveSlotKind.PreLoad);
