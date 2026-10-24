@@ -82,7 +82,9 @@ public class FomodModInstaller : IModInstaller
         });
 
         if (result != null && result.IsSuccess && !string.IsNullOrEmpty(config.WrapperPrefix))
-            result = InstallResult.Success(ApplyWrapperPrefix(result.FileMapping, config.WrapperPrefix));
+            result = InstallResult.Success(result.Parts
+                .Select(p => p with { FileMapping = ApplyWrapperPrefix(p.FileMapping, config.WrapperPrefix) })
+                .ToList());
 
         return result ?? InstallResult.Failure("Installation cancelled.");
     }

@@ -157,9 +157,15 @@ public partial class ModInstallationCoordinator : ObservableObject
         string suggestedName = SuggestedName(sourcePath);
         var hint = _sessionState.ConsumeInstallFolderHint();
 
-        if (chosenInstaller != null || AskInstallLayout == null)
+        if (chosenInstaller != null)
         {
-            await InstallOneAsync(sourcePath, suggestedName, null, mountPointId, chosenInstaller, hint);
+            await InstallWithPluginAsync(sourcePath, suggestedName, mountPointId, chosenInstaller, hint);
+            return;
+        }
+
+        if (AskInstallLayout == null)
+        {
+            await InstallOneAsync(sourcePath, suggestedName, null, mountPointId, hint);
             return;
         }
 
@@ -191,16 +197,60 @@ public partial class ModInstallationCoordinator : ObservableObject
                 merged.AddRange(ArchiveLayout.MappingForRoot(root.Path, entries));
 
             await InstallOneAsync(sourcePath, answer.Primary.Name, merged,
-                                  answer.Primary.MountPointId, null, hint);
+                                  answer.Primary.MountPointId, hint);
             return;
         }
 
         foreach (var root in answer.Roots)
         {
             await InstallOneAsync(sourcePath, root.Name,
-                                  ArchiveLayout.MappingForRoot(root.Path, entries), root.MountPointId, null, hint);
+                                  ArchiveLayout.MappingForRoot(root.Path, entries), root.MountPointId, hint);
             hint = default;
         }
+    }
+
+    /// <summary>
+    /// Runs the plugin installer, then installs each part it returns as its own row. The folder
+    /// hint names one mod, so it only applies when the installer returns exactly one part.
+    /// </summary>
+    private async Task InstallWithPluginAsync(
+        string sourcePath,
+        string suggestedName,
+        string? mountPointId,
+        IModInstaller installer,
+        (bool Answered, string? Folder) hint)
+    {
+        var ctx = new SimpleInstallContext(_gameConfigProvider().ModsFolderPath!,
+            new LogServiceAdapter(_logService), _sessionState.ConsumePendingPreset());
+
+        InstallResult? result;
+        try { result = await installer.InstallAsync(sourcePath, ctx); }
+        catch (Exception ex)
+        {
+            _logService.LogError($"Installer {installer.GetType().Name} failed", ex);
+            StatusMessage = $"Install failed: {Path.GetFileName(sourcePath)} — {ex.Message}";
+            return;
+        }
+
+        if (result == null || !result.IsSuccess || result.Parts.Count == 0)
+        {
+            if (!string.IsNullOrWhiteSpace(result?.ErrorMessage))
+            {
+                _logService.LogError("Installer reported a failure", new InvalidOperationException(result!.ErrorMessage));
+                StatusMessage = $"Install failed: {Path.GetFileName(sourcePath)} — {result.ErrorMessage}";
+            }
+            else
+            {
+                StatusMessage = "Install cancelled.";
+            }
+            return;
+        }
+
+        if (result.Parts.Count > 1) hint = default;
+
+        foreach (var part in result.Parts)
+            await InstallOneAsync(sourcePath, part.Name ?? suggestedName, part.FileMapping,
+                                  part.MountPointId ?? mountPointId, hint);
     }
 
     /// <summary>
@@ -212,7 +262,6 @@ public partial class ModInstallationCoordinator : ObservableObject
         string baseName,
         FileMapping? layoutMapping,
         string? mountPointId,
-        IModInstaller? chosenInstaller,
         (bool Answered, string? Folder) hint)
     {
         var config  = _gameConfigProvider();
@@ -281,35 +330,11 @@ public partial class ModInstallationCoordinator : ObservableObject
             var stages = _uiExtensionHost?.PostInstallStages ?? (IReadOnlyList<IPostInstallStage>)Array.Empty<IPostInstallStage>();
 
             Task<string> installTask;
-            if (chosenInstaller != null || stages.Count > 0 || layoutMapping != null)
+            if (stages.Count > 0 || layoutMapping != null)
             {
-                var ctx = new SimpleInstallContext(targetBaseDir, new LogServiceAdapter(_logService),
-                    chosenInstaller != null ? _sessionState.ConsumePendingPreset() : null);
+                var ctx = new SimpleInstallContext(targetBaseDir, new LogServiceAdapter(_logService), null);
 
-                FileMapping mapping;
-                if (chosenInstaller != null)
-                {
-                    var installResult = await chosenInstaller.InstallAsync(sourcePath, ctx);
-                    if (installResult == null || !installResult.IsSuccess)
-                    {
-                        if (!string.IsNullOrWhiteSpace(installResult?.ErrorMessage))
-                        {
-                            await FailAsync(targetMod, new InvalidOperationException(installResult!.ErrorMessage!), "Installer reported a failure");
-                            return;
-                        }
-
-                        if (!isUpdate) modList.AllMods.Remove(targetMod);
-                        targetMod.IsInstalling = false;
-                        modList.RebuildDisplayedMods();
-                        StatusMessage = "Install cancelled.";
-                        return;
-                    }
-                    mapping = installResult.FileMapping;
-                }
-                else
-                {
-                    mapping = layoutMapping ?? ArchiveLayout.MappingForRoot("", Entries(sourcePath));
-                }
+                var mapping = layoutMapping ?? ArchiveLayout.MappingForRoot("", Entries(sourcePath));
 
                 foreach (var stage in stages)
                     mapping = await stage.TransformAsync(sourcePath, mapping, ctx);
