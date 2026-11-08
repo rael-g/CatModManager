@@ -63,4 +63,29 @@ public class GameLaunchServiceTests
         Assert.False(result.IsSuccess);
         Assert.Contains("Could not start game process", result.ErrorMessage);
     }
+
+    [Fact]
+    public async Task AHookCanReplaceWhatIsLaunched()
+    {
+        var support = Substitute.For<IGameSupport>();
+        support.GetLaunchArguments(Arg.Any<IEnumerable<Mod>>()).Returns("");
+
+        var service = new GameLaunchService(_processService, _logService, [new StartsALoader()]);
+
+        await service.LaunchGameAsync("game.exe", "-extra", support, Enumerable.Empty<Mod>());
+
+        await _processService.Received(1).StartProcessAsync("loader.exe", "--game game.exe -extra", false);
+    }
+
+    private sealed class StartsALoader : IGameLaunchHook
+    {
+        public Task OnBeforeLaunchAsync(LaunchContext ctx)
+        {
+            ctx.Arguments = $"--game {ctx.ExecutablePath} {ctx.Arguments}";
+            ctx.ExecutablePath = "loader.exe";
+            return Task.CompletedTask;
+        }
+
+        public Task OnAfterExitAsync(LaunchContext ctx) => Task.CompletedTask;
+    }
 }
