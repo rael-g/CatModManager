@@ -42,7 +42,7 @@ public class ConcurrentInstallLimitTests
                 (_, _) => { });
 
             var installs = Enumerable.Range(0, 6)
-                .Select(i => installer.InstallModAtMountPointAsync(Path.Combine(modsFolder, $"Mod{i}.zip"), null))
+                .Select(i => installer.InstallModAtMountPointAsync(TestArchive.At(Path.Combine(modsFolder, $"Mod{i}.zip")), null))
                 .ToArray();
 
             await Task.Delay(600);

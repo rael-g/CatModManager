@@ -50,7 +50,7 @@ public class InstallPersistsTests
                 () => modList,
                 (mod, _) => notified.Add(mod));
 
-            await installer.InstallModAtMountPointAsync(Path.Combine(modsFolder, "MyMod.zip"), null);
+            await installer.InstallModAtMountPointAsync(TestArchive.At(Path.Combine(modsFolder, "MyMod.zip")), null);
 
             var mod = Assert.Single(notified);
             Assert.Equal("MyMod", mod.Name);

@@ -98,7 +98,7 @@ public class FailedInstallFeedbackTests
         }
     }
 
-    private static string ArchivePath => Path.Combine(Path.GetTempPath(), "MyMod.zip");
+    private static string ArchivePath => TestArchive.At(Path.Combine(Path.GetTempPath(), "MyMod.zip"));
 
     private static (ModInstallationCoordinator, ModListViewModel) Build(IModManagementService management)
     {

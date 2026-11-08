@@ -27,6 +27,9 @@ public class InstallResult
             ? throw new ArgumentException("An install produces at least one part.", nameof(parts))
             : new() { IsSuccess = true, Parts = parts };
 
+    /// <summary>The user backed out. Nothing installs and nothing is reported as failed.</summary>
+    public static InstallResult Cancelled() => new() { IsSuccess = false };
+
     public static InstallResult Failure(string error) =>
         new() { IsSuccess = false, ErrorMessage = error };
 }

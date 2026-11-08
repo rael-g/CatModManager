@@ -69,7 +69,7 @@ public class BugReproductionTests : IDisposable
         Directory.CreateDirectory(modsDir);
         vm.GameConfig.ModsFolderPath = modsDir;
         
-        string archivePath = Path.GetFullPath(Path.Combine(_tempDir, "AwesomeMod_v1.zip"));
+        string archivePath = TestArchive.At(Path.GetFullPath(Path.Combine(_tempDir, "AwesomeMod_v1.zip")));
         string expectedInstallPath = Path.GetFullPath(Path.Combine(modsDir, "AwesomeMod_v1"));
         mockModManagementService.ResultPath = expectedInstallPath;
 

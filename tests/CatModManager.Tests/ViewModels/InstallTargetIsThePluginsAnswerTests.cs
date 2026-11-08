@@ -111,7 +111,7 @@ public class InstallTargetIsThePluginsAnswerTests
         }
 
         public Task InstallAsync(string archiveName) =>
-            _installer.InstallModAtMountPointAsync(Path.Combine(_modsFolder, archiveName + ".zip"), null);
+            _installer.InstallModAtMountPointAsync(TestArchive.At(Path.Combine(_modsFolder, archiveName + ".zip")), null);
 
         public ValueTask DisposeAsync()
         {

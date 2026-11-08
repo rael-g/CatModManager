@@ -157,63 +157,17 @@ public partial class ModInstallationCoordinator : ObservableObject
         string suggestedName = SuggestedName(sourcePath);
         var hint = _sessionState.ConsumeInstallFolderHint();
 
-        if (chosenInstaller != null)
-        {
-            await InstallWithPluginAsync(sourcePath, suggestedName, mountPointId, chosenInstaller, hint);
-            return;
-        }
+        var installer = chosenInstaller ?? new LayoutModInstaller(
+            AskInstallLayout, Entries, config.EffectiveMountPoints, mountPointId, suggestedName);
 
-        if (AskInstallLayout == null)
-        {
-            await InstallOneAsync(sourcePath, suggestedName, null, mountPointId, hint);
-            return;
-        }
-
-        IReadOnlyList<string> entries;
-        try { entries = Entries(sourcePath); }
-        catch (Exception ex)
-        {
-            _logService.LogError($"Could not read '{Path.GetFileName(sourcePath)}'", ex);
-            StatusMessage = $"Could not read '{Path.GetFileName(sourcePath)}' — {ex.Message}";
-            return;
-        }
-
-        if (entries.Count == 0)
-        {
-            StatusMessage = $"'{Path.GetFileName(sourcePath)}' has nothing in it — nothing to install.";
-            _logService.Log(StatusMessage);
-            return;
-        }
-
-        var answer  = await AskInstallLayout(new InstallLayoutRequest(
-            sourcePath, entries, config.EffectiveMountPoints, mountPointId, suggestedName));
-
-        if (answer == null || answer.Roots.Count == 0) { StatusMessage = "Install cancelled."; return; }
-
-        if (answer.Merge && answer.Roots.Count > 1)
-        {
-            var merged = new FileMapping();
-            foreach (var root in answer.Roots)
-                merged.AddRange(ArchiveLayout.MappingForRoot(root.Path, entries));
-
-            await InstallOneAsync(sourcePath, answer.Primary.Name, merged,
-                                  answer.Primary.MountPointId, hint);
-            return;
-        }
-
-        foreach (var root in answer.Roots)
-        {
-            await InstallOneAsync(sourcePath, root.Name,
-                                  ArchiveLayout.MappingForRoot(root.Path, entries), root.MountPointId, hint);
-            hint = default;
-        }
+        await InstallWithAsync(sourcePath, suggestedName, mountPointId, installer, hint);
     }
 
     /// <summary>
-    /// Runs the plugin installer, then installs each part it returns as its own row. The folder
+    /// Runs the installer, then installs each part it returns as its own row. The folder
     /// hint names one mod, so it only applies when the installer returns exactly one part.
     /// </summary>
-    private async Task InstallWithPluginAsync(
+    private async Task InstallWithAsync(
         string sourcePath,
         string suggestedName,
         string? mountPointId,
@@ -227,7 +181,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         try { result = await installer.InstallAsync(sourcePath, ctx); }
         catch (Exception ex)
         {
-            _logService.LogError($"Installer {installer.GetType().Name} failed", ex);
+            _logService.LogError($"Could not install '{Path.GetFileName(sourcePath)}'", ex);
             StatusMessage = $"Install failed: {Path.GetFileName(sourcePath)} — {ex.Message}";
             return;
         }
@@ -260,7 +214,7 @@ public partial class ModInstallationCoordinator : ObservableObject
     private async Task InstallOneAsync(
         string sourcePath,
         string baseName,
-        FileMapping? layoutMapping,
+        FileMapping mapping,
         string? mountPointId,
         (bool Answered, string? Folder) hint)
     {
@@ -329,23 +283,15 @@ public partial class ModInstallationCoordinator : ObservableObject
 
             var stages = _uiExtensionHost?.PostInstallStages ?? (IReadOnlyList<IPostInstallStage>)Array.Empty<IPostInstallStage>();
 
-            Task<string> installTask;
-            if (stages.Count > 0 || layoutMapping != null)
+            if (stages.Count > 0)
             {
                 var ctx = new SimpleInstallContext(targetBaseDir, new LogServiceAdapter(_logService), null);
-
-                var mapping = layoutMapping ?? ArchiveLayout.MappingForRoot("", Entries(sourcePath));
-
                 foreach (var stage in stages)
                     mapping = await stage.TransformAsync(sourcePath, mapping, ctx);
+            }
 
-                installTask = _modManagementService.InstallModFromMappingAsync(
-                    sourcePath, baseName, targetBaseDir, mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token);
-            }
-            else
-            {
-                installTask = _modManagementService.InstallModAsync(sourcePath, targetBaseDir, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token);
-            }
+            var installTask = _modManagementService.InstallModFromMappingAsync(
+                sourcePath, baseName, targetBaseDir, mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token);
 
             lock (_activeInstallTasks) _activeInstallTasks.Add(installTask);
             Exception? failure = null;
