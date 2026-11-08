@@ -18,8 +18,8 @@ public class BethesdaDetector
     private static IReadOnlySet<string> Masters(params string[] names) =>
         new HashSet<string>(names, StringComparer.OrdinalIgnoreCase);
 
-    private static readonly Dictionary<string, BethesdaGame> _known =
-        new(StringComparer.OrdinalIgnoreCase)
+    private static readonly KnownExecutables<BethesdaGame> _known = new(
+        new Dictionary<string, BethesdaGame>
         {
             ["SkyrimSE"] = new("Skyrim Special Edition", UsesStarFormat: true,
                 Masters("Skyrim.esm", "Update.esm", "Dawnguard.esm", "HearthFires.esm", "Dragonborn.esm")),
@@ -50,7 +50,7 @@ public class BethesdaDetector
                         "SFBGS003.esm", "SFBGS004.esm", "SFBGS006.esm",
                         "SFBGS007.esm", "SFBGS008.esm"),
                 CustomIniFile: "StarfieldCustom.ini"),
-        };
+        });
 
     /// <param name="gameFolder">
     /// The install folder CMM has configured for the profile. Checked because the configured
@@ -59,29 +59,8 @@ public class BethesdaDetector
     /// script. The install folder is what actually identifies the game, so it is worth more here
     /// than the command used to start it.
     /// </param>
-    public BethesdaGame? Detect(string? executablePath, string? gameFolder = null)
-    {
-        if (!string.IsNullOrEmpty(executablePath))
-        {
-            string exeName = Path.GetFileNameWithoutExtension(executablePath);
-            if (_known.TryGetValue(exeName, out var byName)) return byName;
-        }
-
-        return FindInFolder(gameFolder)
-            ?? FindInFolder(string.IsNullOrEmpty(executablePath) ? null : Path.GetDirectoryName(executablePath));
-    }
-
-    /// <summary>Looks for any known game executable sitting directly in <paramref name="dir"/>.</summary>
-    private BethesdaGame? FindInFolder(string? dir)
-    {
-        if (string.IsNullOrEmpty(dir)) return null;
-
-        foreach (var (knownExe, knownGame) in _known)
-            if (_fileService.FileExists(Path.Combine(dir, knownExe + ".exe")))
-                return knownGame;
-
-        return null;
-    }
+    public BethesdaGame? Detect(string? executablePath, string? gameFolder = null) =>
+        _known.Find(executablePath, gameFolder, _fileService.FileExists);
 
     public bool IsBethesdaExecutable(string? executablePath) => Detect(executablePath) != null;
 }
