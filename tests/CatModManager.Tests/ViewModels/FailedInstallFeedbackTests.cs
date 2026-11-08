@@ -125,22 +125,14 @@ public class FailedInstallFeedbackTests
 
     private sealed class ThrowingModManagement(string message) : IModManagementService
     {
-        public Task<string> InstallModAsync(string s, string t, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => Task.FromException<string>(new FileNotFoundException(message));
         public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => InstallModAsync(a, t, o, p, ct);
-        public Task<string> InstallModToRootAsync(string a, string n, string t, IProgress<double>? p = null, CancellationToken ct = default)
-            => InstallModAsync(a, t, null, p, ct);
+            => Task.FromException<string>(new FileNotFoundException(message));
     }
 
     /// <summary>Returns the empty path the real service returns when the token is tripped.</summary>
     private sealed class CancellingModManagement : IModManagementService
     {
-        public Task<string> InstallModAsync(string s, string t, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => Task.FromResult(string.Empty);
         public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => Task.FromResult(string.Empty);
-        public Task<string> InstallModToRootAsync(string a, string n, string t, IProgress<double>? p = null, CancellationToken ct = default)
             => Task.FromResult(string.Empty);
     }
 
@@ -148,12 +140,8 @@ public class FailedInstallFeedbackTests
     {
         public bool Succeed { get; set; }
 
-        public Task<string> InstallModAsync(string s, string t, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => Succeed ? Task.FromResult(installed) : Task.FromException<string>(new IOException("boom"));
         public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => InstallModAsync(a, t, o, p, ct);
-        public Task<string> InstallModToRootAsync(string a, string n, string t, IProgress<double>? p = null, CancellationToken ct = default)
-            => InstallModAsync(a, t, null, p, ct);
+            => Succeed ? Task.FromResult(installed) : Task.FromException<string>(new IOException("boom"));
     }
 
     private sealed class StubScanner : IModScanner
