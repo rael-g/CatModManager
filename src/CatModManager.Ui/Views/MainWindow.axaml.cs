@@ -51,7 +51,12 @@ public partial class MainWindow : Window
 
                 vm.StatusMessage = "Shutting down safely...";
 
-                await vm.Shutdown();
+                if (!await vm.Shutdown())
+                {
+                    _isShuttingDown = false;
+                    vm.StatusMessage = "Unmount did not finish.";
+                    return;
+                }
 
                 Close();
             }
@@ -81,6 +86,13 @@ public partial class MainWindow : Window
             CmmAsk.ConfirmAsync(this, "Unmount before closing?", $"{whatIsMounted} is still mounted.",
                                 confirmLabel: "Unmount", cancelLabel: "Leave mounted",
                                 destructive: false);
+
+        vm.Vfs.ConfirmCloseAfterFailedUnmount = whatIsLeft =>
+            CmmAsk.ConfirmAsync(this, "Unmount did not finish", whatIsLeft,
+                                confirmLabel: "Close anyway", cancelLabel: "Stay",
+                                destructive: true);
+
+        vm.Vfs.Tell = (title, detail) => CmmAsk.TellAsync(this, title, detail);
 
         GitHubUpdateChecker.UpdateAvailable += (tag, url) => _ = OfferUpdateAsync(tag, url);
 

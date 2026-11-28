@@ -194,6 +194,7 @@ public class HardlinkDriver : IFileSystemDriver
 
         var dirsToCheck = new HashSet<string>(PathComparer);
         var failed      = new List<HardlinkStateEntry>();
+        var reasons     = new List<UnrevertedFile>();
 
         var replaced = new HashSet<string>(PathComparer);
 
@@ -222,9 +223,10 @@ public class HardlinkDriver : IFileSystemDriver
                     TryClearHidden(e.DestPath);
                 }
             }
-            catch
+            catch (Exception ex)
             {
                 failed.Add(e);
+                reasons.Add(new UnrevertedFile(e.RelPath, ex.Message));
                 continue;
             }
 
@@ -263,9 +265,7 @@ public class HardlinkDriver : IFileSystemDriver
             _store.Save(_mountPoint, failed);
         }
 
-        throw new IOException(
-            $"{failed.Count} of {entries.Count} file(s) could not be reverted; " +
-            $"first: '{failed[0].DestPath}'");
+        throw new UnrevertedFilesException(_mountPoint ?? "", entries.Count, reasons);
     }
 
     private static void CollectAncestors(string path, HashSet<string> into)

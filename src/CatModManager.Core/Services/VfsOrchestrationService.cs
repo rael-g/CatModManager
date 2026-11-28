@@ -483,7 +483,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         catch (Exception ex)
         {
             _logService.LogError("Unmount failed", ex);
-            return OperationResult.Failure($"UNMOUNT ERROR: {ex.Message}", ex);
+            return OperationResult.Failure(UnmountFailure.Describe(ex), ex);
         }
     }
 
@@ -808,9 +808,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                         vfs.Dispose();
                         return true;
                     }
-                    catch (IOException) when (retries > 1)
+                    catch (UnrevertedFilesException ex) when (retries > 1)
                     {
-                        _logService.Log("[VFS] Files locked, retrying unmount...");
+                        _logService.Log($"[VFS] {ex.Files.Count} file(s) could not be put back yet " +
+                                        $"('{ex.Files[0].RelPath}': {ex.Files[0].Reason}). Trying again...");
                         await Task.Delay(1000);
                         retries--;
                     }

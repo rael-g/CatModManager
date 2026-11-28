@@ -911,18 +911,20 @@ public partial class MainWindowViewModel : ObservableObject
     /// event handler, which is void, so an exception escaping here ends the process rather than
     /// reaching anyone — the window disappears and the log's last line is whatever came before.
     /// </summary>
-    public async Task Shutdown()
+    /// <returns>False when the user chose to stay, with nothing shut down yet.</returns>
+    public async Task<bool> Shutdown()
     {
         _logService.Log("Shutdown detected...");
         try
         {
+            if (!await Vfs.CloseOutAsync(WhatIsMounted())) return false;
             await _pluginLoader.ShutdownAllAsync();
             Installer.CancelAll();
             await Installer.WaitForTasks();
-            await Vfs.CloseOutAsync(WhatIsMounted());
             Profiles.SaveLastOpened(GameManager.CurrentGame?.Id, ProfileManager.CurrentProfile?.Id);
         }
         catch (Exception ex) { _logService.LogError("Shutdown did not finish", ex); }
+        return true;
     }
 }
 

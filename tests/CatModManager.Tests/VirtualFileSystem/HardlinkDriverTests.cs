@@ -282,7 +282,7 @@ public class HardlinkDriverTests : IDisposable
         File.SetUnixFileMode(subDir, UnixFileMode.UserRead | UnixFileMode.UserExecute);
         try
         {
-            Assert.Throws<IOException>(() => driver.Unmount());
+            Assert.Throws<UnrevertedFilesException>(() => driver.Unmount());
             Assert.True(File.Exists(destFile), "The link is still deployed...");
             Assert.Single(_store.Load(_gameDir));  // ...so the state must still say so.
         }
