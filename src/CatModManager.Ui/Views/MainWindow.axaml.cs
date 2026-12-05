@@ -153,22 +153,6 @@ public partial class MainWindow : Window
 
         vm.Inspector.IndexOfTab = id => IndexOfVisibleTab(vm, id);
 
-        // Registered once even if the data context is set again: the views they cache are this
-        // window's.
-        if (!vm.InspectorTabs.OfType<BuiltinInspectorTab>().Any())
-        {
-            var builtins = BuiltinInspectorTab.Create();
-            for (int i = 0; i < builtins.Count; i++)
-                vm.InspectorTabs.Insert(i, builtins[i]);
-        }
-
-        if (!vm.WorkspaceTabs.OfType<BuiltinWorkspaceTab>().Any())
-        {
-            var builtins = BuiltinWorkspaceTab.Create();
-            for (int i = 0; i < builtins.Count; i++)
-                vm.WorkspaceTabs.Insert(i, builtins[i]);
-        }
-
         vm.WorkspaceTabs.CollectionChanged += (_, _) => RebuildWorkspaceTabs(vm);
         RebuildWorkspaceTabs(vm);
 

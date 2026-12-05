@@ -64,16 +64,10 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty] private string _statusMessage = "Ready";
     public LogTabViewModel LogTab { get; } = new();
-    /// <summary>
-    /// Every inspector tab, ours and contributed, in the order they are shown. The application's own
-    /// are put in front by the window; a plugin's are appended as it loads.
-    /// </summary>
+    /// <summary>Every inspector tab, CMM's and plugins', in the order they are shown.</summary>
     public ObservableCollection<IInspectorTab>   InspectorTabs         { get; } = new();
 
-    /// <summary>
-    /// Every workspace screen, ours and contributed, in the order they are shown. Same arrangement
-    /// as <see cref="InspectorTabs"/>: the application's own are put in front by the window.
-    /// </summary>
+    /// <summary>Every workspace screen, CMM's and plugins', in the order they are shown.</summary>
     public ObservableCollection<IWorkspaceTab>   WorkspaceTabs         { get; } = new();
 
     /// <summary>
