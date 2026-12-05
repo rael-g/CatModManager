@@ -34,11 +34,12 @@ public class CoreModelsAndSourcesTests : IDisposable
     {
         var paths = new Support.MockCatPathService(_tempDir);
 
-        var configService = new ConfigService(new AppDatabase(paths), new MockLogService());
+        var store = new MemoryPluginSettings();
+        var configService = new ConfigService(store, new AppDatabase(paths), new MockLogService());
         configService.Current.LastProfileName = "Test";
         configService.Save();
 
-        var config2 = new ConfigService(new AppDatabase(paths), new MockLogService());
+        var config2 = new ConfigService(store, new AppDatabase(paths), new MockLogService());
         Assert.Equal("Test", config2.Current.LastProfileName);
     }
 
@@ -52,12 +53,13 @@ public class CoreModelsAndSourcesTests : IDisposable
     {
         var paths = new Support.MockCatPathService(_tempDir);
 
-        var configService = new ConfigService(new AppDatabase(paths), new MockLogService());
+        var store = new MemoryPluginSettings();
+        var configService = new ConfigService(store, new AppDatabase(paths), new MockLogService());
         configService.Current.ModSortColumn    = "Name";
         configService.Current.ModSortAscending = false;
         configService.Save();
 
-        var reopened = new ConfigService(new AppDatabase(paths), new MockLogService());
+        var reopened = new ConfigService(store, new AppDatabase(paths), new MockLogService());
         Assert.Equal("Name", reopened.Current.ModSortColumn);
         Assert.False(reopened.Current.ModSortAscending);
     }

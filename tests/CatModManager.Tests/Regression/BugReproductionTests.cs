@@ -40,7 +40,7 @@ public class BugReproductionTests : IDisposable
         var mockProcessService = new MockProcessService();
         var mockFileService = new MockFileService();
         var db = new AppDatabase(_pathService);
-        var configService = new ConfigService(db, new MockLogService());
+        var configService = new ConfigService(new MemoryPluginSettings(), db, new MockLogService());
         var gameSupportService = new GameSupportService(_pathService, _logService);
 
         var vm = new MainWindowViewModel(
@@ -129,7 +129,7 @@ public class BugReproductionTests : IDisposable
         var mockProcessService = new MockProcessService();
         var mockFileService = new MockFileService();
         var db = new AppDatabase(_pathService);
-        var configService = new ConfigService(db, new MockLogService());
+        var configService = new ConfigService(new MemoryPluginSettings(), db, new MockLogService());
         var gameSupportService = new GameSupportService(_pathService, _logService);
 
         var vm = new MainWindowViewModel(

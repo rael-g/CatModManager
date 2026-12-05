@@ -32,7 +32,7 @@ public class ProfileRegressionTests : IDisposable
         var db = new AppDatabase(_pathService);
         _profileService = new SqliteProfileService(db);
         _gameService    = new SqliteGameService(db);
-        _configService = new ConfigService(db, new MockLogService());
+        _configService = new ConfigService(new MemoryPluginSettings(), db, new MockLogService());
         _gameSupportService = new GameSupportService(_pathService, _mockLog);
     }
 
