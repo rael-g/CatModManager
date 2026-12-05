@@ -83,7 +83,10 @@ public class PluginLoader
             {
                 if (Activator.CreateInstance(type) is ICmmPlugin plugin)
                 {
-                    var context = new PluginContext(_pluginLogger, _events, _ui, _state, _extractor, _pathService);
+                    var settings = new PluginSettingsFile(
+                        Path.Combine(_pathService.BaseDataPath, "plugins", plugin.Id, "settings.json"),
+                        new PhysicalFileService(), _pluginLogger);
+                    var context = new PluginContext(_pluginLogger, _events, _ui, _state, _extractor, _pathService, settings);
 
                     var host = _ui as UiExtensionHost;
                     if (host != null) host.AttributingTo = plugin.Id;
