@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Xunit;
 using NSubstitute;
 using CatModManager.Core.Services;
+using CatModManager.PluginSdk;
 namespace CatModManager.Tests.Core.Services;
 
 [Integration]
@@ -139,7 +140,8 @@ public class ProcessServiceTests
 
         await service.OpenFolderAsync(current);
 
-        _mockRunner.Received(1).Start(Arg.Is<ProcessStartInfo>(i => 
-            i.FileName.Contains("explorer") || i.FileName.Contains("xdg-open") || i.FileName == current));
+        var expected = DesktopOpen.CommandFor(current);
+        _mockRunner.Received(1).Start(Arg.Is<ProcessStartInfo>(i =>
+            i.FileName == expected.FileName && i.ArgumentList.SequenceEqual(expected.ArgumentList)));
     }
 }
