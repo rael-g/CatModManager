@@ -74,6 +74,19 @@ expect refused "merge with em dash" git merge -q --no-ff topic -m "merge: topic"
 git merge --abort
 expect accepted "merge with a body" git merge -q --no-ff topic -m "merge: topic" -m "body"
 
+git switch -qc conflicting
+echo "theirs $dash" >file
+git add file
+git commit -q --no-verify -m "chore: theirs"
+git switch -q main
+echo "ours" >file
+git add file
+git commit -q -m "chore: ours"
+git merge -q --no-ff conflicting >/dev/null 2>&1
+printf 'theirs %s\nours\n' "$dash" >file
+git add file
+expect accepted "conclude a conflicted merge" git commit -q -m "merge: conflicting"
+
 rm .git/hooks/commit-msg
 printf '#!/bin/sh\nexit 0\n' >.git/hooks/pre-commit
 expect refused "install over a foreign hook" sh "$eng/install-hooks.sh" "$repo"
