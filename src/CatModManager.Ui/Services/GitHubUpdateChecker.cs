@@ -69,12 +69,19 @@ public static class GitHubUpdateChecker
             {
                 log.Log("[Update] No releases published yet.");
             }
+            catch (Exception ex) when (IsUnreachable(ex))
+            {
+                log.Log($"[Update] Could not reach GitHub: {ex.Message}");
+            }
             catch (Exception ex)
             {
                 log.LogError("[Update] Check failed", ex);
             }
         });
     }
+
+    internal static bool IsUnreachable(Exception ex) =>
+        ex is HttpRequestException { StatusCode: null } or TaskCanceledException;
 
     private static Version GetLocalVersion()
     {
