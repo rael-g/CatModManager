@@ -100,13 +100,13 @@ public class FailedInstallFeedbackTests
 
     private static string ArchivePath => TestArchive.At(Path.Combine(Path.GetTempPath(), "MyMod.zip"));
 
-    private static (ModInstallationCoordinator, ModListViewModel) Build(IModManagementService management)
+    private static (ModInstallationCoordinator, ModLibrary) Build(IModManagementService management)
     {
         var gameConfig = new GameConfigViewModel(new StubGameSupports(), new StubDiscovery(), new MockLogService())
         {
             ModsFolderPath = Path.GetTempPath()
         };
-        var modList = new ModListViewModel();
+        var modList = new ModLibrary();
 
         var installer = new ModInstallationCoordinator(
             management,

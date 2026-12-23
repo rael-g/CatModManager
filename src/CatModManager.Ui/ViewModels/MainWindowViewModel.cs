@@ -46,6 +46,7 @@ public partial class MainWindowViewModel : ObservableObject
     public GameManagerViewModel    GameManager    { get; }
     public ProfileManagerViewModel ProfileManager { get; }
     public GameConfigViewModel      GameConfig     { get; }
+    public ModLibrary               Library        { get; } = new();
     public ModListViewModel         ModList        { get; }
     public ModInspectorViewModel    Inspector      { get; }
     public ExternalToolsViewModel   Tools          { get; }
@@ -102,31 +103,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     public void NotifySelectedModMountPointChanged() => OnPropertyChanged(nameof(SelectedModMountPointName));
 
-    /// <summary>
-    /// Puts a mod on the inspector, whichever screen it was clicked in. The two that can are the mod
-    /// list and the capture folders, and each clears the other's selection first — two highlighted
-    /// rows and one inspector is a screen saying two things at once.
-    /// </summary>
+    /// <summary>Puts a mod on the inspector. The screens follow it to keep their selections in step.</summary>
     private void ShowInInspector(Mod? mod)
     {
         Inspector.Show(mod);
         OnPropertyChanged(nameof(SelectedModMountPointName));
         OnPropertyChanged(nameof(SelectedModIsPinned));
-    }
-
-    private bool _isInspecting;
-
-    /// <summary>
-    /// Shows a mod from anywhere, the mod list following along: it selects the mod when it lists it,
-    /// and lets go of its own otherwise.
-    /// </summary>
-    private void Inspect(Mod? mod)
-    {
-        _isInspecting = true;
-        try { ModList.SelectedMod = mod != null && ModList.DisplayedMods.Contains(mod) ? mod : null; }
-        finally { _isInspecting = false; }
-
-        ShowInInspector(mod);
     }
 
     /// <summary>
@@ -197,12 +179,12 @@ public partial class MainWindowViewModel : ObservableObject
         PluginBrowser         = pluginBrowserVm;
 
         GameConfig = new GameConfigViewModel(gameSupportService, gameDiscoveryService, logService);
-        ModList    = new ModListViewModel();
+        ModList    = new ModListViewModel(new ModManagerStateAdapter(sessionState));
         Inspector  = new ModInspectorViewModel(logService);
         Tools      = new ExternalToolsViewModel(processService, vfsOrchestrator, logService, globalToolService);
 
-        Profiles  = new ProfileCoordinator(profileService, configService, logService, sessionState, () => GameConfig, () => ModList, () => Tools, RefreshModMountPointDisplayNames, SyncActiveModsToState);
-        Vfs       = new VfsLifecycleCoordinator(vfsOrchestrator, logService, () => GameConfig, () => ModList, SyncActiveModsToState,
+        Profiles  = new ProfileCoordinator(profileService, configService, logService, sessionState, () => GameConfig, () => Library, () => Tools, RefreshModMountPointDisplayNames, SyncActiveModsToState);
+        Vfs       = new VfsLifecycleCoordinator(vfsOrchestrator, logService, () => GameConfig, () => Library, SyncActiveModsToState,
             fileDecisions,
             () => CurrentGameId,
             () => GameConfig.ModsFolderPath ?? "",
@@ -210,7 +192,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             ModsChangedOnDisk = RefreshAdopting,
         };
-        Installer = new ModInstallationCoordinator(modManagementService, modScanner, archiveExtractor, fileService, logService, sessionState, uiExtensionHost, () => GameConfig, () => ModList,
+        Installer = new ModInstallationCoordinator(modManagementService, modScanner, archiveExtractor, fileService, logService, sessionState, uiExtensionHost, () => GameConfig, () => Library,
             (mod, source) => { SyncActiveModsToState(); ProfileManager.AutoSave(); });
 
         // Forwarding a coordinator's PropertyChanged re-raises the *name* on this object, so a
@@ -236,7 +218,7 @@ public partial class MainWindowViewModel : ObservableObject
         ProfileManager.BuildSaveData  = () => Profiles.BuildCurrentProfile(ProfileManager.CurrentProfileName ?? "Untitled");
         ProfileManager.IsVfsMounted   = () => Vfs.IsVfsMounted;
         ProfileManager.PrepareCopy    = CopyCaptureFoldersAsync;
-        ProfileManager.DiscardWhatIsOnlyMine = () => RemoveModsAsync(ModList.AllMods.Where(m => m.IsOverwrite).ToList());
+        ProfileManager.DiscardWhatIsOnlyMine = () => RemoveModsAsync(Library.AllMods.Where(m => m.IsOverwrite).ToList());
         ProfileManager.CurrentGameId  = () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : null;
         ProfileManager.ProfileLoaded = async p =>
         {
@@ -274,32 +256,28 @@ public partial class MainWindowViewModel : ObservableObject
         GameConfig.Initialize();
 
         Inspector.SetStatusMessage = msg => StatusMessage = msg;
-        Inspector.Groups.KnownGroups = () => ModList.AllMods.SelectMany(m => m.Groups);
+        Inspector.Groups.KnownGroups = () => Library.AllMods.SelectMany(m => m.Groups);
 
         if (conflictResolver != null)
         {
-            _conflicts = new ModConflictIndex(conflictResolver, () => ModList.AllMods);
+            _conflicts = new ModConflictIndex(conflictResolver, () => Library.AllMods);
             Inspector.Conflicts = _conflicts;
         }
 
-        ModList.AutoSave         = () => ProfileManager.AutoSave();
-        ModList.SuppressAutoSave = () => ProfileManager.SuppressAutoSave();
-        ModList.SyncActiveMods   = SyncActiveModsToState;
-        ModList.MountPointChanged = OnModMountPointChanged;
+        Library.AutoSave         = () => ProfileManager.AutoSave();
+        Library.SuppressAutoSave = () => ProfileManager.SuppressAutoSave();
+        Library.SyncActiveMods   = SyncActiveModsToState;
+        Library.MountPointChanged = OnModMountPointChanged;
         Inspector.Promote        = PromoteCapturedAsync;
         Inspector.ReturnToOrigin = ReturnCapturedAsync;
 
-        ModList.SelectedModChanged += mod => { if (!_isInspecting) ShowInInspector(mod); };
-        ModList.PropertyChanged += (_, e) =>
-        {
-            if (e.PropertyName == nameof(ModListViewModel.DisplayedMods)) _sessionState.NotifyModsChanged();
-        };
+        Library.Changed += _sessionState.NotifyModsChanged;
         Inspector.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName == nameof(ModInspectorViewModel.Mod)) _sessionState.NotifyInspectedModChanged();
         };
         _sessionState.ReadInspectedMod = () => Inspector.Mod;
-        _sessionState.InspectAction    = mod => Inspect(mod as Mod);
+        _sessionState.InspectAction    = mod => ShowInInspector(mod as Mod);
 
         Tools.IsVfsMounted   = () => Vfs.IsVfsMounted;
         Tools.EnsureMounted  = () => Vfs.HoldForLaunchAsync();
@@ -315,7 +293,13 @@ public partial class MainWindowViewModel : ObservableObject
 
         _sessionState.SetLoadOrderAction = ordered =>
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-                ModList.ApplyLoadOrder(ordered.OfType<Mod>()));
+                Library.ApplyLoadOrder(ordered.OfType<Mod>()));
+
+        _sessionState.MoveModAction = (mod, onto) =>
+        {
+            if (mod is Mod moved && onto is Mod place) Library.MoveMod(moved, place);
+        };
+        _sessionState.HoldSavesAction = Library.HoldSaves;
 
         _sessionState.ReadMountPoints  = () => GameConfig.EffectiveMountPoints
             .Select(mp => new MountPoint(mp.Id, mp.Name, mp.Path)).ToList();
@@ -328,8 +312,8 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState.InstallModAction    = path => Installer.InstallModAtMountPointAsync(path, null);
         PublishTheLibrary();
         _sessionState.RescanModsAction = Refresh;
-        _sessionState.RemoveModsAction = mods => AskAndRemoveAsync(mods.OfType<Mod>().Where(ModList.AllMods.Contains).ToList());
-        _sessionState.ChangeTogetherAction = change => ModList.Batch(() => { change(); return true; });
+        _sessionState.RemoveModsAction = mods => AskAndRemoveAsync(mods.OfType<Mod>().Where(Library.AllMods.Contains).ToList());
+        _sessionState.ChangeTogetherAction = change => Library.Batch(() => { change(); return true; });
 
         _logService.OnLog += AddLog;
         RegisterOwnFolderTargets();
@@ -421,7 +405,7 @@ public partial class MainWindowViewModel : ObservableObject
                 _                             => StatusMessage
             });
 
-            var activeMods = ModList.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).ToList();
+            var activeMods = Library.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).ToList();
             var result = await _gameLauncher.LaunchGameAsync(GameConfig.GameExecutablePath, GameConfig.LaunchArguments, GameConfig.ActiveGameSupport, activeMods, GameConfig.BaseFolderPath, watch.Token, phase);
 
             if (!result.IsSuccess)
@@ -510,7 +494,7 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 foreach (var mod in toRemove)
                 {
-                    ModList.AllMods.Remove(mod);
+                    Library.AllMods.Remove(mod);
 
                     // Only ever delete inside the mods folder. A mod whose install never finished
                     // still carries the source archive as its ModRootPath, and deleting that wipes
@@ -533,9 +517,9 @@ public partial class MainWindowViewModel : ObservableObject
                             await _overwrites.ForgetAsync(game.Id, mod.ModRootPath);
                     }
                 }
-                ModList.UpdatePriorities();
+                Library.UpdatePriorities();
             }
-            ModList.RebuildDisplayedMods();
+            Library.NotifyChanged();
             ProfileManager.AutoSave();
             return true;
         }
@@ -624,7 +608,7 @@ public partial class MainWindowViewModel : ObservableObject
             ? await _overwrites.LoadAsync(CurrentGameId)
             : null;
 
-        return ModFolderReconciler.Reconcile(ModList.AllMods.ToList(), scanned, overwrites, adopt);
+        return ModFolderReconciler.Reconcile(Library.AllMods.ToList(), scanned, overwrites, adopt);
     }
 
     /// <summary>
@@ -663,22 +647,21 @@ public partial class MainWindowViewModel : ObservableObject
         {
             // The scan still learned which rows are capture folders, and that is written onto rows
             // already in the list: nothing was added or removed, and what each row is changed.
-            ModList.RebuildDisplayedMods();
-            StatusMessage = $"Up to date — {ModList.AllMods.Count} mods.";
+            Library.NotifyChanged();
+            StatusMessage = $"Up to date — {Library.AllMods.Count} mods.";
             return;
         }
 
-        using (ModList.SuppressUpdates())
+        using (Library.SuppressUpdates())
         {
-            ModList.AllMods.Clear();
+            Library.AllMods.Clear();
             foreach (var mod in result.Mods)
-                ModList.AllMods.Add(mod);
+                Library.AllMods.Add(mod);
         }
 
-        ModList.EnforcePinnedBand();
-        ModList.UpdatePriorities();
-        ModList.UpdateGroups();
-        ModList.RebuildDisplayedMods();
+        Library.EnforcePinnedBand();
+        Library.UpdatePriorities();
+        Library.NotifyChanged();
         RefreshModMountPointDisplayNames();
         ProfileManager.AutoSave();
 
@@ -862,7 +845,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             if (Inspector.Mod is not { } mod || mod.IsPinned == value) return;
-            ModList.SetPinned(mod, value);
+            Library.SetPinned(mod, value);
             OnPropertyChanged();
         }
     }
@@ -886,7 +869,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     public void RefreshModMountPointDisplayNames()
     {
-        foreach (var mod in ModList.AllMods) ShowMountPointName(mod, GameConfig.EffectiveMountPoints);
+        foreach (var mod in Library.AllMods) ShowMountPointName(mod, GameConfig.EffectiveMountPoints);
     }
 
     private static void ShowMountPointName(Mod mod, IReadOnlyList<MountPointDef> points)
@@ -907,9 +890,9 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _conflicts?.Invalidate();
 
-        var active = ModList.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).OrderBy(m => m.Priority).ToList();
+        var active = Library.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).OrderBy(m => m.Priority).ToList();
         _sessionState.ActiveMods = active;
-        _sessionState.AllMods    = ModList.AllMods.ToList();
+        _sessionState.AllMods    = Library.AllMods.ToList();
         _sessionState.NexusDomain = GameConfig.ActiveGameSupport?.NexusDomain;
         _sessionState.SteamAppId = GameConfig.ActiveGameSupport?.SteamAppId ?? 0;
         _sessionState.GameId = GameConfig.ActiveGameSupport?.GameId;

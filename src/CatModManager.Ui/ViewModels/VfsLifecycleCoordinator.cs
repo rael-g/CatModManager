@@ -18,7 +18,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     private readonly IVfsOrchestrationService _vfsOrchestrator;
     private readonly ILogService              _logService;
     private readonly Func<GameConfigViewModel> _gameConfigProvider;
-    private readonly Func<ModListViewModel>   _modListProvider;
+    private readonly Func<ModLibrary>   _libraryProvider;
     private readonly Action                   _syncSessionState;
 
     private readonly IFileDecisionMemory? _decisions;
@@ -80,7 +80,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         IVfsOrchestrationService vfsOrchestrator,
         ILogService logService,
         Func<GameConfigViewModel> gameConfigProvider,
-        Func<ModListViewModel> modListProvider,
+        Func<ModLibrary> libraryProvider,
         Action syncSessionState,
         IFileDecisionMemory? decisions = null,
         Func<long>? currentGameId = null,
@@ -90,7 +90,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         _vfsOrchestrator = vfsOrchestrator;
         _logService = logService;
         _gameConfigProvider = gameConfigProvider;
-        _modListProvider = modListProvider;
+        _libraryProvider = libraryProvider;
         _syncSessionState = syncSessionState;
         _decisions = decisions;
         _currentGameId = currentGameId;
@@ -309,7 +309,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         if (!clear.IsSuccess) return clear;
 
         var config = _gameConfigProvider();
-        var modList = _modListProvider();
+        var library = _libraryProvider();
 
         if (config.ActiveGameSupport == null) return OperationResult.Failure("No game selected.");
         if (string.IsNullOrEmpty(config.BaseFolderPath)) return OperationResult.Failure("Game folder not set.");
@@ -324,7 +324,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             GameFolderPath     = config.BaseFolderPath,
             GameDefinitionId   = config.ActiveGameSupport?.GameId,
             GameExecutablePath = config.GameExecutablePath,
-            ActiveMods     = modList.AllMods.Where(m => m.IsEnabled && m.IsUsable).ToList(),
+            ActiveMods     = library.AllMods.Where(m => m.IsEnabled && m.IsUsable).ToList(),
             MountPoints    = config.EffectiveMountPoints.ToList(),
             WorkingFolders = new List<string> { config.ModsFolderPath ?? "", config.DownloadsFolderPath ?? "" },
             GameId              = owner.GameId,
@@ -387,7 +387,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         var edited = _vfsOrchestrator.EditedInPlace;
         if (edited.Count == 0) return;
 
-        var mods = _modListProvider().AllMods
+        var mods = _libraryProvider().AllMods
                        .Where(m => m.IsEnabled && m.IsUsable)
                        .OrderByDescending(m => m.Priority)
                        .ToList();

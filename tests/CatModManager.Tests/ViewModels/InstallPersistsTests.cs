@@ -34,7 +34,7 @@ public class InstallPersistsTests
             {
                 ModsFolderPath = modsFolder
             };
-            var modList = new ModListViewModel();
+            var modList = new ModLibrary();
 
             var notified = new List<Mod>();
 

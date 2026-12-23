@@ -18,7 +18,7 @@ public class ProfileCoordinatorTests
 {
     private readonly ProfileCoordinator _coordinator;
     private readonly GameConfigViewModel _gameConfig;
-    private readonly ModListViewModel _modList;
+    private readonly ModLibrary _modList;
     private readonly AppSessionState _sessionState;
     private readonly ExternalToolsViewModel _tools;
     private bool _refreshCalled;
@@ -32,7 +32,7 @@ public class ProfileCoordinatorTests
         var gameDiscovery = Substitute.For<IGameDiscoveryService>();
         
         _gameConfig = new GameConfigViewModel(gameSupportService, gameDiscovery, logService);
-        _modList = new ModListViewModel();
+        _modList = new ModLibrary();
         _sessionState = new AppSessionState();
         _tools = new ExternalToolsViewModel(
             Substitute.For<IProcessService>(),

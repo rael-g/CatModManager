@@ -1,9 +1,12 @@
 using System.Collections.Generic;
+using System.ComponentModel;
 
 namespace CatModManager.PluginSdk;
 
-/// <summary>Read/write view of a mod exposed to plugins — no dependency on CatModManager.Core.</summary>
-public interface IModInfo
+/// <summary>
+/// A mod in the list. It announces its own changes, on whichever thread made them.
+/// </summary>
+public interface IModInfo : INotifyPropertyChanged
 {
     string Name     { get; set; }
     string Version  { get; set; }
@@ -22,6 +25,12 @@ public interface IModInfo
     /// its main one.
     /// </summary>
     void JoinGroup(string group);
+
+    /// <summary>
+    /// Swaps one group for another, the main one staying the main one. Onto a group the mod is
+    /// already in, the two merge. Does nothing when the mod is not in <paramref name="from"/>.
+    /// </summary>
+    void RenameGroup(string from, string to);
 
     /// <summary>Leaves a group. Leaving the main one promotes another the mod is in.</summary>
     void LeaveGroup(string group);
@@ -48,5 +57,25 @@ public interface IModInfo
     /// To change it, hand <see cref="IModManagerState.SetLoadOrder"/> the order you want.
     /// </summary>
     int    Priority  { get; }
+
+    /// <summary>Whether it is held above every mod that is not, whatever order is asked for.</summary>
+    bool   IsPinned  { get; }
+
+    /// <summary>The mount point as the user reads it, or null when the mod follows the first one.</summary>
+    string? MountPointDisplayName { get; }
+
+    /// <summary>Whether its files are still being installed.</summary>
+    bool   IsInstalling    { get; }
+
+    /// <summary>How far the install has got, from 0 to 100.</summary>
+    double InstallProgress { get; }
+
+    /// <summary>Stops the install under way, if there is one.</summary>
+    void   CancelInstall();
+
+    /// <summary>
+    /// Why the last install failed, or null when it did not. A mod carrying one is not deployed.
+    /// </summary>
+    string? InstallError   { get; }
 }
 

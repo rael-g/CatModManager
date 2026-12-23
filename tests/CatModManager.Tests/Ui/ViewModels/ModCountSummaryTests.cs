@@ -13,9 +13,9 @@ namespace CatModManager.Tests.Ui.ViewModels;
 /// </summary>
 public class ModCountSummaryTests
 {
-    private static ModListViewModel Build()
+    private static ModListOnAState Build()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(new Mod("On1",  "/mods/on1",  0) { IsEnabled = true });
         vm.AllMods.Add(new Mod("Off1", "/mods/off1", 0) { IsEnabled = false });
         vm.AllMods.Add(new Mod("On2",  "/mods/on2",  0) { IsEnabled = true });

@@ -29,7 +29,7 @@ public class ReviewAfterUnmountTests
             () => new GameConfigViewModel(Substitute.For<IGameSupportService>(),
                                           Substitute.For<IGameDiscoveryService>(),
                                           Substitute.For<ILogService>()),
-            () => new ModListViewModel(),
+            () => new ModLibrary(),
             () => { },
             Substitute.For<IFileDecisionMemory>(),
             () => gameId,

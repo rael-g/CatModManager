@@ -18,16 +18,16 @@ public class ModListSectionsTests
         return mod;
     }
 
-    private static ModListViewModel Filled()
+    private static ModListOnAState Filled()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(InGroup("Sword", "Weapons"));
         vm.AllMods.Add(InGroup("Helmet", "Armour"));
         vm.AllMods.Add(InGroup("Bow", "Weapons", "My Collection"));
         return vm;
     }
 
-    private static string[] Rows(ModListViewModel vm) =>
+    private static string[] Rows(ModListOnAState vm) =>
         vm.DisplayedRows.Select(r => r switch
         {
             ModGroupHeader header => $"[{header.Name} {header.Count}]",

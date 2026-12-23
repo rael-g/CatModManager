@@ -20,11 +20,11 @@ public class ModListBulkActionsTests
         return mod;
     }
 
-    private static ModListViewModel Selecting(params Mod[] mods)
+    private static ModListOnAState Selecting(params Mod[] mods)
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         foreach (var mod in mods) vm.AllMods.Add(mod);
-        vm.SelectedMods = mods.ToList();
+        vm.SelectedMods = [.. mods];
         return vm;
     }
 
@@ -37,7 +37,7 @@ public class ModListBulkActionsTests
     {
         var alpha = InGroup("Alpha", "Weapons");
         var beta  = InGroup("Beta",  "Armour");
-        var vm    = new ModListViewModel();
+        var vm    = new ModListOnAState();
         vm.AllMods.Add(alpha);
         vm.AllMods.Add(beta);
         vm.SelectedMod = beta;
@@ -49,7 +49,7 @@ public class ModListBulkActionsTests
     public void WithNothingSelectedThereIsNothingToActOn()
     {
         var alpha = InGroup("Alpha", "Weapons");
-        var vm    = new ModListViewModel();
+        var vm    = new ModListOnAState();
         vm.AllMods.Add(alpha);
         vm.SelectedMod = null;
 

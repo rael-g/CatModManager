@@ -35,7 +35,7 @@ public class MountOwnershipTests
 
 
         _coordinator = new VfsLifecycleCoordinator(
-            _orchestrator, logService, () => gameConfig, () => new ModListViewModel(), () => { });
+            _orchestrator, logService, () => gameConfig, () => new ModLibrary(), () => { });
     }
 
     [Fact]

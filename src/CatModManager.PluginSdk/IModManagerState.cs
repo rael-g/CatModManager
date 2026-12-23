@@ -91,6 +91,19 @@ public interface IModManagerState
     void SetLoadOrder(IEnumerable<IModInfo> ordered);
 
     /// <summary>
+    /// Moves a mod to the place another one holds, shifting every mod in between, including any the
+    /// screen is not showing. A mod cannot cross into or out of the pinned band: it stops at its
+    /// edge. UI thread only.
+    /// </summary>
+    void MoveMod(IModInfo mod, IModInfo onto);
+
+    /// <summary>
+    /// Saves what changes until it is disposed once, at the end. For changes made over time, such as
+    /// a drag; for a run of them made at once, use <see cref="ChangeTogether"/>. UI thread only.
+    /// </summary>
+    IDisposable HoldSaves();
+
+    /// <summary>
     /// Runs <paramref name="change"/> with every mod it touches saved and redrawn once, when it
     /// returns. Without it, each property set on a mod saves the profile. UI thread only.
     /// </summary>

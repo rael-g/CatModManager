@@ -371,7 +371,7 @@ public class InstallLayoutDialogTests
     {
         public string ModsFolder { get; }
         public UiExtensionHost Host { get; } = new();
-        public ModListViewModel ModList { get; } = new();
+        public ModLibrary ModList { get; } = new();
         public AppSessionState Session { get; } = new();
 
         /// <summary>Stands in for the dialog. Null is the user cancelling.</summary>

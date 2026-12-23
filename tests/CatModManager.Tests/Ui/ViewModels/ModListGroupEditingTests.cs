@@ -19,9 +19,9 @@ public class ModListGroupEditingTests
         return mod;
     }
 
-    private static ModListViewModel Answering(string? rename, bool confirm = true)
+    private static ModListOnAState Answering(string? rename, bool confirm = true)
     {
-        var vm = new ModListViewModel
+        var vm = new ModListOnAState
         {
             RequestGroupName    = _      => Task.FromResult(rename),
             ConfirmGroupRemoval = (_, _) => Task.FromResult(confirm),
@@ -29,7 +29,7 @@ public class ModListGroupEditingTests
         return vm;
     }
 
-    private static string[] Offered(ModListViewModel vm) =>
+    private static string[] Offered(ModListOnAState vm) =>
         vm.GroupFilter.Choices.Select(c => c.Name).ToArray();
 
     [Fact]

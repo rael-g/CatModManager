@@ -15,9 +15,9 @@ namespace CatModManager.Tests.Ui.ViewModels;
 /// </summary>
 public class OverridesHaveTheirOwnScreenTests
 {
-    private static ModListViewModel WithBoth()
+    private static ModListOnAState WithBoth()
     {
-        var list = new ModListViewModel();
+        var list = new ModListOnAState();
         list.AllMods.Add(new Mod("SkyUI", "/mods/SkyUI", 1) { IsEnabled = true });
         list.AllMods.Add(new Mod("[overwrite] Default — data", "/mods/ovr", 0)
         {
@@ -28,7 +28,7 @@ public class OverridesHaveTheirOwnScreenTests
 
     private readonly IModManagerState _state = Substitute.For<IModManagerState>();
 
-    private OverridesViewModel Screen(ModListViewModel list)
+    private OverridesViewModel Screen(ModListOnAState list)
     {
         _state.AllMods.Returns(_ => list.AllMods.ToList());
         list.PropertyChanged += (_, e) =>
@@ -73,7 +73,7 @@ public class OverridesHaveTheirOwnScreenTests
     [Fact]
     public void LearningLaterThatARowIsOneStillShowsIt()
     {
-        var list = new ModListViewModel();
+        var list = new ModListOnAState();
         var mod  = new Mod("kept files", "/mods/ovr", 0);
         list.AllMods.Add(mod);
 

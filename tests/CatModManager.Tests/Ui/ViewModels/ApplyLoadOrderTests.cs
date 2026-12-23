@@ -11,18 +11,18 @@ namespace CatModManager.Tests.Ui.ViewModels;
 /// </summary>
 public class ApplyLoadOrderTests
 {
-    private static ModListViewModel WithMods(params string[] names)
+    private static ModListOnAState WithMods(params string[] names)
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         foreach (var n in names) vm.AllMods.Add(new Mod(n, $"/mods/{n}", 0));
         vm.UpdatePriorities();
         vm.RebuildDisplayedMods();
         return vm;
     }
 
-    private static Mod Mod(ModListViewModel vm, string name) => vm.AllMods.First(m => m.Name == name);
+    private static Mod Mod(ModListOnAState vm, string name) => vm.AllMods.First(m => m.Name == name);
 
-    private static string[] Order(ModListViewModel vm) => vm.AllMods.Select(m => m.Name).ToArray();
+    private static string[] Order(ModListOnAState vm) => vm.AllMods.Select(m => m.Name).ToArray();
 
     [Fact]
     public void TheGivenOrderIsTheOrder()

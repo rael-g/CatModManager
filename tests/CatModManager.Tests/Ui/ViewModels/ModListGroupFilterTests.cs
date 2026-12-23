@@ -19,19 +19,19 @@ public class ModListGroupFilterTests
         return mod;
     }
 
-    private static void Tick(ModListViewModel vm, params string[] groups)
+    private static void Tick(ModListOnAState vm, params string[] groups)
     {
         foreach (var choice in vm.GroupFilter.Choices)
             choice.IsSelected = groups.Contains(choice.Name);
     }
 
-    private static string[] Offered(ModListViewModel vm) =>
+    private static string[] Offered(ModListOnAState vm) =>
         vm.GroupFilter.Choices.Select(c => c.Name).ToArray();
 
     [Fact]
     public void FillingTheListOffersTheGroupsItContains()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
 
         vm.AllMods.Add(InGroup("Alpha", "Weapons"));
         vm.AllMods.Add(InGroup("Beta", "Armour"));
@@ -43,7 +43,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void AGroupAModJoinedIsOfferedTooAndNotOnlyItsMainOne()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
 
         vm.AllMods.Add(InGroup("Alpha", "Weapons", "My Collection"));
 
@@ -53,7 +53,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void ALoadThatSuppressesUpdatesStillEndsWithTheGroups()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
 
         using (vm.SuppressUpdates())
         {
@@ -67,7 +67,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void PromotingAGroupOffersItAlongsideTheOldMainOne()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         var mod = InGroup("Alpha", "Weapons");
         vm.AllMods.Add(mod);
 
@@ -79,7 +79,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void AGroupThatWentOutOfUseStopsFiltering()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         var mod = InGroup("Alpha", "Weapons");
         vm.AllMods.Add(InGroup("Beta", "Armour"));
         vm.AllMods.Add(mod);
@@ -94,7 +94,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void TickingNothingShowsEveryMod()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(InGroup("Alpha", "Weapons"));
         vm.AllMods.Add(InGroup("Beta", "Armour"));
 
@@ -104,7 +104,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void FilteringByAGroupShowsOnlyThatGroup()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(InGroup("Alpha", "Weapons"));
         vm.AllMods.Add(InGroup("Beta", "Armour"));
 
@@ -116,7 +116,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void AModIsShownForAGroupItJoinedAsWellAsItsMainOne()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(InGroup("Alpha", "Weapons", "My Collection"));
         vm.AllMods.Add(InGroup("Beta", "Armour"));
 
@@ -128,7 +128,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void TwoTickedGroupsShowTheModsInEitherOfThem()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(InGroup("Alpha", "Weapons"));
         vm.AllMods.Add(InGroup("Beta", "Armour"));
         vm.AllMods.Add(InGroup("Gamma", "Quests"));
@@ -145,7 +145,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void MatchingAllShowsOnlyTheModsInEveryTickedGroup()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(InGroup("Alpha", "Animations", "My Collection"));
         vm.AllMods.Add(InGroup("Beta", "Animations"));
         vm.AllMods.Add(InGroup("Gamma", "Weapons", "My Collection"));
@@ -159,7 +159,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void ClearingTheFilterBringsEveryModBack()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(InGroup("Alpha", "Weapons"));
         vm.AllMods.Add(InGroup("Beta", "Armour"));
         Tick(vm, "Weapons");
@@ -176,7 +176,7 @@ public class ModListGroupFilterTests
     [Fact]
     public void SearchingTheGroupsDoesNotUntickTheHiddenOnes()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(InGroup("Alpha", "Weapons"));
         vm.AllMods.Add(InGroup("Beta", "Armour"));
         Tick(vm, "Weapons");

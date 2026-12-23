@@ -12,9 +12,9 @@ namespace CatModManager.Tests.Ui.ViewModels;
 /// </summary>
 public class ModListReorderTests
 {
-    private static ModListViewModel WithMods(params string[] names)
+    private static ModListOnAState WithMods(params string[] names)
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         foreach (var n in names) vm.AllMods.Add(new Mod(n, $"/mods/{n}", 0));
         vm.UpdatePriorities();
         vm.RebuildDisplayedMods();

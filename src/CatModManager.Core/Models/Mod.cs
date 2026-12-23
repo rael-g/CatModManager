@@ -5,7 +5,6 @@ using System.IO;
 using System.Linq;
 using CatModManager.PluginSdk;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 
 namespace CatModManager.Core.Models;
 
@@ -85,11 +84,9 @@ public class Mod : ObservableObject, IModInfo
     /// <summary>
     /// Every group this mod belongs to, its main one included. Join and leave through
     /// <see cref="JoinGroup"/> and <see cref="LeaveGroup"/>, which keep the main group a member.
+    /// A copy: it does not follow later changes.
     /// </summary>
-    public IReadOnlyList<string> Groups => _groups;
-
-    /// <summary>Every group the mod is in, as the list column shows it.</summary>
-    public string GroupsLabel => string.Join(", ", _groups);
+    public IReadOnlyList<string> Groups => [.. _groups];
 
     /// <summary>
     /// Adds a group the mod is not already in. Blank and duplicates are ignored. Joining the first
@@ -187,7 +184,7 @@ public class Mod : ObservableObject, IModInfo
     private bool _isPinned;
     /// <summary>
     /// Whether this mod is held in the high-priority band: above every unpinned mod, and orderable
-    /// against the other pinned ones. Set it through <c>ModListViewModel.SetPinned</c>, which moves
+    /// against the other pinned ones. Set it through <c>ModLibrary.SetPinned</c>, which moves
     /// the row into the band — assigning it here alone leaves the list out of order.
     /// </summary>
     public bool IsPinned
@@ -215,14 +212,6 @@ public class Mod : ObservableObject, IModInfo
     { 
         get => _isInstalling; 
         set => SetProperty(ref _isInstalling, value); 
-    }
-
-    private bool _isDragging;
-    /// <summary>True while this row is being dragged, so the list can show which one is moving.</summary>
-    public bool IsDragging
-    {
-        get => _isDragging;
-        set => SetProperty(ref _isDragging, value);
     }
 
     private string? _installError;
@@ -275,10 +264,6 @@ public class Mod : ObservableObject, IModInfo
         _installCts = cts;
     }
 
-    private IRelayCommand? _cancelInstallCommand;
-    
-    public IRelayCommand CancelInstallCommand => _cancelInstallCommand ??= new RelayCommand(CancelInstall);
-
     public void CancelInstall()
     {
         if (_installCts != null)
@@ -292,7 +277,6 @@ public class Mod : ObservableObject, IModInfo
         _groups.CollectionChanged += (_, _) =>
         {
             OnPropertyChanged(nameof(Groups));
-            OnPropertyChanged(nameof(GroupsLabel));
         };
     }
 

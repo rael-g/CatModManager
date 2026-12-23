@@ -126,7 +126,7 @@
         <!-- Held state: lifted, not faded. The row now travels with the pointer and leaves its slot
              empty behind it, so it has to read as the thing being carried — dimming it would make
              the empty slot look like the real row and the moving one like a ghost. -->
-        <Style Selector="ListBox#ModsListBox Grid.dragging">
+        <Style Selector="ListBox#ModsListBox ListBoxItem.dragging Grid.mod-row">
             <Setter Property="Opacity" Value="0.95"/>
             <Setter Property="RenderTransform" Value="scale(1.01)"/>
         </Style>

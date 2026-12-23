@@ -141,22 +141,22 @@ public class ModGroupsTests
         mod.JoinGroup("Armor");
 
         Assert.Contains(nameof(Mod.Groups), seen);
-        Assert.Equal("Gameplay, Armor", mod.GroupsLabel);
+        Assert.Equal(["Gameplay", "Armor"], mod.Groups);
     }
 
     [Fact]
     public void TheMainGroupIsAnnouncedOnlyOnceTheMembershipIsSettled()
     {
         var mod = new Mod { Group = "Gameplay" };
-        string? whenAnnounced = null;
+        IReadOnlyList<string>? whenAnnounced = null;
         mod.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName == nameof(Mod.Group)) whenAnnounced = mod.GroupsLabel;
+            if (e.PropertyName == nameof(Mod.Group)) whenAnnounced = mod.Groups;
         };
 
         mod.Group = "Armor";
 
-        Assert.Equal("Gameplay, Armor", whenAnnounced);
+        Assert.Equal(["Gameplay", "Armor"], whenAnnounced);
     }
 
     [Fact]

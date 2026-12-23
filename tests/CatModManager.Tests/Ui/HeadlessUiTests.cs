@@ -101,8 +101,8 @@ public class HeadlessUiTests
         Assert.NotNull(listBox);
         Assert.NotNull(listBox.ContextMenu);
 
-        vm.ModList.AllMods.Clear();
-        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Picked", "path", 0, "Cat"));
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(new CatModManager.Core.Models.Mod("Picked", "path", 0, "Cat"));
         vm.ModList.RebuildDisplayedMods();
         Dispatcher.UIThread.RunJobs();
 
@@ -124,9 +124,9 @@ public class HeadlessUiTests
         window.DataContext = vm;
         window.Show();
 
-        vm.ModList.AllMods.Clear();
-        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 1, "Cat"));
-        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Beta",  "/mods/beta",  0, "Cat"));
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 1, "Cat"));
+        vm.Library.AllMods.Add(new CatModManager.Core.Models.Mod("Beta",  "/mods/beta",  0, "Cat"));
         vm.ModList.RebuildDisplayedMods();
         Dispatcher.UIThread.RunJobs();
 
@@ -157,15 +157,15 @@ public class HeadlessUiTests
         var vm    = services.GetRequiredService<MainWindowViewModel>();
         var state = services.GetRequiredService<CatModManager.PluginSdk.IModManagerState>();
         var mod   = new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 0, "Cat");
-        vm.ModList.AllMods.Clear();
-        vm.ModList.AllMods.Add(mod);
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(mod);
         vm.ConfirmModRemoval = _ => System.Threading.Tasks.Task.FromResult(false);
 
         var removed = state.RemoveModsAsync([mod]);
 
         Assert.True(removed.IsCompletedSuccessfully);
         Assert.False(removed.Result);
-        Assert.Contains(mod, vm.ModList.AllMods);
+        Assert.Contains(mod, vm.Library.AllMods);
     }
 
     /// <summary>A capture folder's files exist nowhere else, so nothing removes one by asking.</summary>
@@ -176,14 +176,14 @@ public class HeadlessUiTests
         var vm    = services.GetRequiredService<MainWindowViewModel>();
         var state = services.GetRequiredService<CatModManager.PluginSdk.IModManagerState>();
         var mod   = new CatModManager.Core.Models.Mod("Captured", "/mods/captured", 0, "Cat") { IsOverwrite = true };
-        vm.ModList.AllMods.Clear();
-        vm.ModList.AllMods.Add(mod);
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(mod);
         var asked = false;
         vm.ConfirmModRemoval = _ => { asked = true; return System.Threading.Tasks.Task.FromResult(true); };
 
         Assert.False(state.RemoveModsAsync([mod]).Result);
         Assert.False(asked);
-        Assert.Contains(mod, vm.ModList.AllMods);
+        Assert.Contains(mod, vm.Library.AllMods);
     }
 
     [AvaloniaFact]
@@ -196,9 +196,9 @@ public class HeadlessUiTests
 
         var alpha = new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 1, "Cat");
         var beta  = new CatModManager.Core.Models.Mod("Beta",  "/mods/beta",  0, "Cat");
-        vm.ModList.AllMods.Clear();
-        vm.ModList.AllMods.Add(alpha);
-        vm.ModList.AllMods.Add(beta);
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(alpha);
+        vm.Library.AllMods.Add(beta);
         vm.ModList.RebuildDisplayedMods();
         Dispatcher.UIThread.RunJobs();
 
@@ -276,13 +276,13 @@ public class HeadlessUiTests
         var master = window.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(c => c.Name == "EnableAllDisplayed");
         Assert.NotNull(master);
 
-        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Sword", "/mods/Sword", 0) { IsEnabled = false });
+        vm.Library.AllMods.Add(new CatModManager.Core.Models.Mod("Sword", "/mods/Sword", 0) { IsEnabled = false });
         Dispatcher.UIThread.RunJobs();
         Assert.False(master.IsChecked);
 
         master.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
-        Assert.True(vm.ModList.AllMods.Single(m => m.Name == "Sword").IsEnabled);
+        Assert.True(vm.Library.AllMods.Single(m => m.Name == "Sword").IsEnabled);
     }
 
     [AvaloniaFact]
@@ -379,9 +379,9 @@ public class HeadlessUiTests
         var state   = services.GetRequiredService<IModManagerState>();
         var mod     = new CatModManager.Core.Models.Mod("Alpha",    "/mods/alpha",    1, "Cat");
         var capture = new CatModManager.Core.Models.Mod("Captured", "/mods/captured", 0, "Cat") { IsOverwrite = true };
-        vm.ModList.AllMods.Clear();
-        vm.ModList.AllMods.Add(mod);
-        vm.ModList.AllMods.Add(capture);
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(mod);
+        vm.Library.AllMods.Add(capture);
         vm.ModList.SelectedMod = mod;
         Assert.Same(mod, state.InspectedMod);
 
@@ -391,5 +391,29 @@ public class HeadlessUiTests
 
         vm.ModList.SelectedMod = mod;
         Assert.Same(mod, state.InspectedMod);
+    }
+
+    /// <summary>A row shows what its mod says of itself, and keeps up with it.</summary>
+    [AvaloniaFact]
+    public void ARowFollowsItsMod()
+    {
+        var window = new MainWindow();
+        var vm = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = vm;
+        window.Show();
+        var mod = new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 0, "Gameplay");
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(mod);
+        Dispatcher.UIThread.RunJobs();
+
+        mod.JoinGroup("Armor");
+        mod.InstallError = "disk full";
+        Dispatcher.UIThread.RunJobs();
+
+        var list  = window.GetVisualDescendants().OfType<ListBox>().First(c => c.Name == "ModsListBox");
+        var texts = list.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).ToList();
+        Assert.Contains(texts, t => t.Text == "Gameplay, Armor");
+        Assert.Contains(texts, t => t.Text == "INSTALL FAILED");
+        Assert.Contains(texts, t => t.Text == "Alpha" && t.Classes.Contains("broken"));
     }
 }

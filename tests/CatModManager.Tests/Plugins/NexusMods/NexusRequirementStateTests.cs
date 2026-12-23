@@ -119,6 +119,14 @@ public class NexusRequirementStateTests : IDisposable
         public void LeaveGroup(string group) { }
         public string? MountPointId { get; set; }
         public bool IsOverwrite => false;
+        public bool IsPinned => false;
+        public string? MountPointDisplayName => null;
+        public bool IsInstalling => false;
+        public double InstallProgress => 0;
+        public string? InstallError => null;
+        public void CancelInstall() { }
+        public void RenameGroup(string from, string to) { }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
         public string ModRootPath { get; }      = path;
         public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => 0;

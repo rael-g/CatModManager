@@ -34,10 +34,10 @@ public class ModListDragReorderTests
         }
     }
 
-    private static (ModListViewModel vm, List<string> saves) Build()
+    private static (ModListOnAState vm, List<string> saves) Build()
     {
         var gate = new SaveGate();
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.SuppressAutoSave = gate.Suppress;
         vm.AutoSave = gate.Save;
 
@@ -50,7 +50,7 @@ public class ModListDragReorderTests
         return (vm, gate.Saves);
     }
 
-    private static Mod Row(ModListViewModel vm, string name) => vm.AllMods.First(m => m.Name == name);
+    private static Mod Row(ModListOnAState vm, string name) => vm.AllMods.First(m => m.Name == name);
 
     [Fact]
     public void DraggingOverARow_ReordersImmediately()
@@ -106,11 +106,9 @@ public class ModListDragReorderTests
         var a = Row(vm, "A");
 
         vm.BeginDragReorder(a);
-        Assert.True(a.IsDragging);
         Assert.Same(a, vm.DraggingMod);
 
         vm.EndDragReorder();
-        Assert.False(a.IsDragging);
         Assert.Null(vm.DraggingMod);
     }
 
@@ -169,5 +167,30 @@ public class ModListDragReorderTests
 
         Assert.Equal(vm.AllMods.Min(m => m.Priority), a.Priority);
         Assert.Same(a, vm.DisplayedMods.First());
+    }
+
+    /// <summary>
+    /// With the list filtered, a mod dragged past a row also passes the hidden ones in between: the
+    /// load order is one list, and the filter only decides how much of it is on screen.
+    /// </summary>
+    [Fact]
+    public void DraggingWithAFilterAlsoPassesTheHiddenMods()
+    {
+        var (vm, saves) = Build();
+        Row(vm, "A").Name = "shown A";
+        Row(vm, "C").Name = "shown C";
+        vm.SearchText = "shown";
+        saves.Clear();
+        var a = Row(vm, "shown A");
+
+        vm.BeginDragReorder(a);
+        vm.DragOver(Row(vm, "shown C"));
+
+        Assert.Equal(["B", "shown C", "shown A", "D"], vm.AllMods.Select(m => m.Name));
+        Assert.Equal(["shown A", "shown C"], vm.DisplayedMods.Select(m => m.Name));
+        Assert.Empty(saves);
+
+        vm.EndDragReorder();
+        Assert.Single(saves);
     }
 }

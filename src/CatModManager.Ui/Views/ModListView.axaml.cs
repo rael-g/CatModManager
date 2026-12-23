@@ -6,7 +6,6 @@ using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using CatModManager.Capabilities;
-using CatModManager.Core.Models;
 using CatModManager.PluginSdk;
 using CatModManager.Theme;
 using CatModManager.Ui.Plugins;
@@ -35,7 +34,7 @@ public partial class ModListView : UserControl
             DropSelectedHeadings(modsList);
 
             if (DataContext is MainWindowViewModel vm)
-                vm.ModList.SelectedMods = modsList.SelectedItems?.OfType<Mod>().ToList() ?? new List<Mod>();
+                vm.ModList.SelectedMods = modsList.SelectedItems?.OfType<IModInfo>().ToList() ?? new List<IModInfo>();
         };
 
         if (modsList.ContextMenu is { } menu)
@@ -60,9 +59,14 @@ public partial class ModListView : UserControl
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 
+    private void CancelInstall_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { DataContext: IModInfo mod }) mod.CancelInstall();
+    }
+
     private void EnabledCheckBox_Click(object? sender, RoutedEventArgs e)
     {
-        if (DataContext is MainWindowViewModel vm && sender is CheckBox { DataContext: Mod mod } box)
+        if (DataContext is MainWindowViewModel vm && sender is CheckBox { DataContext: IModInfo mod } box)
             vm.ModList.SetEnabledFromRow(mod, box.IsChecked == true);
     }
 }

@@ -84,7 +84,7 @@ public class InstallTargetIsThePluginsAnswerTests
 
         public string Installed { get; }
         public AppSessionState Session { get; } = new();
-        public ModListViewModel ModList { get; } = new();
+        public ModLibrary ModList { get; } = new();
         public List<Mod> Notified { get; } = [];
 
         public Fixture()

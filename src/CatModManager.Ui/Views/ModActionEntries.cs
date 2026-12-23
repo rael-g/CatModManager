@@ -40,7 +40,7 @@ internal static class ModActionEntries
             IModActionMenu menu => MenuEntry.Submenu(menu.Label, () => Build(vm, menu.Items(mods), mods))
                                    with { Section = menu.Section },
             IModAction action   => new MenuEntry(action.Label, () => action.IsEnabled(mods),
-                                                 () => vm.ModList.Batch(() => action.ExecuteAsync(mods)))
+                                                 () => vm.Library.Batch(() => action.ExecuteAsync(mods)))
                                    { Section = action.Section, IsDestructive = action.IsDestructive },
             _ => null,
         };

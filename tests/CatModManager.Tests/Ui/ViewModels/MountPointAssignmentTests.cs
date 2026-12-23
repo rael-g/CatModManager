@@ -64,7 +64,7 @@ public class MountPointAssignmentTests : IDisposable
     private Mod SelectAMod()
     {
         var mod = new Mod { Name = "Test Mod", ModRootPath = Path.Combine(_tempDir, "mod") };
-        _vm.ModList.AllMods.Add(mod);
+        _vm.Library.AllMods.Add(mod);
         _vm.ModList.SelectedMod = mod;
         return mod;
     }

@@ -35,6 +35,12 @@ public sealed class AppSessionState
     /// <summary>Wired by MainWindowViewModel to reorder the mod list on the UI thread.</summary>
     public Action<IEnumerable<IModInfo>>? SetLoadOrderAction { get; set; }
 
+    /// <summary>Wired by MainWindowViewModel to put one mod in the place of another.</summary>
+    public Action<IModInfo, IModInfo>? MoveModAction { get; set; }
+
+    /// <summary>Wired by MainWindowViewModel to hold saving back until disposed.</summary>
+    public Func<IDisposable>? HoldSavesAction { get; set; }
+
     /// <summary>Wired by MainWindowViewModel to read the open game's mount points.</summary>
     public Func<IReadOnlyList<MountPoint>>? ReadMountPoints { get; set; }
 

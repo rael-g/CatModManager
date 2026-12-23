@@ -13,9 +13,9 @@ namespace CatModManager.Tests.Ui.ViewModels;
 /// </summary>
 public class ModListSortTests
 {
-    private static ModListViewModel Build()
+    private static ModListOnAState Build()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(new Mod("Zebra",  "/mods/z", 0) { Group = "Gameplay" });
         vm.AllMods.Add(new Mod("apple",  "/mods/a", 0) { Group = "Visuals"  });
         vm.AllMods.Add(new Mod("Middle", "/mods/m", 0) { Group = "Audio"    });

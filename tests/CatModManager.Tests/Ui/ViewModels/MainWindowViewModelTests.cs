@@ -5,6 +5,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using Xunit;
 using CatModManager.Ui.ViewModels;
 using CatModManager.Core.Models;
@@ -88,11 +89,11 @@ public class MainWindowViewModelTests : IDisposable
         var vm = CreateViewModel();
         await vm.InitialLoadTask;
 
-        vm.ModList.AllMods.Add(new Mod { Name = "KeepMe", ModRootPath = Path.Combine(_tempDir, "mods", "KeepMe") });
+        vm.Library.AllMods.Add(new Mod { Name = "KeepMe", ModRootPath = Path.Combine(_tempDir, "mods", "KeepMe") });
 
         _mockFileService.ForceExists = false;
         Assert.Null(await vm.ScanModsFolderAsync(Path.Combine(_tempDir, "mods")));
-        Assert.Single(vm.ModList.AllMods);
+        Assert.Single(vm.Library.AllMods);
 
         _mockFileService.ForceExists = true;
         var scan = await vm.ScanModsFolderAsync(Path.Combine(_tempDir, "mods"));
@@ -105,14 +106,14 @@ public class MainWindowViewModelTests : IDisposable
     /// removes nothing still changes what those rows are, and returning early from it left them
     /// among the mods and the overrides screen empty.
     /// </summary>
-    [Fact]
+    [AvaloniaFact]
     public async Task AScanThatChangedNothingStillMovesACaptureFolderToItsScreen()
     {
         var vm = CreateViewModel();
         await vm.InitialLoadTask;
 
         var folder = new Mod { Name = "kept files", ModRootPath = Path.Combine(_tempDir, "mods", "ovr") };
-        vm.ModList.AllMods.Add(folder);
+        vm.Library.AllMods.Add(folder);
         vm.ModList.RebuildDisplayedMods();
         Assert.Single(vm.ModList.DisplayedMods);
 
@@ -136,7 +137,7 @@ public class MainWindowViewModelTests : IDisposable
         string mods = vm.GameConfig.ModsFolderPath!;
         string ovr  = CaptureFolders(vm)[0].ModRootPath;
 
-        vm.ModList.AllMods.Clear();
+        vm.Library.AllMods.Clear();
         vm.ModList.RebuildDisplayedMods();
 
         vm.ApplyModFolderScan((await vm.ScanModsFolderAsync(mods))!.Value);
@@ -311,8 +312,8 @@ public class MainWindowViewModelTests : IDisposable
         var mod1 = new Mod("Mod1", "Path1", 0);
         var mod2 = new Mod("Mod2", "Path2", 0);
 
-        vm.ModList.AllMods.Add(mod1);
-        vm.ModList.AllMods.Add(mod2);
+        vm.Library.AllMods.Add(mod1);
+        vm.Library.AllMods.Add(mod2);
 
         var displayed = vm.ModList.DisplayedMods.ToList();
         Assert.Equal(displayed.OrderBy(m => m.Priority), displayed);
@@ -328,5 +329,5 @@ public class MainWindowViewModelTests : IDisposable
     }
 
     private static List<Mod> CaptureFolders(MainWindowViewModel vm) =>
-        vm.ModList.AllMods.Where(m => m.IsOverwrite).ToList();
+        vm.Library.AllMods.Where(m => m.IsOverwrite).ToList();
 }

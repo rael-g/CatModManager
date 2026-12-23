@@ -68,6 +68,12 @@ public class ModManagerStateAdapter : IModManagerState
     public void SetLoadOrder(IEnumerable<IModInfo> ordered) =>
         _state.SetLoadOrder(ordered);
 
+    public void MoveMod(IModInfo mod, IModInfo onto) => _state.MoveModAction?.Invoke(mod, onto);
+
+    public IDisposable HoldSaves() => _state.HoldSavesAction?.Invoke() ?? new Nothing();
+
+    private sealed class Nothing : IDisposable { public void Dispose() { } }
+
     public Task RescanModsAsync() => OnUiThread(_state.RescanModsAction);
 
     public Task<bool> SwitchGameAsync(long gameId) =>

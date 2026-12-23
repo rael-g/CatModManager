@@ -10,7 +10,8 @@ namespace CatModManager.Capabilities;
 
 /// <summary>
 /// Gives a <see cref="ListBox"/> drag-to-reorder. The list keeps its own items, template and
-/// selection; this only adds the gesture and the animation that goes with it.
+/// selection; this only adds the gesture, the animation that goes with it, and the class "dragging"
+/// on the container of the row being held.
 /// </summary>
 public static class ListReorder
 {
@@ -67,6 +68,8 @@ public static class ListReorder
             DragDrop.SetAllowDrop(_list, true);
             _list.AddHandler(DragDrop.DragOverEvent, OnDragOver);
             _list.AddHandler(DragDrop.DropEvent,     OnDrop);
+
+            _list.ContainerPrepared += (_, e) => Mark(e.Container, e.Index);
         }
 
         private IReorderSource<T>? Armed => _source() is { CanReorder: true } s ? s : null;
@@ -120,6 +123,7 @@ public static class ListReorder
             data.Add(DataTransferItem.Create(RowFormat, row));
 
             source.Begin(row);
+            MarkHeld(row);
             _animator.Begin(_list, source, row, current.Y);
 
             // The task completes when the drag does — however it ends, including a cancel or a drop
@@ -161,7 +165,22 @@ public static class ListReorder
             // flight.
             _animator.End();
             _source()?.End();
+            MarkHeld(null);
         }
+
+        private T? _held;
+
+        /// <summary>Gives the held row's container the "dragging" class, and takes it off every other.</summary>
+        private void MarkHeld(T? row)
+        {
+            _held = row;
+            foreach (var container in _list.GetRealizedContainers())
+                Mark(container, _list.IndexFromContainer(container));
+        }
+
+        private void Mark(Control container, int index) =>
+            container.Classes.Set("dragging", _held != null && index >= 0 && index < _list.ItemCount
+                                              && ReferenceEquals(_list.Items[index], _held));
 
         private T? RowAt(Point point)
         {
