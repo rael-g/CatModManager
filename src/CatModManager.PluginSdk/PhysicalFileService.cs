@@ -55,4 +55,7 @@ public class PhysicalFileService : IFileService
 
     public string[] GetDirectories(string path)
         => Directory.Exists(path) ? Directory.GetDirectories(path) : Array.Empty<string>();
+
+    public string? ResolveLinkTarget(string path)
+        => Directory.ResolveLinkTarget(path, returnFinalTarget: true)?.FullName;
 }

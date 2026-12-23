@@ -239,6 +239,25 @@ public class PlatformScannerTests
         Assert.Equal(P(root, "steamapps", "common", "Starfield"), results[0].InstallDir);
     }
 
+    [UnixFact("~/.steam/steam is a symlink on Linux")]
+    public void SteamScanner_ReportsALinkedLibraryOnce()
+    {
+        var fileService = Substitute.For<IFileService>();
+        var registry = Substitute.For<IRegistryService>();
+
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        fileService.ResolveLinkTarget(P(home, ".steam", "steam")).Returns(SteamRoot + "/");
+        fileService.DirectoryExists(P(SteamRoot, "steamapps")).Returns(true);
+        fileService.GetFiles(P(SteamRoot, "steamapps"), "appmanifest_*.acf")
+            .Returns(new[] { P(SteamRoot, "steamapps", "appmanifest_123.acf") });
+        fileService.ReadAllText(P(SteamRoot, "steamapps", "appmanifest_123.acf"))
+            .Returns("\"appid\" \"123\" \"installdir\" \"TestGame\"");
+
+        var results = new SteamScanner(fileService, registry).Scan(CancellationToken.None).ToList();
+
+        Assert.Single(results);
+    }
+
     [WindowsFact("GOG Galaxy records installs in the Windows registry")]
     public void GogScanner_Detects_Games_From_Registry()
     {
