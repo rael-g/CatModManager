@@ -1,0 +1,22 @@
+#!/bin/sh
+: cmm-hook
+
+refuse() {
+    echo "commit-msg: $1" >&2
+    exit 1
+}
+
+if [ "$GIT_EDITOR" = ":" ]; then
+    strip=
+else
+    strip=--strip-comments
+fi
+message=$(sed '/^. -\{24\} >8 -\{24\}$/,$d' "$1" | git stripspace $strip)
+
+printf '%s\n' "$message" | grep -qF "$(printf '\342\200\224')" && refuse "em dash in the message"
+printf '%s\n' "$message" | grep -qi 'co-authored-by' && refuse "Co-Authored-By"
+printf '%s\n' "$message" | sed -n 1p | grep -Eq '^[a-z]+(\([^()]+\))?!?: [^ ]' ||
+    refuse "not a Conventional Commit: type(scope): subject"
+if ! git rev-parse -q --verify MERGE_HEAD >/dev/null; then
+    [ "$(printf '%s\n' "$message" | grep -c '')" -eq 1 ] || refuse "more than one line"
+fi

@@ -1,0 +1,11 @@
+#!/bin/sh
+: cmm-hook
+
+found=$(git -c core.quotepath=off diff --cached --no-color --no-ext-diff --no-textconv -U0 |
+    sed -n '/^diff --git /,/^@@/d; /^+/p' |
+    grep -F "$(printf '\342\200\224')")
+
+[ -z "$found" ] && exit 0
+echo "pre-commit: em dash in a line being added:" >&2
+printf '%s\n' "$found" >&2
+exit 1

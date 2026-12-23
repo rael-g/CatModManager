@@ -14,3 +14,4 @@ if [ ${#missing[@]} -gt 0 ]; then
     sudo apt-get install -y "${missing[@]}"
 fi
 
+"$(dirname "$0")/install-hooks.sh"
