@@ -7,7 +7,7 @@ using CatModManager.Core.Services;
 namespace CatModManager.Tests.Pictures;
 
 /// <summary>
-/// The content the screens are drawn with, written under a fixed root so that no path on screen
+/// The content the screens are drawn with, by default under a fixed root so that no path on screen
 /// changes between runs.
 /// </summary>
 internal static class ScreenFixture
@@ -18,10 +18,10 @@ internal static class ScreenFixture
 
     public static string DataHome => Path.Combine(Root, "data");
 
-    public static async Task SeedAsync()
+    public static async Task SeedAsync(string root = Root)
     {
-        string game = Path.Combine(Root, "game");
-        string mods = Path.Combine(Root, "mods");
+        string game = Path.Combine(root, "game");
+        string mods = Path.Combine(root, "mods");
         string capture = OverwriteFolder.PathFor(mods, ProfileName, "data");
 
         Write(game, "FixtureGame.exe", "");
@@ -34,16 +34,16 @@ internal static class ScreenFixture
         Write(mods, "Pinned Patch/patch.esp", "patch");
         Write(capture, "saves/save1.dat", "save");
         Write(capture, "logs/session.txt", "session");
-        Directory.CreateDirectory(Path.Combine(Root, "downloads"));
+        Directory.CreateDirectory(Path.Combine(root, "downloads"));
 
-        var db = new AppDatabase(new CatPathService(DataHome));
+        var db = new AppDatabase(new CatPathService(Path.Combine(root, "data")));
 
         var installation = new Game
         {
             DisplayName = "Fixture Game",
             BaseDataPath = game,
             ModsFolderPath = mods,
-            DownloadsFolderPath = Path.Combine(Root, "downloads"),
+            DownloadsFolderPath = Path.Combine(root, "downloads"),
             GameExecutablePath = Path.Combine(game, "FixtureGame.exe"),
             LaunchArguments = "-windowed",
             UserMountPoints = [new MountPointDef("data", "Data", "Data")],

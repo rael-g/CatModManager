@@ -23,6 +23,14 @@ public class ScreenPicturesTests
 
     private readonly List<string> _failures = [];
 
+    /// <summary>Lets <c>eng/app.sh</c> start the application over the same content.</summary>
+    [Fact(Explicit = true)]
+    public async Task SeedsTheContent()
+    {
+        var root = Environment.GetEnvironmentVariable("CMM_SEED_ROOT");
+        if (root != null) await ScreenFixture.SeedAsync(root);
+    }
+
     [AvaloniaFact]
     public async Task TheScreensLookAsTheyDid()
     {

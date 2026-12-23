@@ -13,5 +13,6 @@ start tests-core       tests "$t~$n.Core.&$drawn"
 start tests-rest       tests "$t!~$n.Ui.&$t!~$n.Core.&$drawn"
 start visual           tests "Category=Visual"
 start hooks            bash "$root/eng/test-hooks.sh"
+start app              bash "$root/eng/app.sh"
 
 report
