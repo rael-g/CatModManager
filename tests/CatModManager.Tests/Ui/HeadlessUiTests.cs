@@ -27,6 +27,52 @@ public class HeadlessUiTests
         root.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.Name == name)
         ?? throw new Xunit.Sdk.XunitException($"No {typeof(T).Name} named '{name}' is on screen.");
 
+    private static T Descendant<T>(Visual root) where T : Control =>
+        root.GetVisualDescendants().OfType<T>().FirstOrDefault()
+        ?? throw new Xunit.Sdk.XunitException($"No {typeof(T).Name} is on screen.");
+
+    /// <summary>
+    /// Each inspector tab binds to a view model of its own, and a wrong one shows up only here: as a
+    /// tab that draws nothing.
+    /// </summary>
+    [AvaloniaFact]
+    public void EveryInspectorTabRendersItsOwnContent()
+    {
+        var services = ((App)Application.Current!).Services!;
+        var vm = services.GetRequiredService<MainWindowViewModel>();
+        var window = new MainWindow { DataContext = vm };
+        window.Show();
+
+        var tool = vm.Tools.AddBlankTool();
+        tool.Name = "Rendered tool";
+        vm.ModList.SelectedMod = new CatModManager.Core.Models.Mod("Rendered mod", "/mods/rendered", 0, "Cat");
+        services.GetRequiredService<ILogService>().Log("Rendered line");
+
+        string[] Texts<T>(int tab) where T : Control
+        {
+            vm.Inspector.SelectedTab = tab;
+            Dispatcher.UIThread.RunJobs();
+            var view = Descendant<T>(window);
+            return view.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)
+                .Concat(view.GetVisualDescendants().OfType<TextBox>().Select(t => t.Text))
+                .OfType<string>().ToArray();
+        }
+
+        try
+        {
+            Assert.Contains("Rendered mod",  Texts<CatModManager.Ui.Views.Inspector.InfoTabView>(0));
+            Assert.Contains("Rendered mod",  Texts<CatModManager.Ui.Views.Inspector.FilesTabView>(1));
+            Assert.Contains("Rendered tool", Texts<CatModManager.Ui.Views.Inspector.ToolsTabView>(2));
+            Assert.Contains(Texts<CatModManager.Ui.Views.Inspector.LogTabView>(3), t => t.Contains("Rendered line"));
+        }
+        finally
+        {
+            vm.Tools.RemoveTool(tool);
+            vm.Inspector.SelectedTab = 0;
+            vm.ModList.SelectedMod = null;
+        }
+    }
+
     [AvaloniaFact]
     public void MainWindow_ShouldInitWithCorrectTitle()
     {
@@ -250,9 +296,12 @@ public class HeadlessUiTests
         window.DataContext = vm;
         window.Show();
 
-        vm.Tools.SelectedTool = null;
         vm.Tools.StatusMessage = "Could not launch BodySlide";
         vm.Inspector.SelectedTab = 2;
+        Dispatcher.UIThread.RunJobs();
+
+        var tools = (ToolsTabViewModel)Descendant<CatModManager.Ui.Views.Inspector.ToolsTabView>(window).DataContext!;
+        tools.SelectedTool = null;
         Dispatcher.UIThread.RunJobs();
 
         var status = Descendant<TextBlock>(window, "ToolStatusMessage");

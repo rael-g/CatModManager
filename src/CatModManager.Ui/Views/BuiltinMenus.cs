@@ -12,7 +12,8 @@ namespace CatModManager.Ui.Views;
 /// <see cref="IModManagerState"/>; <paramref name="shell"/> is for managing CMM itself, such as
 /// adding a game or a profile, which is not offered to plugins.
 /// </summary>
-internal sealed class BuiltinMenus(IModManagerState state, Func<MainWindowViewModel> shell)
+internal sealed class BuiltinMenus(
+    IModManagerState state, Func<MainWindowViewModel> shell, ToolsTabViewModel tools)
 {
     public void Register(IPluginRegistrar ui)
     {
@@ -58,7 +59,7 @@ internal sealed class BuiltinMenus(IModManagerState state, Func<MainWindowViewMo
         ui.RegisterMenuAction("Game", new MenuAction("_Launch Game", state.LaunchGameAsync) { Section = "run" });
 
         ui.RegisterMenuAction("Game", new MenuAction("Manage File _Decisions…",
-            () => shell().Inspector.ManageRecordedDecisionsCommand.ExecuteAsync(null)) { Section = "decisions" });
+            () => shell().ManageDecisions?.Invoke() ?? Task.CompletedTask) { Section = "decisions" });
     }
 
     private void Profile(IPluginRegistrar ui)
@@ -79,7 +80,7 @@ internal sealed class BuiltinMenus(IModManagerState state, Func<MainWindowViewMo
 
     private void Tools(IPluginRegistrar ui)
     {
-        ui.RegisterMenuAction("Tools", new MenuAction("Add _Tool…", Do(() => shell().Tools.AddBlankTool())) { Section = "tools" });
+        ui.RegisterMenuAction("Tools", new MenuAction("Add _Tool…", Do(tools.AddTool)) { Section = "tools" });
 
         ui.RegisterMenuAction("Tools", new MenuAction("_Browse Plugins…",
             () => WorkspaceActions.BrowsePluginsAsync(shell())) { Section = "plugins" });

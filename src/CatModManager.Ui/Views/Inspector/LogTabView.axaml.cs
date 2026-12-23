@@ -13,7 +13,7 @@ public partial class LogTabView : UserControl
         InitializeComponent();
         DataContextChanged += (_, _) =>
         {
-            if (DataContext is MainWindowViewModel vm) FollowTheTail(vm);
+            if (DataContext is LogTabViewModel vm) FollowTheTail(vm);
         };
     }
 
@@ -22,9 +22,9 @@ public partial class LogTabView : UserControl
     /// position is read before the row is added, while the extent still describes what was on screen
     /// when they stopped scrolling.
     /// </summary>
-    private void FollowTheTail(MainWindowViewModel vm)
+    private void FollowTheTail(LogTabViewModel vm)
     {
-        vm.LogTab.Displayed.CollectionChanged += (_, e) =>
+        vm.Displayed.CollectionChanged += (_, e) =>
         {
             if (e.Action != NotifyCollectionChangedAction.Add &&
                 e.Action != NotifyCollectionChangedAction.Reset) return;

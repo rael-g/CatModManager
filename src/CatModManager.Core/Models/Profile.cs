@@ -1,3 +1,4 @@
+using CatModManager.PluginSdk;
 using CommunityToolkit.Mvvm.ComponentModel;
 using System.Collections.Generic;
 
@@ -9,7 +10,7 @@ namespace CatModManager.Core.Models;
 /// Observable because the Tools tab now edits these in place — without change notification the
 /// list entry keeps showing the old name and path until the profile is reloaded.
 /// </summary>
-public partial class ExternalTool : ObservableObject
+public partial class ExternalTool : ObservableObject, IExternalTool
 {
     [ObservableProperty] private string _name = "";
 

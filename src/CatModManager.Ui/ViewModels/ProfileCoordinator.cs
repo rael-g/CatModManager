@@ -17,7 +17,7 @@ public partial class ProfileCoordinator : ObservableObject
     private readonly AppSessionState       _sessionState;
     private readonly Func<GameConfigViewModel> _gameConfigProvider;
     private readonly Func<ModLibrary>   _libraryProvider;
-    private readonly Func<ExternalToolsViewModel> _toolsProvider;
+    private readonly Func<ToolLibrary> _toolsProvider;
     private readonly Action                   _refreshModMountPointDisplayNames;
     private readonly Action                   _syncActiveModsToState;
 
@@ -28,7 +28,7 @@ public partial class ProfileCoordinator : ObservableObject
         AppSessionState sessionState,
         Func<GameConfigViewModel> gameConfigProvider,
         Func<ModLibrary> libraryProvider,
-        Func<ExternalToolsViewModel> toolsProvider,
+        Func<ToolLibrary> toolsProvider,
         Action refreshModMountPointDisplayNames,
         Action syncActiveModsToState)
     {

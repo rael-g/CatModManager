@@ -12,15 +12,6 @@ internal static class ModActionEntries
 {
     public static IReadOnlyList<MenuEntry> For(MainWindowViewModel vm) => Build(vm, vm.ModActions, Targets(vm));
 
-    /// <summary>Runs one registered action on the mod the inspector is showing.</summary>
-    public static async Task RunAsync<T>(MainWindowViewModel vm) where T : IModAction
-    {
-        if (vm.Inspector.Mod is not { } mod) return;
-
-        foreach (var action in vm.ModActions.OfType<T>())
-            await ContributedMenuHost.InvokeAsync(vm, Build(vm, action, [mod])!);
-    }
-
     /// <summary>
     /// The mods selected in the list, or the capture folder the inspector is showing when the list
     /// has nothing selected.

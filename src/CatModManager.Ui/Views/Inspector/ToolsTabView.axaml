@@ -1,19 +1,19 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CatModManager.Ui.ViewModels"
-             xmlns:models="using:CatModManager.Core.Models"
+             xmlns:sdk="using:CatModManager.PluginSdk"
              xmlns:conv="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="CatModManager.Ui.Views.Inspector.ToolsTabView"
-             x:DataType="vm:MainWindowViewModel">
+             x:DataType="vm:ToolsTabViewModel">
     <Grid RowDefinitions="*, Auto">
-        <ListBox Grid.Row="0" ItemsSource="{Binding Tools.Tools}" SelectedItem="{Binding Tools.SelectedTool}" Background="Transparent">
+        <ListBox Grid.Row="0" ItemsSource="{Binding Tools}" SelectedItem="{Binding SelectedTool}" Background="Transparent">
             <ListBox.Styles>
                 <Style Selector="ListBoxItem">
                     <Setter Property="Padding" Value="0"/>
                 </Style>
             </ListBox.Styles>
             <ListBox.ItemTemplate>
-                <DataTemplate x:DataType="models:ExternalTool">
+                <DataTemplate x:DataType="sdk:IExternalTool">
                     <Border Padding="12,8" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,0,0,1">
                         <!-- Launch only. Remove lives down in the editor panel:
                              sitting here it was one slip away from the button
@@ -24,7 +24,7 @@
                                 <TextBlock Text="{Binding ExecutablePath}" FontSize="9" Foreground="{DynamicResource TextSubtle}" TextTrimming="CharacterEllipsis" FontFamily="Consolas"/>
                             </StackPanel>
                             <Button Grid.Column="1"
-                                    Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Tools.LaunchToolCommand}"
+                                    Command="{Binding $parent[UserControl].((vm:ToolsTabViewModel)DataContext).LaunchToolCommand}"
                                     CommandParameter="{Binding}"
                                     Content="▶"
                                     ToolTip.Tip="Launch"
@@ -44,9 +44,9 @@
                      list, which selects nothing, so a failure reported in there
                      was written where no one had the panel open to read it. -->
                 <TextBlock x:Name="ToolStatusMessage"
-                           Text="{Binding Tools.StatusMessage}" FontSize="10"
+                           Text="{Binding Status}" FontSize="10"
                            Foreground="{DynamicResource StatusDanger}" TextWrapping="Wrap"
-                           IsVisible="{Binding Tools.StatusMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                           IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
 
                 <!-- Editor for the selected tool. Everything the game's own launch
                      line has: a command, arguments, and whether to mount first.
@@ -54,15 +54,15 @@
                      so Arguments and MountBeforeLaunch were reachable only by
                      hand-editing the profile TOML. -->
                 <StackPanel Spacing="6"
-                            IsVisible="{Binding Tools.SelectedTool, Converter={x:Static ObjectConverters.IsNotNull}}">
+                            IsVisible="{Binding SelectedTool, Converter={x:Static ObjectConverters.IsNotNull}}">
                     <TextBlock Text="NAME" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextSubtle}"/>
-                    <TextBox Text="{Binding Tools.SelectedTool.Name, Mode=TwoWay}"
+                    <TextBox Text="{Binding SelectedTool.Name, Mode=TwoWay}"
                              LostFocus="ToolField_Changed" FontSize="11"/>
 
                     <TextBlock Text="COMMAND OR EXECUTABLE" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextSubtle}"/>
                     <Grid ColumnDefinitions="*, Auto">
                         <TextBox Grid.Column="0"
-                                 Text="{Binding Tools.SelectedTool.ExecutablePath, Mode=TwoWay}"
+                                 Text="{Binding SelectedTool.ExecutablePath, Mode=TwoWay}"
                                  LostFocus="ToolField_Changed"
                                  FontFamily="Consolas" FontSize="11"
                                  PlaceholderText="/path/to/tool.exe   —   or a bare command, e.g.  steam"/>
@@ -74,24 +74,24 @@
                     </Grid>
 
                     <TextBlock Text="ARGUMENTS" FontSize="9" FontWeight="Bold" Foreground="{DynamicResource TextSubtle}"/>
-                    <TextBox Text="{Binding Tools.SelectedTool.Arguments, Mode=TwoWay}"
+                    <TextBox Text="{Binding SelectedTool.Arguments, Mode=TwoWay}"
                              LostFocus="ToolField_Changed"
                              FontFamily="Consolas" FontSize="11"
                              PlaceholderText="steam://rungameid/…   to reach a non-Steam shortcut's Proton prefix"/>
 
-                    <CheckBox IsChecked="{Binding Tools.SelectedTool.IsGlobal, Mode=TwoWay}"
+                    <CheckBox IsChecked="{Binding SelectedTool.IsGlobal, Mode=TwoWay}"
                               Click="ToolField_Changed"
                               Content="Available in every game" FontSize="11"
                               ToolTip.Tip="Keeps this tool in the list whichever game is open. Use a game's own tool when it needs an argument that differs per game."/>
 
                     <Grid ColumnDefinitions="*, Auto">
                         <CheckBox Grid.Column="0"
-                                  IsChecked="{Binding Tools.SelectedTool.MountBeforeLaunch, Mode=TwoWay}"
+                                  IsChecked="{Binding SelectedTool.MountBeforeLaunch, Mode=TwoWay}"
                                   Click="ToolField_Changed"
                                   Content="Mount mods before launching" FontSize="11"/>
                         <Button Grid.Column="1"
-                                Command="{Binding Tools.RemoveToolCommand}"
-                                CommandParameter="{Binding Tools.SelectedTool}"
+                                Command="{Binding RemoveToolCommand}"
+                                CommandParameter="{Binding SelectedTool}"
                                 Content="✕  REMOVE"
                                 ToolTip.Tip="Remove this tool"
                                 FontSize="10" Padding="8,4"
@@ -103,7 +103,7 @@
                     <Border Height="1" Background="{DynamicResource BorderColor}" Margin="0,4"/>
                 </StackPanel>
 
-                <Button Click="AddTool_Click"
+                <Button Command="{Binding AddToolCommand}"
                         HorizontalAlignment="Stretch" Padding="8"
                         Background="Transparent"
                         BorderBrush="{DynamicResource BorderColor}"

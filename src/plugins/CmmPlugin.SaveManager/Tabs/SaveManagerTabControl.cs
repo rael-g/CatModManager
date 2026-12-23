@@ -1,3 +1,4 @@
+using CatModManager.PluginSdk;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
@@ -134,7 +135,7 @@ public class SaveManagerTabControl : UserControl
 
                 var size = new TextBlock
                 {
-                    Text              = FormatSize(slot.SizeBytes),
+                    Text              = FileSize.Text(slot.SizeBytes),
                     VerticalAlignment = VerticalAlignment.Center,
                     Foreground        = CmmPalette.Brushes.TextSubtle,
                     FontSize          = 11,
@@ -304,12 +305,4 @@ public class SaveManagerTabControl : UserControl
     }
 
     private void SyncStatus() => _statusText.Text = _vm.Status;
-
-    private static string FormatSize(long bytes) =>
-        bytes switch
-        {
-            < 1_024         => $"{bytes} B",
-            < 1_024 * 1_024 => $"{bytes / 1_024} KB",
-            _               => $"{bytes / (1_024 * 1_024)} MB"
-        };
 }

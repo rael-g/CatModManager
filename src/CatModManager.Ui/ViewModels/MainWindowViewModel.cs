@@ -49,7 +49,7 @@ public partial class MainWindowViewModel : ObservableObject
     public ModLibrary               Library        { get; } = new();
     public ModListViewModel         ModList        { get; }
     public ModInspectorViewModel    Inspector      { get; }
-    public ExternalToolsViewModel   Tools          { get; }
+    public ToolLibrary              Tools          { get; }
 
     /// <summary>
     /// The plugin browser's state. Owned here rather than created on demand so the search results and
@@ -63,7 +63,6 @@ public partial class MainWindowViewModel : ObservableObject
     public string AppDataPath => _pathService.BaseDataPath;
 
     [ObservableProperty] private string _statusMessage = "Ready";
-    public LogTabViewModel LogTab { get; } = new();
     /// <summary>Every inspector tab, CMM's and plugins', in the order they are shown.</summary>
     public ObservableCollection<IInspectorTab>   InspectorTabs         { get; } = new();
 
@@ -101,16 +100,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     public event Action? RequestClearFocus;
 
-    public void NotifySelectedModMountPointChanged() => OnPropertyChanged(nameof(SelectedModMountPointName));
-
-    /// <summary>Puts a mod on the inspector. The screens follow it to keep their selections in step.</summary>
-    private void ShowInInspector(Mod? mod)
-    {
-        Inspector.Show(mod);
-        OnPropertyChanged(nameof(SelectedModMountPointName));
-        OnPropertyChanged(nameof(SelectedModIsPinned));
-    }
-
     /// <summary>
     /// Republishes a coordinator's notifications as our own, copying its status text into
     /// <see cref="StatusMessage"/> by value rather than passing the colliding name through.
@@ -123,6 +112,9 @@ public partial class MainWindowViewModel : ObservableObject
             else OnPropertyChanged(e.PropertyName);
         };
     }
+
+    /// <summary>Opens the recorded file decisions. Wired by the window.</summary>
+    public Func<Task>? ManageDecisions { get; set; }
 
     /// <summary>What the user decided about files that appear in the game folder. Null when nothing
     /// registered a memory, which leaves the screens that read it closed.</summary>
@@ -180,8 +172,8 @@ public partial class MainWindowViewModel : ObservableObject
 
         GameConfig = new GameConfigViewModel(gameSupportService, gameDiscoveryService, logService);
         ModList    = new ModListViewModel(new ModManagerStateAdapter(sessionState));
-        Inspector  = new ModInspectorViewModel(logService);
-        Tools      = new ExternalToolsViewModel(processService, vfsOrchestrator, logService, globalToolService);
+        Inspector  = new ModInspectorViewModel();
+        Tools      = new ToolLibrary(processService, logService, globalToolService);
 
         Profiles  = new ProfileCoordinator(profileService, configService, logService, sessionState, () => GameConfig, () => Library, () => Tools, RefreshModMountPointDisplayNames, SyncActiveModsToState);
         Vfs       = new VfsLifecycleCoordinator(vfsOrchestrator, logService, () => GameConfig, () => Library, SyncActiveModsToState,
@@ -255,21 +247,13 @@ public partial class MainWindowViewModel : ObservableObject
         };
         GameConfig.Initialize();
 
-        Inspector.SetStatusMessage = msg => StatusMessage = msg;
-        Inspector.Groups.KnownGroups = () => Library.AllMods.SelectMany(m => m.Groups);
-
         if (conflictResolver != null)
-        {
             _conflicts = new ModConflictIndex(conflictResolver, () => Library.AllMods);
-            Inspector.Conflicts = _conflicts;
-        }
 
         Library.AutoSave         = () => ProfileManager.AutoSave();
         Library.SuppressAutoSave = () => ProfileManager.SuppressAutoSave();
         Library.SyncActiveMods   = SyncActiveModsToState;
         Library.MountPointChanged = OnModMountPointChanged;
-        Inspector.Promote        = PromoteCapturedAsync;
-        Inspector.ReturnToOrigin = ReturnCapturedAsync;
 
         Library.Changed += _sessionState.NotifyModsChanged;
         Inspector.PropertyChanged += (_, e) =>
@@ -277,7 +261,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (e.PropertyName == nameof(ModInspectorViewModel.Mod)) _sessionState.NotifyInspectedModChanged();
         };
         _sessionState.ReadInspectedMod = () => Inspector.Mod;
-        _sessionState.InspectAction    = mod => ShowInInspector(mod as Mod);
+        _sessionState.InspectAction    = mod => Inspector.Mod = mod as Mod;
 
         Tools.IsVfsMounted   = () => Vfs.IsVfsMounted;
         Tools.EnsureMounted  = () => Vfs.HoldForLaunchAsync();
@@ -315,6 +299,8 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState.RemoveModsAction = mods => AskAndRemoveAsync(mods.OfType<Mod>().Where(Library.AllMods.Contains).ToList());
         _sessionState.ChangeTogetherAction = change => Library.Batch(() => { change(); return true; });
 
+        WireInspectorContract();
+
         _logService.OnLog += AddLog;
         RegisterOwnFolderTargets();
         Vfs.AdoptWhatIsAlreadyMounted();
@@ -338,6 +324,45 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public Task InitialLoadTask { get; }
 
+
+    private void WireInspectorContract()
+    {
+        _sessionState.SetPinnedAction = (mod, pinned) =>
+        {
+            if (mod is Mod m) Library.SetPinned(m, pinned);
+        };
+        _sessionState.ReadConflicts        = ConflictsForAsync;
+        _sessionState.PromoteCaptureAction = (mod, path) => OnCaptures(mod, path, PromoteCapturedAsync);
+        _sessionState.ReturnCaptureAction  = (mod, path) => OnCaptures(mod, path, ReturnCapturedAsync);
+        _sessionState.ShowStatusAction     = message => StatusMessage = message;
+        _sessionState.ReadLogFilePath      = () => string.IsNullOrEmpty(_logService.LogFilePath) ? null : _logService.LogFilePath;
+
+        Tools.Changed += _sessionState.NotifyToolsChanged;
+        _sessionState.ReadTools        = () => Tools.Tools.OrderBy(t => t.IsGlobal).ToList<IExternalTool>();
+        _sessionState.ReadToolStatus   = () => Tools.StatusMessage;
+        _sessionState.AddToolAction    = Tools.AddBlankTool;
+        _sessionState.RemoveToolAction = tool => Tools.RemoveTool(tool as ExternalTool);
+        _sessionState.SaveToolsAction  = Tools.NotifyEdited;
+        _sessionState.LaunchToolAction = tool => Tools.LaunchTool(tool as ExternalTool);
+    }
+
+    private async Task<IReadOnlyList<ModConflict>> ConflictsForAsync(IModInfo mod)
+    {
+        if (_conflicts == null || mod is not Mod m) return [];
+
+        return (await _conflicts.ForAsync(m))
+            .Select(c => new ModConflict(c.FilePath.Replace('\\', '/'), c.OtherModName, c.Type == ConflictType.Wins))
+            .ToList();
+    }
+
+    private Task<bool> OnCaptures(IModInfo mod, string path, Func<Mod, string, Task<bool>> act)
+    {
+        if (mod is Mod { IsOverwrite: true } captures)
+            return act(captures, path.Replace('/', Path.DirectorySeparatorChar));
+
+        StatusMessage = $"'{mod.Name}' is not a capture folder.";
+        return Task.FromResult(false);
+    }
 
     /// <summary>Keeps what plugins read about games, profiles and the mount in step with the screen.</summary>
     private void PublishTheLibrary()
@@ -784,70 +809,61 @@ public partial class MainWindowViewModel : ObservableObject
         await _processService.OpenFolderAsync(!string.IsNullOrEmpty(GameConfig.GameExecutablePath)
             ? Path.GetDirectoryName(GameConfig.GameExecutablePath) ?? "" : "");
 
-    public string SelectedModMountPointName => Inspector.Mod?.MountPointId ?? "Default";
-
     /// <summary>
     /// Turns a captured entry into a mod of its own, named after the entry. The name is the user's
     /// to change from the Info tab, which is why nothing is asked here.
     /// </summary>
-    private async Task PromoteCapturedAsync(Mod overwrite, string relPath)
+    private async Task<bool> PromoteCapturedAsync(Mod overwrite, string relPath)
     {
-        if (_capturedFiles == null) return;
+        if (_capturedFiles == null) return false;
 
         string? modsFolder = GameConfig.ModsFolderPath;
         if (string.IsNullOrWhiteSpace(modsFolder))
         {
             StatusMessage = "Mods folder is not set.";
-            return;
+            return false;
         }
 
         var result = await _capturedFiles.PromoteAsync(
             overwrite.ModRootPath, relPath, modsFolder, Path.GetFileNameWithoutExtension(relPath));
 
-        if (!result.IsSuccess) { StatusMessage = result.ErrorMessage ?? "Could not promote."; return; }
+        if (!result.IsSuccess) { StatusMessage = result.ErrorMessage ?? "Could not promote."; return false; }
 
-        Inspector.Refresh();
         if (await ScanModsFolderAsync(modsFolder) is { } scan) ApplyModFolderScan(scan);
+        CapturesChanged();
         StatusMessage = $"'{relPath}' is a mod of its own now.";
+        return true;
     }
 
     /// <summary>Puts a captured entry back where it was taken from, and forgets the rule.</summary>
-    private async Task ReturnCapturedAsync(Mod overwrite, string relPath)
+    private async Task<bool> ReturnCapturedAsync(Mod overwrite, string relPath)
     {
-        if (_capturedFiles == null) return;
+        if (_capturedFiles == null) return false;
 
-        if (CurrentGameId == 0) { StatusMessage = "No installation is open."; return; }
+        if (CurrentGameId == 0) { StatusMessage = "No installation is open."; return false; }
 
         var mountPoint = GameConfig.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == overwrite.MountPointId);
         if (mountPoint == null)
         {
             StatusMessage = $"'{overwrite.Name}' does not say which mount point it captured from.";
-            return;
+            return false;
         }
 
         var result = await _capturedFiles.ReturnToOriginAsync(
             CurrentGameId, overwrite.ModRootPath, relPath,
             mountPoint.ResolveAbsolute(GameConfig.BaseFolderPath));
 
-        if (!result.IsSuccess) { StatusMessage = result.ErrorMessage ?? "Could not return the file."; return; }
+        if (!result.IsSuccess) { StatusMessage = result.ErrorMessage ?? "Could not return the file."; return false; }
 
-        Inspector.Refresh();
+        CapturesChanged();
         StatusMessage = $"'{relPath}' is back in the game folder.";
+        return true;
     }
 
-    /// <summary>
-    /// Whether the mod on screen is held in the high-priority band. Written through the list rather
-    /// than onto the mod, because joining the band means moving into it.
-    /// </summary>
-    public bool SelectedModIsPinned
+    private void CapturesChanged()
     {
-        get => Inspector.Mod?.IsPinned ?? false;
-        set
-        {
-            if (Inspector.Mod is not { } mod || mod.IsPinned == value) return;
-            Library.SetPinned(mod, value);
-            OnPropertyChanged();
-        }
+        _conflicts?.Invalidate();
+        _sessionState.NotifyModsChanged();
     }
 
     /// <summary>
@@ -864,7 +880,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         ShowMountPointName(mod, points);
-        if (ReferenceEquals(mod, Inspector.Mod)) NotifySelectedModMountPointChanged();
     }
 
     public void RefreshModMountPointDisplayNames()
@@ -912,12 +927,8 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        LogTab.Add(entry);
+        _sessionState.NotifyLogged(new LogLine(entry.Text, entry.Level == LogLevel.Error));
     }
-
-    /// <summary>Whether there is a file on disk behind the LOG tab to open.</summary>
-    public bool    HasLogFile  => !string.IsNullOrEmpty(_logService.LogFilePath);
-    public string? LogFilePath => _logService.LogFilePath;
 
     /// <summary>
     /// Records a failure raised by code that only has the view model to hand — the plugin context
@@ -925,9 +936,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// the next action erases it.
     /// </summary>
     public void LogError(string message, Exception ex) => _logService.LogError(message, ex);
-
-    [RelayCommand]
-    private void ClearLog() => LogTab.Clear();
 
     /// <summary>
     /// The stored column name, or Priority when it is not one this version knows — a config written

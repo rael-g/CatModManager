@@ -132,7 +132,7 @@ public partial class MainWindow : Window
             _ => vm.Vfs.ReviewWhatAppearedAsync(),
             TaskScheduler.FromCurrentSynchronizationContext());
 
-        vm.Inspector.ManageDecisions = () => vm.FileDecisions is { } memory && vm.CurrentGameId > 0
+        vm.ManageDecisions = () => vm.FileDecisions is { } memory && vm.CurrentGameId > 0
             ? DecisionManagerDialog.ShowAsync(this, vm.CurrentGameId, memory)
             : Task.CompletedTask;
 
@@ -150,8 +150,6 @@ public partial class MainWindow : Window
 
             return withFiles ? GameDeleteChoice.WithFiles : GameDeleteChoice.RecordOnly;
         };
-
-        vm.Inspector.IndexOfTab = id => IndexOfVisibleTab(vm, id);
 
         vm.WorkspaceTabs.CollectionChanged += (_, _) => RebuildWorkspaceTabs(vm);
         RebuildWorkspaceTabs(vm);
@@ -261,24 +259,6 @@ public partial class MainWindow : Window
 
     /// <summary>The header as the contribution spells it, without the underscore Avalonia reads.</summary>
     private static string StripAccessKey(string? header) => header?.Replace("_", "") ?? "";
-
-    /// <summary>
-    /// The position of a tab id among the tabs actually on screen, or -1 when it is not one of them.
-    /// A hidden tab takes no slot, so this has to skip the same ones the strip does.
-    /// </summary>
-    private static int IndexOfVisibleTab(MainWindowViewModel vm, string tabId)
-    {
-        IModInfo? modInfo = vm.ModList.SelectedMod;
-
-        int index = 0;
-        foreach (var tab in vm.InspectorTabs)
-        {
-            if (!tab.IsVisible(modInfo)) continue;
-            if (tab.TabId == tabId) return index;
-            index++;
-        }
-        return -1;
-    }
 
     /// <summary>
     /// Rebuilds the inspector strip from the registered tabs, dropping the ones that say they do not

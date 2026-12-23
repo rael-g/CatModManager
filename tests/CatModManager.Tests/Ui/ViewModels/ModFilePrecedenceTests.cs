@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using CatModManager.Capabilities;
 using CatModManager.Core.Models;
+using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
 using Xunit;
@@ -37,7 +38,7 @@ public class ModFilePrecedenceTests : IDisposable
         (ModFileNode)relPath.Split('/')
             .Aggregate((FileTreeNode)root, (n, name) => n.Children.Single(c => c.Name == name));
 
-    private ModFileNode Marked(params ModConflictInfo[] conflicts)
+    private ModFileNode Marked(params ModConflict[] conflicts)
     {
         var root = ModFileNode.Of(_mod);
         root.Mark(conflicts);
@@ -51,7 +52,7 @@ public class ModFilePrecedenceTests : IDisposable
     [Fact]
     public void AFileAnotherModCoversNamesTheModThatTakesIt()
     {
-        var root = Marked(new ModConflictInfo(@"meshes\armor\steel.nif", "Better Armours", ConflictType.Loses));
+        var root = Marked(new ModConflict(@"meshes\armor\steel.nif", "Better Armours", Wins: false));
 
         var steel = Node(root, "meshes/armor/steel.nif");
 
@@ -64,7 +65,7 @@ public class ModFilePrecedenceTests : IDisposable
     [Fact]
     public void AFileThisModCoversNamesWhatItCovers()
     {
-        var root = Marked(new ModConflictInfo(@"meshes\armor\steel.nif", "Vanilla Fixes", ConflictType.Wins));
+        var root = Marked(new ModConflict(@"meshes\armor\steel.nif", "Vanilla Fixes", Wins: true));
 
         var steel = Node(root, "meshes/armor/steel.nif");
 
@@ -80,9 +81,9 @@ public class ModFilePrecedenceTests : IDisposable
     public void AFolderCountsWhatIsLostBeneathIt()
     {
         var root = Marked(
-            new ModConflictInfo(@"meshes\armor\steel.nif", "Better Armours", ConflictType.Loses),
-            new ModConflictInfo(@"meshes\armor\iron.nif",  "Better Armours", ConflictType.Loses),
-            new ModConflictInfo(@"readme.txt",             "Doc Pack",       ConflictType.Wins));
+            new ModConflict(@"meshes\armor\steel.nif", "Better Armours", Wins: false),
+            new ModConflict(@"meshes\armor\iron.nif",  "Better Armours", Wins: false),
+            new ModConflict(@"readme.txt",             "Doc Pack",       true));
 
         Assert.Equal(2, Node(root, "meshes").LostCount);
         Assert.Equal(2, root.LostCount);
@@ -107,7 +108,7 @@ public class ModFilePrecedenceTests : IDisposable
     {
         var root = ModFileNode.Of(_mod);
 
-        root.Mark([new ModConflictInfo(@"readme.txt", "Doc Pack", ConflictType.Loses)]);
+        root.Mark([new ModConflict(@"readme.txt", "Doc Pack", Wins: false)]);
         root.Mark([]);
 
         Assert.False(Node(root, "readme.txt").IsLost);

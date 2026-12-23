@@ -58,6 +58,67 @@ public interface IModManagerState
     /// <summary>Raised on the UI thread when <see cref="InspectedMod"/> changes.</summary>
     event Action? InspectedModChanged;
 
+    /// <summary>Moves a mod in or out of the pinned band. UI thread only.</summary>
+    void SetPinned(IModInfo mod, bool pinned);
+
+    /// <summary>
+    /// The files of <paramref name="mod"/> that other mods dispute, empty when none are. The answer
+    /// may change whenever <see cref="ModsChanged"/> is raised.
+    /// </summary>
+    Task<IReadOnlyList<ModConflict>> GetConflictsAsync(IModInfo mod);
+
+    /// <summary>Turns a captured file or folder into a mod of its own.</summary>
+    /// <param name="captures">A capture folder.</param>
+    /// <param name="path">Relative to the capture folder.</param>
+    /// <returns>Whether it was done. The status bar says why not.</returns>
+    Task<bool> PromoteCaptureAsync(IModInfo captures, string path);
+
+    /// <summary>
+    /// Puts a captured file or folder back in the game folder and forgets the rule that captured it.
+    /// </summary>
+    /// <param name="captures">A capture folder.</param>
+    /// <param name="path">Relative to the capture folder.</param>
+    /// <returns>Whether it was done. The status bar says why not.</returns>
+    Task<bool> ReturnCaptureAsync(IModInfo captures, string path);
+
+    /// <summary>Writes to the status bar. Any thread.</summary>
+    void ShowStatus(string message);
+
+    /// <summary>
+    /// Raised on the UI thread, once for each line logged after subscribing. Logging from a handler
+    /// raises it again.
+    /// </summary>
+    event Action<LogLine>? Logged;
+
+    /// <summary>Null when CMM is not logging to a file.</summary>
+    string? LogFilePath { get; }
+
+    /// <summary>The open game's tools, then the global ones. A snapshot.</summary>
+    IReadOnlyList<IExternalTool> Tools { get; }
+
+    /// <summary>Raised on the UI thread when <see cref="Tools"/> or <see cref="ToolStatus"/> changed.</summary>
+    event Action? ToolsChanged;
+
+    /// <summary>
+    /// What the last launch has to say: that it is under way, or why it failed. Empty when nothing.
+    /// </summary>
+    string ToolStatus { get; }
+
+    /// <summary>Adds an empty tool named "New tool", already saved. UI thread only.</summary>
+    IExternalTool AddTool();
+
+    /// <summary>Removes a tool and saves. UI thread only.</summary>
+    void RemoveTool(IExternalTool tool);
+
+    /// <summary>Saves the edits made to tools and clears <see cref="ToolStatus"/>. UI thread only.</summary>
+    void SaveTools();
+
+    /// <summary>
+    /// Runs a tool, mounting first when it asks for that. Returns once it has started or failed;
+    /// <see cref="ToolStatus"/> says why it failed.
+    /// </summary>
+    Task LaunchToolAsync(IExternalTool tool);
+
     /// <summary>The installations CMM manages.</summary>
     IReadOnlyList<ManagedGame> Games            { get; }
 

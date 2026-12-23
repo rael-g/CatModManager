@@ -248,7 +248,7 @@ CatModManager.Ui                 ← Avalonia MVVM shell
 src/plugins/                     ← the bundled plugins listed above
 ```
 
-Dependencies flow `Ui → Core ← VirtualFileSystem`. Plugins depend on
+Dependencies flow `Ui → Core → VirtualFileSystem → PluginSdk`. Plugins depend on
 `PluginSdk` alone, which is why they can be built and shipped independently of
 this repository.
 

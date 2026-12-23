@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using Avalonia.Controls;
 using CatModManager.Capabilities;
 using CatModManager.Ui.ViewModels;
@@ -18,9 +17,6 @@ internal static class ContributedMenuHost
 
     public static void FillButtons(MainWindowViewModel vm, Panel panel, IEnumerable<MenuEntry> entries) =>
         ContributedButtons.Fill(panel, entries, Status(vm), LogError(vm));
-
-    public static Task InvokeAsync(MainWindowViewModel vm, MenuEntry entry) =>
-        entry.InvokeAsync(Status(vm), LogError(vm));
 
     private static Action<string> Status(MainWindowViewModel vm) => message => vm.StatusMessage = message;
 

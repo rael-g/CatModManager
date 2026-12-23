@@ -1,27 +1,22 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CatModManager.Ui.ViewModels"
-             xmlns:models="using:CatModManager.Core.Models"
              xmlns:conv="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              xmlns:cap="using:CatModManager.Capabilities"
              x:Class="CatModManager.Ui.Views.Inspector.InfoTabView"
-             x:DataType="vm:MainWindowViewModel">
+             x:DataType="vm:InfoTabViewModel">
     <Grid RowDefinitions="*, Auto">
         <ScrollViewer Grid.Row="0" Padding="16">
-            <StackPanel Name="InspectorContent" Spacing="20" IsVisible="{Binding Inspector.Mod, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
+            <StackPanel Name="InspectorContent" Spacing="20" IsVisible="{Binding Mod, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
                 <StackPanel Spacing="4">
                     <TextBlock Text="DISPLAY NAME" Classes="inspector-field-label"/>
-                    <TextBox Text="{Binding Inspector.Mod.Name, UpdateSourceTrigger=LostFocus}" Classes="path-field">
-                        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ClearFocusCommand}"/></TextBox.KeyBindings>
-                    </TextBox>
+                    <TextBox Text="{Binding Mod.Name, UpdateSourceTrigger=LostFocus}" Classes="path-field" KeyDown="Field_KeyDown"/>
                 </StackPanel>
                 <StackPanel Spacing="4">
                     <TextBlock Text="VERSION" Classes="inspector-field-label"/>
-                    <TextBox Text="{Binding Inspector.Mod.Version, UpdateSourceTrigger=LostFocus}" Classes="path-field">
-                        <TextBox.KeyBindings><KeyBinding Gesture="Enter" Command="{Binding ClearFocusCommand}"/></TextBox.KeyBindings>
-                    </TextBox>
+                    <TextBox Text="{Binding Mod.Version, UpdateSourceTrigger=LostFocus}" Classes="path-field" KeyDown="Field_KeyDown"/>
                 </StackPanel>
-                <StackPanel Spacing="4" DataContext="{Binding Inspector.Groups}" x:DataType="vm:ModGroupsEditorViewModel">
+                <StackPanel Spacing="4" DataContext="{Binding Groups}" x:DataType="vm:ModGroupsEditorViewModel">
                     <TextBlock Text="GROUPS" Classes="inspector-field-label"/>
 
                     <ItemsControl ItemsSource="{Binding Chips}">
@@ -72,21 +67,21 @@
                     <TextBlock Text="MOUNT POINT" Classes="inspector-field-label"/>
                     <Grid ColumnDefinitions="*, Auto">
                         <Border Grid.Column="0" Background="{DynamicResource SurfaceBg}" CornerRadius="3" Padding="8,5" VerticalAlignment="Center">
-                            <TextBlock Text="{Binding SelectedModMountPointName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentColor}"/>
+                            <TextBlock Text="{Binding MountPointName}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentColor}"/>
                         </Border>
                         <Button Grid.Column="1" Click="ChangeMountPoint_Click" Content="↺" Classes="small-icon" ToolTip.Tip="Change mount point" Margin="6,0,0,0"/>
                     </Grid>
                 </StackPanel>
                 <StackPanel Spacing="4">
                     <TextBlock Text="LOAD ORDER" Classes="inspector-field-label"/>
-                    <CheckBox IsChecked="{Binding SelectedModIsPinned}" FontSize="12"
+                    <CheckBox IsChecked="{Binding IsPinned}" FontSize="12"
                               Content="Keep in the high-priority band"/>
                     <TextBlock FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource TextSubtle}"
                                Text="Pinned mods stay above every unpinned one, and are ordered against each other. Dragging one further down leaves it at the bottom of the band."/>
                 </StackPanel>
                 <StackPanel Spacing="4">
                     <TextBlock Text="PHYSICAL PATH" Classes="inspector-field-label"/>
-                    <TextBlock Text="{Binding Inspector.Mod.ModRootPath}" FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource TextSubtle}" FontFamily="Consolas"/>
+                    <TextBlock Text="{Binding Mod.ModRootPath}" FontSize="10" TextWrapping="Wrap" Foreground="{DynamicResource TextSubtle}" FontFamily="Consolas"/>
                 </StackPanel>
                 <cap:CmmSectionHost/>
             </StackPanel>
@@ -101,7 +96,7 @@
                     </StackPanel>
                 </Button>
                 <Button Click="RemoveMod_Click" Classes="cmm-danger-outline" HorizontalAlignment="Stretch" Padding="8"
-                        IsVisible="{Binding !Inspector.IsOverwriteSelected}">
+                        IsVisible="{Binding !IsCapture}">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
                         <TextBlock Text="✕"/>
                         <TextBlock Text="REMOVE MOD" FontSize="11" FontWeight="Bold"/>

@@ -32,6 +32,16 @@ public class XamlStructureTests
     private static XDocument LoadAppAxaml() =>
         XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/App.axaml"));
 
+    /// <summary>The inspector's tabs know the session contract, and nothing of the window they sit in.</summary>
+    [Fact]
+    public void NoInspectorViewKnowsTheMainViewModel()
+    {
+        var views = Directory.GetFiles(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/Views/Inspector"));
+
+        Assert.NotEmpty(views);
+        Assert.DoesNotContain(views, f => File.ReadAllText(f).Contains("MainWindowViewModel"));
+    }
+
     [Fact]
     public void ModList_HeaderGrid_And_RowTemplateGrid_HaveIdenticalColumnDefinitions()
     {

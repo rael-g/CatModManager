@@ -4,16 +4,14 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
-using CommunityToolkit.Mvvm.Input;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 
 namespace CatModManager.Ui.ViewModels;
 
-public partial class ExternalToolsViewModel : ViewModelBase
+public partial class ToolLibrary : ViewModelBase
 {
     private readonly IProcessService          _processService;
-    private readonly IVfsOrchestrationService _vfsOrchestrator;
     private readonly ILogService              _logService;
     private readonly IGlobalToolService       _globalToolService;
 
@@ -24,21 +22,22 @@ public partial class ExternalToolsViewModel : ViewModelBase
     public Func<Task<MountHold>>?             EnsureMounted  { get; set; }
     public Func<MountHold, Task<OperationResult>>? RequestUnmount { get; set; }
     public Action?                      AutoSave         { get; set; }
-    public Func<string, Task>?          PickExecutable   { get; set; }
 
     public ObservableCollection<ExternalTool> Tools { get; } = new();
 
-    [ObservableProperty] private ExternalTool? _selectedTool;
+    /// <summary>Raised when <see cref="Tools"/> or <see cref="StatusMessage"/> changed.</summary>
+    public event Action? Changed;
+
+    partial void OnStatusMessageChanged(string value) => Changed?.Invoke();
+
     [ObservableProperty] private string        _statusMessage = "";
 
-    public ExternalToolsViewModel(
+    public ToolLibrary(
         IProcessService          processService,
-        IVfsOrchestrationService vfsOrchestrator,
         ILogService              logService,
         IGlobalToolService       globalToolService)
     {
         _processService    = processService;
-        _vfsOrchestrator   = vfsOrchestrator;
         _logService        = logService;
         _globalToolService = globalToolService;
     }
@@ -55,6 +54,7 @@ public partial class ExternalToolsViewModel : ViewModelBase
         Tools.Clear();
         foreach (var t in gameTools) { t.IsGlobal = false; Tools.Add(t); }
         foreach (var t in _globalTools) Tools.Add(t);
+        Changed?.Invoke();
     }
 
     /// <summary>The open game's half of the list. The global ones are written by this view model itself.</summary>
@@ -70,6 +70,7 @@ public partial class ExternalToolsViewModel : ViewModelBase
         _globalTools.Clear();
         _globalTools.AddRange(await _globalToolService.ListToolsAsync());
         foreach (var t in _globalTools) Tools.Add(t);
+        Changed?.Invoke();
     }
 
     /// <summary>
@@ -94,8 +95,7 @@ public partial class ExternalToolsViewModel : ViewModelBase
         catch (Exception ex) { _logService.LogError("[Tools] Could not save the global tools", ex); }
     }
 
-    [RelayCommand]
-    private async Task LaunchTool(ExternalTool? tool)
+    public async Task LaunchTool(ExternalTool? tool)
     {
         if (tool == null || string.IsNullOrEmpty(tool.ExecutablePath)) return;
 
@@ -173,47 +173,14 @@ public partial class ExternalToolsViewModel : ViewModelBase
         }
     }
 
-    [RelayCommand]
-    private async Task AddTool()
-    {
-        if (PickExecutable == null) return;
-        await PickExecutable("exe");
-    }
-
-    /// <summary>Called from code-behind after the file dialog resolves.</summary>
-    public void AddToolFromPath(string exePath)
-    {
-        if (string.IsNullOrEmpty(exePath)) return;
-        var tool = new ExternalTool
-        {
-            Name           = Path.GetFileNameWithoutExtension(exePath),
-            ExecutablePath = exePath
-        };
-        Tools.Add(tool);
-        SelectedTool = tool;
-        Save();
-    }
-
-    /// <summary>A new, empty entry for the editor to fill in — the path to a file is only one of the ways a tool is named.</summary>
-    public void AddBlankTool()
+    /// <summary>Adds an empty tool, saved, for the editor to fill in.</summary>
+    public ExternalTool AddBlankTool()
     {
         var tool = new ExternalTool { Name = "New tool" };
         Tools.Add(tool);
-        SelectedTool = tool;
         Save();
-    }
-
-    /// <summary>Fills the command of the selected tool from the file dialog, naming it if it has no name yet.</summary>
-    public void SetExecutable(string exePath)
-    {
-        if (SelectedTool == null || string.IsNullOrEmpty(exePath)) return;
-
-        SelectedTool.ExecutablePath = exePath;
-        if (string.IsNullOrWhiteSpace(SelectedTool.Name) || SelectedTool.Name == "New tool")
-            SelectedTool.Name = Path.GetFileNameWithoutExtension(exePath);
-
-        StatusMessage = "";
-        Save();
+        Changed?.Invoke();
+        return tool;
     }
 
     /// <summary>The editor changed something. Clears any stale launch error along with saving.</summary>
@@ -223,20 +190,11 @@ public partial class ExternalToolsViewModel : ViewModelBase
         Save();
     }
 
-    [RelayCommand]
-    private void RemoveTool(ExternalTool? tool)
+    public void RemoveTool(ExternalTool? tool)
     {
         if (tool == null) return;
         Tools.Remove(tool);
-        if (SelectedTool == tool) SelectedTool = null;
         Save();
-    }
-
-    [RelayCommand]
-    private async Task OpenToolFolder(ExternalTool? tool)
-    {
-        if (tool == null || string.IsNullOrEmpty(tool.ExecutablePath)) return;
-        var dir = Path.GetDirectoryName(tool.ExecutablePath) ?? "";
-        await _processService.OpenFolderAsync(dir);
+        Changed?.Invoke();
     }
 }

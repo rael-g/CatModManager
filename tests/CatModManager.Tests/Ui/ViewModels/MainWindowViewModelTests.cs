@@ -130,7 +130,7 @@ public class MainWindowViewModelTests : IDisposable
     /// profiles, and a scan that adopted what it found would show every profile's captures in
     /// whichever one happens to be open.
     /// </summary>
-    [Fact]
+    [AvaloniaFact]
     public async Task AScanDoesNotAdoptACaptureFolderItDidNotFill()
     {
         var vm = await WithACaptureFolder();
@@ -305,10 +305,11 @@ public class MainWindowViewModelTests : IDisposable
         Assert.True(vm.Vfs.IsVfsMounted);
     }
 
-    [Fact]
-    public void DisplayedMods_AreSortedByPriority_WithTheConflictWinnerFirst()
+    [AvaloniaFact]
+    public async Task DisplayedMods_AreSortedByPriority_WithTheConflictWinnerFirst()
     {
         var vm = CreateViewModel();
+        await vm.InitialLoadTask;
         var mod1 = new Mod("Mod1", "Path1", 0);
         var mod2 = new Mod("Mod2", "Path2", 0);
 

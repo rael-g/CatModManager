@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
+using CatModManager.PluginSdk;
 using CatModManager.Ui.ViewModels;
+using NSubstitute;
 using Xunit;
 
 namespace CatModManager.Tests.Ui.ViewModels;
@@ -113,12 +115,16 @@ public class OverwriteIsManagedTests
     [Fact]
     public void TheFilesTabPointsAtTheRulesOnlyForTheOverwrite()
     {
-        var inspector = new ModInspectorViewModel(new Support.MockLogService());
+        var state = Substitute.For<IModManagerState>();
+        var tab   = new FilesTabViewModel(
+            state, () => System.Threading.Tasks.Task.CompletedTask, Substitute.For<IPluginLogger>());
 
-        inspector.Show(new Mod("anything", Path, 0) { IsOverwrite = true });
-        Assert.True(inspector.IsOverwriteSelected);
+        state.InspectedMod.Returns(new Mod("anything", Path, 0) { IsOverwrite = true });
+        state.InspectedModChanged += Raise.Event<System.Action>();
+        Assert.True(tab.IsCapture);
 
-        inspector.Show(new Mod("SkyUI", "/mods/SkyUI", 0));
-        Assert.False(inspector.IsOverwriteSelected);
+        state.InspectedMod.Returns(new Mod("SkyUI", "/mods/SkyUI", 0));
+        state.InspectedModChanged += Raise.Event<System.Action>();
+        Assert.False(tab.IsCapture);
     }
 }

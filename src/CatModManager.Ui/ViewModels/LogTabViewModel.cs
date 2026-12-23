@@ -1,40 +1,43 @@
 using System.Collections.ObjectModel;
-using CatModManager.Core.Services;
+using System.IO;
+using CatModManager.PluginSdk;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace CatModManager.Ui.ViewModels;
 
 /// <summary>
-/// The buffer behind the LOG tab, and the level the tab is showing.
+/// The buffer behind the LOG tab, and whether it is showing only errors.
 ///
-/// <see cref="Entries"/> holds everything the session logged whatever is on screen, so raising
-/// <see cref="MinimumLevel"/> also hides what already went by, and lowering it brings it back. A
-/// filter that only applied to the next line would make reproducing the problem the price of
-/// looking at it.
+/// <see cref="Entries"/> holds every line whatever is on screen, so showing only errors also hides
+/// what already went by, and turning it off brings it back.
 /// </summary>
 public partial class LogTabViewModel : ObservableObject
 {
     /// <summary>How many lines the tab keeps. A single mount logs one line per mod.</summary>
     private const int BufferLines = 2000;
 
-    /// <summary>Everything logged this session, oldest first.</summary>
-    public ObservableCollection<LogEntry> Entries { get; } = new();
+    private readonly IModManagerState _state;
 
-    /// <summary>The part of <see cref="Entries"/> at or above <see cref="MinimumLevel"/>.</summary>
-    public ObservableCollection<LogEntry> Displayed { get; } = new();
+    [ObservableProperty] private bool _showOnlyErrors;
 
-    [ObservableProperty] private LogLevel _minimumLevel = LogLevel.Info;
-
-    /// <summary>Bound to the toggle above the list, which is the only level choice the tab offers.</summary>
-    public bool ShowOnlyErrors
+    public LogTabViewModel(IModManagerState state)
     {
-        get => MinimumLevel == LogLevel.Error;
-        set => MinimumLevel = value ? LogLevel.Error : LogLevel.Info;
+        _state = state;
+        state.Logged += Add;
     }
 
-    public void Add(LogEntry entry)
+    /// <summary>The lines kept, oldest first.</summary>
+    public ObservableCollection<LogLine> Entries { get; } = new();
+
+    /// <summary>The part of <see cref="Entries"/> the filter lets through.</summary>
+    public ObservableCollection<LogLine> Displayed { get; } = new();
+
+    public bool HasLogFile => !string.IsNullOrEmpty(_state.LogFilePath);
+
+    public void Add(LogLine line)
     {
-        Entries.Add(entry);
+        Entries.Add(line);
         if (Entries.Count > BufferLines)
         {
             var dropped = Entries[0];
@@ -42,23 +45,31 @@ public partial class LogTabViewModel : ObservableObject
             if (Passes(dropped)) Displayed.RemoveAt(0);
         }
 
-        if (Passes(entry)) Displayed.Add(entry);
+        if (Passes(line)) Displayed.Add(line);
     }
 
+    [RelayCommand]
     public void Clear()
     {
         Entries.Clear();
         Displayed.Clear();
     }
 
-    partial void OnMinimumLevelChanged(LogLevel value)
+    [RelayCommand]
+    private void OpenLogFolder()
     {
-        Displayed.Clear();
-        foreach (var entry in Entries)
-            if (Passes(entry)) Displayed.Add(entry);
+        if (Path.GetDirectoryName(_state.LogFilePath) is not { Length: > 0 } folder) return;
 
-        OnPropertyChanged(nameof(ShowOnlyErrors));
+        if (!Directory.Exists(folder)) _state.ShowStatus($"Folder not found: {folder}");
+        else if (DesktopOpen.Try(folder) is { } failure) _state.ShowStatus($"Could not open {folder}: {failure}");
     }
 
-    private bool Passes(LogEntry entry) => entry.Level >= MinimumLevel;
+    partial void OnShowOnlyErrorsChanged(bool value)
+    {
+        Displayed.Clear();
+        foreach (var line in Entries)
+            if (Passes(line)) Displayed.Add(line);
+    }
+
+    private bool Passes(LogLine line) => line.IsError || !ShowOnlyErrors;
 }

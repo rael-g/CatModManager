@@ -20,6 +20,7 @@ public class ModManagerStateAdapter : IModManagerState
         _state.SessionChanged      += () => Raise(SessionChanged);
         _state.ModsChanged         += () => Raise(ModsChanged);
         _state.InspectedModChanged += () => Raise(InspectedModChanged);
+        _state.ToolsChanged        += () => Raise(ToolsChanged);
     }
 
     private static void Raise(Action? changed)
@@ -101,6 +102,39 @@ public class ModManagerStateAdapter : IModManagerState
 
     private static Task<T> OnUiThread<T>(Func<Task<T>> run) =>
         Dispatcher.UIThread.CheckAccess() ? run() : Dispatcher.UIThread.InvokeAsync(run);
+
+    public void SetPinned(IModInfo mod, bool pinned) => _state.SetPinnedAction?.Invoke(mod, pinned);
+
+    public Task<IReadOnlyList<ModConflict>> GetConflictsAsync(IModInfo mod) =>
+        _state.ReadConflicts is { } read
+            ? OnUiThread(() => read(mod))
+            : Task.FromResult<IReadOnlyList<ModConflict>>([]);
+
+    public Task<bool> PromoteCaptureAsync(IModInfo captures, string path) =>
+        _state.PromoteCaptureAction is { } promote ? OnUiThread(() => promote(captures, path)) : Task.FromResult(false);
+
+    public Task<bool> ReturnCaptureAsync(IModInfo captures, string path) =>
+        _state.ReturnCaptureAction is { } giveBack ? OnUiThread(() => giveBack(captures, path)) : Task.FromResult(false);
+
+    public void ShowStatus(string message) => Raise(() => _state.ShowStatusAction?.Invoke(message));
+
+    public event Action<LogLine>? Logged { add => _state.Logged += value; remove => _state.Logged -= value; }
+
+    public string? LogFilePath => _state.ReadLogFilePath?.Invoke();
+
+    public IReadOnlyList<IExternalTool> Tools      => _state.ReadTools?.Invoke() ?? [];
+    public string                       ToolStatus => _state.ReadToolStatus?.Invoke() ?? "";
+
+    public event Action? ToolsChanged;
+
+    public IExternalTool AddTool() =>
+        _state.AddToolAction?.Invoke() ?? throw new InvalidOperationException("No session holds tools.");
+
+    public void RemoveTool(IExternalTool tool) => _state.RemoveToolAction?.Invoke(tool);
+    public void SaveTools()                    => _state.SaveToolsAction?.Invoke();
+
+    public Task LaunchToolAsync(IExternalTool tool) =>
+        OnUiThread(_state.LaunchToolAction is { } launch ? () => launch(tool) : null);
 
     public void ChangeTogether(Action change)
     {

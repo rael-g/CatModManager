@@ -20,7 +20,7 @@ public class ProfileCoordinatorTests
     private readonly GameConfigViewModel _gameConfig;
     private readonly ModLibrary _modList;
     private readonly AppSessionState _sessionState;
-    private readonly ExternalToolsViewModel _tools;
+    private readonly ToolLibrary _tools;
     private bool _refreshCalled;
     private bool _syncCalled;
 
@@ -34,9 +34,8 @@ public class ProfileCoordinatorTests
         _gameConfig = new GameConfigViewModel(gameSupportService, gameDiscovery, logService);
         _modList = new ModLibrary();
         _sessionState = new AppSessionState();
-        _tools = new ExternalToolsViewModel(
+        _tools = new ToolLibrary(
             Substitute.For<IProcessService>(),
-            Substitute.For<IVfsOrchestrationService>(),
             logService,
             new FakeGlobalToolService());
 

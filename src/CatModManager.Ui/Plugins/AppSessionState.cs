@@ -92,6 +92,29 @@ public sealed class AppSessionState
     /// <summary>Wired by MainWindowViewModel to save and redraw once around a run of changes.</summary>
     public Action<Action>? ChangeTogetherAction { get; set; }
 
+    /// <summary>What MainWindowViewModel does for the inspector's part of the contract.</summary>
+    public Action<IModInfo, bool>?                             SetPinnedAction      { get; set; }
+    public Func<IModInfo, Task<IReadOnlyList<ModConflict>>>?   ReadConflicts        { get; set; }
+    public Func<IModInfo, string, Task<bool>>?                 PromoteCaptureAction { get; set; }
+    public Func<IModInfo, string, Task<bool>>?                 ReturnCaptureAction  { get; set; }
+    public Action<string>?                                     ShowStatusAction     { get; set; }
+    public Func<string?>?                                      ReadLogFilePath      { get; set; }
+    public Func<IReadOnlyList<IExternalTool>>?                 ReadTools            { get; set; }
+    public Func<string>?                                       ReadToolStatus       { get; set; }
+    public Func<IExternalTool>?                                AddToolAction        { get; set; }
+    public Action<IExternalTool>?                              RemoveToolAction     { get; set; }
+    public Action?                                             SaveToolsAction      { get; set; }
+    public Func<IExternalTool, Task>?                          LaunchToolAction     { get; set; }
+
+    /// <summary>Raised on whichever thread the line was handed over on.</summary>
+    public event Action<LogLine>? Logged;
+
+    /// <inheritdoc cref="SessionChanged"/>
+    public event Action? ToolsChanged;
+
+    public void NotifyLogged(LogLine line) => Logged?.Invoke(line);
+    public void NotifyToolsChanged()       => ToolsChanged?.Invoke();
+
     internal void SetLoadOrder(IEnumerable<IModInfo> ordered) => SetLoadOrderAction?.Invoke(ordered);
 
     /// <summary>

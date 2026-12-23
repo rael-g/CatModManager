@@ -16,13 +16,12 @@ namespace CatModManager.Tests.Ui.ViewModels;
 public class GlobalToolsTests
 {
     private readonly FakeGlobalToolService _globals = new();
-    private readonly ExternalToolsViewModel _vm;
+    private readonly ToolLibrary _vm;
 
     public GlobalToolsTests()
     {
-        _vm = new ExternalToolsViewModel(
+        _vm = new ToolLibrary(
             Substitute.For<IProcessService>(),
-            Substitute.For<IVfsOrchestrationService>(),
             new MockLogService(),
             _globals);
     }
