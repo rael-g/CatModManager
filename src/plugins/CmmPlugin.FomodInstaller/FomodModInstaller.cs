@@ -1,9 +1,9 @@
 using System;
 using System.Threading.Tasks;
 using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using CatModManager.PluginSdk;
+using CatModManager.Theme;
 using CmmPlugin.FomodInstaller.Models;
 using CmmPlugin.FomodInstaller.Parser;
 using CmmPlugin.FomodInstaller.Wizard;
@@ -73,8 +73,7 @@ public class FomodModInstaller : IModInstaller
 
         await Dispatcher.UIThread.InvokeAsync(async () =>
         {
-            var mainWindow = (Application.Current?.ApplicationLifetime
-                as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+            var mainWindow = CmmWindow.Main;
 
             var wizard = new FomodWizardWindow(config, _log, extractor, archivePath, package.Previews);
             result = await wizard.ShowDialog<InstallResult?>(mainWindow!)

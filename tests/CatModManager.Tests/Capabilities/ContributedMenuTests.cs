@@ -30,6 +30,19 @@ public class ContributedMenuTests
     }
 
     [AvaloniaFact]
+    public void ASubmenuShowsItsEntriesAndIsGreyedOutWithNone()
+    {
+        var menu = new MenuItem();
+
+        Fill(menu, MenuEntry.Submenu("Full", () => [Entry("A", "")]), MenuEntry.Submenu("Empty", () => []));
+
+        var items = menu.Items.OfType<MenuItem>().ToList();
+        Assert.Equal(["A"], Shown(items[0]));
+        Assert.True(items[0].IsEnabled);
+        Assert.False(items[1].IsEnabled);
+    }
+
+    [AvaloniaFact]
     public void FillingAgainReplacesWhatWasContributedAndKeepsTheRest()
     {
         var menu = new MenuItem();

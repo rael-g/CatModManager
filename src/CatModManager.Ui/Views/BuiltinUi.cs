@@ -10,12 +10,15 @@ namespace CatModManager.Ui.Views;
 /// </summary>
 public static class BuiltinUi
 {
-    public static void Register(IPluginRegistrar ui)
+    public static void Register(IPluginRegistrar ui, IModManagerState state)
     {
         foreach (var tab in BuiltinWorkspaceTab.Create()) ui.RegisterWorkspaceTab(tab);
         foreach (var tab in BuiltinInspectorTab.Create()) ui.RegisterInspectorTab(tab);
 
         ui.RegisterModAction(new OpenModFolderAction());
+        foreach (var menu in new BuiltinGroupActions(state, BuiltinGroupActions.AskNameAsync).All)
+            ui.RegisterModAction(menu);
+
         ui.RegisterModAction(new SetModsEnabledAction("Enable",  enabled: true));
         ui.RegisterModAction(new SetModsEnabledAction("Disable", enabled: false));
     }

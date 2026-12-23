@@ -2,9 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using CatModManager.PluginSdk;
 using CatModManager.Theme;
@@ -74,7 +71,7 @@ internal sealed class NexusCheckUpdateAction : IModAction
 
     private static async Task ShowUpdateDialogAsync(string modName, string currentVersion, string latestVersion, string nexusUrl, IPluginLogger log)
     {
-        var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        var mainWindow = CmmWindow.Main;
         if (mainWindow == null) return;
 
         bool download = await CmmAsk.ConfirmAsync(mainWindow,

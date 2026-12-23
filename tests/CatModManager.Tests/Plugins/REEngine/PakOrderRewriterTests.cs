@@ -188,6 +188,9 @@ public class PakOrderRewriterTests : IDisposable
         public string Name        { get; set; } = "Mod";
         public string Version     { get; set; } = "1.0.0";
         public string Group    { get; set; } = "Uncategorized";
+        public System.Collections.Generic.IReadOnlyList<string> Groups => [Group];
+        public void JoinGroup(string group) { }
+        public void LeaveGroup(string group) { }
         public string ModRootPath => "";
         public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => priority;

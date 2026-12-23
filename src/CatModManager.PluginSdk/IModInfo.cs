@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace CatModManager.PluginSdk;
 
 /// <summary>Read/write view of a mod exposed to plugins — no dependency on CatModManager.Core.</summary>
@@ -5,7 +7,25 @@ public interface IModInfo
 {
     string Name     { get; set; }
     string Version  { get; set; }
+
+    /// <summary>
+    /// The mod's main group, the one the list sections by. Setting it also joins the group, and
+    /// leaves the mod in every group it was already in.
+    /// </summary>
     string Group    { get; set; }
+
+    /// <summary>Every group the mod is in, the main one included.</summary>
+    IReadOnlyList<string> Groups { get; }
+
+    /// <summary>
+    /// Joins a group, creating it if nothing is in it yet. A mod that was in no group gets it as
+    /// its main one.
+    /// </summary>
+    void JoinGroup(string group);
+
+    /// <summary>Leaves a group. Leaving the main one promotes another the mod is in.</summary>
+    void LeaveGroup(string group);
+
     string ModRootPath { get; }
     bool   IsEnabled { get; set; }
 

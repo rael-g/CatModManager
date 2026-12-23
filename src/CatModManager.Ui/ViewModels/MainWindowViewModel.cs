@@ -79,7 +79,7 @@ public partial class MainWindowViewModel : ObservableObject
         ?? (IReadOnlyList<IInspectorSection>)Array.Empty<IInspectorSection>();
 
     public ObservableCollection<ISidebarAction>  PluginSidebarActions  { get; } = new();
-    public IReadOnlyList<IModAction>             ModActions              => _uiExtensionHost?.ModActions ?? Array.Empty<IModAction>();
+    public IReadOnlyList<IModActionEntry>        ModActions              => _uiExtensionHost?.ModActions ?? Array.Empty<IModActionEntry>();
     public IReadOnlyList<MenuGroup>              PluginMenuGroups        => _uiExtensionHost?.MenuActionsByMenu ?? Array.Empty<MenuGroup>();
 
     /// <summary>
@@ -301,6 +301,8 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState.SetLoadOrderAction = ordered =>
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 ModList.ApplyLoadOrder(ordered.OfType<Mod>()));
+
+        _sessionState.ChangeTogetherAction = change => ModList.Batch(() => { change(); return true; });
 
         _logService.OnLog += AddLog;
         RegisterOwnFolderTargets();

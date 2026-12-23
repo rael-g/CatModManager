@@ -67,6 +67,9 @@ public class OpenOnNexusTests : IDisposable
         public string Name        { get; set; } = Path.GetFileName(path);
         public string Version     { get; set; } = "1.0";
         public string Group    { get; set; } = "Uncategorized";
+        public System.Collections.Generic.IReadOnlyList<string> Groups => [Group];
+        public void JoinGroup(string group) { }
+        public void LeaveGroup(string group) { }
         public string ModRootPath => path;
         public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => 0;

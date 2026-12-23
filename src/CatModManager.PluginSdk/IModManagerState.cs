@@ -54,6 +54,12 @@ public interface IModManagerState
     /// </summary>
     void SetLoadOrder(IEnumerable<IModInfo> ordered);
 
+    /// <summary>
+    /// Runs <paramref name="change"/> with every mod it touches saved and redrawn once, when it
+    /// returns. Without it, each property set on a mod saves the profile. UI thread only.
+    /// </summary>
+    void ChangeTogether(Action change);
+
     /// <summary>Requests CMM to install the given archive as a mod.</summary>
     void RequestInstallMod(string archivePath);
 

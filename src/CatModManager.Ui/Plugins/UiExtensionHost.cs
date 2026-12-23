@@ -26,7 +26,7 @@ public class UiExtensionHost : IPluginRegistrar
     private readonly List<IDeployPathRewriter> _pathRewriters = new();
     private readonly List<IGameLaunchHook>    _launchHooks    = new();
     private readonly List<ISidebarAction>     _sidebarActions = new();
-    private readonly List<IModAction>         _modActions     = new();
+    private readonly List<IModActionEntry>    _modActions     = new();
     private readonly List<IMenuAction>        _menuActions    = new();
 
     public IReadOnlyList<IModInstaller>      ModInstallers      => _modInstallers;
@@ -35,7 +35,7 @@ public class UiExtensionHost : IPluginRegistrar
     public IReadOnlyList<IDeployPathRewriter> PathRewriters     => _pathRewriters;
     public IReadOnlyList<IGameLaunchHook>    LaunchHooks        => _launchHooks;
     public IReadOnlyList<ISidebarAction>     SidebarActions     => _sidebarActions;
-    public IReadOnlyList<IModAction>         ModActions         => _modActions;
+    public IReadOnlyList<IModActionEntry>    ModActions         => _modActions;
 
     /// <summary>
     /// Menu entries grouped by the menu they asked for, each group sorted by
@@ -134,7 +134,7 @@ public class UiExtensionHost : IPluginRegistrar
         Note("launch hook");
     }
 
-    public void RegisterModAction(IModAction action)
+    public void RegisterModAction(IModActionEntry action)
     {
         _modActions.Add(action);
         Note("mod action");

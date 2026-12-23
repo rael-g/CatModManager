@@ -41,8 +41,8 @@ public partial class ModListView : UserControl
         if (modsList.ContextMenu is { } menu)
             menu.Opening += (_, _) =>
             {
-                RebuildGroupMenuItems();
-                RebuildModActions(menu);
+                if (DataContext is MainWindowViewModel vm)
+                    ContributedMenuHost.Fill(vm, menu, ModActionEntries.For(vm, vm.ModList.ActionTargets.ToList()));
             };
     }
 
@@ -56,60 +56,6 @@ public partial class ModListView : UserControl
 
         foreach (var heading in selected.OfType<ModGroupHeader>().ToList())
             selected.Remove(heading);
-    }
-
-    /// <summary>
-    /// Refills the three group submenus from the groups in use. Built on opening rather than kept:
-    /// a group exists only while a mod points at it, so the list is never settled.
-    /// </summary>
-    private void RebuildGroupMenuItems()
-    {
-        if (DataContext is not MainWindowViewModel vm) return;
-
-        var list   = vm.ModList;
-        var inUse  = list.GroupFilter.Choices.Select(c => c.Name).ToList();
-        var chosen = list.ActionTargets;
-
-        Fill("MainGroupMenu",  inUse, list.SetMainGroupOnSelectionCommand,
-             new MenuItem { Header = "New group...", Command = list.SetNewMainGroupOnSelectionCommand });
-
-        Fill("JoinGroupMenu",  inUse.Where(g => chosen.Any(m => !m.Groups.Contains(g, StringComparer.OrdinalIgnoreCase))),
-             list.JoinGroupOnSelectionCommand);
-
-        Fill("LeaveGroupMenu", inUse.Where(g => chosen.Any(m => m.Groups.Contains(g, StringComparer.OrdinalIgnoreCase))),
-             list.LeaveGroupOnSelectionCommand);
-
-        void Fill(string name, IEnumerable<string> groups, ICommand command, MenuItem? tail = null)
-        {
-            if (this.FindControl<MenuItem>(name) is not { } menu) return;
-
-            var items = groups
-                .Select(g => (object)new MenuItem { Header = g, Command = command, CommandParameter = g })
-                .ToList();
-
-            if (tail != null)
-            {
-                if (items.Count > 0) items.Add(new Separator());
-                items.Add(tail);
-            }
-
-            menu.ItemsSource = items;
-            menu.IsEnabled   = items.Count > 0 && chosen.Count > 0;
-        }
-    }
-
-    /// <summary>Refills the registered actions, asking each one again about the current selection.</summary>
-    private void RebuildModActions(ContextMenu menu)
-    {
-        if (DataContext is not MainWindowViewModel vm) return;
-
-        IReadOnlyList<IModInfo> mods = vm.ModList.ActionTargets.ToList();
-
-        _ = ContributedMenuHost.Fill(vm, menu, vm.ModActions
-            .Where(a => a.IsVisible(mods))
-            .Select(a => new MenuEntry(a.Label, () => a.IsEnabled(mods),
-                                       () => vm.ModList.Batch(() => a.ExecuteAsync(mods)))
-                         { Section = a.Section }));
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

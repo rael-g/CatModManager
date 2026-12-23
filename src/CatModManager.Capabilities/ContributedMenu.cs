@@ -26,6 +26,13 @@ public sealed record MenuEntry(string Label, Func<bool> IsEnabled, Func<Task<str
 
     /// <summary>Entries of the same section are kept together, with a separator between sections.</summary>
     public string Section { get; init; } = "";
+
+    /// <summary>What a submenu opens onto, asked as the menu holding it is filled. Null for an entry that runs.</summary>
+    public Func<IReadOnlyList<MenuEntry>>? Items { get; init; }
+
+    /// <summary>An entry that opens onto others. It is greyed out while it has none.</summary>
+    public static MenuEntry Submenu(string label, Func<IReadOnlyList<MenuEntry>> items) =>
+        new(label, () => items().Count > 0, () => Task.FromResult<string?>(null)) { Items = items };
 }
 
 /// <summary>
@@ -82,6 +89,12 @@ public static class ContributedMenu
                                   Action<string, Exception> logError)
     {
         var item = Mark(new MenuItem { Header = entry.Label, IsEnabled = entry.IsEnabled() });
+
+        if (entry.Items is { } items)
+        {
+            Fill(item, items(), status, logError);
+            return item;
+        }
 
         item.Click += async (_, _) =>
         {

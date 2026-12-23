@@ -57,7 +57,7 @@ public partial class App : Application
         var pluginBrowserVm = services.GetRequiredService<PluginBrowserViewModel>();
         pluginBrowserVm.SetPluginLoader(loader);
 
-        CatModManager.Ui.Views.BuiltinUi.Register(uiHost);
+        CatModManager.Ui.Views.BuiltinUi.Register(uiHost, services.GetRequiredService<IModManagerState>());
         loader.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins"));
         loader.LoadFrom(Path.Combine(pathService.BaseDataPath, "plugins"));
 

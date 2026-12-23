@@ -178,11 +178,6 @@
                     <ContextMenu>
                         <MenuItem Header="Rescan Mods Folder" Command="{Binding RefreshCommand}"/>
                         <Separator/>
-                        <!-- Refilled on opening: the groups offered are whichever are in use. -->
-                        <MenuItem Name="MainGroupMenu"  Header="Main group"/>
-                        <MenuItem Name="JoinGroupMenu"  Header="Add to group"/>
-                        <MenuItem Name="LeaveGroupMenu" Header="Remove from group"/>
-                        <Separator/>
                         <MenuItem Header="Change Mount Point" Click="ChangeMountPoint_Click"/>
                         <Separator/>
                         <MenuItem Header="Remove Mod" Command="{Binding RemoveModCommand}"/>

@@ -33,6 +33,9 @@ public sealed class AppSessionState
     /// <summary>Wired by MainWindowViewModel to reorder the mod list on the UI thread.</summary>
     public Action<IEnumerable<IModInfo>>? SetLoadOrderAction { get; set; }
 
+    /// <summary>Wired by MainWindowViewModel to save and redraw once around a run of changes.</summary>
+    public Action<Action>? ChangeTogetherAction { get; set; }
+
     internal void SetLoadOrder(IEnumerable<IModInfo> ordered) => SetLoadOrderAction?.Invoke(ordered);
 
     /// <summary>

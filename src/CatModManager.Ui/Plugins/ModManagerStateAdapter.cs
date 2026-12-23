@@ -37,6 +37,12 @@ public class ModManagerStateAdapter : IModManagerState
     public void SetLoadOrder(IEnumerable<IModInfo> ordered) =>
         _state.SetLoadOrder(ordered);
 
+    public void ChangeTogether(Action change)
+    {
+        if (_state.ChangeTogetherAction is { } together) together(change);
+        else change();
+    }
+
     public void RequestInstallMod(string archivePath) =>
         _state.RequestInstall(archivePath);
 

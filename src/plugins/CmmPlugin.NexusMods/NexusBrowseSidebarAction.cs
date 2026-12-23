@@ -1,7 +1,7 @@
 using System;
 using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
 using CatModManager.PluginSdk;
+using CatModManager.Theme;
 
 namespace CmmPlugin.NexusMods;
 
@@ -34,8 +34,7 @@ public class NexusBrowseSidebarAction : ISidebarAction
                       ?? _state.GameId
                       ?? string.Empty;
 
-        var mainWindow = (Application.Current?.ApplicationLifetime
-            as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        var mainWindow = CmmWindow.Main;
 
         var window = new NexusBrowseWindow(
             _api, gameDomain, _downloadService, _getDownloadsFolder, _state.GameId);
