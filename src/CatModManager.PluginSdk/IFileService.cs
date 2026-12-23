@@ -21,4 +21,10 @@ public interface IFileService
 
     /// <summary>Immediate subdirectories of <paramref name="path"/>, or empty if it does not exist.</summary>
     string[] GetDirectories(string path);
+
+    /// <summary>
+    /// The final target of the symbolic link at <paramref name="path"/>, or null when it is not a
+    /// link. Throws when nothing exists there.
+    /// </summary>
+    string? ResolveLinkTarget(string path);
 }

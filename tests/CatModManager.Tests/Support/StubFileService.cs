@@ -24,4 +24,5 @@ public abstract class StubFileService : IFileService
     public virtual void WriteAllLines(string path, string[] contents) { }
     public virtual string[] GetFiles(string path, string searchPattern, bool recursive = false) => Array.Empty<string>();
     public virtual string[] GetDirectories(string path) => Array.Empty<string>();
+    public virtual string? ResolveLinkTarget(string path) => null;
 }

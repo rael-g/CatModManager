@@ -190,6 +190,7 @@ public class GamePathResolverTests
             _files.Where(f => Path.GetDirectoryName(f) == path).ToArray();
 
         public void CreateDirectory(string path) => AddDirectory(path);
+        public string? ResolveLinkTarget(string path) => null;
         public void CopyFile(string s, string d, bool o) => throw new NotSupportedException();
         public void CopyDirectory(string s, string d) => throw new NotSupportedException();
         public void DeleteFile(string path) => throw new NotSupportedException();
