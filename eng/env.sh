@@ -1,3 +1,7 @@
+if [ ! -e /run/.containerenv ] && [ ! -e /.dockerenv ]; then
+    exec distrobox enter dev -- "$(realpath "$0")" "$@"
+fi
+
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 export MSBUILDDISABLENODEREUSE=1 DOTNET_CLI_USE_MSBUILD_SERVER=0 UseSharedCompilation=false
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
