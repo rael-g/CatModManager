@@ -112,12 +112,17 @@ public class SteamScanner : IGameScanner
     /// (~/.steam/steam is usually a symlink to ~/.local/share/Steam), so without resolving them the
     /// same library would be reported two or three times under different names.
     /// </summary>
-    private static string Normalize(string path)
+    private string Normalize(string path)
     {
         string full = Path.GetFullPath(path.Replace('/', Path.DirectorySeparatorChar));
 
-        try { return Directory.ResolveLinkTarget(full, returnFinalTarget: true)?.FullName ?? full; }
-        catch { return full; }
+        try
+        {
+            if (_fileService.ResolveLinkTarget(full) is { Length: > 0 } target) full = target;
+        }
+        catch { }
+
+        return Path.TrimEndingDirectorySeparator(full);
     }
 
     /// <summary>
