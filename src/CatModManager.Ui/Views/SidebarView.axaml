@@ -32,7 +32,7 @@
                                         Background="Transparent"
                                         BorderBrush="{DynamicResource BorderColor}"
                                         BorderThickness="1"
-                                        Margin="0,0,0,4">
+                                        Margin="0,8,0,0">
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="6">
                                         <TextBlock Text="{Binding Icon}" Foreground="{DynamicResource AccentColor}" FontSize="11"/>
                                         <TextBlock Text="{Binding Label}" FontSize="10" FontWeight="Bold"/>
