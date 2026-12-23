@@ -6,7 +6,8 @@ What has to pass before a branch reaches `main`, with nobody looking at a screen
 
 `eng/ci.sh` runs every check below and exits `0` only when all of them pass. It runs on Linux in the
 distrobox `dev`, which `eng/setup-dev.sh` prepares: idempotent, it installs what is missing and the
-git hooks. Independent checks run at the same time. At the end it prints one line per check with its
+git hooks. Called from outside a container, `eng/ci.sh`, `eng/check.sh` and `eng/visual.sh` enter `dev`
+by themselves. Independent checks run at the same time. At the end it prints one line per check with its
 result and duration, and the output of the ones that failed.
 
 `eng/check.sh` is the subset for every commit: build, and the tests that touch no disk.
@@ -68,8 +69,12 @@ way a window manager asks, the process exits with `0`, and `cmm.log` has no line
 
 - Tests check the structure of the code, as the existing ones do.
 - The `commit-msg` hook refuses a message with more than one line, one that is not a Conventional
-  Commit, one with an em dash, and one with `Co-Authored-By`. Merge commits may have a body.
-- The `pre-commit` hook refuses an em dash in a line being added.
+  Commit, one with an em dash, and one with `Co-Authored-By`. A merge commit may have a body, and its
+  subject follows the same form (`merge: ...`), since the changelog is made of them; the messages git
+  writes by itself for a merge or a revert are refused. Amending a merge that has a body is refused
+  too: it is made again.
+- The `pre-commit` hook refuses an em dash in a line being added, except while concluding a merge,
+  whose lines were already committed.
 
 The hooks keep what Git LFS installed.
 
