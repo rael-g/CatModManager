@@ -106,7 +106,7 @@ public partial class ModListView : UserControl
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        IModInfo? mod = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
+        IModInfo? mod = vm.ModList.SelectedMod;
 
         _ = ContributedMenuHost.Fill(vm, menu, mod == null
             ? []
@@ -116,6 +116,12 @@ public partial class ModListView : UserControl
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+
+    private void EnabledCheckBox_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm && sender is CheckBox { DataContext: Mod mod } box)
+            vm.ModList.SetEnabledFromRow(mod, box.IsChecked == true);
+    }
 
     private void ChangeMountPoint_Click(object? sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {

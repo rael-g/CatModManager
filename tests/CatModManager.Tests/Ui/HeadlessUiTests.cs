@@ -1,3 +1,4 @@
+using NSubstitute;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -108,6 +109,58 @@ public class HeadlessUiTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("Picked", Assert.Single(vm.ModList.SelectedMods).Name);
+    }
+
+    [AvaloniaFact]
+    public void ClickingTheCheckboxOfASelectedRowReachesTheWholeSelection()
+    {
+        var window = new MainWindow();
+        var vm = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = vm;
+        window.Show();
+
+        var alpha = new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 1, "Cat");
+        var beta  = new CatModManager.Core.Models.Mod("Beta",  "/mods/beta",  0, "Cat");
+        vm.ModList.AllMods.Clear();
+        vm.ModList.AllMods.Add(alpha);
+        vm.ModList.AllMods.Add(beta);
+        vm.ModList.RebuildDisplayedMods();
+        Dispatcher.UIThread.RunJobs();
+
+        var list = window.GetVisualDescendants().OfType<ListBox>().First(c => c.Name == "ModsListBox");
+        list.SelectAll();
+        Dispatcher.UIThread.RunJobs();
+
+        var box = list.GetVisualDescendants().OfType<CheckBox>().First(c => c.DataContext == alpha);
+        box.SetCurrentValue(CheckBox.IsCheckedProperty, false);
+        box.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+        Assert.False(alpha.IsEnabled);
+        Assert.False(beta.IsEnabled);
+    }
+
+    /// <summary>
+    /// <see cref="CatModManager.PluginSdk.IModManagerState.SetLoadOrder"/> drops anything that is
+    /// not the mod itself, so a contribution has to be handed the same object the list holds.
+    /// </summary>
+    [AvaloniaFact]
+    public void AnInspectorTabIsHandedTheModTheListHolds()
+    {
+        var window = new MainWindow();
+        var vm = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = vm;
+        window.Show();
+
+        CatModManager.PluginSdk.IModInfo? handed = null;
+        var tab = Substitute.For<CatModManager.PluginSdk.IInspectorTab>();
+        tab.IsVisible(Arg.Do<CatModManager.PluginSdk.IModInfo?>(m => handed = m)).Returns(false);
+        vm.InspectorTabs.Add(tab);
+
+        var mod = new CatModManager.Core.Models.Mod("Picked", "/mods/picked", 0, "Cat");
+        vm.ModList.SelectedMod = mod;
+        vm.InspectorTabs.Remove(tab);
+
+        Assert.Same(mod, handed);
     }
 
     /// <summary>

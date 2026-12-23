@@ -224,7 +224,7 @@
                             <Grid ColumnDefinitions="44, 32, *, 100, 70" Height="44">
                                 <!-- Column 0: Checkbox / Cancel Button -->
                                 <Panel Grid.Column="0">
-                                    <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}" 
+                                    <CheckBox IsChecked="{Binding IsEnabled, Mode=OneWay}" Click="EnabledCheckBox_Click"
                                               HorizontalAlignment="Center" VerticalAlignment="Center" 
                                               IsVisible="{Binding !IsInstalling}"/>
                                 

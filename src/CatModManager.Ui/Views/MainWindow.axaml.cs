@@ -227,7 +227,7 @@ public partial class MainWindow : Window
     /// </summary>
     private static int IndexOfVisibleTab(MainWindowViewModel vm, string tabId)
     {
-        IModInfo? modInfo = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
+        IModInfo? modInfo = vm.ModList.SelectedMod;
 
         int index = 0;
         foreach (var tab in vm.InspectorTabs)
@@ -249,7 +249,7 @@ public partial class MainWindow : Window
         var tc = this.FindControl<TabControl>("InspectorTabControl");
         if (tc == null) return;
 
-        IModInfo? modInfo = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
+        IModInfo? modInfo = vm.ModList.SelectedMod;
         int selected = tc.SelectedIndex;
 
         // Detached one by one first: a cached view still held by the old TabItem cannot be given a

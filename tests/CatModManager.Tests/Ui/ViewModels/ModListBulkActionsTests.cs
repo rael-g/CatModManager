@@ -190,9 +190,21 @@ public class ModListBulkActionsTests
         var beta  = InGroup("Beta",  "Armour");
         var vm    = Selecting(alpha, beta);
 
-        alpha.IsEnabled = false;
+        vm.SetEnabledFromRow(alpha, false);
 
         Assert.False(beta.IsEnabled);
+    }
+
+    [Fact]
+    public void ChangingASelectedModFromCodeLeavesTheOthersAlone()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var beta  = InGroup("Beta",  "Armour");
+        Selecting(alpha, beta);
+
+        alpha.IsEnabled = false;
+
+        Assert.True(beta.IsEnabled);
     }
 
     [Fact]
@@ -204,7 +216,7 @@ public class ModListBulkActionsTests
         var vm    = Selecting(alpha, beta);
         vm.AllMods.Add(gamma);
 
-        gamma.IsEnabled = false;
+        vm.SetEnabledFromRow(gamma, false);
 
         Assert.True(alpha.IsEnabled);
         Assert.True(beta.IsEnabled);

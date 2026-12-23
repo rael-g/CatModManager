@@ -777,19 +777,11 @@ public partial class ModListViewModel : ObservableObject
     /// A checkbox on a selected row speaks for the whole selection: ticking one of five ticks five.
     /// A row outside the selection speaks only for itself.
     /// </summary>
-    private void SpreadEnabledAcrossSelection(Mod source)
+    public void SetEnabledFromRow(Mod row, bool enabled)
     {
-        if (_isSpreadingEnabled || SelectedMods.Count < 2 || !SelectedMods.Contains(source)) return;
-
-        _isSpreadingEnabled = true;
-        try
-        {
-            foreach (var mod in SelectedMods) mod.IsEnabled = source.IsEnabled;
-        }
-        finally { _isSpreadingEnabled = false; }
+        IReadOnlyList<Mod> targets = SelectedMods.Contains(row) ? SelectedMods : [row];
+        foreach (var mod in targets) mod.IsEnabled = enabled;
     }
-
-    private bool _isSpreadingEnabled;
 
     private void OnModPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
@@ -798,7 +790,6 @@ public partial class ModListViewModel : ObservableObject
         {
             if (e.PropertyName == nameof(Mod.IsEnabled))
             {
-                if (sender is Mod source) SpreadEnabledAcrossSelection(source);
                 OnPropertyChanged(nameof(SelectionEnabledSummary));
                 SyncActiveMods?.Invoke();
             }
