@@ -175,13 +175,7 @@
                     </ControlTheme>
                 </ListBox.ItemContainerTheme>
                 <ListBox.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Rescan Mods Folder" Command="{Binding RefreshCommand}"/>
-                        <Separator/>
-                        <MenuItem Header="Change Mount Point" Click="ChangeMountPoint_Click"/>
-                        <Separator/>
-                        <MenuItem Header="Remove Mod" Command="{Binding RemoveModCommand}"/>
-                    </ContextMenu>
+                    <ContextMenu/>
                 </ListBox.ContextMenu>
                 <ListBox.DataTemplates>
                     <!-- A heading above each run of mods sharing a main group. Built from the list,

@@ -27,8 +27,25 @@ public sealed record MenuEntry(string Label, Func<bool> IsEnabled, Func<Task<str
     /// <summary>Entries of the same section are kept together, with a separator between sections.</summary>
     public string Section { get; init; } = "";
 
+    /// <summary>Whether running it destroys something, for a host that shows the difference.</summary>
+    public bool IsDestructive { get; init; }
+
     /// <summary>What a submenu opens onto, asked as the menu holding it is filled. Null for an entry that runs.</summary>
     public Func<IReadOnlyList<MenuEntry>>? Items { get; init; }
+
+    /// <summary>Runs it, sending its line, or its failure, to the status bar.</summary>
+    public async Task InvokeAsync(Action<string> status, Action<string, Exception> logError)
+    {
+        try
+        {
+            if (await RunAsync() is { Length: > 0 } message) status(message);
+        }
+        catch (Exception ex)
+        {
+            logError(Label, ex);
+            status($"ERROR: {ex.Message}");
+        }
+    }
 
     /// <summary>An entry that opens onto others. It is greyed out while it has none.</summary>
     public static MenuEntry Submenu(string label, Func<IReadOnlyList<MenuEntry>> items) =>
@@ -45,38 +62,46 @@ public sealed record MenuEntry(string Label, Func<bool> IsEnabled, Func<Task<str
 /// </summary>
 public static class ContributedMenu
 {
-    private static readonly AttachedProperty<bool> ContributedProperty =
-        AvaloniaProperty.RegisterAttached<Control, bool>("Contributed", typeof(ContributedMenu));
+    private static readonly AttachedProperty<string?> SourceProperty =
+        AvaloniaProperty.RegisterAttached<Control, string?>("Source", typeof(ContributedMenu));
 
     /// <param name="into">The menu or submenu receiving the entries.</param>
     /// <param name="status">Given the line an entry wants in the status bar, and the failures.</param>
     /// <param name="logError">Given the label that failed and why.</param>
+    /// <param name="source">
+    /// Whose entries these are. Filling replaces only what the same source put there before, in the
+    /// place it was, so several can share a menu.
+    /// </param>
     /// <returns>
     /// Re-asks the entries whether they can be used, without replacing them. For a menu whose
     /// entries are fixed but whose answers are not: hook it to the menu opening, rather than filling
     /// again while the menu is on its way up.
     /// </returns>
     public static Action Fill(ItemsControl into, IEnumerable<MenuEntry> entries,
-                              Action<string> status, Action<string, Exception> logError)
+                              Action<string> status, Action<string, Exception> logError,
+                              string source = "")
     {
-        foreach (var stale in into.Items.OfType<Control>()
-                                  .Where(c => c.GetValue(ContributedProperty)).ToList())
-            into.Items.Remove(stale);
-
-        var wanted = entries.ToList();
-        if (wanted.Count == 0) return static () => { };
+        var stale = into.Items.OfType<Control>().Where(c => c.GetValue(SourceProperty) == source).ToList();
+        int at    = stale.Count > 0 ? into.Items.IndexOf(stale[0]) : into.Items.Count;
+        foreach (var item in stale) into.Items.Remove(item);
 
         var built = new List<(MenuEntry Entry, MenuItem Item)>();
-        foreach (var section in wanted.GroupBy(e => e.Section))
+        foreach (var section in entries.GroupBy(e => e.Section))
         {
-            if (into.Items.Count > 0) into.Items.Add(Mark(new Separator()));
+            if (at > 0) Insert(new Separator());
 
             foreach (var entry in section)
             {
                 var item = Build(entry, status, logError);
-                into.Items.Add(item);
+                Insert(item);
                 built.Add((entry, item));
             }
+        }
+
+        void Insert(Control item)
+        {
+            item.SetValue(SourceProperty, source);
+            into.Items.Insert(at++, item);
         }
 
         return () =>
@@ -88,7 +113,7 @@ public static class ContributedMenu
     private static MenuItem Build(MenuEntry entry, Action<string> status,
                                   Action<string, Exception> logError)
     {
-        var item = Mark(new MenuItem { Header = entry.Label, IsEnabled = entry.IsEnabled() });
+        var item = new MenuItem { Header = entry.Label, IsEnabled = entry.IsEnabled() };
 
         if (entry.Items is { } items)
         {
@@ -96,25 +121,8 @@ public static class ContributedMenu
             return item;
         }
 
-        item.Click += async (_, _) =>
-        {
-            try
-            {
-                if (await entry.RunAsync() is { Length: > 0 } message) status(message);
-            }
-            catch (Exception ex)
-            {
-                logError(entry.Label, ex);
-                status($"ERROR: {ex.Message}");
-            }
-        };
+        item.Click += async (_, _) => await entry.InvokeAsync(status, logError);
 
         return item;
-    }
-
-    private static T Mark<T>(T control) where T : Control
-    {
-        control.SetValue(ContributedProperty, true);
-        return control;
     }
 }

@@ -116,6 +116,7 @@ public class NexusRequirementStateTests : IDisposable
         public System.Collections.Generic.IReadOnlyList<string> Groups => [Group];
         public void JoinGroup(string group) { }
         public void LeaveGroup(string group) { }
+        public string? MountPointId { get; set; }
         public string ModRootPath { get; }      = path;
         public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => 0;
@@ -132,6 +133,7 @@ public class NexusRequirementStateTests : IDisposable
         public IReadOnlyList<IModInfo> ActiveMods { get; set; } = [];
         public IReadOnlyList<IModInfo> AllMods    => ActiveMods;
 
+        public IReadOnlyList<MountPoint> MountPoints => [];
         public string? DataFolderPath      => null;
         public string? ModsFolderPath      => null;
         public string? DownloadsFolderPath => null;
@@ -147,6 +149,8 @@ public class NexusRequirementStateTests : IDisposable
 
         public void SetLoadOrder(IEnumerable<IModInfo> ordered) { }
         public void ChangeTogether(Action change) => change();
+        public System.Threading.Tasks.Task RescanModsAsync() => System.Threading.Tasks.Task.CompletedTask;
+        public System.Threading.Tasks.Task<bool> RemoveModsAsync(IReadOnlyList<IModInfo> mods) => System.Threading.Tasks.Task.FromResult(false);
         public void RequestInstallMod(string archivePath) { }
         public void RequestInstallMod(string archivePath, FomodPreset? fomodPreset) { }
         public void SetInstallFolderHint(string? existingFolderPath) { }

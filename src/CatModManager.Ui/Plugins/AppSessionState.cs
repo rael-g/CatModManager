@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using CatModManager.PluginSdk;
 
 namespace CatModManager.Ui.Plugins;
@@ -32,6 +33,15 @@ public sealed class AppSessionState
 
     /// <summary>Wired by MainWindowViewModel to reorder the mod list on the UI thread.</summary>
     public Action<IEnumerable<IModInfo>>? SetLoadOrderAction { get; set; }
+
+    /// <summary>Wired by MainWindowViewModel to read the open game's mount points.</summary>
+    public Func<IReadOnlyList<MountPoint>>? ReadMountPoints { get; set; }
+
+    /// <summary>Wired by MainWindowViewModel to re-read the mods folder.</summary>
+    public Func<Task>? RescanModsAction { get; set; }
+
+    /// <summary>Wired by MainWindowViewModel to confirm and uninstall mods.</summary>
+    public Func<IReadOnlyList<IModInfo>, Task<bool>>? RemoveModsAction { get; set; }
 
     /// <summary>Wired by MainWindowViewModel to save and redraw once around a run of changes.</summary>
     public Action<Action>? ChangeTogetherAction { get; set; }

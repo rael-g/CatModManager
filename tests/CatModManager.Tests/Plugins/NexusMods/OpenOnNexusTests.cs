@@ -70,6 +70,7 @@ public class OpenOnNexusTests : IDisposable
         public System.Collections.Generic.IReadOnlyList<string> Groups => [Group];
         public void JoinGroup(string group) { }
         public void LeaveGroup(string group) { }
+        public string? MountPointId { get; set; }
         public string ModRootPath => path;
         public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => 0;

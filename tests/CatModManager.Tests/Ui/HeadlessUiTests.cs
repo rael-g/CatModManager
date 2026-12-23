@@ -111,6 +111,80 @@ public class HeadlessUiTests
         Assert.Equal("Picked", Assert.Single(vm.ModList.SelectedMods).Name);
     }
 
+    /// <summary>
+    /// The context menu, the Mod menu and the buttons for a multiple selection are three ways into
+    /// the same registered actions.
+    /// </summary>
+    [AvaloniaFact]
+    public void EveryWayIntoTheModActionsOffersTheRegisteredOnes()
+    {
+        var window = new MainWindow();
+        var vm = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = vm;
+        window.Show();
+
+        vm.ModList.AllMods.Clear();
+        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 1, "Cat"));
+        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Beta",  "/mods/beta",  0, "Cat"));
+        vm.ModList.RebuildDisplayedMods();
+        Dispatcher.UIThread.RunJobs();
+
+        var list = window.GetVisualDescendants().OfType<ListBox>().First(c => c.Name == "ModsListBox");
+        list.SelectAll();
+        Dispatcher.UIThread.RunJobs();
+        list.RaiseEvent(new Avalonia.Input.ContextRequestedEventArgs());
+
+        static string?[] Labels(ItemsControl menu) =>
+            menu.Items.OfType<MenuItem>().Select(i => i.Header as string).ToArray();
+
+        var context = Labels(list.ContextMenu!);
+        var modMenu = Labels(window.FindControl<MenuItem>("ModMenu")!);
+        var buttons = window.FindControl<StackPanel>("SelectionActions")!.Children.OfType<Panel>()
+            .SelectMany(p => p.Children.OfType<Button>()).Select(b => b.Content as string).ToArray();
+
+        Assert.Contains("Remove Mod", context);
+        Assert.Contains("Add to group", context);
+        Assert.Equal(context, modMenu);
+        Assert.Contains("Disable", buttons);
+        Assert.Contains("Remove Mod", buttons);
+    }
+
+    [AvaloniaFact]
+    public void DecliningTheConfirmationKeepsTheMod()
+    {
+        var services = ((App)Application.Current!).Services!;
+        var vm    = services.GetRequiredService<MainWindowViewModel>();
+        var state = services.GetRequiredService<CatModManager.PluginSdk.IModManagerState>();
+        var mod   = new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 0, "Cat");
+        vm.ModList.AllMods.Clear();
+        vm.ModList.AllMods.Add(mod);
+        vm.ConfirmModRemoval = _ => System.Threading.Tasks.Task.FromResult(false);
+
+        var removed = state.RemoveModsAsync([mod]);
+
+        Assert.True(removed.IsCompletedSuccessfully);
+        Assert.False(removed.Result);
+        Assert.Contains(mod, vm.ModList.AllMods);
+    }
+
+    /// <summary>A capture folder's files exist nowhere else, so nothing removes one by asking.</summary>
+    [AvaloniaFact]
+    public void ACaptureFolderIsNotRemovedAndTheUserIsNotAsked()
+    {
+        var services = ((App)Application.Current!).Services!;
+        var vm    = services.GetRequiredService<MainWindowViewModel>();
+        var state = services.GetRequiredService<CatModManager.PluginSdk.IModManagerState>();
+        var mod   = new CatModManager.Core.Models.Mod("Captured", "/mods/captured", 0, "Cat") { IsOverwrite = true };
+        vm.ModList.AllMods.Clear();
+        vm.ModList.AllMods.Add(mod);
+        var asked = false;
+        vm.ConfirmModRemoval = _ => { asked = true; return System.Threading.Tasks.Task.FromResult(true); };
+
+        Assert.False(state.RemoveModsAsync([mod]).Result);
+        Assert.False(asked);
+        Assert.Contains(mod, vm.ModList.AllMods);
+    }
+
     [AvaloniaFact]
     public void ClickingTheCheckboxOfASelectedRowReachesTheWholeSelection()
     {

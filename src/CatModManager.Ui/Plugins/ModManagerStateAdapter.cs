@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
+using Avalonia.Threading;
 using CatModManager.PluginSdk;
 
 namespace CatModManager.Ui.Plugins;
@@ -16,6 +18,7 @@ public class ModManagerStateAdapter : IModManagerState
 
     public IReadOnlyList<IModInfo> ActiveMods        => _state.ActiveMods;
     public IReadOnlyList<IModInfo> AllMods           => _state.AllMods;
+    public IReadOnlyList<MountPoint> MountPoints     => _state.ReadMountPoints?.Invoke() ?? [];
     public string? DataFolderPath      => _state.DataFolderPath;
     public string? ModsFolderPath      => _state.ModsFolderPath;
     public string? DownloadsFolderPath => _state.DownloadsFolderPath;
@@ -36,6 +39,15 @@ public class ModManagerStateAdapter : IModManagerState
 
     public void SetLoadOrder(IEnumerable<IModInfo> ordered) =>
         _state.SetLoadOrder(ordered);
+
+    public Task RescanModsAsync() =>
+        _state.RescanModsAction is { } rescan ? OnUiThread(async () => { await rescan(); return true; }) : Task.CompletedTask;
+
+    public Task<bool> RemoveModsAsync(IReadOnlyList<IModInfo> mods) =>
+        _state.RemoveModsAction is { } remove ? OnUiThread(() => remove(mods)) : Task.FromResult(false);
+
+    private static Task<T> OnUiThread<T>(Func<Task<T>> run) =>
+        Dispatcher.UIThread.CheckAccess() ? run() : Dispatcher.UIThread.InvokeAsync(run);
 
     public void ChangeTogether(Action change)
     {

@@ -74,7 +74,7 @@ public class MountPointAssignmentTests : IDisposable
     {
         var mod = SelectAMod();
 
-        _vm.AssignMountPointToSelectedMod("data");
+        mod.MountPointId = "data";
 
         Assert.Null(mod.MountPointId);
     }
@@ -84,7 +84,7 @@ public class MountPointAssignmentTests : IDisposable
     {
         var mod = SelectAMod();
 
-        _vm.AssignMountPointToSelectedMod("override");
+        mod.MountPointId = "override";
 
         Assert.Equal("override", mod.MountPointId);
     }
@@ -98,7 +98,7 @@ public class MountPointAssignmentTests : IDisposable
     {
         var mod = SelectAMod();
 
-        _vm.AssignMountPointToSelectedMod("DATA");
+        mod.MountPointId = "DATA";
 
         Assert.Null(mod.MountPointId);
     }
@@ -108,7 +108,7 @@ public class MountPointAssignmentTests : IDisposable
     {
         var mod = SelectAMod();
 
-        _vm.AssignMountPointToSelectedMod("override");
+        mod.MountPointId = "override";
 
         Assert.Equal("Override", mod.MountPointDisplayName);
     }
@@ -118,19 +118,11 @@ public class MountPointAssignmentTests : IDisposable
     public void ChoosingTheDefaultClearsTheNameShownOnTheRow()
     {
         var mod = SelectAMod();
-        _vm.AssignMountPointToSelectedMod("override");
+        mod.MountPointId = "override";
 
-        _vm.AssignMountPointToSelectedMod("data");
+        mod.MountPointId = "data";
 
         Assert.Null(mod.MountPointDisplayName);
-    }
-
-    [Fact]
-    public void WithNoModSelectedNothingHappens()
-    {
-        _vm.ModList.SelectedMod = null;
-
-        _vm.AssignMountPointToSelectedMod("override");   // must not throw
     }
 
     public void Dispose()

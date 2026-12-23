@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 
 namespace CatModManager.PluginSdk;
 
@@ -13,6 +14,12 @@ public interface IModManagerState
     /// which <see cref="ActiveMods"/> leaves out and a sorter still has to be able to reach.
     /// </summary>
     IReadOnlyList<IModInfo> AllMods             { get; }
+
+    /// <summary>
+    /// Where mods can be deployed in the active game. The first is where a mod goes unless it names
+    /// another.
+    /// </summary>
+    IReadOnlyList<MountPoint> MountPoints       { get; }
     string?                 DataFolderPath      { get; }
     string?                 ModsFolderPath      { get; }
     string?                 DownloadsFolderPath { get; }
@@ -59,6 +66,18 @@ public interface IModManagerState
     /// returns. Without it, each property set on a mod saves the profile. UI thread only.
     /// </summary>
     void ChangeTogether(Action change);
+
+    /// <summary>
+    /// Re-reads the mods folder: picks up mods added by hand, and drops the ones whose folder is gone.
+    /// </summary>
+    Task RescanModsAsync();
+
+    /// <summary>
+    /// Uninstalls mods, deleting their folders, once the user confirms. CMM asks; a plugin does not
+    /// have to, and cannot skip it. Capture folders are left alone: they go with their profile.
+    /// </summary>
+    /// <returns>Whether the mods were removed. False when the user declined.</returns>
+    Task<bool> RemoveModsAsync(IReadOnlyList<IModInfo> mods);
 
     /// <summary>Requests CMM to install the given archive as a mod.</summary>
     void RequestInstallMod(string archivePath);

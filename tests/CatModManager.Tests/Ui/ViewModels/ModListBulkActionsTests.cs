@@ -28,71 +28,6 @@ public class ModListBulkActionsTests
         return vm;
     }
 
-    [Fact]
-    public void SettingTheMainGroupReachesEveryModSelected()
-    {
-        var alpha = InGroup("Alpha", "Uncategorized");
-        var beta  = InGroup("Beta",  "Armour");
-        var vm    = Selecting(alpha, beta);
-
-        vm.SetMainGroupOnSelectionCommand.Execute("Weapons");
-
-        Assert.Equal("Weapons", alpha.Group);
-        Assert.Equal("Weapons", beta.Group);
-    }
-
-    /// <summary>Promoting keeps what was there, so a mod does not silently leave a group.</summary>
-    [Fact]
-    public void SettingTheMainGroupKeepsTheGroupsTheModWasIn()
-    {
-        var beta = InGroup("Beta", "Armour", "My Collection");
-        var vm   = Selecting(beta);
-
-        vm.SetMainGroupOnSelectionCommand.Execute("Weapons");
-
-        Assert.Equal(["Armour", "My Collection", "Weapons"], beta.Groups.Order());
-    }
-
-    [Fact]
-    public void JoiningAGroupLeavesEachMainGroupAlone()
-    {
-        var alpha = InGroup("Alpha", "Weapons");
-        var beta  = InGroup("Beta",  "Armour");
-        var vm    = Selecting(alpha, beta);
-
-        vm.JoinGroupOnSelectionCommand.Execute("My Collection");
-
-        Assert.Equal("Weapons", alpha.Group);
-        Assert.Equal("Armour",  beta.Group);
-        Assert.All([alpha, beta], m => Assert.Contains("My Collection", m.Groups));
-    }
-
-    [Fact]
-    public void LeavingAGroupTakesEveryModSelectedOutOfIt()
-    {
-        var alpha = InGroup("Alpha", "Weapons", "My Collection");
-        var beta  = InGroup("Beta",  "Armour",  "My Collection");
-        var vm    = Selecting(alpha, beta);
-
-        vm.LeaveGroupOnSelectionCommand.Execute("My Collection");
-
-        Assert.DoesNotContain("My Collection", vm.GroupFilter.Choices.Select(c => c.Name));
-    }
-
-    [Fact]
-    public void EnablingAndDisablingReachTheWholeSelection()
-    {
-        var alpha = InGroup("Alpha", "Weapons");
-        var beta  = InGroup("Beta",  "Armour");
-        var vm    = Selecting(alpha, beta);
-
-        vm.SetSelectionEnabledCommand.Execute("False");
-        Assert.All([alpha, beta], m => Assert.False(m.IsEnabled));
-
-        vm.SetSelectionEnabledCommand.Execute("True");
-        Assert.All([alpha, beta], m => Assert.True(m.IsEnabled));
-    }
-
     /// <summary>
     /// With nothing multi-selected the menu still has to act on the row that was right-clicked, or
     /// every item is dead until the user learns to ctrl-click first.
@@ -107,23 +42,18 @@ public class ModListBulkActionsTests
         vm.AllMods.Add(beta);
         vm.SelectedMod = beta;
 
-        vm.SetMainGroupOnSelectionCommand.Execute("Quests");
-
-        Assert.Equal("Quests",  beta.Group);
-        Assert.Equal("Weapons", alpha.Group);
+        Assert.Equal([beta], vm.ActionTargets);
     }
 
     [Fact]
-    public void WithNothingSelectedAtAllNothingIsTouched()
+    public void WithNothingSelectedThereIsNothingToActOn()
     {
         var alpha = InGroup("Alpha", "Weapons");
         var vm    = new ModListViewModel();
         vm.AllMods.Add(alpha);
         vm.SelectedMod = null;
 
-        vm.SetMainGroupOnSelectionCommand.Execute("Quests");
-
-        Assert.Equal("Weapons", alpha.Group);
+        Assert.Empty(vm.ActionTargets);
     }
 
     /// <summary>
@@ -141,30 +71,6 @@ public class ModListBulkActionsTests
         Assert.Equal(["Alpha", "Beta"], vm.ActionTargets.Select(m => m.Name).Order());
     }
 
-    [Fact]
-    public async Task CreatingAGroupFromTheMenuMakesItTheMainOne()
-    {
-        var alpha = InGroup("Alpha", "Weapons");
-        var vm    = Selecting(alpha);
-        vm.RequestGroupName = _ => Task.FromResult<string?>("Quests");
-
-        await vm.SetNewMainGroupOnSelectionCommand.ExecuteAsync(null);
-
-        Assert.Equal("Quests", alpha.Group);
-    }
-
-    [Fact]
-    public async Task DecliningTheNewGroupChangesNothing()
-    {
-        var alpha = InGroup("Alpha", "Weapons");
-        var vm    = Selecting(alpha);
-        vm.RequestGroupName = _ => Task.FromResult<string?>(null);
-
-        await vm.SetNewMainGroupOnSelectionCommand.ExecuteAsync(null);
-
-        Assert.Equal("Weapons", alpha.Group);
-    }
-
     /// <summary>
     /// The filter is rebuilt from the mods, so a bulk change has to leave it consistent — the menu
     /// reads its group list from there.
@@ -176,7 +82,7 @@ public class ModListBulkActionsTests
         var beta  = InGroup("Beta",  "Weapons");
         var vm    = Selecting(alpha, beta);
 
-        vm.SetMainGroupOnSelectionCommand.Execute("Quests");
+        vm.Batch(() => alpha.Group = beta.Group = "Quests");
 
         Assert.Equal(["Quests", "Weapons"], vm.GroupFilter.Choices.Select(c => c.Name));
     }
@@ -273,7 +179,7 @@ public class ModListBulkActionsTests
         Assert.True(vm.HasManySelected);
         Assert.Equal("2 mods selected", vm.SelectionSummary);
 
-        vm.SetSelectionEnabledCommand.Execute("False");
+        vm.SetEnabledFromRow(alpha, false);
         Assert.Equal("0 enabled \u00b7 2 disabled", vm.SelectionEnabledSummary);
     }
 

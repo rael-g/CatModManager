@@ -271,6 +271,7 @@ public partial class MainWindowViewModel : ObservableObject
         ModList.AutoSave         = () => ProfileManager.AutoSave();
         ModList.SuppressAutoSave = () => ProfileManager.SuppressAutoSave();
         ModList.SyncActiveMods   = SyncActiveModsToState;
+        ModList.MountPointChanged = OnModMountPointChanged;
         Inspector.Promote        = PromoteCapturedAsync;
         Inspector.ReturnToOrigin = ReturnCapturedAsync;
 
@@ -302,6 +303,10 @@ public partial class MainWindowViewModel : ObservableObject
             Avalonia.Threading.Dispatcher.UIThread.Post(() =>
                 ModList.ApplyLoadOrder(ordered.OfType<Mod>()));
 
+        _sessionState.ReadMountPoints  = () => GameConfig.EffectiveMountPoints
+            .Select(mp => new MountPoint(mp.Id, mp.Name, mp.Path)).ToList();
+        _sessionState.RescanModsAction = Refresh;
+        _sessionState.RemoveModsAction = mods => AskAndRemoveAsync(mods.OfType<Mod>().Where(ModList.AllMods.Contains).ToList());
         _sessionState.ChangeTogetherAction = change => ModList.Batch(() => { change(); return true; });
 
         _logService.OnLog += AddLog;
@@ -423,14 +428,18 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public Func<IReadOnlyList<Mod>, Task<bool>>? ConfirmModRemoval;
 
-    [RelayCommand]
-    private async Task RemoveMod()
+    private async Task<bool> AskAndRemoveAsync(IReadOnlyList<Mod> asked)
     {
-        var toRemove = ModList.ActionTargets.ToList();
-        if (toRemove.Count == 0) return;
-        if (ConfirmModRemoval != null && !await ConfirmModRemoval(toRemove)) return;
+        var toRemove = asked.Where(m => !m.IsOverwrite).ToList();
+        if (toRemove.Count == 0)
+        {
+            if (asked.Count > 0) StatusMessage = "A capture folder is only removed with its profile.";
+            return false;
+        }
 
-        await RemoveModsAsync(toRemove);
+        if (ConfirmModRemoval == null || !await ConfirmModRemoval(toRemove)) return false;
+
+        return await RemoveModsAsync(toRemove);
     }
 
     /// <summary>
@@ -440,9 +449,10 @@ public partial class MainWindowViewModel : ObservableObject
     /// it exists nowhere else, and the way to get rid of one is to delete the profile it belongs to,
     /// or to empty it by hand.
     /// </summary>
-    public async Task RemoveModsAsync(IReadOnlyList<Mod> toRemove)
+    /// <returns>False when something went wrong, which is also logged and shown.</returns>
+    public async Task<bool> RemoveModsAsync(IReadOnlyList<Mod> toRemove)
     {
-        if (toRemove.Count == 0) return;
+        if (toRemove.Count == 0) return true;
         try
         {
             using (ProfileManager.SuppressAutoSave())
@@ -476,8 +486,14 @@ public partial class MainWindowViewModel : ObservableObject
             }
             ModList.RebuildDisplayedMods();
             ProfileManager.AutoSave();
+            return true;
         }
-        catch (Exception ex) { _logService.LogError("Remove error", ex); StatusMessage = $"ERROR: {ex.Message}"; }
+        catch (Exception ex)
+        {
+            _logService.LogError("Remove error", ex);
+            StatusMessage = $"ERROR: {ex.Message}";
+            return false;
+        }
     }
 
     /// <summary>
@@ -722,14 +738,6 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand] private async Task OpenGameExecutableFolder() =>
         await _processService.OpenFolderAsync(!string.IsNullOrEmpty(GameConfig.GameExecutablePath)
             ? Path.GetDirectoryName(GameConfig.GameExecutablePath) ?? "" : "");
-    [RelayCommand] private async Task OpenSelectedModFolder()
-    {
-        if (Inspector.Mod == null) return;
-        string path = Inspector.Mod.ModRootPath;
-        if (File.Exists(path)) path = Path.GetDirectoryName(path)!;
-        await _processService.OpenFolderAsync(path);
-    }
-
 
     public string SelectedModMountPointName => Inspector.Mod?.MountPointId ?? "Default";
 
@@ -798,39 +806,33 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Assigns the mount point the user picked to the selected mod, and persists it.
-    ///
-    /// The translation of "the first mount point" into a stored <c>null</c> belongs here, not in the
-    /// click handler that opened the picker. <c>VfsOrchestrationService.MountPointMatches</c> treats
-    /// only <c>null</c> as "use the default", so an id that resolves to nothing matches no mount
-    /// point at all — which is exactly how a mod once saved with the literal id "Default" was
-    /// installed, listed as enabled, and silently never deployed. A rule with that failure mode
-    /// should not live in a view, where no test reaches it.
+    /// Settles a mod that was just given another mount point. Naming the first one is stored as
+    /// null, the value the mount reads as "the default", so the mod follows whichever is first.
     /// </summary>
-    public void AssignMountPointToSelectedMod(string chosenId)
+    private void OnModMountPointChanged(Mod mod)
     {
-        if (Inspector.Mod is not { } mod) return;
+        var points = GameConfig.EffectiveMountPoints;
+        if (points.Count > 0 && string.Equals(mod.MountPointId, points[0].Id, StringComparison.OrdinalIgnoreCase))
+        {
+            mod.MountPointId = null;
+            return;
+        }
 
-        var points    = GameConfig.EffectiveMountPoints;
-        var defaultId = points.Count > 0 ? points[0].Id : null;
-
-        mod.MountPointId = string.Equals(chosenId, defaultId, StringComparison.OrdinalIgnoreCase)
-            ? null
-            : chosenId;
-
-        RefreshModMountPointDisplayNames();
-        NotifySelectedModMountPointChanged();
-        ProfileManager.AutoSave();
+        ShowMountPointName(mod, points);
+        if (ReferenceEquals(mod, Inspector.Mod)) NotifySelectedModMountPointChanged();
     }
 
     public void RefreshModMountPointDisplayNames()
     {
-        var points = GameConfig.EffectiveMountPoints;
-        foreach (var mod in ModList.AllMods)
-        {
-            var id = mod.MountPointId;
-            mod.MountPointDisplayName = string.IsNullOrEmpty(id) ? null : points.FirstOrDefault(mp => string.Equals(mp.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id;
-        }
+        foreach (var mod in ModList.AllMods) ShowMountPointName(mod, GameConfig.EffectiveMountPoints);
+    }
+
+    private static void ShowMountPointName(Mod mod, IReadOnlyList<MountPointDef> points)
+    {
+        var id = mod.MountPointId;
+        mod.MountPointDisplayName = string.IsNullOrEmpty(id)
+            ? null
+            : points.FirstOrDefault(mp => string.Equals(mp.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? id;
     }
 
     /// <summary>

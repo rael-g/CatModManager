@@ -1,4 +1,7 @@
+using System.Collections.Generic;
+using System.Threading.Tasks;
 using CatModManager.PluginSdk;
+using CatModManager.Theme;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Views.Inspector;
 
@@ -21,5 +24,13 @@ public static class BuiltinUi
 
         ui.RegisterModAction(new SetModsEnabledAction("Enable",  enabled: true));
         ui.RegisterModAction(new SetModsEnabledAction("Disable", enabled: false));
+        ui.RegisterModAction(new ChangeMountPointAction(state, AskMountPointAsync));
+        ui.RegisterModAction(new RemoveModsAction(state));
+        ui.RegisterModAction(new RescanModsAction(state));
     }
+
+    private static Task<string?> AskMountPointAsync(IReadOnlyList<MountPoint> points, string? currentId) =>
+        CmmWindow.Main is { } owner
+            ? MountPointPickerDialog.ShowAsync(owner, points, currentId)
+            : Task.FromResult<string?>(null);
 }

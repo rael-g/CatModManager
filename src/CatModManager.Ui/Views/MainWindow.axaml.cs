@@ -164,7 +164,53 @@ public partial class MainWindow : Window
         };
 
         RebuildInspectorTabs(vm);
+        ShowModActions(vm);
         BuildPluginMenuActions(vm);
+    }
+
+    private Action _refreshModMenu = static () => { };
+    private bool   _modActionsAreStale;
+
+    /// <summary>
+    /// Keeps the Mod menu and the buttons shown for a multiple selection filled with the registered
+    /// mod actions.
+    /// </summary>
+    private void ShowModActions(MainWindowViewModel vm)
+    {
+        if (this.FindControl<MenuItem>("ModMenu") is not { } menu) return;
+        if (this.FindControl<StackPanel>("SelectionActions") is not { } buttons) return;
+
+        menu.SubmenuOpened += (_, _) => _refreshModMenu();
+
+        vm.ModList.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(ModListViewModel.SelectedMod)
+                                  or nameof(ModListViewModel.HasManySelected)
+                                  or nameof(ModListViewModel.GroupsInUse)) FillSoon();
+        };
+        vm.Inspector.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ModInspectorViewModel.Mod)) FillSoon();
+        };
+
+        Fill();
+
+        // An action changes the selection while the menu item that ran it is still closing its menu,
+        // and an item taken out of the tree by then leaves the menu open.
+        void FillSoon()
+        {
+            if (_modActionsAreStale) return;
+            _modActionsAreStale = true;
+            Dispatcher.UIThread.Post(Fill);
+        }
+
+        void Fill()
+        {
+            _modActionsAreStale = false;
+            var entries = ModActionEntries.For(vm);
+            _refreshModMenu = ContributedMenuHost.Fill(vm, menu, entries, source: "mod-actions");
+            ContributedMenuHost.FillButtons(vm, buttons, vm.ModList.HasManySelected ? entries : []);
+        }
     }
 
     /// <summary>
@@ -365,12 +411,6 @@ public partial class MainWindow : Window
         GameFolderDefaults.Fill(game);
         return game;
     }
-
-    private void ChangeMountPoint_Click(object? sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is MainWindowViewModel vm)
-            await MountPointPickerDialog.AskAndAssignAsync(this, vm);
-    });
 
     private void AddModFromArchive_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
     {

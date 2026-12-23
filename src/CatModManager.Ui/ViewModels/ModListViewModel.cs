@@ -17,6 +17,9 @@ public partial class ModListViewModel : ObservableObject
     public Func<IDisposable>? SuppressAutoSave { get; set; }
     public Action?           SyncActiveMods   { get; set; }
 
+    /// <summary>Told when a mod in the list is given another mount point.</summary>
+    public Action<Mod>? MountPointChanged { get; set; }
+
     /// <summary>Raised when SelectedMod changes. Subscribed by ModInspectorViewModel and MainWindowViewModel.</summary>
     public event Action<Mod?>? SelectedModChanged;
 
@@ -211,9 +214,6 @@ public partial class ModListViewModel : ObservableObject
 
     /// <summary>The groups a bulk action can name, which are the ones some mod is already in.</summary>
     public IEnumerable<string> GroupsInUse => GroupFilter.Choices.Select(c => c.Name);
-
-    /// <summary>What the group buttons in the selection summary act with.</summary>
-    [ObservableProperty] private string? _groupDraft;
 
     /// <summary>
     /// What a bulk action acts on: the selection, or the anchor alone when the list has no real
@@ -458,67 +458,6 @@ public partial class ModListViewModel : ObservableObject
             foreach (var mod in affected) mod.LeaveGroup(group);
 
         AutoSave?.Invoke();
-    }
-
-    /// <summary>
-    /// Makes one group the main one for everything selected. A mod not in the group joins it, which
-    /// is what makes this a one-step answer to "these five are weapons".
-    /// </summary>
-    [RelayCommand]
-    private void SetMainGroupOnSelection(string? group)
-    {
-        if (string.IsNullOrWhiteSpace(group)) return;
-
-        using (SuppressUpdates())
-            foreach (var mod in ActionTargets) mod.Group = group;
-
-        AutoSave?.Invoke();
-    }
-
-    /// <summary>Puts everything selected in a group, leaving each mod's main group alone.</summary>
-    [RelayCommand]
-    private void JoinGroupOnSelection(string? group)
-    {
-        if (string.IsNullOrWhiteSpace(group)) return;
-
-        using (SuppressUpdates())
-            foreach (var mod in ActionTargets) mod.JoinGroup(group);
-
-        AutoSave?.Invoke();
-    }
-
-    /// <summary>Takes everything selected out of a group.</summary>
-    [RelayCommand]
-    private void LeaveGroupOnSelection(string? group)
-    {
-        if (string.IsNullOrWhiteSpace(group)) return;
-
-        using (SuppressUpdates())
-            foreach (var mod in ActionTargets) mod.LeaveGroup(group);
-
-        AutoSave?.Invoke();
-    }
-
-    /// <summary>
-    /// Names a group that does not exist yet and makes it the main one for everything selected.
-    /// Creating from here is what saves opening each mod to type the same word.
-    /// </summary>
-    [RelayCommand]
-    private async Task SetNewMainGroupOnSelection()
-    {
-        if (RequestGroupName == null || ActionTargets.Count == 0) return;
-
-        var asked = await RequestGroupName(string.Empty);
-        if (!string.IsNullOrWhiteSpace(asked)) SetMainGroupOnSelection(asked);
-    }
-
-    /// <summary>Turns everything selected on or off, which the column header cannot do.</summary>
-    [RelayCommand]
-    private void SetSelectionEnabled(string? enabled)
-    {
-        var wanted = string.Equals(enabled, bool.TrueString, StringComparison.OrdinalIgnoreCase);
-
-        SetEnabled(ActionTargets, wanted);
     }
 
     private List<Mod> ModsIn(string group) =>
@@ -813,6 +752,13 @@ public partial class ModListViewModel : ObservableObject
 
     private void OnModPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
+        if (e.PropertyName == nameof(Mod.MountPointId) && sender is Mod moved)
+        {
+            MountPointChanged?.Invoke(moved);
+            SyncActiveMods?.Invoke();
+            AutoSave?.Invoke();
+        }
+
         if (e.PropertyName is nameof(Mod.IsEnabled) or nameof(Mod.Priority) or nameof(Mod.Name)
                            or nameof(Mod.Version) or nameof(Mod.Group) or nameof(Mod.Groups))
         {

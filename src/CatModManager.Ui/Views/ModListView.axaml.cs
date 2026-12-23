@@ -42,7 +42,7 @@ public partial class ModListView : UserControl
             menu.Opening += (_, _) =>
             {
                 if (DataContext is MainWindowViewModel vm)
-                    ContributedMenuHost.Fill(vm, menu, ModActionEntries.For(vm, vm.ModList.ActionTargets.ToList()));
+                    ContributedMenuHost.Fill(vm, menu, ModActionEntries.For(vm));
             };
     }
 
@@ -65,12 +65,4 @@ public partial class ModListView : UserControl
         if (DataContext is MainWindowViewModel vm && sender is CheckBox { DataContext: Mod mod } box)
             vm.ModList.SetEnabledFromRow(mod, box.IsChecked == true);
     }
-
-    private void ChangeMountPoint_Click(object? sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is not MainWindowViewModel vm) return;
-        if (TopLevel.GetTopLevel(this) is not Window owner) return;
-
-        await MountPointPickerDialog.AskAndAssignAsync(owner, vm);
-    });
 }

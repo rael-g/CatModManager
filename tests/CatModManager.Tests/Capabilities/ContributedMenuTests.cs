@@ -43,6 +43,32 @@ public class ContributedMenuTests
     }
 
     [AvaloniaFact]
+    public void TwoSourcesShareAMenuWithoutDisturbingEachOther()
+    {
+        var menu = new MenuItem();
+        void From(string source, MenuEntry entry) =>
+            ContributedMenu.Fill(menu, [entry], _ => { }, (_, _) => { }, source);
+
+        From("one", Entry("A", ""));
+        From("two", Entry("B", ""));
+        From("one", Entry("A2", ""));
+
+        Assert.Equal(["A2", "-", "B"], Shown(menu));
+    }
+
+    [AvaloniaFact]
+    public void ButtonsLeaveOutWhatCannotBeUsed()
+    {
+        var panel = new StackPanel();
+        var off   = new MenuEntry("Off", () => false, () => Task.FromResult<string?>(null));
+
+        ContributedButtons.Fill(panel, [Entry("On", "a"), off], _ => { }, (_, _) => { });
+
+        var row = Assert.IsType<WrapPanel>(Assert.Single(panel.Children));
+        Assert.Equal("On", Assert.IsType<Button>(Assert.Single(row.Children)).Content);
+    }
+
+    [AvaloniaFact]
     public void FillingAgainReplacesWhatWasContributedAndKeepsTheRest()
     {
         var menu = new MenuItem();

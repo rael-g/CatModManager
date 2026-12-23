@@ -30,6 +30,12 @@ public interface IModInfo
     bool   IsEnabled { get; set; }
 
     /// <summary>
+    /// Which of <see cref="IModManagerState.MountPoints"/> this mod is deployed to, or null for the
+    /// first one. An id that is not among them deploys the mod nowhere.
+    /// </summary>
+    string? MountPointId { get; set; }
+
+    /// <summary>
     /// Where this mod sits in the load order, highest first. Read-only because it is derived from
     /// the list's order rather than stored: writing it would be overwritten by the next reorder.
     /// To change it, hand <see cref="IModManagerState.SetLoadOrder"/> the order you want.
