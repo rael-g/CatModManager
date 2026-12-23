@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-packages=(dotnet-sdk-10.0 git git-lfs libfontconfig1 xvfb xdotool openbox)
+packages=(dotnet-sdk-10.0 git git-lfs libfontconfig1 fonts-dejavu-core fonts-noto-color-emoji xvfb xdotool openbox)
 
 command -v apt-get >/dev/null || { echo "setup-dev: run it inside the distrobox dev" >&2; exit 1; }
 

@@ -24,4 +24,4 @@ jobs:
         run: dotnet build CatModManager.slnx -c Release
 
       - name: Test
-        run: dotnet test CatModManager.slnx -c Release --no-build --logger "console;verbosity=minimal"
+        run: dotnet test CatModManager.slnx -c Release --no-build --filter "Category!=Visual" --logger "console;verbosity=minimal"
