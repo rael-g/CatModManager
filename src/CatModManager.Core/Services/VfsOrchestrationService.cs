@@ -275,9 +275,11 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
         foreach (var mountPoint in mountPoints)
         {
-            // Read before the revert, which clears the row it is read from.
+            // Read before the revert, which clears the row they are read from.
             if (_stateStore.OwnerOf(mountPoint) is { } owner)
                 _gameIdByMountPoint[mountPoint] = owner.GameId;
+            if (_stateStore.CaptureTargetOf(mountPoint) is { } capture)
+                _captureRoots[mountPoint] = capture;
 
             var since  = _stateStore.MountStart(mountPoint);
             var driver = FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log);
