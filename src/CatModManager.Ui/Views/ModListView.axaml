@@ -177,15 +177,11 @@
                 <ListBox.ContextMenu>
                     <ContextMenu>
                         <MenuItem Header="Rescan Mods Folder" Command="{Binding RefreshCommand}"/>
-                        <MenuItem Header="Open Folder" Command="{Binding OpenSelectedModFolderCommand}"/>
                         <Separator/>
                         <!-- Refilled on opening: the groups offered are whichever are in use. -->
                         <MenuItem Name="MainGroupMenu"  Header="Main group"/>
                         <MenuItem Name="JoinGroupMenu"  Header="Add to group"/>
                         <MenuItem Name="LeaveGroupMenu" Header="Remove from group"/>
-                        <Separator/>
-                        <MenuItem Header="Enable"  Command="{Binding ModList.SetSelectionEnabledCommand}"  CommandParameter="True"/>
-                        <MenuItem Header="Disable" Command="{Binding ModList.SetSelectionEnabledCommand}" CommandParameter="False"/>
                         <Separator/>
                         <MenuItem Header="Change Mount Point" Click="ChangeMountPoint_Click"/>
                         <Separator/>

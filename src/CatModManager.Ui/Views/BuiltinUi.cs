@@ -1,4 +1,5 @@
 using CatModManager.PluginSdk;
+using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Views.Inspector;
 
 namespace CatModManager.Ui.Views;
@@ -13,5 +14,9 @@ public static class BuiltinUi
     {
         foreach (var tab in BuiltinWorkspaceTab.Create()) ui.RegisterWorkspaceTab(tab);
         foreach (var tab in BuiltinInspectorTab.Create()) ui.RegisterInspectorTab(tab);
+
+        ui.RegisterModAction(new OpenModFolderAction());
+        ui.RegisterModAction(new SetModsEnabledAction("Enable",  enabled: true));
+        ui.RegisterModAction(new SetModsEnabledAction("Disable", enabled: false));
     }
 }

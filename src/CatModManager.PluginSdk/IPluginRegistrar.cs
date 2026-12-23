@@ -14,7 +14,7 @@ public interface IPluginRegistrar
     void RegisterDeployPathRewriter(IDeployPathRewriter rewriter);
     void RegisterGameLaunchHook(IGameLaunchHook hook);
     void RegisterSidebarAction(ISidebarAction action);
-    void RegisterModContextAction(IModContextAction action);
+    void RegisterModAction(IModAction action);
     void RegisterFolderTarget(IFolderTarget target);
 
     /// <summary>

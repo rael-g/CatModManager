@@ -79,7 +79,7 @@ public partial class MainWindowViewModel : ObservableObject
         ?? (IReadOnlyList<IInspectorSection>)Array.Empty<IInspectorSection>();
 
     public ObservableCollection<ISidebarAction>  PluginSidebarActions  { get; } = new();
-    public IReadOnlyList<IModContextAction>      PluginModContextActions => _uiExtensionHost?.ModContextActions ?? Array.Empty<IModContextAction>();
+    public IReadOnlyList<IModAction>             ModActions              => _uiExtensionHost?.ModActions ?? Array.Empty<IModAction>();
     public IReadOnlyList<MenuGroup>              PluginMenuGroups        => _uiExtensionHost?.MenuActionsByMenu ?? Array.Empty<MenuGroup>();
 
     /// <summary>

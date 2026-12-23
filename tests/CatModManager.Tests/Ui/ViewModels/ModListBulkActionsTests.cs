@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
@@ -193,6 +194,46 @@ public class ModListBulkActionsTests
         vm.SetEnabledFromRow(alpha, false);
 
         Assert.False(beta.IsEnabled);
+    }
+
+    [Fact]
+    public void ABatchSavesOnceHoweverManyModsItChanges()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var beta  = InGroup("Beta",  "Armour");
+        var vm    = Selecting(alpha, beta);
+        var saves = 0;
+        vm.AutoSave = () => saves++;
+
+        vm.Batch(() => alpha.IsEnabled = beta.IsEnabled = false);
+
+        Assert.Equal(1, saves);
+    }
+
+    [Fact]
+    public void ABatchThatChangesNothingSavesNothing()
+    {
+        var vm    = Selecting(InGroup("Alpha", "Weapons"));
+        var saves = 0;
+        vm.AutoSave = () => saves++;
+
+        vm.Batch(() => 0);
+
+        Assert.Equal(0, saves);
+    }
+
+    [Fact]
+    public void ABatchThatThrowsLeavesTheListSavingAgain()
+    {
+        var alpha = InGroup("Alpha", "Weapons");
+        var vm    = Selecting(alpha);
+        var saves = 0;
+        vm.AutoSave = () => saves++;
+
+        Assert.Throws<InvalidOperationException>(() => vm.Batch<int>(() => throw new InvalidOperationException()));
+        alpha.IsEnabled = false;
+
+        Assert.Equal(1, saves);
     }
 
     [Fact]

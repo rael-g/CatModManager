@@ -42,7 +42,7 @@ public partial class ModListView : UserControl
             menu.Opening += (_, _) =>
             {
                 RebuildGroupMenuItems();
-                RebuildPluginContextMenuItems(menu);
+                RebuildModActions(menu);
             };
     }
 
@@ -98,21 +98,18 @@ public partial class ModListView : UserControl
         }
     }
 
-    /// <summary>
-    /// Refills the contributed half of the context menu from the mod under the pointer. Built on
-    /// opening rather than kept: which actions apply is a question about the selection.
-    /// </summary>
-    private void RebuildPluginContextMenuItems(ContextMenu menu)
+    /// <summary>Refills the registered actions, asking each one again about the current selection.</summary>
+    private void RebuildModActions(ContextMenu menu)
     {
         if (DataContext is not MainWindowViewModel vm) return;
 
-        IModInfo? mod = vm.ModList.SelectedMod;
+        IReadOnlyList<IModInfo> mods = vm.ModList.ActionTargets.ToList();
 
-        _ = ContributedMenuHost.Fill(vm, menu, mod == null
-            ? []
-            : vm.PluginModContextActions
-                .Where(a => a.IsVisible(mod))
-                .Select(a => new MenuEntry(a.Label, () => true, () => a.ExecuteAsync(mod))));
+        _ = ContributedMenuHost.Fill(vm, menu, vm.ModActions
+            .Where(a => a.IsVisible(mods))
+            .Select(a => new MenuEntry(a.Label, () => a.IsEnabled(mods),
+                                       () => vm.ModList.Batch(() => a.ExecuteAsync(mods)))
+                         { Section = a.Section }));
     }
 
     private void InitializeComponent() => AvaloniaXamlLoader.Load(this);

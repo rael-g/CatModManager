@@ -47,15 +47,16 @@ public class OpenOnNexusTests : IDisposable
 
         _tracking.Track(tracked.ModRootPath, 123, 456, "1.0", "skyrimspecialedition");
 
-        Assert.True(_action.IsVisible(tracked));
-        Assert.False(_action.IsVisible(installed));
-        Assert.False(_action.IsVisible(null));
+        Assert.True(_action.IsVisible([tracked]));
+        Assert.False(_action.IsVisible([installed]));
+        Assert.False(_action.IsVisible([]));
+        Assert.False(_action.IsVisible([tracked, installed]));
     }
 
     [Fact]
     public async Task AnUntrackedModSaysSoInsteadOfOpeningNothing()
     {
-        var message = await _action.ExecuteAsync(new StubMod(Path.Combine(_tempDir, "ByHand")));
+        var message = await _action.ExecuteAsync([new StubMod(Path.Combine(_tempDir, "ByHand"))]);
 
         Assert.NotNull(message);
         Assert.Contains("No tracking entry", message);

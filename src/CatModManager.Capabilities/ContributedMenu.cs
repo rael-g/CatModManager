@@ -23,6 +23,9 @@ public sealed record MenuEntry(string Label, Func<bool> IsEnabled, Func<Task<str
 {
     public MenuEntry(string label, Func<bool> isEnabled, Func<Task> run)
         : this(label, isEnabled, async () => { await run(); return null; }) { }
+
+    /// <summary>Entries of the same section are kept together, with a separator between sections.</summary>
+    public string Section { get; init; } = "";
 }
 
 /// <summary>
@@ -56,10 +59,18 @@ public static class ContributedMenu
         var wanted = entries.ToList();
         if (wanted.Count == 0) return static () => { };
 
-        if (into.Items.Count > 0) into.Items.Add(Mark(new Separator()));
+        var built = new List<(MenuEntry Entry, MenuItem Item)>();
+        foreach (var section in wanted.GroupBy(e => e.Section))
+        {
+            if (into.Items.Count > 0) into.Items.Add(Mark(new Separator()));
 
-        var built = wanted.Select(e => (Entry: e, Item: Build(e, status, logError))).ToList();
-        foreach (var (_, item) in built) into.Items.Add(item);
+            foreach (var entry in section)
+            {
+                var item = Build(entry, status, logError);
+                into.Items.Add(item);
+                built.Add((entry, item));
+            }
+        }
 
         return () =>
         {

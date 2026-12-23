@@ -243,6 +243,28 @@ public partial class ModListViewModel : ObservableObject
         return new UpdateSuppressor(this);
     }
 
+    /// <summary>
+    /// Runs <paramref name="change"/> with every mod it touches saved and redrawn once, when it
+    /// returns. Changing nothing saves and redraws nothing.
+    /// </summary>
+    public T Batch<T>(Func<T> change)
+    {
+        var save    = AutoSave;
+        var changed = false;
+
+        AutoSave = () => changed = true;
+        _updateSuppressCount++;
+        try { return change(); }
+        finally
+        {
+            if (changed) EndSuppress();
+            else _updateSuppressCount--;
+
+            AutoSave = save;
+            if (changed) save?.Invoke();
+        }
+    }
+
     private void EndSuppress()
     {
         _updateSuppressCount = Math.Max(0, _updateSuppressCount - 1);
@@ -496,7 +518,7 @@ public partial class ModListViewModel : ObservableObject
     {
         var wanted = string.Equals(enabled, bool.TrueString, StringComparison.OrdinalIgnoreCase);
 
-        foreach (var mod in ActionTargets) mod.IsEnabled = wanted;
+        SetEnabled(ActionTargets, wanted);
     }
 
     private List<Mod> ModsIn(string group) =>
@@ -780,8 +802,14 @@ public partial class ModListViewModel : ObservableObject
     public void SetEnabledFromRow(Mod row, bool enabled)
     {
         IReadOnlyList<Mod> targets = SelectedMods.Contains(row) ? SelectedMods : [row];
-        foreach (var mod in targets) mod.IsEnabled = enabled;
+        SetEnabled(targets, enabled);
     }
+
+    private void SetEnabled(IReadOnlyList<Mod> mods, bool enabled) => Batch(() =>
+    {
+        foreach (var mod in mods) mod.IsEnabled = enabled;
+        return true;
+    });
 
     private void OnModPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
