@@ -287,7 +287,6 @@ public class MainWindowViewModelTests : IDisposable
     {
         var vm = CreateViewModel();
         Assert.False(vm.Vfs.IsVfsMounted);
-        Assert.Equal("Mount", vm.Vfs.MountButtonText);
     }
 
     /// <summary>
@@ -303,7 +302,6 @@ public class MainWindowViewModelTests : IDisposable
         _mockVfsService.SetMounted(true, profileName: "Default");
 
         Assert.True(vm.Vfs.IsVfsMounted);
-        Assert.Equal("Unmount", vm.Vfs.MountButtonText);
     }
 
     [Fact]

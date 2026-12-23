@@ -6,7 +6,7 @@ using CatModManager.PluginSdk;
 namespace CatModManager.Ui.Plugins;
 
 /// <summary>The entries contributed to one top-level menu, in the order they should appear.</summary>
-public sealed record MenuGroup(string Menu, IReadOnlyList<IMenuAction> Actions);
+public sealed record MenuGroup(string Menu, IReadOnlyList<IMenuEntry> Entries);
 
 /// <summary>
 /// Registry for all extensions contributed by plugins.
@@ -25,26 +25,29 @@ public class UiExtensionHost : IPluginRegistrar
     private readonly List<IVfsLifecycleHook>  _vfsHooks       = new();
     private readonly List<IDeployPathRewriter> _pathRewriters = new();
     private readonly List<IGameLaunchHook>    _launchHooks    = new();
+    private readonly List<ISidebarSection>    _sidebarSections = new();
     private readonly List<ISidebarAction>     _sidebarActions = new();
     private readonly List<IModActionEntry>    _modActions     = new();
-    private readonly List<IMenuAction>        _menuActions    = new();
+    private readonly List<(string Menu, IMenuEntry Entry)> _menuActions = new();
 
     public IReadOnlyList<IModInstaller>      ModInstallers      => _modInstallers;
     public IReadOnlyList<IPostInstallStage>  PostInstallStages  => _postInstallStages;
     public IReadOnlyList<IVfsLifecycleHook>  VfsHooks           => _vfsHooks;
     public IReadOnlyList<IDeployPathRewriter> PathRewriters     => _pathRewriters;
     public IReadOnlyList<IGameLaunchHook>    LaunchHooks        => _launchHooks;
+    public IReadOnlyList<ISidebarSection>    SidebarSections    => _sidebarSections.OrderBy(s => s.Order).ToList();
     public IReadOnlyList<ISidebarAction>     SidebarActions     => _sidebarActions;
     public IReadOnlyList<IModActionEntry>    ModActions         => _modActions;
 
     /// <summary>
-    /// Menu entries grouped by the menu they asked for, each group sorted by
-    /// <see cref="IMenuAction.Order"/>. The groups themselves keep registration order, so a plugin's
-    /// own menu lands where the plugin loaded.
+    /// Menu entries grouped by the menu they asked for, sections together and each sorted by
+    /// <see cref="IMenuEntry.Order"/>. Menus and sections keep registration order, so CMM's come
+    /// before a plugin's.
     /// </summary>
     public IReadOnlyList<MenuGroup> MenuActionsByMenu =>
-        _menuActions.GroupBy(a => a.Menu)
-                    .Select(g => new MenuGroup(g.Key, g.OrderBy(a => a.Order).ToList()))
+        _menuActions.GroupBy(a => a.Menu, a => a.Entry)
+                    .Select(menu => new MenuGroup(menu.Key, menu.GroupBy(e => e.Section)
+                        .SelectMany(section => section.OrderBy(e => e.Order)).ToList()))
                     .ToList();
 
     /// <summary>
@@ -140,10 +143,16 @@ public class UiExtensionHost : IPluginRegistrar
         Note("mod action");
     }
 
-    public void RegisterMenuAction(IMenuAction action)
+    public void RegisterMenuAction(string menu, IMenuEntry entry)
     {
-        _menuActions.Add(action);
+        _menuActions.Add((menu, entry));
         Note("menu entry");
+    }
+
+    public void RegisterSidebarSection(ISidebarSection section)
+    {
+        _sidebarSections.Add(section);
+        Note("sidebar section");
     }
 
     public void RegisterSidebarAction(ISidebarAction action)

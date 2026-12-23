@@ -119,10 +119,6 @@ public partial class GameManagerViewModel : ViewModelBase
     /// same installation again, and two games over one folder would mean two inventories over one
     /// mods folder.
     /// </summary>
-    [RelayCommand] public Task AddDetectedGame()      => AddGame(GameAddMethod.Detect);
-    [RelayCommand] public Task AddGameFromExecutable() => AddGame(GameAddMethod.Executable);
-    [RelayCommand] public Task AddGameFromFolder()     => AddGame(GameAddMethod.Folder);
-
     public async Task AddGame(GameAddMethod method)
     {
         if (RequestNewGame == null) return;
@@ -151,14 +147,21 @@ public partial class GameManagerViewModel : ViewModelBase
         if (method != GameAddMethod.Detect && GameAdded != null) await GameAdded.Invoke();
     }
 
-    /// <summary>Picks a game from the menu. Same thing the selector in the command bar does.</summary>
-    [RelayCommand]
-    public void SelectGame(Game? game)
+    /// <summary>Opens a game and its profiles.</summary>
+    /// <returns>False when no such game is listed.</returns>
+    public async Task<bool> SwitchToAsync(long gameId)
     {
-        if (game != null) CurrentGame = game;
+        if (CurrentGame?.Id == gameId) return true;
+        if (AvailableGames.FirstOrDefault(g => g.Id == gameId) is not { } game) return false;
+
+        _suppressActivation = true;
+        try { CurrentGame = game; }
+        finally { _suppressActivation = false; }
+
+        if (GameActivated != null) await GameActivated.Invoke(game);
+        return true;
     }
 
-    [RelayCommand]
     public async Task DeleteGame()
     {
         if (CurrentGame is not { Id: > 0 } game) return;

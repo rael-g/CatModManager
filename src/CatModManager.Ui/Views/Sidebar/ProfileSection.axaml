@@ -1,0 +1,21 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CatModManager.Ui.ViewModels"
+             xmlns:pluginSdk="using:CatModManager.PluginSdk"
+             x:Class="CatModManager.Ui.Views.Sidebar.ProfileSection"
+             x:DataType="vm:SessionViewModel">
+
+    <Border Padding="12,4">
+        <ComboBox Name="ProfileSelector"
+                  ItemsSource="{Binding Profiles}"
+                  SelectedItem="{Binding CurrentProfile}"
+                  PlaceholderText="No profile"
+                  HorizontalAlignment="Stretch" Padding="6,4" FontSize="12">
+            <ComboBox.ItemTemplate>
+                <DataTemplate x:DataType="pluginSdk:GameProfile">
+                    <TextBlock Text="{Binding Name}"/>
+                </DataTemplate>
+            </ComboBox.ItemTemplate>
+        </ComboBox>
+    </Border>
+</UserControl>

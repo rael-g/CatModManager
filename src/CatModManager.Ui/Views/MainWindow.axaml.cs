@@ -165,7 +165,7 @@ public partial class MainWindow : Window
 
         RebuildInspectorTabs(vm);
         ShowModActions(vm);
-        BuildPluginMenuActions(vm);
+        FillTopMenus(vm);
     }
 
     private Action _refreshModMenu = static () => { };
@@ -180,7 +180,7 @@ public partial class MainWindow : Window
         if (this.FindControl<MenuItem>("ModMenu") is not { } menu) return;
         if (this.FindControl<StackPanel>("SelectionActions") is not { } buttons) return;
 
-        menu.SubmenuOpened += (_, _) => _refreshModMenu();
+        ContributedMenu.OnOpening(menu, () => _refreshModMenu());
 
         vm.ModList.PropertyChanged += (_, args) =>
         {
@@ -235,16 +235,15 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Puts the contributed entries in the top menu: inside the menu they named when it already
-    /// exists, behind a separator so it is clear where ours end, and in a menu of their own when the
-    /// name is new.
+    /// Puts the registered entries, CMM's and the plugins', in the top menu they named. A name that is
+    /// not there opens a menu of its own.
     /// </summary>
-    private void BuildPluginMenuActions(MainWindowViewModel vm)
+    private void FillTopMenus(MainWindowViewModel vm)
     {
         var menu = this.FindControl<Menu>("TopMenu");
         if (menu == null) return;
 
-        foreach (var group in vm.PluginMenuGroups)
+        foreach (var group in vm.TopMenus)
         {
             var target = menu.Items.OfType<MenuItem>()
                 .FirstOrDefault(m => StripAccessKey(m.Header as string) == group.Menu);
@@ -255,12 +254,8 @@ public partial class MainWindow : Window
                 menu.Items.Add(target);
             }
 
-            var entries = group.Actions
-                .Select(a => new MenuEntry(a.Label, () => a.IsEnabled, a.ExecuteAsync))
-                .ToList();
-
-            var refresh = ContributedMenuHost.Fill(vm, target, entries);
-            target.SubmenuOpened += (_, _) => refresh();
+            var refresh = ContributedMenuHost.Fill(vm, target, group.Entries.Select(TopMenuEntries.From));
+            ContributedMenu.OnOpening(target, refresh);
         }
     }
 
@@ -349,14 +344,6 @@ public partial class MainWindow : Window
         ContributedSections.Fill(view, views);
     }
 
-    private void GameSettings_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is not MainWindowViewModel vm) return;
-        if (vm.GameManager.CurrentGame is not { Id: > 0 }) return;
-
-        await GameSettingsDialog.ShowAsync(this, vm);
-    });
-
     /// <summary>
     /// Runs the store scan and turns the pick into an unsaved game, or returns null when the user
     /// closed it without choosing.
@@ -411,35 +398,6 @@ public partial class MainWindow : Window
         GameFolderDefaults.Fill(game);
         return game;
     }
-
-    private void AddModFromArchive_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is MainWindowViewModel vm) await WorkspaceActions.AddModFromArchiveAsync(this, vm);
-    });
-
-    private void AddModFromFolder_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is MainWindowViewModel vm) await WorkspaceActions.AddModFromFolderAsync(this, vm);
-    });
-
-    private void BrowsePlugins_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is MainWindowViewModel vm) await WorkspaceActions.BrowsePluginsAsync(this, vm);
-    });
-
-    /// <summary>
-    /// Adds an empty tool for the editor to fill in, rather than opening a file dialog.
-    ///
-    /// A tool is not always a file: on Linux one usually has to be started through something else —
-    /// "steam" with a rungameid argument, or a wine invocation. A picker can only name a file, which
-    /// cannot express that, and it is also where arguments and "mount first" are set.
-    /// </summary>
-    private void AddTool_Click(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm) vm.Tools.AddBlankTool();
-    }
-
-    private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
     private async Task OfferUpdateAsync(string latestTag, string downloadUrl)
     {

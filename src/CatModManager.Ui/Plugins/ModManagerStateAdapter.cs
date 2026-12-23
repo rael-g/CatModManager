@@ -14,7 +14,23 @@ public class ModManagerStateAdapter : IModManagerState
 {
     private readonly AppSessionState _state;
 
-    public ModManagerStateAdapter(AppSessionState state) => _state = state;
+    public ModManagerStateAdapter(AppSessionState state)
+    {
+        _state = state;
+        _state.SessionChanged += () =>
+        {
+            if (SessionChanged is not { } changed) return;
+
+            if (Dispatcher.UIThread.CheckAccess()) changed();
+            else Dispatcher.UIThread.Post(changed);
+        };
+    }
+
+    public IReadOnlyList<ManagedGame> Games    => _state.Games;
+    public IReadOnlyList<GameProfile> Profiles => _state.Profiles;
+    public bool                       IsMounted => _state.ReadIsMounted?.Invoke() ?? false;
+
+    public event Action? SessionChanged;
 
     public IReadOnlyList<IModInfo> ActiveMods        => _state.ActiveMods;
     public IReadOnlyList<IModInfo> AllMods           => _state.AllMods;
@@ -40,11 +56,30 @@ public class ModManagerStateAdapter : IModManagerState
     public void SetLoadOrder(IEnumerable<IModInfo> ordered) =>
         _state.SetLoadOrder(ordered);
 
-    public Task RescanModsAsync() =>
-        _state.RescanModsAction is { } rescan ? OnUiThread(async () => { await rescan(); return true; }) : Task.CompletedTask;
+    public Task RescanModsAsync() => OnUiThread(_state.RescanModsAction);
+
+    public Task<bool> SwitchGameAsync(long gameId) =>
+        _state.SwitchGameAction is { } open ? OnUiThread(() => open(gameId)) : Task.FromResult(false);
+
+    public Task<bool> SwitchProfileAsync(long profileId) =>
+        _state.SwitchProfileAction is { } open ? OnUiThread(() => open(profileId)) : Task.FromResult(false);
+
+    public Task<bool> MountAsync() =>
+        _state.MountAction is { } mount ? OnUiThread(mount) : Task.FromResult(false);
+
+    public Task<bool> UnmountAsync() =>
+        _state.UnmountAction is { } unmount ? OnUiThread(unmount) : Task.FromResult(false);
+
+    public Task LaunchGameAsync() => OnUiThread(_state.LaunchAction);
+
+    public Task InstallModAsync(string path) =>
+        OnUiThread(_state.InstallModAction is { } install ? () => install(path) : null);
 
     public Task<bool> RemoveModsAsync(IReadOnlyList<IModInfo> mods) =>
         _state.RemoveModsAction is { } remove ? OnUiThread(() => remove(mods)) : Task.FromResult(false);
+
+    private static Task OnUiThread(Func<Task>? run) =>
+        run is null ? Task.CompletedTask : OnUiThread(async () => { await run(); return true; });
 
     private static Task<T> OnUiThread<T>(Func<Task<T>> run) =>
         Dispatcher.UIThread.CheckAccess() ? run() : Dispatcher.UIThread.InvokeAsync(run);

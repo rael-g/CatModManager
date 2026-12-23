@@ -65,16 +65,10 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     public void RefreshMountState()
     {
         OnPropertyChanged(nameof(IsVfsMounted));
-        OnPropertyChanged(nameof(MountButtonText));
-        OnPropertyChanged(nameof(MountButtonIcon));
-        OnPropertyChanged(nameof(MountButtonColor));
         OnPropertyChanged(nameof(MountStatusText));
         OnPropertyChanged(nameof(MountStatusColor));
     }
 
-    public string MountButtonText  => IsVfsMounted ? "Unmount" : "Mount";
-    public string MountButtonIcon  => IsVfsMounted ? "◉" : "○";
-    public IBrush MountButtonColor => IsVfsMounted ? _mountedBrush : _unmountedBrush;
 
     public string MountStatusText  => IsVfsMounted ? "Mounted" : "Not mounted";
     public IBrush MountStatusColor => IsVfsMounted ? _mountedBrush : _unmountedBrush;
@@ -181,29 +175,25 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         finally { _gate.Release(); }
     }
 
-    [RelayCommand]
-    public async Task ToggleMount()
-    {
-        var res = await ToggleMountInternal();
-        if (!res.IsSuccess) StatusMessage = res.ErrorMessage;
-    }
-
     /// <summary>
-    /// The Mount / Unmount button. Mounting here makes the mount the user's, and unmounting here is
-    /// the last word — whatever is still holding it loses the hold.
+    /// Puts the open game and profile up, and makes the mount the user's: it stays until it is
+    /// unmounted, even when a launch put it up first.
     /// </summary>
-    public Task<OperationResult> ToggleMountInternal() => OneAtATimeAsync(async () =>
+    public Task<OperationResult> MountAsync() => OneAtATimeAsync(async () =>
     {
-        if (IsVfsMounted)
-        {
-            var res = await UnmountNowAsync(CurrentOwner);
-            if (res.IsSuccess) Ownership.Released();
-            return res;
-        }
-
-        var mounted = await MountNowAsync();
+        var mounted = IsVfsMounted ? OperationResult.Success() : await MountNowAsync();
         if (mounted.IsSuccess) Ownership.TakenByTheUser();
         return mounted;
+    });
+
+    /// <summary>Takes the open game and profile down, whatever was relying on it.</summary>
+    public Task<OperationResult> UnmountAsync() => OneAtATimeAsync(async () =>
+    {
+        if (!IsVfsMounted) return OperationResult.Success();
+
+        var res = await UnmountNowAsync(CurrentOwner);
+        if (res.IsSuccess) Ownership.Released();
+        return res;
     });
 
     /// <summary>

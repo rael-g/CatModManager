@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using CatModManager.PluginSdk;
 
@@ -36,6 +37,33 @@ public sealed class AppSessionState
 
     /// <summary>Wired by MainWindowViewModel to read the open game's mount points.</summary>
     public Func<IReadOnlyList<MountPoint>>? ReadMountPoints { get; set; }
+
+    /// <summary>The games and profiles as last listed. Replaced whole, never edited.</summary>
+    public IReadOnlyList<ManagedGame> Games    { get; private set; } = [];
+    public IReadOnlyList<GameProfile> Profiles { get; private set; } = [];
+
+    /// <summary>Raised on whichever thread the change came from.</summary>
+    public event Action? SessionChanged;
+
+    public void NotifyLibraryChanged(IReadOnlyList<ManagedGame> games, IReadOnlyList<GameProfile> profiles)
+    {
+        if (Games.SequenceEqual(games) && Profiles.SequenceEqual(profiles)) return;
+
+        Games    = games;
+        Profiles = profiles;
+        SessionChanged?.Invoke();
+    }
+
+    public void NotifyMountChanged() => SessionChanged?.Invoke();
+
+    /// <summary>What MainWindowViewModel does when a plugin, or CMM's own UI, asks.</summary>
+    public Func<bool>?             ReadIsMounted       { get; set; }
+    public Func<long, Task<bool>>? SwitchGameAction    { get; set; }
+    public Func<long, Task<bool>>? SwitchProfileAction { get; set; }
+    public Func<Task<bool>>?       MountAction         { get; set; }
+    public Func<Task<bool>>?       UnmountAction       { get; set; }
+    public Func<Task>?             LaunchAction        { get; set; }
+    public Func<string, Task>?     InstallModAction    { get; set; }
 
     /// <summary>Wired by MainWindowViewModel to re-read the mods folder.</summary>
     public Func<Task>? RescanModsAction { get; set; }

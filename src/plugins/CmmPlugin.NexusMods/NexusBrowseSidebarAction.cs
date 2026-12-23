@@ -1,5 +1,5 @@
 using System;
-using Avalonia;
+using System.Threading.Tasks;
 using CatModManager.PluginSdk;
 using CatModManager.Theme;
 
@@ -27,7 +27,7 @@ public class NexusBrowseSidebarAction : ISidebarAction
         _getDownloadsFolder = getDownloadsFolder;
     }
 
-    public void Execute()
+    public Task ExecuteAsync()
     {
         var gameDomain = _api.GetDomainOverride(_state.GameId)
                       ?? _state.NexusDomain
@@ -42,5 +42,7 @@ public class NexusBrowseSidebarAction : ISidebarAction
             window.Show(mainWindow);
         else
             window.Show();
+
+        return Task.CompletedTask;
     }
 }

@@ -1,3 +1,5 @@
+using System.Threading.Tasks;
+
 namespace CatModManager.PluginSdk;
 
 /// <summary>
@@ -11,6 +13,7 @@ public interface ISidebarAction
     /// <summary>Unicode icon shown before the label, e.g. "⬡".</summary>
     string Icon { get; }
 
-    void Execute();
+    /// <summary>Runs the button. A thrown exception reaches the log and the status bar.</summary>
+    Task ExecuteAsync();
 }
 

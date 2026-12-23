@@ -13,6 +13,7 @@ public interface IPluginRegistrar
     void RegisterVfsLifecycleHook(IVfsLifecycleHook hook);
     void RegisterDeployPathRewriter(IDeployPathRewriter rewriter);
     void RegisterGameLaunchHook(IGameLaunchHook hook);
+    void RegisterSidebarSection(ISidebarSection section);
     void RegisterSidebarAction(ISidebarAction action);
     void RegisterModAction(IModActionEntry action);
     void RegisterFolderTarget(IFolderTarget target);
@@ -25,6 +26,12 @@ public interface IPluginRegistrar
     /// its path on each read does not cover a list that grows and shrinks.
     /// </summary>
     void SetFolderTargetGroup(string groupId, IEnumerable<IFolderTarget> targets);
-    void RegisterMenuAction(IMenuAction action);
+
+    /// <summary>Adds an entry to a top menu.</summary>
+    /// <param name="menu">
+    /// The menu it belongs to, without the access-key underscore: "Game", "Mod", "Profile". A name
+    /// that is not there yet opens a menu of its own.
+    /// </param>
+    void RegisterMenuAction(string menu, IMenuEntry entry);
 }
 

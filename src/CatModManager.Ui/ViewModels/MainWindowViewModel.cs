@@ -78,9 +78,10 @@ public partial class MainWindowViewModel : ObservableObject
         _uiExtensionHost?.InspectorSections.OrderBy(s => s.Order).ToList()
         ?? (IReadOnlyList<IInspectorSection>)Array.Empty<IInspectorSection>();
 
-    public ObservableCollection<ISidebarAction>  PluginSidebarActions  { get; } = new();
+    public IReadOnlyList<ISidebarSection>        SidebarSections         => _uiExtensionHost?.SidebarSections ?? Array.Empty<ISidebarSection>();
+    public ObservableCollection<ISidebarAction>  SidebarActions        { get; } = new();
     public IReadOnlyList<IModActionEntry>        ModActions              => _uiExtensionHost?.ModActions ?? Array.Empty<IModActionEntry>();
-    public IReadOnlyList<MenuGroup>              PluginMenuGroups        => _uiExtensionHost?.MenuActionsByMenu ?? Array.Empty<MenuGroup>();
+    public IReadOnlyList<MenuGroup>              TopMenus                => _uiExtensionHost?.MenuActionsByMenu ?? Array.Empty<MenuGroup>();
 
     /// <summary>
     /// Every plugin that loaded, with what it contributed. Loading is done before the window exists,
@@ -305,6 +306,14 @@ public partial class MainWindowViewModel : ObservableObject
 
         _sessionState.ReadMountPoints  = () => GameConfig.EffectiveMountPoints
             .Select(mp => new MountPoint(mp.Id, mp.Name, mp.Path)).ToList();
+        _sessionState.ReadIsMounted       = () => Vfs.IsVfsMounted;
+        _sessionState.SwitchGameAction    = GameManager.SwitchToAsync;
+        _sessionState.SwitchProfileAction = ProfileManager.SwitchToAsync;
+        _sessionState.MountAction         = () => SayWhyNot(Vfs.MountAsync());
+        _sessionState.UnmountAction       = () => SayWhyNot(Vfs.UnmountAsync());
+        _sessionState.LaunchAction        = () => LaunchGameCommand.ExecuteAsync(null);
+        _sessionState.InstallModAction    = path => Installer.InstallModAtMountPointAsync(path, null);
+        PublishTheLibrary();
         _sessionState.RescanModsAction = Refresh;
         _sessionState.RemoveModsAction = mods => AskAndRemoveAsync(mods.OfType<Mod>().Where(ModList.AllMods.Contains).ToList());
         _sessionState.ChangeTogetherAction = change => ModList.Batch(() => { change(); return true; });
@@ -333,7 +342,37 @@ public partial class MainWindowViewModel : ObservableObject
     public Task InitialLoadTask { get; }
 
 
-    [RelayCommand] private Task ToggleMount() => Vfs.ToggleMount();
+    /// <summary>Keeps what plugins read about games, profiles and the mount in step with the screen.</summary>
+    private void PublishTheLibrary()
+    {
+        void Publish() => _sessionState.NotifyLibraryChanged(
+            GameManager.AvailableGames
+                .Select(g => new ManagedGame(g.Id, g.DisplayName, g.Id == GameManager.CurrentGame?.Id)).ToList(),
+            ProfileManager.AvailableProfiles
+                .Select(p => new GameProfile(p.Id, p.Name, p.Id == ProfileManager.CurrentProfile?.Id)).ToList());
+
+        GameManager.AvailableGames.CollectionChanged       += (_, _) => Publish();
+        ProfileManager.AvailableProfiles.CollectionChanged += (_, _) => Publish();
+        GameManager.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(GameManagerViewModel.CurrentGame)) Publish();
+        };
+        ProfileManager.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ProfileManagerViewModel.CurrentProfile)) Publish();
+        };
+        Vfs.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(VfsLifecycleCoordinator.IsVfsMounted)) _sessionState.NotifyMountChanged();
+        };
+    }
+
+    private async Task<bool> SayWhyNot(Task<OperationResult> doing)
+    {
+        var result = await doing;
+        if (!result.IsSuccess) StatusMessage = result.ErrorMessage;
+        return result.IsSuccess;
+    }
 
     private CancellationTokenSource? _launchWatch;
 
@@ -420,7 +459,6 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     [RelayCommand] private async Task AddMod(string? path = null) => await Installer.InstallModAtMountPointAsync(path ?? "", null);
-    [RelayCommand] private async Task AddModFromFolder() { /* handled in coordinator-like flow in view if needed, or proxy here */ }
 
     /// <summary>
     /// Asks whether the named mods should be uninstalled. Wired by the host, which owns the window a
@@ -656,7 +694,18 @@ public partial class MainWindowViewModel : ObservableObject
     }
     [RelayCommand] private void ClearFocus() => RequestClearFocus?.Invoke();
     [RelayCommand] private void DeleteMountPoint(MountPointDef? mp) { if (mp != null) GameConfig.UserMountPoints.Remove(mp); }
-    [RelayCommand] private void ExecuteSidebarAction(ISidebarAction? a) => a?.Execute();
+    [RelayCommand]
+    private async Task ExecuteSidebarAction(ISidebarAction? action)
+    {
+        if (action == null) return;
+
+        try { await action.ExecuteAsync(); }
+        catch (Exception ex)
+        {
+            _logService.LogError($"Sidebar action '{action.Label}' failed", ex);
+            StatusMessage = $"ERROR: {ex.Message}";
+        }
+    }
 
     public Task OpenFolder(string path) => _processService.OpenFolderAsync(path);
 

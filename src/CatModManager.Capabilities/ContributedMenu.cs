@@ -30,6 +30,11 @@ public sealed record MenuEntry(string Label, Func<bool> IsEnabled, Func<Task<str
     /// <summary>Whether running it destroys something, for a host that shows the difference.</summary>
     public bool IsDestructive { get; init; }
 
+    /// <summary>For a label that changes while the entry stays, such as Mount and Unmount.</summary>
+    public Func<string>? LabelNow { get; init; }
+
+    public string? ToolTip { get; init; }
+
     /// <summary>What a submenu opens onto, asked as the menu holding it is filled. Null for an entry that runs.</summary>
     public Func<IReadOnlyList<MenuEntry>>? Items { get; init; }
 
@@ -73,9 +78,9 @@ public static class ContributedMenu
     /// place it was, so several can share a menu.
     /// </param>
     /// <returns>
-    /// Re-asks the entries whether they can be used, without replacing them. For a menu whose
-    /// entries are fixed but whose answers are not: hook it to the menu opening, rather than filling
-    /// again while the menu is on its way up.
+    /// Re-asks the entries for their label, whether they can be used and what their submenus hold,
+    /// without replacing them. For a menu whose entries are fixed but whose answers are not: hand it
+    /// to <see cref="OnOpening"/>, rather than filling again while the menu is on its way up.
     /// </returns>
     public static Action Fill(ItemsControl into, IEnumerable<MenuEntry> entries,
                               Action<string> status, Action<string, Exception> logError,
@@ -106,22 +111,33 @@ public static class ContributedMenu
 
         return () =>
         {
-            foreach (var (entry, item) in built) item.IsEnabled = entry.IsEnabled();
+            foreach (var (entry, item) in built) Ask(entry, item, status, logError);
         };
+    }
+
+    /// <summary>
+    /// Runs <paramref name="refresh"/> as a menu opens, and not as a submenu inside it does: replacing
+    /// a submenu's items while it is opening closes it.
+    /// </summary>
+    public static void OnOpening(MenuItem menu, Action refresh) =>
+        menu.SubmenuOpened += (_, e) => { if (ReferenceEquals(e.Source, menu)) refresh(); };
+
+    private static void Ask(MenuEntry entry, MenuItem item, Action<string> status,
+                            Action<string, Exception> logError)
+    {
+        item.Header    = entry.LabelNow?.Invoke() ?? entry.Label;
+        item.IsEnabled = entry.IsEnabled();
+        if (entry.Items is { } items) Fill(item, items(), status, logError);
     }
 
     private static MenuItem Build(MenuEntry entry, Action<string> status,
                                   Action<string, Exception> logError)
     {
-        var item = new MenuItem { Header = entry.Label, IsEnabled = entry.IsEnabled() };
+        var item = new MenuItem();
+        Ask(entry, item, status, logError);
 
-        if (entry.Items is { } items)
-        {
-            Fill(item, items(), status, logError);
-            return item;
-        }
-
-        item.Click += async (_, _) => await entry.InvokeAsync(status, logError);
+        if (entry.ToolTip is { } tip) ToolTip.SetTip(item, tip);
+        if (entry.Items is null) item.Click += async (_, _) => await entry.InvokeAsync(status, logError);
 
         return item;
     }

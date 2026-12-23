@@ -30,10 +30,10 @@ public class SaveManagerPlugin : ICmmPlugin
 
         context.Ui.RegisterFolderTarget(new FolderTarget("Saves", () => vm.SaveFolder, 55));
 
-        context.Ui.RegisterMenuAction(new SaveMenuAction(
-            "_Back Up Saves Now", 10, () => vm.SaveFolder != null, () => vm.SaveCommand.ExecuteAsync(null)));
-        context.Ui.RegisterMenuAction(new SaveMenuAction(
-            "_Rescan Save Folder", 20, () => true, () => { vm.Refresh(); return Task.CompletedTask; }));
+        context.Ui.RegisterMenuAction("Saves", new MenuAction(
+            "_Back Up Saves Now", () => vm.SaveCommand.ExecuteAsync(null), () => vm.SaveFolder != null));
+        context.Ui.RegisterMenuAction("Saves", new MenuAction(
+            "_Rescan Save Folder", () => { vm.Refresh(); return Task.CompletedTask; }));
 
         context.Log.Log($"[{DisplayName}] Initialized — {detector.Count} save-managed game(s) detected from definitions.");
     }

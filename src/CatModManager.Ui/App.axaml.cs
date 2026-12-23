@@ -57,14 +57,15 @@ public partial class App : Application
         var pluginBrowserVm = services.GetRequiredService<PluginBrowserViewModel>();
         pluginBrowserVm.SetPluginLoader(loader);
 
-        CatModManager.Ui.Views.BuiltinUi.Register(uiHost, services.GetRequiredService<IModManagerState>());
+        CatModManager.Ui.Views.BuiltinUi.Register(uiHost, services.GetRequiredService<IModManagerState>(),
+            () => services.GetRequiredService<MainWindowViewModel>());
         loader.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins"));
         loader.LoadFrom(Path.Combine(pathService.BaseDataPath, "plugins"));
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
         foreach (var tab    in uiHost.InspectorTabs)           vm.InspectorTabs.Add(tab);
         foreach (var tab    in uiHost.WorkspaceTabs)           vm.WorkspaceTabs.Add(tab);
-        foreach (var action in uiHost.SidebarActionsObservable) vm.PluginSidebarActions.Add(action);
+        foreach (var action in uiHost.SidebarActionsObservable) vm.SidebarActions.Add(action);
 
         string? pendingNxm = Program.ConsumePendingNxmArg();
         if (pendingNxm != null)

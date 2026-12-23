@@ -1,32 +1,70 @@
+using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 
 namespace CatModManager.PluginSdk;
 
 /// <summary>
-/// An entry in the window's top menu. It lands inside an existing menu when <see cref="Menu"/> names
-/// one, and opens a menu of its own when it does not — a plugin that owns a whole subject gets to
-/// say so, instead of every contribution piling into one "Plugins" drawer.
+/// Something in one of the window's top menus: an <see cref="IMenuAction"/> or an
+/// <see cref="IMenuSubmenu"/>. Every property is asked again each time the menu opens.
 /// </summary>
-public interface IMenuAction
+public interface IMenuEntry
 {
-    /// <summary>
-    /// The top-level menu this belongs to, without the access-key underscore: "Game", "Mod",
-    /// "Profile", or a new name.
-    /// </summary>
-    string Menu { get; }
-
-    /// <summary>Entry label as the user reads it.</summary>
+    /// <summary>As the user reads it. An underscore marks the access key.</summary>
     string Label { get; }
 
-    /// <summary>Ascending within the menu; ties keep registration order.</summary>
-    int Order { get; }
+    /// <summary>
+    /// Entries of the same section are kept together, with a separator between sections. Sections
+    /// appear in the order they were first registered.
+    /// </summary>
+    string Section => "";
+
+    /// <summary>Ascending within the section; ties keep registration order.</summary>
+    int Order => 0;
 
     /// <summary>
     /// Whether it can be used right now. False greys it out rather than hiding it: an entry that
     /// comes and goes is one the user cannot learn.
     /// </summary>
-    bool IsEnabled { get; }
+    bool IsEnabled => true;
 
+    string? ToolTip => null;
+}
+
+/// <summary>A menu entry that does something.</summary>
+public interface IMenuAction : IMenuEntry
+{
     /// <summary>Runs the entry. A thrown exception reaches the log and the status bar.</summary>
     Task ExecuteAsync();
+}
+
+/// <summary>A menu entry that opens onto others. It is greyed out while it has none.</summary>
+public interface IMenuSubmenu : IMenuEntry
+{
+    IReadOnlyList<IMenuEntry> Items { get; }
+}
+
+/// <summary>An <see cref="IMenuAction"/> made of what it is called and what it runs.</summary>
+public sealed class MenuAction(Func<string> label, Func<Task> run, Func<bool>? isEnabled = null) : IMenuAction
+{
+    public MenuAction(string label, Func<Task> run, Func<bool>? isEnabled = null)
+        : this(() => label, run, isEnabled) { }
+
+    public string  Label     => label();
+    public string  Section   { get; init; } = "";
+    public int     Order     { get; init; }
+    public bool    IsEnabled => isEnabled?.Invoke() ?? true;
+    public string? ToolTip   { get; init; }
+
+    public Task ExecuteAsync() => run();
+}
+
+/// <summary>An <see cref="IMenuSubmenu"/> whose entries are asked for each time it is shown.</summary>
+public sealed class MenuSubmenu(string label, Func<IEnumerable<IMenuEntry>> items) : IMenuSubmenu
+{
+    public string Label   => label;
+    public string Section { get; init; } = "";
+    public int    Order   { get; init; }
+
+    public IReadOnlyList<IMenuEntry> Items => [.. items()];
 }

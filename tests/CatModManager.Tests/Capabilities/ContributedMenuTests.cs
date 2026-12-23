@@ -57,6 +57,41 @@ public class ContributedMenuTests
     }
 
     [AvaloniaFact]
+    public void OpeningAMenuAsksForLabelsAndSubmenusAgain()
+    {
+        var menu    = new MenuItem();
+        var label   = "Mount";
+        var profile = "Default";
+        var refresh = ContributedMenu.Fill(menu,
+        [
+            Entry("Mount", "") with { LabelNow = () => label },
+            MenuEntry.Submenu("Switch To", () => [Entry(profile, "")]),
+        ], _ => { }, (_, _) => { });
+
+        label   = "Unmount";
+        profile = "Hardcore";
+        refresh();
+
+        Assert.Equal(["Unmount", "Switch To"], Shown(menu));
+        Assert.Equal(["Hardcore"], Shown((MenuItem)menu.Items[1]!));
+    }
+
+    [AvaloniaFact]
+    public void ASubmenuOpeningIsNotTheMenuOpening()
+    {
+        var inner = new MenuItem();
+        var menu  = new MenuItem { Items = { inner } };
+        int times = 0;
+        ContributedMenu.OnOpening(menu, () => times++);
+
+        inner.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.SubmenuOpenedEvent, inner));
+        Assert.Equal(0, times);
+
+        menu.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.SubmenuOpenedEvent, menu));
+        Assert.Equal(1, times);
+    }
+
+    [AvaloniaFact]
     public void ButtonsLeaveOutWhatCannotBeUsed()
     {
         var panel = new StackPanel();

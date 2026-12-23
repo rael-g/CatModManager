@@ -7,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CatModManager.PluginSdk;
 using CatModManager.Ui;
 using CatModManager.Core.Services;
 using CatModManager.Ui.ViewModels;
@@ -306,7 +307,7 @@ public class HeadlessUiTests
         vm.ProfileManager.CurrentProfile = second;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(second, selector.SelectedItem);
+        Assert.Equal(second.Id, Assert.IsType<GameProfile>(selector.SelectedItem).Id);
     }
 
     [AvaloniaFact]
@@ -336,20 +337,36 @@ public class HeadlessUiTests
     }
 
     [AvaloniaFact]
-    public void MountButton_IsBoundToTheVfsToggleCommand()
+    public void TheTopMenusAreFilledFromTheRegistry()
     {
         var window = new MainWindow();
-        var app = (App)Application.Current!;
-        var vm = app.Services!.GetRequiredService<MainWindowViewModel>();
-        window.DataContext = vm;
+        window.DataContext = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
         window.Show();
+        Dispatcher.UIThread.RunJobs();
 
-        var mountButton = window.GetVisualDescendants()
-            .OfType<Button>()
-            .FirstOrDefault(b => b.Classes.Contains("mount-btn"));
-        
-        Assert.NotNull(mountButton);
+        string[] In(string menu) => window.FindControl<Menu>("TopMenu")!.Items.OfType<MenuItem>()
+            .Single(m => (string?)m.Header == menu).Items.OfType<MenuItem>().Select(i => (string)i.Header!).ToArray();
 
-        Assert.Same(vm.Vfs.ToggleMountCommand, mountButton.Command);
+        Assert.Equal(["Add Mod", "_Rescan Mods Folder", "Open Folder", "E_xit"], In("_File"));
+        Assert.Equal(["_Add Game", "_Edit Game…", "Re_move Game", "_Switch To", "Mount", "_Launch Game",
+                      "Manage File _Decisions…"], In("_Game").Take(7));
+        Assert.Equal(["_New Profile", "D_uplicate Profile", "_Rename Profile", "_Delete Profile", "_Switch To"],
+                     In("_Profile"));
+        Assert.Equal(["Add _Tool…", "_Browse Plugins…", "Active _Plugins"], In("_Tools"));
+    }
+
+    [AvaloniaFact]
+    public void TheSidebarShowsTheRegisteredSectionsInOrder()
+    {
+        var window = new MainWindow();
+        window.DataContext = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var titles = window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.Classes.Contains("sidebar-section-header")).Select(t => t.Text);
+
+        Assert.Equal(["GAME", "PROFILE", "ACTIONS", "OPEN FOLDER"], titles);
+        Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("mount-btn"));
     }
 }

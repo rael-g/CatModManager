@@ -131,7 +131,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
         }
     }
 
-    private async Task ConfirmAndLoadAsync(ProfileSummary profile)
+    private async Task<bool> ConfirmAndLoadAsync(ProfileSummary profile)
     {
         if (ConfirmProfileChange != null)
         {
@@ -142,11 +142,12 @@ public partial class ProfileManagerViewModel : ViewModelBase
                 CurrentProfile     = _previousProfile;
                 ProfileDisplayName = _previousProfile?.Name;
                 _confirming = false;
-                return;
+                return false;
             }
         }
         _previousProfile = profile;
         await LoadProfileAsync(profile.Id);
+        return true;
     }
 
 
@@ -217,11 +218,19 @@ public partial class ProfileManagerViewModel : ViewModelBase
         await LoadProfileAsync(id);
     }
 
-    /// <summary>Picks a profile from the menu. Same thing the selector in the command bar does.</summary>
-    [RelayCommand]
-    public void SelectProfile(ProfileSummary? profile)
+    /// <summary>Opens a profile, once the user confirms if there is a reason to ask.</summary>
+    /// <returns>False when no such profile is listed, or the user chose to stay.</returns>
+    public async Task<bool> SwitchToAsync(long profileId)
     {
-        if (profile != null) CurrentProfile = profile;
+        if (CurrentProfile?.Id == profileId) return true;
+        if (AvailableProfiles.FirstOrDefault(p => p.Id == profileId) is not { } profile) return false;
+
+        _confirming = true;
+        try { CurrentProfile = profile; }
+        finally { _confirming = false; }
+
+        ProfileDisplayName = profile.Name;
+        return await ConfirmAndLoadAsync(profile);
     }
 
     [RelayCommand]

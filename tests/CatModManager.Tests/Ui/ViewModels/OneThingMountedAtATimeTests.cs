@@ -167,7 +167,6 @@ public class OneThingMountedAtATimeTests
 
         _gameId = 2;
         Assert.False(_coordinator.IsVfsMounted);
-        Assert.Equal("Mount", _coordinator.MountButtonText);
 
         var res = await _coordinator.ToggleMountInternal();
 

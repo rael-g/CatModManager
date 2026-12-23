@@ -44,6 +44,21 @@ public interface IModManagerState
     string?                 NexusDomain         { get; }
     string?                 CurrentProfileName  { get; }
 
+    /// <summary>The installations CMM manages.</summary>
+    IReadOnlyList<ManagedGame> Games            { get; }
+
+    /// <summary>The profiles of the open game.</summary>
+    IReadOnlyList<GameProfile> Profiles         { get; }
+
+    /// <summary>Whether the open game and profile are deployed.</summary>
+    bool                    IsMounted           { get; }
+
+    /// <summary>
+    /// Raised on the UI thread when <see cref="Games"/>, <see cref="Profiles"/> or
+    /// <see cref="IsMounted"/> may have changed.
+    /// </summary>
+    event Action? SessionChanged;
+
     /// <summary>Raised on the UI thread when the active profile changes.</summary>
     event Action<string>? ProfileChanged;
 
@@ -78,6 +93,37 @@ public interface IModManagerState
     /// </summary>
     /// <returns>Whether the mods were removed. False when the user declined.</returns>
     Task<bool> RemoveModsAsync(IReadOnlyList<IModInfo> mods);
+
+    /// <summary>Opens another installation, and the last profile used with it.</summary>
+    /// <returns>False when there is no such game.</returns>
+    Task<bool> SwitchGameAsync(long gameId);
+
+    /// <summary>Opens another profile of the open game.</summary>
+    /// <returns>False when there is no such profile, or the user chose to stay.</returns>
+    Task<bool> SwitchProfileAsync(long profileId);
+
+    /// <summary>
+    /// Deploys the open game and profile. It stays up until it is unmounted, even after a game
+    /// launched on it closes. The status bar says why when it fails.
+    /// </summary>
+    /// <returns>Whether it is mounted.</returns>
+    Task<bool> MountAsync();
+
+    /// <summary>Takes the deployed mods back out. The status bar says why when it fails.</summary>
+    /// <returns>Whether it is unmounted.</returns>
+    Task<bool> UnmountAsync();
+
+    /// <summary>
+    /// Mounts if needed and runs the game, returning when it closes or is never seen running. The
+    /// status bar follows along.
+    /// </summary>
+    Task LaunchGameAsync();
+
+    /// <summary>
+    /// Installs an archive or a folder as a mod, asking the user what it needs to. Returns once it
+    /// is over.
+    /// </summary>
+    Task InstallModAsync(string path);
 
     /// <summary>Requests CMM to install the given archive as a mod.</summary>
     void RequestInstallMod(string archivePath);
