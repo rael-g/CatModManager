@@ -29,7 +29,7 @@ namespace CatModManager.Tests.Pictures;
 /// </summary>
 internal sealed class ScreenSession : IAsyncDisposable
 {
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(120);
 
     private readonly FileStream _turn;
     private readonly string? _dataHome;

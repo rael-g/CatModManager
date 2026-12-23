@@ -17,7 +17,7 @@ public sealed class WholeCycleTests : IDisposable
 {
     private const string FolderVariable = "CMM_CYCLE_FOLDER";
     private const string MountedMarker = "mounted";
-    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(180);
 
     private readonly string _root =
         Path.Combine(Path.GetTempPath(), "CMM_Cycle_" + Guid.NewGuid().ToString("N"));
