@@ -1,7 +1,7 @@
 using System;
-using Avalonia;
-using Avalonia.Controls.ApplicationLifetimes;
+using System.Threading.Tasks;
 using CatModManager.PluginSdk;
+using CatModManager.Theme;
 
 namespace CmmPlugin.NexusMods;
 
@@ -27,15 +27,14 @@ public class NexusBrowseSidebarAction : ISidebarAction
         _getDownloadsFolder = getDownloadsFolder;
     }
 
-    public void Execute()
+    public Task ExecuteAsync()
     {
         var gameDomain = _api.GetDomainOverride(_state.GameId)
                       ?? _state.NexusDomain
                       ?? _state.GameId
                       ?? string.Empty;
 
-        var mainWindow = (Application.Current?.ApplicationLifetime
-            as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        var mainWindow = CmmWindow.Main;
 
         var window = new NexusBrowseWindow(
             _api, gameDomain, _downloadService, _getDownloadsFolder, _state.GameId);
@@ -43,5 +42,7 @@ public class NexusBrowseSidebarAction : ISidebarAction
             window.Show(mainWindow);
         else
             window.Show();
+
+        return Task.CompletedTask;
     }
 }

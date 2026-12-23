@@ -57,13 +57,16 @@ public partial class App : Application
         var pluginBrowserVm = services.GetRequiredService<PluginBrowserViewModel>();
         pluginBrowserVm.SetPluginLoader(loader);
 
+        CatModManager.Ui.Views.BuiltinUi.Register(uiHost, services.GetRequiredService<IModManagerState>(),
+            () => services.GetRequiredService<MainWindowViewModel>(),
+            services.GetRequiredService<IPluginLogger>());
         loader.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins"));
         loader.LoadFrom(Path.Combine(pathService.BaseDataPath, "plugins"));
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
         foreach (var tab    in uiHost.InspectorTabs)           vm.InspectorTabs.Add(tab);
         foreach (var tab    in uiHost.WorkspaceTabs)           vm.WorkspaceTabs.Add(tab);
-        foreach (var action in uiHost.SidebarActionsObservable) vm.PluginSidebarActions.Add(action);
+        foreach (var action in uiHost.SidebarActionsObservable) vm.SidebarActions.Add(action);
 
         string? pendingNxm = Program.ConsumePendingNxmArg();
         if (pendingNxm != null)
@@ -83,7 +86,13 @@ public partial class App : Application
         services.AddSingleton<AppDatabase>();
         services.AddSingleton<ILogService, LogService>();
         services.AddSingleton<IFileService, PhysicalFileService>();
-        services.AddSingleton<IConfigService, ConfigService>();
+        services.AddSingleton<SettingsStores>(sp => new SettingsStores(
+            sp.GetRequiredService<ICatPathService>(),
+            new LogServiceAdapter(sp.GetRequiredService<ILogService>())));
+        services.AddSingleton<IConfigService>(sp => new ConfigService(
+            sp.GetRequiredService<SettingsStores>().For(SettingsStores.Cmm),
+            sp.GetRequiredService<AppDatabase>(),
+            sp.GetRequiredService<ILogService>()));
         services.AddSingleton<IGameSupportService, GameSupportService>();
         services.AddSingleton<IRegistryService, WindowsRegistryService>();
         services.AddSingleton<IGameScanner, SteamScanner>();
@@ -144,7 +153,8 @@ public partial class App : Application
             sp.GetRequiredService<IPluginRegistrar>(),
             sp.GetRequiredService<IModManagerState>(),
             sp.GetRequiredService<IArchiveExtractor>(),
-            sp.GetRequiredService<ICatPathService>()));
+            sp.GetRequiredService<ICatPathService>(),
+            sp.GetRequiredService<SettingsStores>()));
 
         services.AddSingleton<NuGetPluginService>();
         services.AddSingleton<PluginBrowserViewModel>();

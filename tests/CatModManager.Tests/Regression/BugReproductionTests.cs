@@ -40,7 +40,7 @@ public class BugReproductionTests : IDisposable
         var mockProcessService = new MockProcessService();
         var mockFileService = new MockFileService();
         var db = new AppDatabase(_pathService);
-        var configService = new ConfigService(db, new MockLogService());
+        var configService = new ConfigService(new MemoryPluginSettings(), db, new MockLogService());
         var gameSupportService = new GameSupportService(_pathService, _logService);
 
         var vm = new MainWindowViewModel(
@@ -69,14 +69,14 @@ public class BugReproductionTests : IDisposable
         Directory.CreateDirectory(modsDir);
         vm.GameConfig.ModsFolderPath = modsDir;
         
-        string archivePath = Path.GetFullPath(Path.Combine(_tempDir, "AwesomeMod_v1.zip"));
+        string archivePath = TestArchive.At(Path.GetFullPath(Path.Combine(_tempDir, "AwesomeMod_v1.zip")));
         string expectedInstallPath = Path.GetFullPath(Path.Combine(modsDir, "AwesomeMod_v1"));
         mockModManagementService.ResultPath = expectedInstallPath;
 
         await vm.AddModCommand.ExecuteAsync(archivePath);
 
-        Assert.Single(vm.ModList.AllMods);
-        var installed = vm.ModList.AllMods[0];
+        Assert.Single(vm.Library.AllMods);
+        var installed = vm.Library.AllMods[0];
         Assert.Equal("AwesomeMod_v1", installed.Name);
         Assert.Equal(expectedInstallPath, installed.ModRootPath);
         Assert.NotEqual("default", Path.GetFileName(Path.GetDirectoryName(installed.ModRootPath)));
@@ -85,8 +85,8 @@ public class BugReproductionTests : IDisposable
 
         await vm.AddModCommand.ExecuteAsync(archivePath);
 
-        Assert.Single(vm.ModList.AllMods);
-        Assert.Equal(expectedInstallPath, vm.ModList.AllMods[0].ModRootPath);
+        Assert.Single(vm.Library.AllMods);
+        Assert.Equal(expectedInstallPath, vm.Library.AllMods[0].ModRootPath);
     }
 
     [Fact]
@@ -129,7 +129,7 @@ public class BugReproductionTests : IDisposable
         var mockProcessService = new MockProcessService();
         var mockFileService = new MockFileService();
         var db = new AppDatabase(_pathService);
-        var configService = new ConfigService(db, new MockLogService());
+        var configService = new ConfigService(new MemoryPluginSettings(), db, new MockLogService());
         var gameSupportService = new GameSupportService(_pathService, _logService);
 
         var vm = new MainWindowViewModel(

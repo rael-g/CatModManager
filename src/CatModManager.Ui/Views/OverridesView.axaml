@@ -1,25 +1,30 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CatModManager.Ui.ViewModels"
-             xmlns:models="using:CatModManager.Core.Models"
+             xmlns:pluginSdk="using:CatModManager.PluginSdk"
              x:Class="CatModManager.Ui.Views.OverridesView"
-             x:DataType="vm:MainWindowViewModel">
+             x:DataType="vm:OverridesViewModel">
 
     <Grid Background="{DynamicResource ContentBg}" RowDefinitions="Auto, *">
 
         <Border Grid.Row="0" Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource BorderColor}"
                 BorderThickness="0,0,0,1" Padding="16,10">
-            <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextMuted}"
-                       Text="What this profile kept out of the game folder. These deploy above every mod, and the files in them exist nowhere else. One belongs to the profile that filled it: deleting the profile deletes it, duplicating the profile copies it."/>
+            <StackPanel Spacing="6">
+                <TextBlock TextWrapping="Wrap" FontSize="11" Foreground="{DynamicResource TextMuted}"
+                           Text="What this profile kept out of the game folder. These deploy above every mod, and the files in them exist nowhere else. One belongs to the profile that filled it: deleting the profile deletes it, duplicating the profile copies it."/>
+                <TextBlock Text="{Binding Problem}" TextWrapping="Wrap" FontSize="11"
+                           Foreground="{DynamicResource StatusDanger}"
+                           IsVisible="{Binding Problem, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            </StackPanel>
         </Border>
 
-        <TextBlock Grid.Row="1" IsVisible="{Binding Overrides.IsEmpty}" Margin="16,24"
+        <TextBlock Grid.Row="1" IsVisible="{Binding IsEmpty}" Margin="16,24"
                    FontSize="12" Foreground="{DynamicResource TextSubtle}" TextWrapping="Wrap"
                    Text="Nothing kept yet. When a session leaves a file in the game folder and you choose to keep it, it lands here."/>
 
-        <ScrollViewer Grid.Row="1" IsVisible="{Binding !Overrides.IsEmpty}">
-            <ListBox ItemsSource="{Binding Overrides.Folders}" Margin="16"
-                     SelectedItem="{Binding Overrides.Selected}" SelectionMode="Single"
+        <ScrollViewer Grid.Row="1" IsVisible="{Binding !IsEmpty}">
+            <ListBox ItemsSource="{Binding Folders}" Margin="16"
+                     SelectedItem="{Binding Selected}" SelectionMode="Single"
                      Background="Transparent" BorderThickness="0">
                 <ListBox.Styles>
                     <Style Selector="ListBoxItem">
@@ -28,7 +33,7 @@
                     </Style>
                 </ListBox.Styles>
                 <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="models:Mod">
+                    <DataTemplate x:DataType="pluginSdk:IModInfo">
                         <Border Background="{DynamicResource SidebarHeaderBg}" BorderBrush="{DynamicResource BorderColor}"
                                 BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,8">
                             <Grid ColumnDefinitions="*, Auto">
@@ -42,7 +47,7 @@
 
                                 <Button Grid.Column="1" Content="Open" Margin="8,0,0,0" FontSize="11"
                                         VerticalAlignment="Center"
-                                        Command="{Binding $parent[UserControl].((vm:MainWindowViewModel)DataContext).Overrides.OpenFolderCommand}"
+                                        Command="{Binding $parent[UserControl].((vm:OverridesViewModel)DataContext).OpenFolderCommand}"
                                         CommandParameter="{Binding}"/>
                             </Grid>
                         </Border>

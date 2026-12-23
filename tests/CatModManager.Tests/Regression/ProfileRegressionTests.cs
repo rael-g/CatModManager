@@ -32,7 +32,7 @@ public class ProfileRegressionTests : IDisposable
         var db = new AppDatabase(_pathService);
         _profileService = new SqliteProfileService(db);
         _gameService    = new SqliteGameService(db);
-        _configService = new ConfigService(db, new MockLogService());
+        _configService = new ConfigService(new MemoryPluginSettings(), db, new MockLogService());
         _gameSupportService = new GameSupportService(_pathService, _mockLog);
     }
 
@@ -104,15 +104,15 @@ public class ProfileRegressionTests : IDisposable
 
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
         long profileA = vm.ProfileManager.CurrentProfile!.Id;
-        vm.ModList.AllMods.Add(new Mod("OnlyInA", "/mods/OnlyInA", 0));
+        vm.Library.AllMods.Add(new Mod("OnlyInA", "/mods/OnlyInA", 0));
         await vm.ProfileManager.SaveProfileCommand.ExecuteAsync(null);
 
         await vm.ProfileManager.NewProfileCommand.ExecuteAsync(null);
-        Assert.False(Assert.Single(vm.ModList.AllMods).IsEnabled);
+        Assert.False(Assert.Single(vm.Library.AllMods).IsEnabled);
 
         await vm.ProfileManager.LoadProfileAsync(profileA);
 
-        var carried = Assert.Single(vm.ModList.AllMods);
+        var carried = Assert.Single(vm.Library.AllMods);
         Assert.Equal("OnlyInA", carried.Name);
         Assert.True(carried.IsEnabled, "Profile A's own mod came back unticked.");
     }

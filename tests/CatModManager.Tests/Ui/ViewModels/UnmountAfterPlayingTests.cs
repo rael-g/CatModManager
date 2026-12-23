@@ -220,9 +220,7 @@ public class UnmountAfterPlayingTests : IDisposable
 
     private sealed class StubManagement : IModManagementService
     {
-        public Task<string> InstallModAsync(string s, string t, string? o = null, IProgress<double>? p = null, CancellationToken ct = default) => Task.FromResult("");
         public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default) => Task.FromResult("");
-        public Task<string> InstallModToRootAsync(string a, string n, string t, IProgress<double>? p = null, CancellationToken ct = default) => Task.FromResult("");
     }
 
     public void Dispose()

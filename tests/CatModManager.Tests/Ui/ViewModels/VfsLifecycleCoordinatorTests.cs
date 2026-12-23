@@ -20,7 +20,7 @@ public class VfsLifecycleCoordinatorTests
     private readonly VfsLifecycleCoordinator _coordinator;
     private readonly MockVfsOrchestrationService _orchestrator;
     private readonly GameConfigViewModel _gameConfig;
-    private readonly ModListViewModel _modList;
+    private readonly ModLibrary _modList;
     private bool _syncCalled;
 
     public VfsLifecycleCoordinatorTests()
@@ -32,7 +32,7 @@ public class VfsLifecycleCoordinatorTests
         var gameDiscovery = Substitute.For<IGameDiscoveryService>();
         
         _gameConfig = new GameConfigViewModel(gameSupportService, gameDiscovery, logService);
-        _modList = new ModListViewModel();
+        _modList = new ModLibrary();
 
         _coordinator = new VfsLifecycleCoordinator(
             _orchestrator,

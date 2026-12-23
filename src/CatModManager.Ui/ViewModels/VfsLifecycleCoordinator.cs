@@ -18,7 +18,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     private readonly IVfsOrchestrationService _vfsOrchestrator;
     private readonly ILogService              _logService;
     private readonly Func<GameConfigViewModel> _gameConfigProvider;
-    private readonly Func<ModListViewModel>   _modListProvider;
+    private readonly Func<ModLibrary>   _libraryProvider;
     private readonly Action                   _syncSessionState;
 
     private readonly IFileDecisionMemory? _decisions;
@@ -65,16 +65,10 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     public void RefreshMountState()
     {
         OnPropertyChanged(nameof(IsVfsMounted));
-        OnPropertyChanged(nameof(MountButtonText));
-        OnPropertyChanged(nameof(MountButtonIcon));
-        OnPropertyChanged(nameof(MountButtonColor));
         OnPropertyChanged(nameof(MountStatusText));
         OnPropertyChanged(nameof(MountStatusColor));
     }
 
-    public string MountButtonText  => IsVfsMounted ? "Unmount" : "Mount";
-    public string MountButtonIcon  => IsVfsMounted ? "◉" : "○";
-    public IBrush MountButtonColor => IsVfsMounted ? _mountedBrush : _unmountedBrush;
 
     public string MountStatusText  => IsVfsMounted ? "Mounted" : "Not mounted";
     public IBrush MountStatusColor => IsVfsMounted ? _mountedBrush : _unmountedBrush;
@@ -86,7 +80,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         IVfsOrchestrationService vfsOrchestrator,
         ILogService logService,
         Func<GameConfigViewModel> gameConfigProvider,
-        Func<ModListViewModel> modListProvider,
+        Func<ModLibrary> libraryProvider,
         Action syncSessionState,
         IFileDecisionMemory? decisions = null,
         Func<long>? currentGameId = null,
@@ -96,7 +90,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         _vfsOrchestrator = vfsOrchestrator;
         _logService = logService;
         _gameConfigProvider = gameConfigProvider;
-        _modListProvider = modListProvider;
+        _libraryProvider = libraryProvider;
         _syncSessionState = syncSessionState;
         _decisions = decisions;
         _currentGameId = currentGameId;
@@ -181,29 +175,25 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         finally { _gate.Release(); }
     }
 
-    [RelayCommand]
-    public async Task ToggleMount()
-    {
-        var res = await ToggleMountInternal();
-        if (!res.IsSuccess) StatusMessage = res.ErrorMessage;
-    }
-
     /// <summary>
-    /// The Mount / Unmount button. Mounting here makes the mount the user's, and unmounting here is
-    /// the last word — whatever is still holding it loses the hold.
+    /// Puts the open game and profile up, and makes the mount the user's: it stays until it is
+    /// unmounted, even when a launch put it up first.
     /// </summary>
-    public Task<OperationResult> ToggleMountInternal() => OneAtATimeAsync(async () =>
+    public Task<OperationResult> MountAsync() => OneAtATimeAsync(async () =>
     {
-        if (IsVfsMounted)
-        {
-            var res = await UnmountNowAsync(CurrentOwner);
-            if (res.IsSuccess) Ownership.Released();
-            return res;
-        }
-
-        var mounted = await MountNowAsync();
+        var mounted = IsVfsMounted ? OperationResult.Success() : await MountNowAsync();
         if (mounted.IsSuccess) Ownership.TakenByTheUser();
         return mounted;
+    });
+
+    /// <summary>Takes the open game and profile down, whatever was relying on it.</summary>
+    public Task<OperationResult> UnmountAsync() => OneAtATimeAsync(async () =>
+    {
+        if (!IsVfsMounted) return OperationResult.Success();
+
+        var res = await UnmountNowAsync(CurrentOwner);
+        if (res.IsSuccess) Ownership.Released();
+        return res;
     });
 
     /// <summary>
@@ -319,7 +309,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         if (!clear.IsSuccess) return clear;
 
         var config = _gameConfigProvider();
-        var modList = _modListProvider();
+        var library = _libraryProvider();
 
         if (config.ActiveGameSupport == null) return OperationResult.Failure("No game selected.");
         if (string.IsNullOrEmpty(config.BaseFolderPath)) return OperationResult.Failure("Game folder not set.");
@@ -334,7 +324,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             GameFolderPath     = config.BaseFolderPath,
             GameDefinitionId   = config.ActiveGameSupport?.GameId,
             GameExecutablePath = config.GameExecutablePath,
-            ActiveMods     = modList.AllMods.Where(m => m.IsEnabled && m.IsUsable).ToList(),
+            ActiveMods     = library.AllMods.Where(m => m.IsEnabled && m.IsUsable).ToList(),
             MountPoints    = config.EffectiveMountPoints.ToList(),
             WorkingFolders = new List<string> { config.ModsFolderPath ?? "", config.DownloadsFolderPath ?? "" },
             GameId              = owner.GameId,
@@ -397,7 +387,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         var edited = _vfsOrchestrator.EditedInPlace;
         if (edited.Count == 0) return;
 
-        var mods = _modListProvider().AllMods
+        var mods = _libraryProvider().AllMods
                        .Where(m => m.IsEnabled && m.IsUsable)
                        .OrderByDescending(m => m.Priority)
                        .ToList();

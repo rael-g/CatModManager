@@ -1,3 +1,4 @@
+using NSubstitute;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia;
@@ -6,6 +7,7 @@ using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CatModManager.PluginSdk;
 using CatModManager.Ui;
 using CatModManager.Core.Services;
 using CatModManager.Ui.ViewModels;
@@ -24,6 +26,52 @@ public class HeadlessUiTests
     private static T Descendant<T>(Visual root, string name) where T : Control =>
         root.GetVisualDescendants().OfType<T>().FirstOrDefault(c => c.Name == name)
         ?? throw new Xunit.Sdk.XunitException($"No {typeof(T).Name} named '{name}' is on screen.");
+
+    private static T Descendant<T>(Visual root) where T : Control =>
+        root.GetVisualDescendants().OfType<T>().FirstOrDefault()
+        ?? throw new Xunit.Sdk.XunitException($"No {typeof(T).Name} is on screen.");
+
+    /// <summary>
+    /// Each inspector tab binds to a view model of its own, and a wrong one shows up only here: as a
+    /// tab that draws nothing.
+    /// </summary>
+    [AvaloniaFact]
+    public void EveryInspectorTabRendersItsOwnContent()
+    {
+        var services = ((App)Application.Current!).Services!;
+        var vm = services.GetRequiredService<MainWindowViewModel>();
+        var window = new MainWindow { DataContext = vm };
+        window.Show();
+
+        var tool = vm.Tools.AddBlankTool();
+        tool.Name = "Rendered tool";
+        vm.ModList.SelectedMod = new CatModManager.Core.Models.Mod("Rendered mod", "/mods/rendered", 0, "Cat");
+        services.GetRequiredService<ILogService>().Log("Rendered line");
+
+        string[] Texts<T>(int tab) where T : Control
+        {
+            vm.Inspector.SelectedTab = tab;
+            Dispatcher.UIThread.RunJobs();
+            var view = Descendant<T>(window);
+            return view.GetVisualDescendants().OfType<TextBlock>().Select(t => t.Text)
+                .Concat(view.GetVisualDescendants().OfType<TextBox>().Select(t => t.Text))
+                .OfType<string>().ToArray();
+        }
+
+        try
+        {
+            Assert.Contains("Rendered mod",  Texts<CatModManager.Ui.Views.Inspector.InfoTabView>(0));
+            Assert.Contains("Rendered mod",  Texts<CatModManager.Ui.Views.Inspector.FilesTabView>(1));
+            Assert.Contains("Rendered tool", Texts<CatModManager.Ui.Views.Inspector.ToolsTabView>(2));
+            Assert.Contains(Texts<CatModManager.Ui.Views.Inspector.LogTabView>(3), t => t.Contains("Rendered line"));
+        }
+        finally
+        {
+            vm.Tools.RemoveTool(tool);
+            vm.Inspector.SelectedTab = 0;
+            vm.ModList.SelectedMod = null;
+        }
+    }
 
     [AvaloniaFact]
     public void MainWindow_ShouldInitWithCorrectTitle()
@@ -99,8 +147,8 @@ public class HeadlessUiTests
         Assert.NotNull(listBox);
         Assert.NotNull(listBox.ContextMenu);
 
-        vm.ModList.AllMods.Clear();
-        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Picked", "path", 0, "Cat"));
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(new CatModManager.Core.Models.Mod("Picked", "path", 0, "Cat"));
         vm.ModList.RebuildDisplayedMods();
         Dispatcher.UIThread.RunJobs();
 
@@ -108,6 +156,132 @@ public class HeadlessUiTests
         Dispatcher.UIThread.RunJobs();
 
         Assert.Equal("Picked", Assert.Single(vm.ModList.SelectedMods).Name);
+    }
+
+    /// <summary>
+    /// The context menu, the Mod menu and the buttons for a multiple selection are three ways into
+    /// the same registered actions.
+    /// </summary>
+    [AvaloniaFact]
+    public void EveryWayIntoTheModActionsOffersTheRegisteredOnes()
+    {
+        var window = new MainWindow();
+        var vm = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = vm;
+        window.Show();
+
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 1, "Cat"));
+        vm.Library.AllMods.Add(new CatModManager.Core.Models.Mod("Beta",  "/mods/beta",  0, "Cat"));
+        vm.ModList.RebuildDisplayedMods();
+        Dispatcher.UIThread.RunJobs();
+
+        var list = window.GetVisualDescendants().OfType<ListBox>().First(c => c.Name == "ModsListBox");
+        list.SelectAll();
+        Dispatcher.UIThread.RunJobs();
+        list.RaiseEvent(new Avalonia.Input.ContextRequestedEventArgs());
+
+        static string?[] Labels(ItemsControl menu) =>
+            menu.Items.OfType<MenuItem>().Select(i => i.Header as string).ToArray();
+
+        var context = Labels(list.ContextMenu!);
+        var modMenu = Labels(window.FindControl<MenuItem>("ModMenu")!);
+        var buttons = window.FindControl<StackPanel>("SelectionActions")!.Children.OfType<Panel>()
+            .SelectMany(p => p.Children.OfType<Button>()).Select(b => b.Content as string).ToArray();
+
+        Assert.Contains("Remove Mod", context);
+        Assert.Contains("Add to group", context);
+        Assert.Equal(context, modMenu);
+        Assert.Contains("Disable", buttons);
+        Assert.Contains("Remove Mod", buttons);
+    }
+
+    [AvaloniaFact]
+    public void DecliningTheConfirmationKeepsTheMod()
+    {
+        var services = ((App)Application.Current!).Services!;
+        var vm    = services.GetRequiredService<MainWindowViewModel>();
+        var state = services.GetRequiredService<CatModManager.PluginSdk.IModManagerState>();
+        var mod   = new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 0, "Cat");
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(mod);
+        vm.ConfirmModRemoval = _ => System.Threading.Tasks.Task.FromResult(false);
+
+        var removed = state.RemoveModsAsync([mod]);
+
+        Assert.True(removed.IsCompletedSuccessfully);
+        Assert.False(removed.Result);
+        Assert.Contains(mod, vm.Library.AllMods);
+    }
+
+    /// <summary>A capture folder's files exist nowhere else, so nothing removes one by asking.</summary>
+    [AvaloniaFact]
+    public void ACaptureFolderIsNotRemovedAndTheUserIsNotAsked()
+    {
+        var services = ((App)Application.Current!).Services!;
+        var vm    = services.GetRequiredService<MainWindowViewModel>();
+        var state = services.GetRequiredService<CatModManager.PluginSdk.IModManagerState>();
+        var mod   = new CatModManager.Core.Models.Mod("Captured", "/mods/captured", 0, "Cat") { IsOverwrite = true };
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(mod);
+        var asked = false;
+        vm.ConfirmModRemoval = _ => { asked = true; return System.Threading.Tasks.Task.FromResult(true); };
+
+        Assert.False(state.RemoveModsAsync([mod]).Result);
+        Assert.False(asked);
+        Assert.Contains(mod, vm.Library.AllMods);
+    }
+
+    [AvaloniaFact]
+    public void ClickingTheCheckboxOfASelectedRowReachesTheWholeSelection()
+    {
+        var window = new MainWindow();
+        var vm = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = vm;
+        window.Show();
+
+        var alpha = new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 1, "Cat");
+        var beta  = new CatModManager.Core.Models.Mod("Beta",  "/mods/beta",  0, "Cat");
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(alpha);
+        vm.Library.AllMods.Add(beta);
+        vm.ModList.RebuildDisplayedMods();
+        Dispatcher.UIThread.RunJobs();
+
+        var list = window.GetVisualDescendants().OfType<ListBox>().First(c => c.Name == "ModsListBox");
+        list.SelectAll();
+        Dispatcher.UIThread.RunJobs();
+
+        var box = list.GetVisualDescendants().OfType<CheckBox>().First(c => c.DataContext == alpha);
+        box.SetCurrentValue(CheckBox.IsCheckedProperty, false);
+        box.RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent));
+
+        Assert.False(alpha.IsEnabled);
+        Assert.False(beta.IsEnabled);
+    }
+
+    /// <summary>
+    /// <see cref="CatModManager.PluginSdk.IModManagerState.SetLoadOrder"/> drops anything that is
+    /// not the mod itself, so a contribution has to be handed the same object the list holds.
+    /// </summary>
+    [AvaloniaFact]
+    public void AnInspectorTabIsHandedTheModTheListHolds()
+    {
+        var window = new MainWindow();
+        var vm = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = vm;
+        window.Show();
+
+        CatModManager.PluginSdk.IModInfo? handed = null;
+        var tab = Substitute.For<CatModManager.PluginSdk.IInspectorTab>();
+        tab.IsVisible(Arg.Do<CatModManager.PluginSdk.IModInfo?>(m => handed = m)).Returns(false);
+        vm.InspectorTabs.Add(tab);
+
+        var mod = new CatModManager.Core.Models.Mod("Picked", "/mods/picked", 0, "Cat");
+        vm.ModList.SelectedMod = mod;
+        vm.InspectorTabs.Remove(tab);
+
+        Assert.Same(mod, handed);
     }
 
     /// <summary>
@@ -122,9 +296,12 @@ public class HeadlessUiTests
         window.DataContext = vm;
         window.Show();
 
-        vm.Tools.SelectedTool = null;
         vm.Tools.StatusMessage = "Could not launch BodySlide";
         vm.Inspector.SelectedTab = 2;
+        Dispatcher.UIThread.RunJobs();
+
+        var tools = (ToolsTabViewModel)Descendant<CatModManager.Ui.Views.Inspector.ToolsTabView>(window).DataContext!;
+        tools.SelectedTool = null;
         Dispatcher.UIThread.RunJobs();
 
         var status = Descendant<TextBlock>(window, "ToolStatusMessage");
@@ -148,13 +325,13 @@ public class HeadlessUiTests
         var master = window.GetVisualDescendants().OfType<CheckBox>().FirstOrDefault(c => c.Name == "EnableAllDisplayed");
         Assert.NotNull(master);
 
-        vm.ModList.AllMods.Add(new CatModManager.Core.Models.Mod("Sword", "/mods/Sword", 0) { IsEnabled = false });
+        vm.Library.AllMods.Add(new CatModManager.Core.Models.Mod("Sword", "/mods/Sword", 0) { IsEnabled = false });
         Dispatcher.UIThread.RunJobs();
         Assert.False(master.IsChecked);
 
         master.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
-        Assert.True(vm.ModList.AllMods.Single(m => m.Name == "Sword").IsEnabled);
+        Assert.True(vm.Library.AllMods.Single(m => m.Name == "Sword").IsEnabled);
     }
 
     [AvaloniaFact]
@@ -179,7 +356,7 @@ public class HeadlessUiTests
         vm.ProfileManager.CurrentProfile = second;
         Dispatcher.UIThread.RunJobs();
 
-        Assert.Equal(second, selector.SelectedItem);
+        Assert.Equal(second.Id, Assert.IsType<GameProfile>(selector.SelectedItem).Id);
     }
 
     [AvaloniaFact]
@@ -209,20 +386,83 @@ public class HeadlessUiTests
     }
 
     [AvaloniaFact]
-    public void MountButton_IsBoundToTheVfsToggleCommand()
+    public void TheTopMenusAreFilledFromTheRegistry()
     {
         var window = new MainWindow();
-        var app = (App)Application.Current!;
-        var vm = app.Services!.GetRequiredService<MainWindowViewModel>();
+        window.DataContext = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        string[] In(string menu) => window.FindControl<Menu>("TopMenu")!.Items.OfType<MenuItem>()
+            .Single(m => (string?)m.Header == menu).Items.OfType<MenuItem>().Select(i => (string)i.Header!).ToArray();
+
+        Assert.Equal(["Add Mod", "_Rescan Mods Folder", "Open Folder", "E_xit"], In("_File"));
+        Assert.Equal(["_Add Game", "_Edit Game…", "Re_move Game", "_Switch To", "Mount", "_Launch Game",
+                      "Manage File _Decisions…"], In("_Game").Take(7));
+        Assert.Equal(["_New Profile", "D_uplicate Profile", "_Rename Profile", "_Delete Profile", "_Switch To"],
+                     In("_Profile"));
+        Assert.Equal(["Add _Tool…", "_Browse Plugins…", "Active _Plugins"], In("_Tools"));
+    }
+
+    [AvaloniaFact]
+    public void TheSidebarShowsTheRegisteredSectionsInOrder()
+    {
+        var window = new MainWindow();
+        window.DataContext = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        var titles = window.GetVisualDescendants().OfType<TextBlock>()
+            .Where(t => t.Classes.Contains("sidebar-section-header")).Select(t => t.Text);
+
+        Assert.Equal(["GAME", "PROFILE", "ACTIONS", "OPEN FOLDER"], titles);
+        Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("mount-btn"));
+    }
+
+    /// <summary>The list and the overrides screen share one inspector, and only one holds a selection.</summary>
+    [AvaloniaFact]
+    public void InspectingACaptureFolderLetsGoOfTheListsSelectionAndBack()
+    {
+        var services = ((App)Application.Current!).Services!;
+        var vm      = services.GetRequiredService<MainWindowViewModel>();
+        var state   = services.GetRequiredService<IModManagerState>();
+        var mod     = new CatModManager.Core.Models.Mod("Alpha",    "/mods/alpha",    1, "Cat");
+        var capture = new CatModManager.Core.Models.Mod("Captured", "/mods/captured", 0, "Cat") { IsOverwrite = true };
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(mod);
+        vm.Library.AllMods.Add(capture);
+        vm.ModList.SelectedMod = mod;
+        Assert.Same(mod, state.InspectedMod);
+
+        state.InspectedMod = capture;
+        Assert.Null(vm.ModList.SelectedMod);
+        Assert.Same(capture, state.InspectedMod);
+
+        vm.ModList.SelectedMod = mod;
+        Assert.Same(mod, state.InspectedMod);
+    }
+
+    /// <summary>A row shows what its mod says of itself, and keeps up with it.</summary>
+    [AvaloniaFact]
+    public void ARowFollowsItsMod()
+    {
+        var window = new MainWindow();
+        var vm = ((App)Application.Current!).Services!.GetRequiredService<MainWindowViewModel>();
         window.DataContext = vm;
         window.Show();
+        var mod = new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 0, "Gameplay");
+        vm.Library.AllMods.Clear();
+        vm.Library.AllMods.Add(mod);
+        Dispatcher.UIThread.RunJobs();
 
-        var mountButton = window.GetVisualDescendants()
-            .OfType<Button>()
-            .FirstOrDefault(b => b.Classes.Contains("mount-btn"));
-        
-        Assert.NotNull(mountButton);
+        mod.JoinGroup("Armor");
+        mod.InstallError = "disk full";
+        Dispatcher.UIThread.RunJobs();
 
-        Assert.Same(vm.Vfs.ToggleMountCommand, mountButton.Command);
+        var list  = window.GetVisualDescendants().OfType<ListBox>().First(c => c.Name == "ModsListBox");
+        var texts = list.GetVisualDescendants().OfType<TextBlock>().Where(t => t.IsEffectivelyVisible).ToList();
+        Assert.Contains(texts, t => t.Text == "Gameplay, Armor");
+        Assert.Contains(texts, t => t.Text == "INSTALL FAILED");
+        Assert.Contains(texts, t => t.Text == "Alpha" && t.Classes.Contains("broken"));
     }
 }

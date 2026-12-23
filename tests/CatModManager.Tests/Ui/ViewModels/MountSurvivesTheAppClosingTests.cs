@@ -35,7 +35,7 @@ public class MountSurvivesTheAppClosingTests
 
 
         _coordinator = new VfsLifecycleCoordinator(
-            _orchestrator, logService, () => gameConfig, () => new ModListViewModel(), () => { });
+            _orchestrator, logService, () => gameConfig, () => new ModLibrary(), () => { });
     }
 
     private void Answering(bool unmount) =>

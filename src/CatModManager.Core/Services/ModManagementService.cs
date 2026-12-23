@@ -22,52 +22,6 @@ public class ModManagementService : IModManagementService
         _extractor = extractor;
     }
 
-    public async Task<string> InstallModAsync(
-        string sourcePath,
-        string targetBaseDir,
-        string? overrideTargetPath = null,
-        IProgress<double>? progress = null,
-        CancellationToken ct = default)
-    {
-        if (!_fileService.FileExists(sourcePath) && !_fileService.DirectoryExists(sourcePath))
-            throw new FileNotFoundException($"Source not found: {sourcePath}");
-
-        _fileService.CreateDirectory(targetBaseDir);
-
-        if (_fileService.DirectoryExists(sourcePath))
-        {
-            // Trimmed first: the folder picker hands back a trailing separator, and GetFileName then
-            // returns "" instead of the folder's name.
-            string folderName = Path.GetFileName(Path.TrimEndingDirectorySeparator(sourcePath));
-            string finalPath = overrideTargetPath ?? GetUniquePath(targetBaseDir, folderName);
-            _fileService.CopyDirectory(sourcePath, finalPath);
-            _logService.Log($"Mod installed from folder: {folderName} → {finalPath}");
-            return finalPath;
-        }
-
-        string modName = Path.GetFileNameWithoutExtension(sourcePath);
-        string targetPath = overrideTargetPath ?? GetUniquePath(targetBaseDir, modName);
-
-        using var workspace = new TempWorkspace(targetBaseDir);
-        try
-        {
-            await _extractor.ExtractAsync(sourcePath, workspace.Path, progress, ct);
-            _fileService.MoveDirectory(workspace.Path, targetPath);
-            _logService.Log($"Mod installed from archive: {modName} → {targetPath}");
-            return targetPath;
-        }
-        catch (OperationCanceledException)
-        {
-            _logService.Log($"Installation cancelled for: {modName}");
-            return string.Empty;
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError($"Failed to install mod: {modName}", ex);
-            throw;
-        }
-    }
-
     /// <summary>An archive-relative path spelled the way this filesystem spells one.</summary>
     private static string Native(string path) =>
         path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
@@ -119,34 +73,6 @@ public class ModManagementService : IModManagementService
         catch (Exception ex)
         {
             _logService.LogError($"Failed to install mapped mod: {modName}", ex);
-            throw;
-        }
-    }
-
-    public async Task<string> InstallModToRootAsync(
-        string archivePath,
-        string modName,
-        string targetBaseDir,
-        IProgress<double>? progress = null,
-        CancellationToken ct = default)
-    {
-        _fileService.CreateDirectory(targetBaseDir);
-        string targetPath = GetUniquePath(targetBaseDir, modName);
-        string extractDir = Path.Combine(targetPath, "Root");
-
-        using var workspace = new TempWorkspace(targetBaseDir);
-        try
-        {
-            await _extractor.ExtractAsync(archivePath, workspace.Path, progress, ct);
-            _fileService.CreateDirectory(targetPath);
-            _fileService.MoveDirectory(workspace.Path, extractDir);
-            
-            _logService.Log($"Mod installed to Root: {modName} → {targetPath}");
-            return targetPath;
-        }
-        catch (Exception ex)
-        {
-            _logService.LogError($"Failed to install root mod: {modName}", ex);
             throw;
         }
     }

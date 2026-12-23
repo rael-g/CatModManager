@@ -96,7 +96,7 @@ public class PostInstallStageTests
                 new AppSessionState(),
                 Host,
                 () => gameConfig,
-                () => new ModListViewModel(),
+                () => new ModLibrary(),
                 (_, _) => { });
         }
 

@@ -3,6 +3,7 @@ using System.Collections.Specialized;
 using System.Linq;
 using CatModManager.Core.Models;
 using CatModManager.Ui.ViewModels;
+using CatModManager.Tests.Ui.ViewModels;
 using Xunit;
 
 namespace CatModManager.Tests.ViewModels;
@@ -13,9 +14,9 @@ namespace CatModManager.Tests.ViewModels;
 /// </summary>
 public class ModListRebuildNoOpTests
 {
-    private static ModListViewModel WithMods(int count)
+    private static ModListOnAState WithMods(int count)
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         for (int i = 0; i < count; i++)
             vm.AllMods.Add(new Mod($"Mod{i}", $"/mods/mod{i}", count - 1 - i));
         vm.RebuildDisplayedMods();

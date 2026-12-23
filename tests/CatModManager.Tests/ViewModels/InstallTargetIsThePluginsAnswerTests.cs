@@ -84,7 +84,7 @@ public class InstallTargetIsThePluginsAnswerTests
 
         public string Installed { get; }
         public AppSessionState Session { get; } = new();
-        public ModListViewModel ModList { get; } = new();
+        public ModLibrary ModList { get; } = new();
         public List<Mod> Notified { get; } = [];
 
         public Fixture()
@@ -111,7 +111,7 @@ public class InstallTargetIsThePluginsAnswerTests
         }
 
         public Task InstallAsync(string archiveName) =>
-            _installer.InstallModAtMountPointAsync(Path.Combine(_modsFolder, archiveName + ".zip"), null);
+            _installer.InstallModAtMountPointAsync(TestArchive.At(Path.Combine(_modsFolder, archiveName + ".zip")), null);
 
         public ValueTask DisposeAsync()
         {
@@ -125,11 +125,7 @@ public class InstallTargetIsThePluginsAnswerTests
         private readonly string _installed;
         public StubModManagement(string installed) => _installed = installed;
 
-        public Task<string> InstallModAsync(string s, string t, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => Task.FromResult(_installed);
         public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => Task.FromResult(_installed);
-        public Task<string> InstallModToRootAsync(string a, string n, string t, IProgress<double>? p = null, CancellationToken ct = default)
             => Task.FromResult(_installed);
     }
 

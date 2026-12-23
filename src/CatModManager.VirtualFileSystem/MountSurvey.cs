@@ -1,4 +1,5 @@
 using System;
+using CatModManager.PluginSdk;
 using System.Collections.Generic;
 using System.IO;
 
@@ -76,7 +77,7 @@ public static class MountSurvey
             foreach (var f in found) total += f.Size;
 
             log?.Invoke($"[VFS] {found.Count} file(s) appeared in '{mount.MountPoint}' during this " +
-                        $"session ({MountScan.Bytes(total)}).");
+                        $"session ({FileSize.Text(total)}).");
 
             foreach (var line in MountScan.Summarize(found))
                 log?.Invoke($"[VFS]   {line}");

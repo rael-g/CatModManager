@@ -31,7 +31,7 @@ public class ForgetSaveFolderTests : IDisposable
         var state = Substitute.For<IModManagerState>();
         state.GameId.Returns("skyrimspecialedition");
 
-        _settings = new SaveManagerSettings(_dir, log);
+        _settings = new SaveManagerSettings(new MemoryPluginSettings(), Path.Combine(_dir, "none.json"), log);
         var backups = new SaveBackupService(_dir, log);
 
         _vm = new SaveManagerTabViewModel(

@@ -12,8 +12,14 @@ namespace CatModManager.Ui.Views;
 /// </summary>
 internal static class ContributedMenuHost
 {
-    public static Action Fill(MainWindowViewModel vm, ItemsControl menu, IEnumerable<MenuEntry> entries) =>
-        ContributedMenu.Fill(menu, entries,
-            message     => vm.StatusMessage = message,
-            (label, ex) => vm.LogError($"Menu action '{label}' failed", ex));
+    public static Action Fill(MainWindowViewModel vm, ItemsControl menu, IEnumerable<MenuEntry> entries, string source = "") =>
+        ContributedMenu.Fill(menu, entries, Status(vm), LogError(vm), source);
+
+    public static void FillButtons(MainWindowViewModel vm, Panel panel, IEnumerable<MenuEntry> entries) =>
+        ContributedButtons.Fill(panel, entries, Status(vm), LogError(vm));
+
+    private static Action<string> Status(MainWindowViewModel vm) => message => vm.StatusMessage = message;
+
+    private static Action<string, Exception> LogError(MainWindowViewModel vm) =>
+        (label, ex) => vm.LogError($"Menu action '{label}' failed", ex);
 }

@@ -44,7 +44,7 @@ public class CorruptUserFilesAreReportedTests
         }
 
         var (log, lines) = Listening();
-        var config = new ConfigService(db, log);
+        var config = new ConfigService(new MemoryPluginSettings(), db, log);
 
         Assert.Equal("Dark", config.Current.Theme);
         Assert.Contains(lines, m => m.Contains("ERROR") && m.Contains("Config"));

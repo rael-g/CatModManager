@@ -73,20 +73,12 @@ public class MockModManagementService : IModManagementService
     /// </summary>
     public string? ResultPath { get; set; }
 
-    public Task<string> InstallModAsync(
-        string source, string target, string? only = null,
-        IProgress<double>? progress = null, CancellationToken ct = default)
-        => Task.FromResult(ResultPath ?? "");
 
     public Task<string> InstallModFromMappingAsync(
         string archive, string name, string target, FileMapping map, string? only = null,
         IProgress<double>? progress = null, CancellationToken ct = default)
         => Task.FromResult(ResultPath ?? target);
 
-    public Task<string> InstallModToRootAsync(
-        string archive, string name, string target,
-        IProgress<double>? progress = null, CancellationToken ct = default)
-        => Task.FromResult(ResultPath ?? target);
 }
 
 public class MockFileService : StubFileService

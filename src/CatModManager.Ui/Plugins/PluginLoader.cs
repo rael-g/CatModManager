@@ -24,6 +24,7 @@ public class PluginLoader
     private readonly IModManagerState   _state;
     private readonly IArchiveExtractor  _extractor;
     private readonly ICatPathService    _pathService;
+    private readonly SettingsStores     _settings;
 
     private readonly List<ICmmPlugin> _loaded = new();
 
@@ -36,7 +37,8 @@ public class PluginLoader
         IPluginRegistrar   ui,
         IModManagerState   state,
         IArchiveExtractor  extractor,
-        ICatPathService    pathService)
+        ICatPathService    pathService,
+        SettingsStores     settings)
     {
         _log             = log;
         _pluginLogger    = pluginLogger;
@@ -45,6 +47,7 @@ public class PluginLoader
         _state           = state;
         _extractor       = extractor;
         _pathService     = pathService;
+        _settings        = settings;
     }
 
     public void LoadFrom(string pluginsDirectory)
@@ -83,7 +86,8 @@ public class PluginLoader
             {
                 if (Activator.CreateInstance(type) is ICmmPlugin plugin)
                 {
-                    var context = new PluginContext(_pluginLogger, _events, _ui, _state, _extractor, _pathService);
+                    var context = new PluginContext(
+                        _pluginLogger, _events, _ui, _state, _extractor, _pathService, _settings.For(plugin.Id));
 
                     var host = _ui as UiExtensionHost;
                     if (host != null) host.AttributingTo = plugin.Id;

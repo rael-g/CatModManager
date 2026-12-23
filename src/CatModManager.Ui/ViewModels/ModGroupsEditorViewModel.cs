@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
-using CatModManager.Core.Models;
+using CatModManager.PluginSdk;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -42,7 +42,7 @@ public partial class ModGroupsEditorViewModel : ObservableObject
     [ObservableProperty] private string? _draft;
 
     /// <summary>Points the editor at a mod, or at none.</summary>
-    public void Show(Mod? mod)
+    public void Show(IModInfo? mod)
     {
         if (_mod != null) _mod.PropertyChanged -= OnModChanged;
         _mod = mod;
@@ -73,6 +73,13 @@ public partial class ModGroupsEditorViewModel : ObservableObject
         !(KnownGroups?.Invoke() ?? Enumerable.Empty<string>())
             .Any(g => string.Equals(g, Draft.Trim(), StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>For when the groups in use changed elsewhere.</summary>
+    public void RefreshSuggestions()
+    {
+        OnPropertyChanged(nameof(Suggestions));
+        OnPropertyChanged(nameof(IsNewGroup));
+    }
+
     [RelayCommand(CanExecute = nameof(CanJoinDraft))]
     private void JoinDraft() => Join(Draft!);
 
@@ -99,7 +106,7 @@ public partial class ModGroupsEditorViewModel : ObservableObject
         if (_mod != null) _mod.Group = chip.Name;
     }
 
-    private Mod? _mod;
+    private IModInfo? _mod;
 
     private bool IsMember(string? group) =>
         _mod != null && !string.IsNullOrWhiteSpace(group) &&
@@ -107,7 +114,7 @@ public partial class ModGroupsEditorViewModel : ObservableObject
 
     private void OnModChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is nameof(Mod.Group) or nameof(Mod.Groups)) RebuildChips();
+        if (e.PropertyName is nameof(IModInfo.Group) or nameof(IModInfo.Groups)) RebuildChips();
     }
 
     partial void OnDraftChanged(string? value)

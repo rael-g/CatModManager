@@ -16,6 +16,8 @@ public class NexusModsPlugin : ICmmPlugin
 
     private NexusApiService?          _api;
     private NexusDownloadService?     _downloadService;
+    internal const string ActionSection = "nexus";
+
     private NexusModTrackingService?  _trackingService;
     private IPluginContext?           _context;
     private string                    _settingsDir = "";
@@ -117,9 +119,9 @@ public class NexusModsPlugin : ICmmPlugin
         ctx.Ui.RegisterInspectorTab(new NexusDownloadsTab(_downloadService, _api, InstallCallback, GetDownloadsFolder));
         ctx.Ui.RegisterInspectorSection(new Tabs.NexusModInfoSection(_trackingService, _api, ctx.State, ctx.Log));
         ctx.Ui.RegisterSidebarAction(new NexusBrowseSidebarAction(_api, ctx.State, _downloadService, GetDownloadsFolder));
-        ctx.Ui.RegisterModContextAction(new NexusCheckUpdateAction(_trackingService, _api, ctx.Log));
-        ctx.Ui.RegisterModContextAction(new NexusOpenPageAction(_trackingService, ctx.Log));
-        ctx.Ui.RegisterModContextAction(new NexusReinstallAction(_trackingService, InstallCallback, ctx.Log));
+        ctx.Ui.RegisterModAction(new NexusCheckUpdateAction(_trackingService, _api, ctx.Log));
+        ctx.Ui.RegisterModAction(new NexusOpenPageAction(_trackingService, ctx.Log));
+        ctx.Ui.RegisterModAction(new NexusReinstallAction(_trackingService, InstallCallback, ctx.Log));
 
         ctx.State.SetActiveDownloadCheck(() => _downloadService?.Downloads.Any(d => d.IsActive) ?? false);
 

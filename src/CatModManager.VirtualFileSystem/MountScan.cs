@@ -1,3 +1,4 @@
+using CatModManager.PluginSdk;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -95,18 +96,9 @@ public static class MountScan
         ordered.Sort((a, b) => b.Value.Bytes.CompareTo(a.Value.Bytes));
 
         for (int i = 0; i < ordered.Count && i < directories; i++)
-            yield return $"{ordered[i].Key} — {ordered[i].Value.Count} file(s), {Bytes(ordered[i].Value.Bytes)}";
+            yield return $"{ordered[i].Key} — {ordered[i].Value.Count} file(s), {FileSize.Text(ordered[i].Value.Bytes)}";
 
         if (ordered.Count > directories)
             yield return $"and {ordered.Count - directories} more director(ies)";
-    }
-
-    public static string Bytes(long bytes)
-    {
-        string[] units = ["B", "KB", "MB", "GB", "TB"];
-        double n = bytes;
-        int u = 0;
-        while (n >= 1024 && u < units.Length - 1) { n /= 1024; u++; }
-        return u == 0 ? $"{bytes} B" : $"{n:0.#} {units[u]}";
     }
 }

@@ -15,16 +15,16 @@ public class PinnedPriorityBandTests
     private static Mod Pinned(string name) => new(name, $"/mods/{name}", 0) { IsPinned = true };
     private static Mod Loose(string name)  => new(name, $"/mods/{name}", 0);
 
-    private static ModListViewModel ListOf(params Mod[] mods)
+    private static ModListOnAState ListOf(params Mod[] mods)
     {
-        var list = new ModListViewModel();
+        var list = new ModListOnAState();
         foreach (var mod in mods) list.AllMods.Add(mod);
         list.UpdatePriorities();
         list.RebuildDisplayedMods();
         return list;
     }
 
-    private static string[] Names(ModListViewModel list) => list.AllMods.Select(m => m.Name).ToArray();
+    private static string[] Names(ModListOnAState list) => list.AllMods.Select(m => m.Name).ToArray();
 
     [Fact]
     public void DraggingAPinnedModPastTheBandLeavesItAtTheBottomOfTheBand()

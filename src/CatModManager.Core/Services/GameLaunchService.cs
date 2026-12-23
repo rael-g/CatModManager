@@ -50,11 +50,11 @@ public class GameLaunchService : IGameLaunchService
             foreach (var hook in _launchHooks)
                 await hook.OnBeforeLaunchAsync(ctx);
 
-            _logService.Log($"Launching: {gameExecutablePath} {finalArgs}");
+            _logService.Log($"Launching: {ctx.ExecutablePath} {ctx.Arguments}");
             // The game folder, not the executable's folder: through Steam the process we start is
             // Steam itself, so the post-exit hooks would otherwise wait on the wrong directory.
             var run = await _processService.StartProcessAsync(
-                gameExecutablePath, finalArgs, runAsAdmin: false, waitForChildren: true,
+                ctx.ExecutablePath, ctx.Arguments, runAsAdmin: false, waitForChildren: true,
                 watchFolder: string.IsNullOrWhiteSpace(gameFolderPath) ? null : gameFolderPath, ct: ct,
                 phase: phase);
 

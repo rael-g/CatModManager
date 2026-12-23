@@ -4,8 +4,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using CatModManager.Capabilities;
 using CatModManager.Core.Models;
+using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
+using NSubstitute;
 using Xunit;
 
 namespace CatModManager.Tests.Ui.ViewModels;
@@ -17,9 +19,10 @@ namespace CatModManager.Tests.Ui.ViewModels;
 [Integration]
 public class CapturedFileActionsTests : IDisposable
 {
-    private readonly string                _dir;
-    private readonly Mod                   _overwrite;
-    private readonly ModInspectorViewModel _inspector;
+    private readonly string            _dir;
+    private readonly Mod               _overwrite;
+    private readonly IModManagerState  _state = Substitute.For<IModManagerState>();
+    private readonly FilesTabViewModel _tab;
 
     public CapturedFileActionsTests()
     {
@@ -29,13 +32,13 @@ public class CapturedFileActionsTests : IDisposable
         File.WriteAllText(Path.Combine(_dir, "d3d11.log"), "x");
 
         _overwrite = new Mod("captures", _dir, 0) { IsOverwrite = true };
-        _inspector = new ModInspectorViewModel(new MockLogService());
-        _inspector.Show(_overwrite);
+        _state.InspectedMod.Returns(_overwrite);
+        _tab = new FilesTabViewModel(_state, () => Task.CompletedTask, Substitute.For<IPluginLogger>());
     }
 
     public void Dispose() { try { Directory.Delete(_dir, true); } catch { } }
 
-    private ModFileNode Root => _inspector.Files.Single();
+    private ModFileNode Root => _tab.Files.Single();
 
     private ModFileNode Node(string relPath) =>
         (ModFileNode)relPath.Split('/')
@@ -45,9 +48,10 @@ public class CapturedFileActionsTests : IDisposable
     public async Task ActingOnAnEntryAtTheRootPassesItsName()
     {
         string? asked = null;
-        _inspector.Promote = (_, rel) => { asked = rel; return Task.CompletedTask; };
+        _state.PromoteCaptureAsync(default!, default!)
+              .ReturnsForAnyArgs(call => { asked = call.ArgAt<string>(1); return Task.FromResult(true); });
 
-        await _inspector.PromoteToModCommand.ExecuteAsync(Node("d3d11.log"));
+        await _tab.PromoteToModCommand.ExecuteAsync(Node("d3d11.log"));
 
         Assert.Equal("d3d11.log", asked);
     }
@@ -60,9 +64,10 @@ public class CapturedFileActionsTests : IDisposable
     public async Task ActingInsideAFolderPassesTheWholePathBelowTheMod()
     {
         string? asked = null;
-        _inspector.ReturnToOrigin = (_, rel) => { asked = rel; return Task.CompletedTask; };
+        _state.ReturnCaptureAsync(default!, default!)
+              .ReturnsForAnyArgs(call => { asked = call.ArgAt<string>(1); return Task.FromResult(true); });
 
-        await _inspector.SendBackToGameFolderCommand.ExecuteAsync(Node("SKSE/Plugins/enb.ini"));
+        await _tab.SendBackToGameFolderCommand.ExecuteAsync(Node("SKSE/Plugins/enb.ini"));
 
         Assert.Equal(Path.Combine("SKSE", "Plugins", "enb.ini"), asked);
     }
@@ -74,20 +79,20 @@ public class CapturedFileActionsTests : IDisposable
     [Fact]
     public async Task TheModsOwnRowIsNotSomethingToActOn()
     {
-        bool asked = false;
-        _inspector.Promote = (_, _) => { asked = true; return Task.CompletedTask; };
+        await _tab.PromoteToModCommand.ExecuteAsync(Root);
 
-        await _inspector.PromoteToModCommand.ExecuteAsync(Root);
-
-        Assert.False(asked);
+        await _state.DidNotReceiveWithAnyArgs().PromoteCaptureAsync(default!, default!);
     }
 
     /// <summary>Whatever the folder holds after a file leaves it is what the tab shows next.</summary>
     [Fact]
-    public void RefreshingShowsTheFolderAsItIsNow()
+    public async Task RefreshingShowsTheFolderAsItIsNow()
     {
+        _state.ReturnCaptureAsync(default!, default!).ReturnsForAnyArgs(Task.FromResult(true));
+        var entry = Node("SKSE/Plugins/enb.ini");
         Directory.Delete(Path.Combine(_dir, "SKSE"), true);
-        _inspector.Refresh();
+
+        await _tab.SendBackToGameFolderCommand.ExecuteAsync(entry);
 
         Assert.Equal(["d3d11.log"], Root.Children.Select(c => c.Name));
     }

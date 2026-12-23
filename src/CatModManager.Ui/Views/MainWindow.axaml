@@ -40,97 +40,11 @@
                            Margin="12,0,10,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
 
                 <Menu x:Name="TopMenu" VerticalAlignment="Center">
-                    <MenuItem Header="_File">
-                        <MenuItem Header="Add Mod">
-                            <MenuItem Header="From _Archive…" Click="AddModFromArchive_Click"/>
-                            <MenuItem Header="From _Folder…"  Click="AddModFromFolder_Click"/>
-                        </MenuItem>
-                        <MenuItem Header="_Rescan Mods Folder" Command="{Binding RefreshCommand}"/>
-                        <Separator/>
-                        <MenuItem Header="Open Folder" ItemsSource="{Binding FolderTargets}">
-                            <MenuItem.ItemContainerTheme>
-                                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"
-                                              x:DataType="pluginSdk:IFolderTarget">
-                                    <Setter Property="Header"           Value="{Binding Label}"/>
-                                    <Setter Property="CommandParameter" Value="{Binding}"/>
-                                    <Setter Property="Command"
-                                            Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenFolderTargetCommand}"/>
-                                </ControlTheme>
-                            </MenuItem.ItemContainerTheme>
-                        </MenuItem>
-                        <Separator/>
-                        <MenuItem Header="E_xit" Click="Exit_Click"/>
-                    </MenuItem>
-
-                    <MenuItem Header="_Mod">
-                        <MenuItem Header="_Open Folder"        Command="{Binding OpenSelectedModFolderCommand}"/>
-                        <MenuItem Header="Change _Mount Point" Click="ChangeMountPoint_Click"/>
-                        <Separator/>
-                        <MenuItem Header="_Remove Mod" Command="{Binding RemoveModCommand}"/>
-                    </MenuItem>
-
-                    <MenuItem Header="_Game">
-                        <MenuItem Header="_Add Game">
-                            <MenuItem Header="_Auto Detect…"       Command="{Binding GameManager.AddDetectedGameCommand}"/>
-                            <MenuItem Header="Select _Executable…" Command="{Binding GameManager.AddGameFromExecutableCommand}"/>
-                            <MenuItem Header="Select _Folder…"     Command="{Binding GameManager.AddGameFromFolderCommand}"/>
-                        </MenuItem>
-                        <MenuItem Header="_Edit Game…"     Click="GameSettings_Click"/>
-                        <MenuItem Header="Re_move Game"    Command="{Binding GameManager.DeleteGameCommand}"/>
-                        <Separator/>
-                        <MenuItem Header="_Switch To" ItemsSource="{Binding GameManager.AvailableGames}">
-                            <MenuItem.ItemContainerTheme>
-                                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"
-                                              x:DataType="models:Game">
-                                    <Setter Property="Header"           Value="{Binding DisplayName}"/>
-                                    <Setter Property="Command"          Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).GameManager.SelectGameCommand}"/>
-                                    <Setter Property="CommandParameter" Value="{Binding}"/>
-                                </ControlTheme>
-                            </MenuItem.ItemContainerTheme>
-                        </MenuItem>
-                        <Separator/>
-                        <MenuItem Header="{Binding Vfs.MountButtonText}" Command="{Binding Vfs.ToggleMountCommand}"/>
-                        <MenuItem Header="_Launch Game"            Command="{Binding LaunchGameCommand}"/>
-                        <Separator/>
-                        <MenuItem Header="Manage File _Decisions…" Command="{Binding Inspector.ManageRecordedDecisionsCommand}"/>
-                    </MenuItem>
-
-                    <MenuItem Header="_Profile">
-                        <MenuItem Header="_New Profile"    Command="{Binding ProfileManager.NewProfileCommand}"/>
-                        <MenuItem Header="D_uplicate Profile"
-                                  Command="{Binding ProfileManager.DuplicateProfileCommand}"
-                                  ToolTip.Tip="A new profile with this one's mods, already enabled and in the same order."/>
-                        <MenuItem Header="_Rename Profile" Command="{Binding ProfileManager.RenameProfileCommand}"/>
-                        <Separator/>
-                        <MenuItem Header="_Delete Profile" Command="{Binding ProfileManager.DeleteProfileCommand}"/>
-                        <Separator/>
-                        <!-- The profiles of the game that is open, and only those. -->
-                        <MenuItem Header="_Switch To" ItemsSource="{Binding ProfileManager.AvailableProfiles}">
-                            <MenuItem.ItemContainerTheme>
-                                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"
-                                              x:DataType="services:ProfileSummary">
-                                    <Setter Property="Header"           Value="{Binding Name}"/>
-                                    <Setter Property="Command"          Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ProfileManager.SelectProfileCommand}"/>
-                                    <Setter Property="CommandParameter" Value="{Binding}"/>
-                                </ControlTheme>
-                            </MenuItem.ItemContainerTheme>
-                        </MenuItem>
-                    </MenuItem>
-
-                    <MenuItem Header="_Tools">
-                        <MenuItem Header="Add _Tool…"       Click="AddTool_Click"/>
-                        <Separator/>
-                        <MenuItem Header="_Browse Plugins…" Click="BrowsePlugins_Click"/>
-                        <MenuItem Header="Active _Plugins" ItemsSource="{Binding LoadedPlugins}">
-                            <MenuItem.ItemContainerTheme>
-                                <ControlTheme TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}"
-                                              x:DataType="m:LoadedPluginItem">
-                                    <Setter Property="Header"      Value="{Binding Label}"/>
-                                    <Setter Property="ToolTip.Tip" Value="{Binding Contributions}"/>
-                                </ControlTheme>
-                            </MenuItem.ItemContainerTheme>
-                        </MenuItem>
-                    </MenuItem>
+                    <MenuItem Header="_File"/>
+                    <MenuItem Name="ModMenu" Header="_Mod"/>
+                    <MenuItem Header="_Game"/>
+                    <MenuItem Header="_Profile"/>
+                    <MenuItem Header="_Tools"/>
                 </Menu>
             </StackPanel>
 
@@ -172,32 +86,7 @@
                     <TextBlock Text="{Binding ModList.SelectionEnabledSummary}" FontSize="11"
                                Foreground="{DynamicResource TextMuted}"/>
 
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Button Content="Enable"  FontSize="11" Command="{Binding ModList.SetSelectionEnabledCommand}" CommandParameter="True"/>
-                        <Button Content="Disable" FontSize="11" Command="{Binding ModList.SetSelectionEnabledCommand}" CommandParameter="False"/>
-                    </StackPanel>
-
-                    <TextBlock Text="GROUP" Classes="inspector-field-label"/>
-                    <AutoCompleteBox Text="{Binding ModList.GroupDraft}"
-                                     ItemsSource="{Binding ModList.GroupsInUse}"
-                                     FilterMode="Contains" MinimumPrefixLength="0"
-                                     Watermark="Name a group..." FontSize="11"/>
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Button Content="Make main" FontSize="11"
-                                Command="{Binding ModList.SetMainGroupOnSelectionCommand}"
-                                CommandParameter="{Binding ModList.GroupDraft}"/>
-                        <Button Content="Add" FontSize="11"
-                                Command="{Binding ModList.JoinGroupOnSelectionCommand}"
-                                CommandParameter="{Binding ModList.GroupDraft}"/>
-                        <Button Content="Remove" FontSize="11"
-                                Command="{Binding ModList.LeaveGroupOnSelectionCommand}"
-                                CommandParameter="{Binding ModList.GroupDraft}"/>
-                    </StackPanel>
-
-                    <Button Content="Uninstall these mods" FontSize="11" HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Center"
-                            Foreground="{DynamicResource StatusDanger}"
-                            Command="{Binding RemoveModCommand}"/>
+                    <StackPanel Name="SelectionActions" Spacing="10"/>
                 </StackPanel>
 
                 <TabControl Name="InspectorTabControl" TabStripPlacement="Top" Background="Transparent" Padding="0"
@@ -224,7 +113,7 @@
         <Border Grid.Row="2" Background="{DynamicResource SidebarHeaderBg}" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0" Padding="12,0">
             <Grid ColumnDefinitions="*, Auto">
                 <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <TextBlock Text="●" Foreground="{Binding Vfs.MountButtonColor}" FontSize="8" VerticalAlignment="Center" IsVisible="{Binding !Installer.IsInstalling}"/>
+                    <TextBlock Text="●" Foreground="{Binding Vfs.MountStatusColor}" FontSize="8" VerticalAlignment="Center" IsVisible="{Binding !Installer.IsInstalling}"/>
                     <ProgressBar Value="{Binding Installer.TotalInstallProgress}" Maximum="100" Width="40" Height="4" IsVisible="{Binding Installer.IsInstalling}" 
                                  IsIndeterminate="{Binding Installer.IsTotalProgressIndeterminate}"
                                  VerticalAlignment="Center" Background="{DynamicResource BorderColor}" Foreground="{DynamicResource AccentColor}"/>

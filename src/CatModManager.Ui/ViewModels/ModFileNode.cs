@@ -3,8 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using CatModManager.Capabilities;
-using CatModManager.Core.Models;
-using CatModManager.VirtualFileSystem;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Ui.ViewModels;
 
@@ -32,8 +31,8 @@ public class ModFileNode : FileTreeNode
 
     /// <inheritdoc/>
     public override string Details => IsDirectory
-        ? $"{FileCount} file(s), {MountScan.Bytes(Size)}{Lost}"
-        : $"{MountScan.Bytes(Size)}{Claims}";
+        ? $"{FileCount} file(s), {FileSize.Text(Size)}{Lost}"
+        : $"{FileSize.Text(Size)}{Claims}";
 
     /// <summary>
     /// Counts only what this mod loses. "overridden" alone would read as the count of the rows
@@ -63,7 +62,7 @@ public class ModFileNode : FileTreeNode
     /// question it raises — what is in here that I did not put here — is not one that answers itself
     /// one level down.
     /// </summary>
-    public static ModFileNode Of(Mod mod)
+    public static ModFileNode Of(IModInfo mod)
     {
         IEnumerable<(string, long)> files = [];
 
@@ -78,29 +77,27 @@ public class ModFileNode : FileTreeNode
     }
 
     /// <summary>
-    /// Spreads this mod's entry in the conflict report over the tree, replacing whatever was marked
-    /// before. The report keys files the way the mount does — backslash, case-insensitive — and the
-    /// tree keys them the way a path splits, so the join happens here rather than leaving either
-    /// side to guess the other's spelling.
+    /// Spreads this mod's conflicts over the tree, replacing whatever was marked before. Paths are
+    /// matched case-insensitively and on either separator.
     /// </summary>
-    public void Mark(IEnumerable<ModConflictInfo> conflicts)
+    public void Mark(IEnumerable<ModConflict> conflicts)
     {
         var byPath = conflicts
-            .GroupBy(c => c.FilePath.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase)
+            .GroupBy(c => c.Path.Replace('\\', '/'), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
 
         Spread(byPath);
     }
 
-    private int Spread(IReadOnlyDictionary<string, List<ModConflictInfo>> byPath)
+    private int Spread(IReadOnlyDictionary<string, List<ModConflict>> byPath)
     {
         if (!IsDirectory)
         {
             var mine = byPath.TryGetValue(RelPath, out var found) ? found : [];
 
-            LosesTo = mine.FirstOrDefault(c => c.Type == ConflictType.Loses)?.OtherModName;
-            Beats   = mine.Where(c => c.Type == ConflictType.Wins)
-                          .Select(c => c.OtherModName).Distinct().ToList();
+            LosesTo = mine.FirstOrDefault(c => !c.Wins)?.OtherMod;
+            Beats   = mine.Where(c => c.Wins)
+                          .Select(c => c.OtherMod).Distinct().ToList();
 
             OnPropertyChanged(nameof(LosesTo));
             OnPropertyChanged(nameof(IsLost));

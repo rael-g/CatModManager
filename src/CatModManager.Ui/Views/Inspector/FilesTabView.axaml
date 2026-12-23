@@ -2,9 +2,9 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CatModManager.Ui.ViewModels"
              x:Class="CatModManager.Ui.Views.Inspector.FilesTabView"
-             x:DataType="vm:MainWindowViewModel">
+             x:DataType="vm:FilesTabViewModel">
     <Grid RowDefinitions="*, Auto">
-        <TreeView Grid.Row="0" ItemsSource="{Binding Inspector.Files}" Background="Transparent"
+        <TreeView Grid.Row="0" ItemsSource="{Binding Files}" Background="Transparent"
                   BorderThickness="0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
             <TreeView.Styles>
                 <Style Selector="TreeViewItem" x:DataType="vm:ModFileNode">
@@ -20,12 +20,12 @@
                                Classes.lost="{Binding IsLost}"
                                ToolTip.Tip="{Binding Details}">
                         <DockPanel.ContextMenu>
-                            <ContextMenu IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Inspector.IsOverwriteSelected}">
+                            <ContextMenu IsVisible="{Binding $parent[UserControl].((vm:FilesTabViewModel)DataContext).IsCapture}">
                                 <MenuItem Header="Promote to a mod of its own"
-                                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Inspector.PromoteToModCommand}"
+                                          Command="{Binding $parent[UserControl].((vm:FilesTabViewModel)DataContext).PromoteToModCommand}"
                                           CommandParameter="{Binding}"/>
                                 <MenuItem Header="Send back to the game folder"
-                                          Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).Inspector.SendBackToGameFolderCommand}"
+                                          Command="{Binding $parent[UserControl].((vm:FilesTabViewModel)DataContext).SendBackToGameFolderCommand}"
                                           CommandParameter="{Binding}"/>
                             </ContextMenu>
                         </DockPanel.ContextMenu>
@@ -48,7 +48,7 @@
                 </TreeDataTemplate>
             </TreeView.ItemTemplate>
         </TreeView>
-        <Border Grid.Row="1" IsVisible="{Binding Inspector.IsOverwriteSelected}"
+        <Border Grid.Row="1" IsVisible="{Binding IsCapture}"
                 Background="{DynamicResource ContentBg}" Padding="8"
                 BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0">
             <StackPanel Spacing="6">
@@ -57,7 +57,7 @@
                 <Button Content="Manage decisions..." FontSize="12" Padding="12,4"
                         HorizontalAlignment="Left" Background="Transparent"
                         BorderBrush="{DynamicResource BorderColor}" BorderThickness="1"
-                        Command="{Binding Inspector.ManageRecordedDecisionsCommand}"/>
+                        Command="{Binding ManageDecisionsCommand}"/>
             </StackPanel>
         </Border>
     </Grid>

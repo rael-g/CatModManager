@@ -5,7 +5,7 @@ using Avalonia.Markup.Xaml;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Ui.ViewModels;
-using CatModManager.VirtualFileSystem;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Ui.Views;
 
@@ -35,7 +35,7 @@ public partial class OverwriteReviewDialog : Window
 
             this.FindControl<TextBlock>("SummaryText")!.Text =
                 $"{_model.FileCount} file(s) appeared in '{request.MountPoint}' during this session " +
-                $"({MountScan.Bytes(_model.TotalSize)}). Nothing has been moved.";
+                $"({FileSize.Text(_model.TotalSize)}). Nothing has been moved.";
 
             if (_model.WarnAboutRewrites)
             {

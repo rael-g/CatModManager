@@ -23,7 +23,7 @@ public partial class ModInstallationCoordinator : ObservableObject
     private readonly AppSessionState       _sessionState;
     private readonly UiExtensionHost?      _uiExtensionHost;
     private readonly Func<GameConfigViewModel> _gameConfigProvider;
-    private readonly Func<ModListViewModel>   _modListProvider;
+    private readonly Func<ModLibrary>   _libraryProvider;
     private readonly Action<Mod, string>      _onModInstalled;
 
     [ObservableProperty] private bool _isInstalling;
@@ -42,7 +42,7 @@ public partial class ModInstallationCoordinator : ObservableObject
     {
         get
         {
-            var installing = _modListProvider().AllMods.Where(m => m.IsInstalling).ToList();
+            var installing = _libraryProvider().AllMods.Where(m => m.IsInstalling).ToList();
             if (installing.Count == 0) return 0;
             return installing.Average(m => m.InstallProgress);
         }
@@ -59,7 +59,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         AppSessionState sessionState,
         UiExtensionHost? uiExtensionHost,
         Func<GameConfigViewModel> gameConfigProvider,
-        Func<ModListViewModel> modListProvider,
+        Func<ModLibrary> libraryProvider,
         Action<Mod, string> onModInstalled)
     {
         _modManagementService = modManagementService;
@@ -70,7 +70,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         _sessionState = sessionState;
         _uiExtensionHost = uiExtensionHost;
         _gameConfigProvider = gameConfigProvider;
-        _modListProvider = modListProvider;
+        _libraryProvider = libraryProvider;
         _onModInstalled = onModInstalled;
     }
 
@@ -129,16 +129,16 @@ public partial class ModInstallationCoordinator : ObservableObject
     /// name does not: one Nexus page spells its main file and its optional files the same, and
     /// matching on the name alone turns "install the optional patch" into "overwrite the mod".
     /// </summary>
-    private static Mod? ExistingModFor(ModListViewModel modList, string baseName,
+    private static Mod? ExistingModFor(ModLibrary library, string baseName,
                                        (bool Answered, string? Folder) hint)
     {
         var (answered, folder) = hint;
 
         if (answered)
-            return folder == null ? null : modList.AllMods.FirstOrDefault(m =>
+            return folder == null ? null : library.AllMods.FirstOrDefault(m =>
                 string.Equals(m.ModRootPath, folder, StringComparison.OrdinalIgnoreCase));
 
-        return modList.AllMods.FirstOrDefault(m =>
+        return library.AllMods.FirstOrDefault(m =>
             string.Equals(Path.GetFileName(m.ModRootPath), baseName, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(m.Name, baseName, StringComparison.OrdinalIgnoreCase));
     }
@@ -157,50 +157,54 @@ public partial class ModInstallationCoordinator : ObservableObject
         string suggestedName = SuggestedName(sourcePath);
         var hint = _sessionState.ConsumeInstallFolderHint();
 
-        if (chosenInstaller != null || AskInstallLayout == null)
-        {
-            await InstallOneAsync(sourcePath, suggestedName, null, mountPointId, chosenInstaller, hint);
-            return;
-        }
+        var installer = chosenInstaller ?? new LayoutModInstaller(
+            AskInstallLayout, Entries, config.EffectiveMountPoints, mountPointId, suggestedName);
 
-        IReadOnlyList<string> entries;
-        try { entries = Entries(sourcePath); }
+        await InstallWithAsync(sourcePath, suggestedName, mountPointId, installer, hint);
+    }
+
+    /// <summary>
+    /// Runs the installer, then installs each part it returns as its own row. The folder
+    /// hint names one mod, so it only applies when the installer returns exactly one part.
+    /// </summary>
+    private async Task InstallWithAsync(
+        string sourcePath,
+        string suggestedName,
+        string? mountPointId,
+        IModInstaller installer,
+        (bool Answered, string? Folder) hint)
+    {
+        var ctx = new SimpleInstallContext(_gameConfigProvider().ModsFolderPath!,
+            new LogServiceAdapter(_logService), _sessionState.ConsumePendingPreset());
+
+        InstallResult? result;
+        try { result = await installer.InstallAsync(sourcePath, ctx); }
         catch (Exception ex)
         {
-            _logService.LogError($"Could not read '{Path.GetFileName(sourcePath)}'", ex);
-            StatusMessage = $"Could not read '{Path.GetFileName(sourcePath)}' — {ex.Message}";
+            _logService.LogError($"Could not install '{Path.GetFileName(sourcePath)}'", ex);
+            StatusMessage = $"Install failed: {Path.GetFileName(sourcePath)} — {ex.Message}";
             return;
         }
 
-        if (entries.Count == 0)
+        if (result == null || !result.IsSuccess || result.Parts.Count == 0)
         {
-            StatusMessage = $"'{Path.GetFileName(sourcePath)}' has nothing in it — nothing to install.";
-            _logService.Log(StatusMessage);
+            if (!string.IsNullOrWhiteSpace(result?.ErrorMessage))
+            {
+                _logService.LogError("Installer reported a failure", new InvalidOperationException(result!.ErrorMessage));
+                StatusMessage = $"Install failed: {Path.GetFileName(sourcePath)} — {result.ErrorMessage}";
+            }
+            else
+            {
+                StatusMessage = "Install cancelled.";
+            }
             return;
         }
 
-        var answer  = await AskInstallLayout(new InstallLayoutRequest(
-            sourcePath, entries, config.EffectiveMountPoints, mountPointId, suggestedName));
+        if (result.Parts.Count > 1) hint = default;
 
-        if (answer == null || answer.Roots.Count == 0) { StatusMessage = "Install cancelled."; return; }
-
-        if (answer.Merge && answer.Roots.Count > 1)
-        {
-            var merged = new FileMapping();
-            foreach (var root in answer.Roots)
-                merged.AddRange(ArchiveLayout.MappingForRoot(root.Path, entries));
-
-            await InstallOneAsync(sourcePath, answer.Primary.Name, merged,
-                                  answer.Primary.MountPointId, null, hint);
-            return;
-        }
-
-        foreach (var root in answer.Roots)
-        {
-            await InstallOneAsync(sourcePath, root.Name,
-                                  ArchiveLayout.MappingForRoot(root.Path, entries), root.MountPointId, null, hint);
-            hint = default;
-        }
+        foreach (var part in result.Parts)
+            await InstallOneAsync(sourcePath, part.Name ?? suggestedName, part.FileMapping,
+                                  part.MountPointId ?? mountPointId, hint);
     }
 
     /// <summary>
@@ -210,19 +214,18 @@ public partial class ModInstallationCoordinator : ObservableObject
     private async Task InstallOneAsync(
         string sourcePath,
         string baseName,
-        FileMapping? layoutMapping,
+        FileMapping mapping,
         string? mountPointId,
-        IModInstaller? chosenInstaller,
         (bool Answered, string? Folder) hint)
     {
         var config  = _gameConfigProvider();
-        var modList = _modListProvider();
+        var library = _libraryProvider();
         string targetBaseDir = config.ModsFolderPath!;
 
         var mountPoint = config.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == mountPointId)
                          ?? config.EffectiveMountPoints.FirstOrDefault();
 
-        var existingMod = ExistingModFor(modList, baseName, hint);
+        var existingMod = ExistingModFor(library, baseName, hint);
 
         Mod targetMod;
         bool isUpdate = existingMod != null;
@@ -236,7 +239,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         }
         else
         {
-            targetMod = new Mod(baseName, sourcePath, modList.AllMods.Count + 1)
+            targetMod = new Mod(baseName, sourcePath, library.AllMods.Count + 1)
             {
                 IsInstalling = true,
                 InstallProgress = 0,
@@ -251,8 +254,8 @@ public partial class ModInstallationCoordinator : ObservableObject
             _sessionState.NotifyModInstalled(targetMod, sourcePath);
 
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
-                modList.InsertNewMod(targetMod);
-                modList.RebuildDisplayedMods();
+                library.InsertNewMod(targetMod);
+                library.NotifyChanged();
             });
         }
 
@@ -280,47 +283,15 @@ public partial class ModInstallationCoordinator : ObservableObject
 
             var stages = _uiExtensionHost?.PostInstallStages ?? (IReadOnlyList<IPostInstallStage>)Array.Empty<IPostInstallStage>();
 
-            Task<string> installTask;
-            if (chosenInstaller != null || stages.Count > 0 || layoutMapping != null)
+            if (stages.Count > 0)
             {
-                var ctx = new SimpleInstallContext(targetBaseDir, new LogServiceAdapter(_logService),
-                    chosenInstaller != null ? _sessionState.ConsumePendingPreset() : null);
-
-                FileMapping mapping;
-                if (chosenInstaller != null)
-                {
-                    var installResult = await chosenInstaller.InstallAsync(sourcePath, ctx);
-                    if (installResult == null || !installResult.IsSuccess)
-                    {
-                        if (!string.IsNullOrWhiteSpace(installResult?.ErrorMessage))
-                        {
-                            await FailAsync(targetMod, new InvalidOperationException(installResult!.ErrorMessage!), "Installer reported a failure");
-                            return;
-                        }
-
-                        if (!isUpdate) modList.AllMods.Remove(targetMod);
-                        targetMod.IsInstalling = false;
-                        modList.RebuildDisplayedMods();
-                        StatusMessage = "Install cancelled.";
-                        return;
-                    }
-                    mapping = installResult.FileMapping;
-                }
-                else
-                {
-                    mapping = layoutMapping ?? ArchiveLayout.MappingForRoot("", Entries(sourcePath));
-                }
-
+                var ctx = new SimpleInstallContext(targetBaseDir, new LogServiceAdapter(_logService), null);
                 foreach (var stage in stages)
                     mapping = await stage.TransformAsync(sourcePath, mapping, ctx);
+            }
 
-                installTask = _modManagementService.InstallModFromMappingAsync(
-                    sourcePath, baseName, targetBaseDir, mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token);
-            }
-            else
-            {
-                installTask = _modManagementService.InstallModAsync(sourcePath, targetBaseDir, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token);
-            }
+            var installTask = _modManagementService.InstallModFromMappingAsync(
+                sourcePath, baseName, targetBaseDir, mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token);
 
             lock (_activeInstallTasks) _activeInstallTasks.Add(installTask);
             Exception? failure = null;
@@ -340,8 +311,8 @@ public partial class ModInstallationCoordinator : ObservableObject
                 if (!isUpdate)
                 {
                     await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
-                        modList.AllMods.Remove(targetMod);
-                        modList.RebuildDisplayedMods();
+                        library.AllMods.Remove(targetMod);
+                        library.NotifyChanged();
                     });
                 }
                 targetMod.IsInstalling = false;
@@ -356,9 +327,8 @@ public partial class ModInstallationCoordinator : ObservableObject
             targetMod.IsInstalling = false;
             
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
-                modList.UpdatePriorities();
-                modList.UpdateGroups();
-                modList.RebuildDisplayedMods();
+                library.UpdatePriorities();
+                library.NotifyChanged();
             });
             
             _onModInstalled(targetMod, sourcePath);
@@ -371,7 +341,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         finally
         {
             if (holdsInstallSlot) _concurrentInstalls.Release();
-            IsInstalling = modList.AllMods.Any(m => m.IsInstalling);
+            IsInstalling = library.AllMods.Any(m => m.IsInstalling);
             cts.Dispose();
         }
     }
@@ -394,7 +364,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             mod.IsInstalling  = false;
             mod.InstallProgress = 0;
             mod.InstallError  = ex.Message;
-            _modListProvider().RebuildDisplayedMods();
+            _libraryProvider().NotifyChanged();
         });
 
         StatusMessage = $"Install failed: {mod.Name} — {ex.Message}";
@@ -405,7 +375,7 @@ public partial class ModInstallationCoordinator : ObservableObject
 
     public void CancelAll()
     {
-        var installingMods = _modListProvider().AllMods.Where(m => m.IsInstalling).ToList();
+        var installingMods = _libraryProvider().AllMods.Where(m => m.IsInstalling).ToList();
         foreach (var mod in installingMods) mod.CancelInstall();
     }
 

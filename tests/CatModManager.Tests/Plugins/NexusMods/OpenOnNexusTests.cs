@@ -47,15 +47,16 @@ public class OpenOnNexusTests : IDisposable
 
         _tracking.Track(tracked.ModRootPath, 123, 456, "1.0", "skyrimspecialedition");
 
-        Assert.True(_action.IsVisible(tracked));
-        Assert.False(_action.IsVisible(installed));
-        Assert.False(_action.IsVisible(null));
+        Assert.True(_action.IsVisible([tracked]));
+        Assert.False(_action.IsVisible([installed]));
+        Assert.False(_action.IsVisible([]));
+        Assert.False(_action.IsVisible([tracked, installed]));
     }
 
     [Fact]
     public async Task AnUntrackedModSaysSoInsteadOfOpeningNothing()
     {
-        var message = await _action.ExecuteAsync(new StubMod(Path.Combine(_tempDir, "ByHand")));
+        var message = await _action.ExecuteAsync([new StubMod(Path.Combine(_tempDir, "ByHand"))]);
 
         Assert.NotNull(message);
         Assert.Contains("No tracking entry", message);
@@ -66,6 +67,19 @@ public class OpenOnNexusTests : IDisposable
         public string Name        { get; set; } = Path.GetFileName(path);
         public string Version     { get; set; } = "1.0";
         public string Group    { get; set; } = "Uncategorized";
+        public System.Collections.Generic.IReadOnlyList<string> Groups => [Group];
+        public void JoinGroup(string group) { }
+        public void LeaveGroup(string group) { }
+        public string? MountPointId { get; set; }
+        public bool IsOverwrite => false;
+        public bool IsPinned => false;
+        public string? MountPointDisplayName => null;
+        public bool IsInstalling => false;
+        public double InstallProgress => 0;
+        public string? InstallError => null;
+        public void CancelInstall() { }
+        public void RenameGroup(string from, string to) { }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
         public string ModRootPath => path;
         public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => 0;

@@ -25,7 +25,7 @@ public class EditedInPlaceNamesTheModTests : IDisposable
     private readonly IVfsOrchestrationService _orchestrator = Substitute.For<IVfsOrchestrationService>();
     private readonly MockLogService           _log          = new();
     private readonly List<string>             _logged       = [];
-    private readonly ModListViewModel         _mods         = new();
+    private readonly ModLibrary         _mods         = new();
     private readonly string                   _dir;
 
     public EditedInPlaceNamesTheModTests()

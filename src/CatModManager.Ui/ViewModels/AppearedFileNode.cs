@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CatModManager.Capabilities;
 using CatModManager.Core.Models;
+using CatModManager.PluginSdk;
 using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Ui.ViewModels;
@@ -50,8 +51,8 @@ public class AppearedFileNode : FileTreeNode
 
     /// <summary>How the row reads: "2 file(s), 4,0 MB" for a folder, the size alone for a file.</summary>
     public override string Details => IsDirectory
-        ? $"{FileCount} file(s), {MountScan.Bytes(Size)}"
-        : MountScan.Bytes(Size);
+        ? $"{FileCount} file(s), {FileSize.Text(Size)}"
+        : FileSize.Text(Size);
 
     public AppearedFileNode(string relPath, string name) : base(relPath, name) { }
 

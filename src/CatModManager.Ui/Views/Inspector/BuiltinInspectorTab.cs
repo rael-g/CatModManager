@@ -2,12 +2,13 @@ using System;
 using System.Collections.Generic;
 using Avalonia.Controls;
 using CatModManager.PluginSdk;
+using CatModManager.Ui.ViewModels;
 
 namespace CatModManager.Ui.Views.Inspector;
 
 /// <summary>
 /// One of the application's own inspector tabs, contributed through the same interface a plugin
-/// uses. The view is built once and kept: it binds to the view model, so a new selection changes
+/// uses. The view is built once and kept: it binds to its view model, so a new selection changes
 /// what it shows without it being rebuilt.
 /// </summary>
 internal sealed class BuiltinInspectorTab : IInspectorTab
@@ -35,11 +36,12 @@ internal sealed class BuiltinInspectorTab : IInspectorTab
     /// A fresh set per call: the view each one caches belongs to one window, and a control cannot be
     /// in two.
     /// </summary>
-    public static IReadOnlyList<IInspectorTab> Create() =>
+    public static IReadOnlyList<IInspectorTab> Create(
+        InfoTabViewModel info, FilesTabViewModel files, ToolsTabViewModel tools, LogTabViewModel log) =>
     [
-        new BuiltinInspectorTab("cmm.info",  "INFO",  () => new InfoTabView()),
-        new BuiltinInspectorTab("cmm.files", "FILES", () => new FilesTabView()),
-        new BuiltinInspectorTab("cmm.tools", "TOOLS", () => new ToolsTabView()),
-        new BuiltinInspectorTab("cmm.log",   "LOG",   () => new LogTabView()),
+        new BuiltinInspectorTab("cmm.info",  "INFO",  () => new InfoTabView  { DataContext = info }),
+        new BuiltinInspectorTab("cmm.files", "FILES", () => new FilesTabView { DataContext = files }),
+        new BuiltinInspectorTab("cmm.tools", "TOOLS", () => new ToolsTabView { DataContext = tools }),
+        new BuiltinInspectorTab("cmm.log",   "LOG",   () => new LogTabView   { DataContext = log }),
     ];
 }

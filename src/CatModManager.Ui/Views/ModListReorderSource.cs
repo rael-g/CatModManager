@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using CatModManager.Capabilities;
-using CatModManager.Core.Models;
+using CatModManager.PluginSdk;
 using CatModManager.Ui.ViewModels;
 
 namespace CatModManager.Ui.Views;
@@ -9,7 +9,7 @@ namespace CatModManager.Ui.Views;
 /// The mod list seen as something draggable. The priority order, and what saving it means, stay in
 /// <see cref="ModListViewModel"/> — this only answers the four questions a drag asks.
 /// </summary>
-internal sealed class ModListReorderSource : IReorderSource<Mod>
+internal sealed class ModListReorderSource : IReorderSource<IModInfo>
 {
     private readonly ModListViewModel _list;
 
@@ -21,11 +21,11 @@ internal sealed class ModListReorderSource : IReorderSource<Mod>
 
     public bool CanReorder => _list.IsReorderEnabled;
 
-    public IReadOnlyList<Mod> Items => _list.DisplayedMods;
+    public IReadOnlyList<IModInfo> Items => _list.DisplayedMods;
 
-    public void Begin(Mod held) => _list.BeginDragReorder(held);
+    public void Begin(IModInfo held) => _list.BeginDragReorder(held);
 
-    public void MovePast(Mod held, Mod displaced) => _list.DragOver(displaced);
+    public void MovePast(IModInfo held, IModInfo displaced) => _list.DragOver(displaced);
 
     public void End() => _list.EndDragReorder();
 }

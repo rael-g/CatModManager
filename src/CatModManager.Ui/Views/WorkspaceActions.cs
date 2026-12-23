@@ -1,52 +1,47 @@
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
+using CatModManager.PluginSdk;
 using CatModManager.Theme;
 using CatModManager.Ui.ViewModels;
 
 namespace CatModManager.Ui.Views;
 
 /// <summary>
-/// The actions the sidebar and the top menu both offer. They need a dialog owner, which is why they
-/// take a <see cref="Visual"/> rather than living on the view model.
+/// The actions the sidebar and the top menu both offer. Each does nothing while there is no main
+/// window for its dialog to belong to.
 /// </summary>
 internal static class WorkspaceActions
 {
     /// <summary>
-    /// Installs every archive the user picks.
-    ///
-    /// Archive and folder are separate entries rather than one picker falling back to the other. The
-    /// fallback made cancelling the file dialog open a folder dialog, so backing out of "add a mod"
-    /// took two dismissals and looked like the app had ignored the first one.
+    /// Installs every archive the user picks. Archive and folder are separate actions so that
+    /// cancelling one picker never opens the other.
     /// </summary>
-    public static async Task AddModFromArchiveAsync(Visual owner, MainWindowViewModel vm)
+    public static async Task AddModFromArchiveAsync(IModManagerState state)
     {
+        if (CmmWindow.Main is not { } owner) return;
+
         var files = await CmmPick.FilesAsync(owner, "Select Mod Archive",
             [CmmPick.Kind("Mod Archives", "*.zip", "*.7z", "*.rar", "*.tar"), CmmPick.AnyFile],
-            startIn: vm.GameConfig.DownloadsFolderPath);
+            startIn: state.DownloadsFolderPath);
 
-        foreach (var file in files)
-            await vm.AddModCommand.ExecuteAsync(file);
+        foreach (var file in files) await state.InstallModAsync(file);
     }
 
     /// <summary>Installs a mod the user already unpacked somewhere.</summary>
-    public static async Task AddModFromFolderAsync(Visual owner, MainWindowViewModel vm)
+    public static async Task AddModFromFolderAsync(IModManagerState state)
     {
-        if (await CmmPick.FolderAsync(owner, "Select Mod Folder", vm.GameConfig.DownloadsFolderPath)
-            is { } picked)
-            await vm.AddModCommand.ExecuteAsync(picked);
+        if (CmmWindow.Main is not { } owner) return;
+
+        if (await CmmPick.FolderAsync(owner, "Select Mod Folder", state.DownloadsFolderPath) is { } picked)
+            await state.InstallModAsync(picked);
     }
 
-    /// <summary>
-    /// Opens the plugin browser and takes in whatever it installed. Does nothing when the owner is
-    /// not on screen: a modal dialog has nothing to be modal to.
-    /// </summary>
-    public static async Task BrowsePluginsAsync(Visual owner, MainWindowViewModel vm)
+    /// <summary>Opens the plugin browser and takes in whatever it installed.</summary>
+    public static async Task BrowsePluginsAsync(MainWindowViewModel vm)
     {
         if (vm.PluginBrowser is not { } browser) return;
-        if (TopLevel.GetTopLevel(owner) is not Window window) return;
+        if (CmmWindow.Main is not { } owner) return;
 
-        await new PluginBrowserWindow(browser).ShowDialog(window);
+        await new PluginBrowserWindow(browser).ShowDialog(owner);
 
         browser.RefreshInstalledPlugins();
     }

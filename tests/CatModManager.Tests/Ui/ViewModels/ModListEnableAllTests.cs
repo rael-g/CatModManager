@@ -14,9 +14,9 @@ public class ModListEnableAllTests
     private static Mod Make(string name, string group) =>
         new(name, "/mods/" + name, 0, group) { IsEnabled = false };
 
-    private static ModListViewModel Filled()
+    private static ModListOnAState Filled()
     {
-        var vm = new ModListViewModel();
+        var vm = new ModListOnAState();
         vm.AllMods.Add(Make("Sword", "Weapons"));
         vm.AllMods.Add(Make("Bow", "Weapons"));
         vm.AllMods.Add(Make("Helmet", "Armour"));

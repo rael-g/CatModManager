@@ -28,80 +28,11 @@ public class ModManagementServiceTests : IDisposable
         _service = new ModManagementService(_fileService, _logService, new SharpCompressArchiveExtractor());
     }
 
-    [Fact]
-    public async Task InstallModAsync_CreatesTargetBaseDir_WhenNotExists()
-    {
-        string targetBase = Path.Combine(_tempDir, "NonExistentBase");
-        string source = Path.Combine(_tempDir, "SourceMod");
-        Directory.CreateDirectory(source);
 
-        await _service.InstallModAsync(source, targetBase);
 
-        Assert.True(Directory.Exists(targetBase));
-    }
 
-    [Fact]
-    public async Task InstallModAsync_ThrowsException_WhenSourceNotFound()
-    {
-        string targetBase = Path.Combine(_tempDir, "Base");
-        string source = Path.Combine(_tempDir, "NotFound");
 
-        await Assert.ThrowsAsync<FileNotFoundException>(() => _service.InstallModAsync(source, targetBase));
-    }
 
-    [Fact]
-    public async Task InstallModAsync_CopiesDirectory_WhenSourceIsDirectory()
-    {
-        string targetBase = Path.Combine(_tempDir, "Target");
-        string source = Path.Combine(_tempDir, "SourceFolder");
-        Directory.CreateDirectory(source);
-        File.WriteAllText(Path.Combine(source, "test.txt"), "content");
-
-        string result = await _service.InstallModAsync(source, targetBase);
-
-        Assert.True(File.Exists(Path.Combine(result, "test.txt")));
-    }
-
-    [Fact]
-    public async Task InstallModAsync_UsesOverridePath_WhenProvided()
-    {
-        string targetBase = Path.Combine(_tempDir, "Target");
-        string overridePath = Path.Combine(targetBase, "CustomName");
-        string source = Path.Combine(_tempDir, "SourceFolder");
-        Directory.CreateDirectory(source);
-
-        string result = await _service.InstallModAsync(source, targetBase, overridePath);
-
-        Assert.Equal(overridePath, result);
-    }
-
-    [Fact]
-    public async Task InstallModAsync_HandlesCancellation_ByCleaningUpTemp()
-    {
-        string targetBase = Path.Combine(_tempDir, "Target");
-        string source = Path.Combine(_tempDir, "SourceFolder");
-        Directory.CreateDirectory(source);
-        var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        await _service.InstallModAsync(source, targetBase, null, null, cts.Token);
-
-        var owner = new TempWorkspace.Paths();
-        Assert.Empty(Directory.GetDirectories(targetBase).Where(owner.Owns));
-    }
-
-    [Fact]
-    public async Task InstallModToRootAsync_CreatesRootFolderInTemp()
-    {
-        string targetBase = Path.Combine(_tempDir, "TargetBase");
-        string archivePath = Path.Combine(_tempDir, "test.zip");
-        File.WriteAllBytes(archivePath, [0x50, 0x4B, 0x05, 0x06, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-
-        try { await _service.InstallModToRootAsync(archivePath, "ModName", targetBase); }
-        catch { /* Expect extraction to fail on dummy zip but we want to see if temp was created */ }
-
-        Assert.True(Directory.Exists(targetBase));
-    }
 
     [Fact]
     public async Task InstallModFromMappingAsync_CreatesTargetBase()
@@ -116,44 +47,7 @@ public class ModManagementServiceTests : IDisposable
         Assert.True(Directory.Exists(targetBase));
     }
 
-    /// <summary>
-    /// A folder picker hands back a path with a trailing separator, and GetFileName returns "" for
-    /// one of those. The empty name reached Path.Combine, which resolved to the mods root itself —
-    /// so the install went "on top of" the root, the dedupe suffix fired because the root obviously
-    /// already existed, and the mod landed in a second folder called "mods (4)" beside the real one.
-    /// </summary>
-    [Fact]
-    public async Task InstallModAsync_InstallsUnderTheModsRoot_WhenTheSourceEndsWithASeparator()
-    {
-        string targetBase = Path.Combine(_tempDir, "mods");
-        string source     = Path.Combine(_tempDir, "FasterMining");
-        Directory.CreateDirectory(Path.Combine(source, "SFSE"));
-        File.WriteAllText(Path.Combine(source, "SFSE", "plugin.dll"), "x");
 
-        string result = await _service.InstallModAsync(source + Path.DirectorySeparatorChar, targetBase);
-
-        Assert.Equal(Path.Combine(targetBase, "FasterMining"), result);
-        Assert.True(File.Exists(Path.Combine(result, "SFSE", "plugin.dll")));
-
-        Assert.Equal(new[] { "mods" }, Directory.GetDirectories(_tempDir)
-            .Select(Path.GetFileName).Where(n => n != "FasterMining").ToArray());
-    }
-
-    /// <summary>A blank name must never resolve to the base directory itself.</summary>
-    [Fact]
-    public async Task InstallModAsync_DoesNotInstallOnTopOfTheModsRoot_WhenTheNameComesOutBlank()
-    {
-        string targetBase = Path.Combine(_tempDir, "mods");
-        Directory.CreateDirectory(targetBase);
-        string source = Path.Combine(_tempDir, "src");
-        Directory.CreateDirectory(source);
-
-        string result = await _service.InstallModAsync(source, targetBase);
-
-        Assert.NotEqual(Path.TrimEndingDirectorySeparator(targetBase),
-                        Path.TrimEndingDirectorySeparator(result));
-        Assert.StartsWith(targetBase + Path.DirectorySeparatorChar, result);
-    }
 
 
     /// <summary>

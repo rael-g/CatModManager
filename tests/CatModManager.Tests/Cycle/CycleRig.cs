@@ -6,7 +6,10 @@ using System.Linq;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
+using CatModManager.Core.Services.GameDiscovery;
 using CatModManager.PluginSdk;
+using CatModManager.Ui.Plugins;
+using CatModManager.Ui.ViewModels;
 using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Tests.Cycle;
@@ -32,7 +35,6 @@ internal sealed class CycleRig
 
     public LogService Log { get; }
     public SqliteFileDecisionMemory Decisions { get; }
-    public ModManagementService Installer { get; }
     public VfsOrchestrationService Vfs { get; }
 
     private readonly string _root;
@@ -49,7 +51,6 @@ internal sealed class CycleRig
         _database = new AppDatabase(new Support.TempPathService(Path.Combine(root, "app")));
         Log = new LogService(Path.Combine(root, "cmm.log"));
         Decisions = new SqliteFileDecisionMemory(_database);
-        Installer = new ModManagementService(new PhysicalFileService(), Log, new LibArchiveExtractor());
         Vfs = new VfsOrchestrationService(
             new SimpleConflictResolver(Log),
             new SqliteHardlinkStateStore(_database),
@@ -70,19 +71,40 @@ internal sealed class CycleRig
         Write(Path.Combine(Data, "game.ini"), "original settings");
     }
 
+    /// <summary>Installs as dropping a folder or an archive on the window does, with no layout asked.</summary>
     public async Task InstallModsAsync()
     {
         var folder = Path.Combine(_root, "sources", FolderModName);
         Write(Path.Combine(folder, Disputed), "water from the folder");
         Write(Path.Combine(folder, "overhaul.esp"), "overhaul");
-        await Installer.InstallModAsync(folder, Mods);
 
         var packed = Path.Combine(_root, "sources", "packed");
         Write(Path.Combine(packed, Disputed), "water from the archive");
         Write(Path.Combine(packed, "better/better.esp"), "better");
         var archive = Path.Combine(_root, "sources", ArchiveModName + ".zip");
         ZipFile.CreateFromDirectory(packed, archive);
-        await Installer.InstallModAsync(archive, Mods);
+
+        var files = new PhysicalFileService();
+        var extractor = new LibArchiveExtractor();
+        var supports = new GameSupportService(new Support.TempPathService(Path.Combine(_root, "app")), Log);
+        var config = new GameConfigViewModel(supports, new GameDiscoveryService(supports, []), Log)
+        {
+            ModsFolderPath = Mods,
+        };
+        var library = new ModLibrary();
+        var installer = new ModInstallationCoordinator(
+            new ModManagementService(files, Log, extractor), new LocalModScanner(files),
+            extractor, files, Log, new AppSessionState(), uiExtensionHost: null,
+            () => config, () => library, (_, _) => { });
+
+        await installer.InstallModAtMountPointAsync(folder, null);
+        await installer.InstallModAtMountPointAsync(archive, null);
+
+        var installed = library.AllMods.Select(m => (m.Name, m.ModRootPath, m.InstallError)).Order().ToList();
+        var expected = new[] { ArchiveModName, FolderModName }
+            .Select(name => (name, Path.Combine(Mods, name), (string?)null));
+        if (!installed.SequenceEqual(expected))
+            throw new InvalidOperationException($"Installed: {string.Join("; ", installed)}. {installer.StatusMessage}");
     }
 
     public async Task MountAsync(string winner)

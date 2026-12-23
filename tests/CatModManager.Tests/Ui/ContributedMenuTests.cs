@@ -28,7 +28,7 @@ public class ContributedMenuTests
     public void AnEntryLandsInTheMenuItNamed()
     {
         var host = Host();
-        host.RegisterMenuAction(new StubMenuAction("Game", "Do The Thing"));
+        host.RegisterMenuAction("Game", new StubMenuAction("Do The Thing"));
 
         var menu = ShowWindowWith();
         var game = TopLevel(menu, "Game");
@@ -45,7 +45,7 @@ public class ContributedMenuTests
     public void AnUnknownMenuNameOpensAMenuOfItsOwn()
     {
         var host = Host();
-        host.RegisterMenuAction(new StubMenuAction("Saves", "Back Up Saves Now"));
+        host.RegisterMenuAction("Saves", new StubMenuAction("Back Up Saves Now"));
 
         var menu = ShowWindowWith();
 
@@ -57,9 +57,9 @@ public class ContributedMenuTests
     public void EntriesAppearInTheOrderTheyAskedFor_NotTheOrderTheyRegistered()
     {
         var host = Host();
-        host.RegisterMenuAction(new StubMenuAction("Ordering", "Third",  Order: 30));
-        host.RegisterMenuAction(new StubMenuAction("Ordering", "First",  Order: 10));
-        host.RegisterMenuAction(new StubMenuAction("Ordering", "Second", Order: 20));
+        host.RegisterMenuAction("Ordering", new StubMenuAction("Third",  Order: 30));
+        host.RegisterMenuAction("Ordering", new StubMenuAction("First",  Order: 10));
+        host.RegisterMenuAction("Ordering", new StubMenuAction("Second", Order: 20));
 
         var menu = ShowWindowWith();
 
@@ -74,8 +74,8 @@ public class ContributedMenuTests
     public void WhetherItIsUsableIsAskedWhenTheMenuOpens()
     {
         var host   = Host();
-        var action = new StubMenuAction("Usable", "Back Up Saves Now") { Enabled = false };
-        host.RegisterMenuAction(action);
+        var action = new StubMenuAction("Back Up Saves Now") { Enabled = false };
+        host.RegisterMenuAction("Usable", action);
 
         var menu  = ShowWindowWith();
         var saves = TopLevel(menu, "Usable");
@@ -120,7 +120,7 @@ public class ContributedMenuTests
     private static string[] Labels(MenuItem menu) =>
         menu.Items.OfType<MenuItem>().Select(m => (m.Header as string) ?? "").ToArray();
 
-    private sealed record StubMenuAction(string Menu, string Label, int Order = 0) : IMenuAction
+    private sealed record StubMenuAction(string Label, int Order = 0) : IMenuAction
     {
         public bool Enabled { get; set; } = true;
         public bool IsEnabled => Enabled;

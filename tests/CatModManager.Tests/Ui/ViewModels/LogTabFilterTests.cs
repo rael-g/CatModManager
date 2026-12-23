@@ -1,26 +1,29 @@
 using System.Linq;
-using CatModManager.Core.Services;
+using CatModManager.PluginSdk;
 using CatModManager.Ui.ViewModels;
+using NSubstitute;
 using Xunit;
 
 namespace CatModManager.Tests.Ui.ViewModels;
 
 /// <summary>
-/// The LOG tab keeps every line and shows the ones at or above the chosen level. The filter has to
+/// The LOG tab keeps every line and shows the ones the filter lets through. The filter has to
 /// reach backwards: a failure is looked at after it happened, and a filter that only applied to the
 /// next line would make reproducing the problem the price of reading about it.
 /// </summary>
 public class LogTabFilterTests
 {
-    private static LogTabViewModel TabWith(params LogEntry[] entries)
+    private static LogTabViewModel Tab() => new(Substitute.For<IModManagerState>());
+
+    private static LogTabViewModel TabWith(params LogLine[] entries)
     {
-        var tab = new LogTabViewModel();
+        var tab = Tab();
         foreach (var entry in entries) tab.Add(entry);
         return tab;
     }
 
-    private static LogEntry Info(string text)  => new(LogLevel.Info, text);
-    private static LogEntry Error(string text) => new(LogLevel.Error, text);
+    private static LogLine Info(string text)  => new(text, IsError: false);
+    private static LogLine Error(string text) => new(text, IsError: true);
 
     private static string[] Shown(LogTabViewModel tab) => tab.Displayed.Select(e => e.Text).ToArray();
 
@@ -97,7 +100,7 @@ public class LogTabFilterTests
     [Fact]
     public void TheViewFollowsTheBufferWhenTheOldestLinesAreDropped()
     {
-        var tab = new LogTabViewModel();
+        var tab = Tab();
         for (int i = 0; i < 2100; i++) tab.Add(i % 2 == 0 ? Info($"line {i}") : Error($"line {i}"));
 
         Assert.Equal(2000, tab.Entries.Count);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using CatModManager.PluginSdk;
 using CmmPlugin.REEngine.Models;
 
 namespace CmmPlugin.REEngine.Services;
@@ -18,21 +19,21 @@ public static class ReEngineDetector
     /// Titles someone has looked at, which is not the same as titles supported. A game missing here
     /// is still detected; it is only nameless.
     /// </summary>
-    private static readonly Dictionary<string, ReEngineGame> _byExe =
-        new(StringComparer.OrdinalIgnoreCase)
+    private static readonly KnownExecutables<ReEngineGame> _known = new(
+        new Dictionary<string, ReEngineGame>
         {
-            ["re2.exe"]                 = new("re2r",       "Resident Evil 2"),
-            ["re3.exe"]                 = new("re3r",       "Resident Evil 3"),
-            ["re7.exe"]                 = new("re7",        "Resident Evil 7"),
-            ["re8.exe"]                 = new("re_village", "Resident Evil Village"),
-            ["re4.exe"]                 = new("re4r",       "Resident Evil 4"),
-            ["re9.exe"]                 = new("re9",        "Resident Evil 9"),
-            ["DevilMayCry5.exe"]        = new("dmc5",       "Devil May Cry 5"),
-            ["MonsterHunterRise.exe"]   = new("mh_rise",    "Monster Hunter Rise"),
-            ["MonsterHunterWilds.exe"]  = new("mh_wilds",   "Monster Hunter Wilds"),
-            ["DD2.exe"]                 = new("dd2",        "Dragon's Dogma 2"),
-            ["StreetFighter6.exe"]      = new("sf6",        "Street Fighter 6"),
-        };
+            ["re2"]                = new("re2r",       "Resident Evil 2"),
+            ["re3"]                = new("re3r",       "Resident Evil 3"),
+            ["re7"]                = new("re7",        "Resident Evil 7"),
+            ["re8"]                = new("re_village", "Resident Evil Village"),
+            ["re4"]                = new("re4r",       "Resident Evil 4"),
+            ["re9"]                = new("re9",        "Resident Evil 9"),
+            ["DevilMayCry5"]       = new("dmc5",       "Devil May Cry 5"),
+            ["MonsterHunterRise"]  = new("mh_rise",    "Monster Hunter Rise"),
+            ["MonsterHunterWilds"] = new("mh_wilds",   "Monster Hunter Wilds"),
+            ["DD2"]                = new("dd2",        "Dragon's Dogma 2"),
+            ["StreetFighter6"]     = new("sf6",        "Street Fighter 6"),
+        });
 
     /// <param name="gameFolder">
     /// The install folder CMM has configured for the profile. Checked because the configured
@@ -41,28 +42,11 @@ public static class ReEngineDetector
     /// </param>
     public static ReEngineGame? Detect(string? executablePath, string? gameFolder = null)
     {
-        if (!string.IsNullOrEmpty(executablePath)
-            && _byExe.TryGetValue(Path.GetFileName(executablePath), out var byName))
-            return byName;
+        var exeFolder = KnownExecutables<ReEngineGame>.ExecutableFolder(executablePath);
 
-        var exeFolder = string.IsNullOrEmpty(executablePath) ? null : Path.GetDirectoryName(executablePath);
-
-        return FindInFolder(gameFolder)
-            ?? FindInFolder(exeFolder)
+        return _known.Find(executablePath, gameFolder)
             ?? Unnamed(gameFolder, executablePath)
             ?? Unnamed(exeFolder, executablePath);
-    }
-
-    /// <summary>Looks for any known game executable sitting directly in <paramref name="dir"/>.</summary>
-    private static ReEngineGame? FindInFolder(string? dir)
-    {
-        if (string.IsNullOrEmpty(dir)) return null;
-
-        foreach (var (knownExe, knownGame) in _byExe)
-            if (File.Exists(Path.Combine(dir, knownExe)))
-                return knownGame;
-
-        return null;
     }
 
     /// <summary>

@@ -1,9 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using CatModManager.PluginSdk;
 using CatModManager.Theme;
@@ -11,16 +9,17 @@ using CatModManager.Theme;
 namespace CmmPlugin.NexusMods;
 
 /// <summary>
-/// Right-click context menu action: checks the installed file against the latest on Nexus.
+/// Mod action: checks the installed file against the latest on Nexus.
 /// Shows a dialog with version info and a Download button if an update is available.
 /// </summary>
-internal sealed class NexusCheckUpdateAction : IModContextAction
+internal sealed class NexusCheckUpdateAction : IModAction
 {
     private readonly NexusModTrackingService _tracking;
     private readonly NexusApiService         _api;
     private readonly IPluginLogger           _log;
 
     public string Label => "Check for Updates (Nexus)";
+    public string Section => NexusModsPlugin.ActionSection;
 
     public NexusCheckUpdateAction(NexusModTrackingService tracking, NexusApiService api, IPluginLogger log)
     {
@@ -29,11 +28,12 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
         _log      = log;
     }
 
-    public bool IsVisible(IModInfo? mod)
-        => mod != null && _tracking.IsTracked(mod.ModRootPath);
+    public bool IsVisible(IReadOnlyList<IModInfo> mods)
+        => mods is [var mod] && _tracking.IsTracked(mod.ModRootPath);
 
-    public async Task<string?> ExecuteAsync(IModInfo mod)
+    public async Task<string?> ExecuteAsync(IReadOnlyList<IModInfo> mods)
     {
+        var mod   = mods[0];
         var entry = _tracking.GetEntry(mod.ModRootPath);
         if (entry == null)
             return $"[Nexus] No tracking entry found for {mod.Name}.";
@@ -71,7 +71,7 @@ internal sealed class NexusCheckUpdateAction : IModContextAction
 
     private static async Task ShowUpdateDialogAsync(string modName, string currentVersion, string latestVersion, string nexusUrl, IPluginLogger log)
     {
-        var mainWindow = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        var mainWindow = CmmWindow.Main;
         if (mainWindow == null) return;
 
         bool download = await CmmAsk.ConfirmAsync(mainWindow,

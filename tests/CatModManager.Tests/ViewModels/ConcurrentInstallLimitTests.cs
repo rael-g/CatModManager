@@ -38,11 +38,11 @@ public class ConcurrentInstallLimitTests
             var management = new BlockingModManagement(modsFolder);
             var installer = new ModInstallationCoordinator(
                 management, new StubScanner(), new LibArchiveExtractor(), new PhysicalFileService(), new MockLogService(),
-                new AppSessionState(), null, () => gameConfig, () => new ModListViewModel(),
+                new AppSessionState(), null, () => gameConfig, () => new ModLibrary(),
                 (_, _) => { });
 
             var installs = Enumerable.Range(0, 6)
-                .Select(i => installer.InstallModAtMountPointAsync(Path.Combine(modsFolder, $"Mod{i}.zip"), null))
+                .Select(i => installer.InstallModAtMountPointAsync(TestArchive.At(Path.Combine(modsFolder, $"Mod{i}.zip")), null))
                 .ToArray();
 
             await Task.Delay(600);
@@ -97,11 +97,7 @@ public class ConcurrentInstallLimitTests
             while (value > seen && Interlocked.CompareExchange(ref target, value, seen) != seen);
         }
 
-        public Task<string> InstallModAsync(string s, string t, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => RunAsync(Path.GetFileNameWithoutExtension(s));
         public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => RunAsync(n);
-        public Task<string> InstallModToRootAsync(string a, string n, string t, IProgress<double>? p = null, CancellationToken ct = default)
             => RunAsync(n);
     }
 

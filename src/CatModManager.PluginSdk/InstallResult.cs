@@ -1,15 +1,34 @@
 namespace CatModManager.PluginSdk;
 
+/// <summary>
+/// One mod an installer produces from an archive. A null <paramref name="Name"/> takes the name the
+/// core suggests for the archive; a null <paramref name="MountPointId"/> takes the game's default.
+/// </summary>
+public sealed record InstalledPart(string? Name, FileMapping FileMapping, string? MountPointId = null);
+
 public class InstallResult
 {
     public bool IsSuccess { get; init; }
     public string? ErrorMessage { get; init; }
 
-    /// <summary>What the install copies, in copy order. Empty means nothing was chosen.</summary>
-    public FileMapping FileMapping { get; init; } = new();
+    /// <summary>
+    /// The mods the archive becomes, each its own row. Parts install independently: one failing
+    /// does not undo another.
+    /// </summary>
+    public IReadOnlyList<InstalledPart> Parts { get; init; } = [];
 
+    /// <summary>One mod, named and mounted by the core's defaults.</summary>
     public static InstallResult Success(FileMapping fileMapping) =>
-        new() { IsSuccess = true, FileMapping = fileMapping };
+        Success([new InstalledPart(null, fileMapping)]);
+
+    /// <exception cref="ArgumentException"><paramref name="parts"/> is empty.</exception>
+    public static InstallResult Success(IReadOnlyList<InstalledPart> parts) =>
+        parts.Count == 0
+            ? throw new ArgumentException("An install produces at least one part.", nameof(parts))
+            : new() { IsSuccess = true, Parts = parts };
+
+    /// <summary>The user backed out. Nothing installs and nothing is reported as failed.</summary>
+    public static InstallResult Cancelled() => new() { IsSuccess = false };
 
     public static InstallResult Failure(string error) =>
         new() { IsSuccess = false, ErrorMessage = error };

@@ -26,11 +26,21 @@ public class XamlStructureTests
     private static XDocument LoadModList() =>
         XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/Views/ModListView.axaml"));
 
-    private static XDocument LoadSidebar() =>
-        XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/Views/SidebarView.axaml"));
+    private static XDocument LoadProfileSection() =>
+        XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/Views/Sidebar/ProfileSection.axaml"));
 
     private static XDocument LoadAppAxaml() =>
         XDocument.Load(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/App.axaml"));
+
+    /// <summary>The inspector's tabs know the session contract, and nothing of the window they sit in.</summary>
+    [Fact]
+    public void NoInspectorViewKnowsTheMainViewModel()
+    {
+        var views = Directory.GetFiles(Path.Combine(GetProjectRoot(), "src/CatModManager.Ui/Views/Inspector"));
+
+        Assert.NotEmpty(views);
+        Assert.DoesNotContain(views, f => File.ReadAllText(f).Contains("MainWindowViewModel"));
+    }
 
     [Fact]
     public void ModList_HeaderGrid_And_RowTemplateGrid_HaveIdenticalColumnDefinitions()
@@ -61,7 +71,7 @@ public class XamlStructureTests
     [Fact]
     public void RequiredControl_ProfileSelector_ExistsWithCorrectName()
     {
-        var doc = LoadSidebar();
+        var doc = LoadProfileSection();
         
         var selector = doc.Descendants(av + "ComboBox")
             .FirstOrDefault(c => c.Attribute("Name")?.Value == "ProfileSelector");
@@ -94,26 +104,13 @@ public class XamlStructureTests
     }
 
     /// <summary>
-    /// The menu does everything. Anything else in the window is a shortcut to something already
-    /// there — and a shortcut is allowed to come and go, which is exactly why it cannot be the only
-    /// way in.
-    ///
-    /// "Manage decisions" was reachable from the Files tab and from the review dialog, and both are
-    /// conditional: the panel needs the overwrite folder to exist, and the dialog needs something to
-    /// have appeared. Answering "ignore all" to a review leaves neither, so the rules that answer
-    /// wrote became unreachable from the UI at the moment they most needed correcting.
+    /// A panel that comes and goes may only hold commands about what it is showing. Anything else
+    /// becomes unreachable whenever the panel is not there, and belongs in a menu.
     /// </summary>
     [Fact]
-    public void EveryCommandBehindAConditionalPanelIsAlsoInTheMenu()
+    public void AConditionalPanelOnlyHoldsCommandsAboutWhatItShows()
     {
         var doc  = LoadMainWindow();
-        var menu = doc.Descendants(av + "Menu").Single();
-
-        var inTheMenu = menu.Descendants().Attributes()
-            .Select(a => a.Value)
-            .Where(v => v.Contains("Command"))
-            .ToList();
-
         var hidden = doc.Descendants()
             .Where(e => e.Attribute("IsVisible")?.Value.Contains("{Binding") == true)
             .SelectMany(e => e.DescendantsAndSelf().Attributes("Command"))
@@ -123,7 +120,6 @@ public class XamlStructureTests
             .ToList();
 
         var unreachable = hidden
-            .Where(name => !inTheMenu.Any(m => m.Contains(name!)))
             .Where(name => !ActsOnWhateverIsSelected.Contains(name!))
             .Where(name => name != OpensAContributedFolder)
             .ToList();
@@ -153,10 +149,6 @@ public class XamlStructureTests
         "PromoteToModCommand",
         "SendBackToGameFolderCommand",
         "RemoveToolCommand",
-        "SetSelectionEnabledCommand",
-        "SetMainGroupOnSelectionCommand",
-        "JoinGroupOnSelectionCommand",
-        "LeaveGroupOnSelectionCommand",
     ];
 
     /// <summary>The command's own name, dropping whatever view model path leads to it.</summary>
@@ -175,13 +167,13 @@ public class XamlStructureTests
     [Fact]
     public void ProfileSelector_HasCorrectBindings()
     {
-        var doc = LoadSidebar();
+        var doc = LoadProfileSection();
         
         var selector = doc.Descendants(av + "ComboBox")
             .FirstOrDefault(c => c.Attribute("Name")?.Value == "ProfileSelector");
             
         Assert.NotNull(selector);
-        Assert.Contains("AvailableProfiles", selector.Attribute("ItemsSource")?.Value);
+        Assert.Contains("Profiles", selector.Attribute("ItemsSource")?.Value);
         Assert.Contains("CurrentProfile", selector.Attribute("SelectedItem")?.Value);
     }
 
@@ -226,7 +218,7 @@ public class XamlStructureTests
         var statusBar = doc.Descendants(av + "Border")
             .FirstOrDefault(b =>
                 b.Descendants(av + "TextBlock").Any(tb => tb.Attribute("Text")?.Value.Contains("StatusMessage") == true) &&
-                b.Descendants().Attributes().Any(a => a.Value.Contains("MountButtonColor")));
+                b.Descendants().Attributes().Any(a => a.Value.Contains("MountStatusColor")));
             
         Assert.NotNull(statusBar);
         
@@ -236,7 +228,7 @@ public class XamlStructureTests
             .Where(v => v.Contains("{Binding"))
             .ToList();
             
-        Assert.Contains(bindings, b => b.Contains("MountButtonColor"));
+        Assert.Contains(bindings, b => b.Contains("MountStatusColor"));
         Assert.Contains(bindings, b => b.Contains("StatusMessage"));
         Assert.Contains(bindings, b => b.Contains("MountStatusText"));
         Assert.Contains(bindings, b => b.Contains("MountStatusColor"));

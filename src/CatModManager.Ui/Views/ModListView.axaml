@@ -1,7 +1,8 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CatModManager.Ui.ViewModels"
-             xmlns:models="using:CatModManager.Core.Models"
+             xmlns:pluginSdk="using:CatModManager.PluginSdk"
+             xmlns:views="using:CatModManager.Ui.Views"
              xmlns:conv="clr-namespace:Avalonia.Data.Converters;assembly=Avalonia.Base"
              x:Class="CatModManager.Ui.Views.ModListView"
              x:DataType="vm:MainWindowViewModel">
@@ -175,22 +176,7 @@
                     </ControlTheme>
                 </ListBox.ItemContainerTheme>
                 <ListBox.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem Header="Rescan Mods Folder" Command="{Binding RefreshCommand}"/>
-                        <MenuItem Header="Open Folder" Command="{Binding OpenSelectedModFolderCommand}"/>
-                        <Separator/>
-                        <!-- Refilled on opening: the groups offered are whichever are in use. -->
-                        <MenuItem Name="MainGroupMenu"  Header="Main group"/>
-                        <MenuItem Name="JoinGroupMenu"  Header="Add to group"/>
-                        <MenuItem Name="LeaveGroupMenu" Header="Remove from group"/>
-                        <Separator/>
-                        <MenuItem Header="Enable"  Command="{Binding ModList.SetSelectionEnabledCommand}"  CommandParameter="True"/>
-                        <MenuItem Header="Disable" Command="{Binding ModList.SetSelectionEnabledCommand}" CommandParameter="False"/>
-                        <Separator/>
-                        <MenuItem Header="Change Mount Point" Click="ChangeMountPoint_Click"/>
-                        <Separator/>
-                        <MenuItem Header="Remove Mod" Command="{Binding RemoveModCommand}"/>
-                    </ContextMenu>
+                    <ContextMenu/>
                 </ListBox.ContextMenu>
                 <ListBox.DataTemplates>
                     <!-- A heading above each run of mods sharing a main group. Built from the list,
@@ -207,12 +193,11 @@
                         </Border>
                     </DataTemplate>
 
-                    <DataTemplate DataType="models:Mod" x:DataType="models:Mod">
+                    <DataTemplate DataType="pluginSdk:IModInfo" x:DataType="pluginSdk:IModInfo">
                         <!-- The row being dragged dims and shifts slightly, so there is
                              feedback while the button is held rather than only on drop.
                              Transitions carry it, and the rows it displaces, smoothly. -->
-                        <Grid Background="Transparent" Classes.dragging="{Binding IsDragging}"
-                              RenderTransform="none">
+                        <Grid Background="Transparent" Classes="mod-row" RenderTransform="none">
                             <!-- Discreet Progress Overlay (Bottom Edge) -->
                             <ProgressBar IsVisible="{Binding IsInstalling}" 
                                          Value="{Binding InstallProgress}" Maximum="100" 
@@ -224,11 +209,11 @@
                             <Grid ColumnDefinitions="44, 32, *, 100, 70" Height="44">
                                 <!-- Column 0: Checkbox / Cancel Button -->
                                 <Panel Grid.Column="0">
-                                    <CheckBox IsChecked="{Binding IsEnabled, Mode=TwoWay}" 
+                                    <CheckBox IsChecked="{Binding IsEnabled, Mode=OneWay}" Click="EnabledCheckBox_Click"
                                               HorizontalAlignment="Center" VerticalAlignment="Center" 
                                               IsVisible="{Binding !IsInstalling}"/>
                                 
-                                    <Button Command="{Binding CancelInstallCommand}" 
+                                    <Button Click="CancelInstall_Click" 
                                             IsVisible="{Binding IsInstalling}"
                                             Padding="4" Background="Transparent" BorderThickness="0"
                                             Width="32" Height="32"
@@ -258,8 +243,8 @@
                                              true and ignores the parameter — so it produced `true` where a
                                              brush was expected and no mod ever turned red. -->
                                         <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13"
-                                                   Classes.broken="{Binding !IsUsable}"/>
-                                        <Border Background="{DynamicResource StatusDanger}" CornerRadius="2" Padding="4,0" VerticalAlignment="Center" IsVisible="{Binding HasInstallError}"
+                                                   Classes.broken="{Binding InstallError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"/>
+                                        <Border Background="{DynamicResource StatusDanger}" CornerRadius="2" Padding="4,0" VerticalAlignment="Center" IsVisible="{Binding InstallError, Converter={x:Static conv:StringConverters.IsNotNullOrEmpty}}"
                                                 ToolTip.Tip="{Binding InstallError}">
                                             <TextBlock Text="INSTALL FAILED" FontSize="8" FontWeight="Black" Foreground="White"/>
                                         </Border>
@@ -283,8 +268,8 @@
                                 <!-- Column 3: Groups -->
                                 <Border Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Left"
                                         Background="{DynamicResource SurfaceBg}" CornerRadius="3" Padding="8,2"
-                                        ToolTip.Tip="{Binding GroupsLabel}">
-                                    <TextBlock Text="{Binding GroupsLabel}" FontSize="10" FontWeight="SemiBold"
+                                        ToolTip.Tip="{Binding Groups, Converter={x:Static views:GroupsText.Converter}}">
+                                    <TextBlock Text="{Binding Groups, Converter={x:Static views:GroupsText.Converter}}" FontSize="10" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextMuted}"
                                                TextTrimming="CharacterEllipsis" MaxWidth="92"/>
                                 </Border>

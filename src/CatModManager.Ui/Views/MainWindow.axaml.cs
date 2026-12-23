@@ -132,7 +132,7 @@ public partial class MainWindow : Window
             _ => vm.Vfs.ReviewWhatAppearedAsync(),
             TaskScheduler.FromCurrentSynchronizationContext());
 
-        vm.Inspector.ManageDecisions = () => vm.FileDecisions is { } memory && vm.CurrentGameId > 0
+        vm.ManageDecisions = () => vm.FileDecisions is { } memory && vm.CurrentGameId > 0
             ? DecisionManagerDialog.ShowAsync(this, vm.CurrentGameId, memory)
             : Task.CompletedTask;
 
@@ -151,24 +151,6 @@ public partial class MainWindow : Window
             return withFiles ? GameDeleteChoice.WithFiles : GameDeleteChoice.RecordOnly;
         };
 
-        vm.Inspector.IndexOfTab = id => IndexOfVisibleTab(vm, id);
-
-        // Registered once even if the data context is set again: the views they cache are this
-        // window's.
-        if (!vm.InspectorTabs.OfType<BuiltinInspectorTab>().Any())
-        {
-            var builtins = BuiltinInspectorTab.Create();
-            for (int i = 0; i < builtins.Count; i++)
-                vm.InspectorTabs.Insert(i, builtins[i]);
-        }
-
-        if (!vm.WorkspaceTabs.OfType<BuiltinWorkspaceTab>().Any())
-        {
-            var builtins = BuiltinWorkspaceTab.Create();
-            for (int i = 0; i < builtins.Count; i++)
-                vm.WorkspaceTabs.Insert(i, builtins[i]);
-        }
-
         vm.WorkspaceTabs.CollectionChanged += (_, _) => RebuildWorkspaceTabs(vm);
         RebuildWorkspaceTabs(vm);
 
@@ -180,7 +162,53 @@ public partial class MainWindow : Window
         };
 
         RebuildInspectorTabs(vm);
-        BuildPluginMenuActions(vm);
+        ShowModActions(vm);
+        FillTopMenus(vm);
+    }
+
+    private Action _refreshModMenu = static () => { };
+    private bool   _modActionsAreStale;
+
+    /// <summary>
+    /// Keeps the Mod menu and the buttons shown for a multiple selection filled with the registered
+    /// mod actions.
+    /// </summary>
+    private void ShowModActions(MainWindowViewModel vm)
+    {
+        if (this.FindControl<MenuItem>("ModMenu") is not { } menu) return;
+        if (this.FindControl<StackPanel>("SelectionActions") is not { } buttons) return;
+
+        ContributedMenu.OnOpening(menu, () => _refreshModMenu());
+
+        vm.ModList.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName is nameof(ModListViewModel.SelectedMod)
+                                  or nameof(ModListViewModel.HasManySelected)
+                                  or nameof(ModListViewModel.GroupsInUse)) FillSoon();
+        };
+        vm.Inspector.PropertyChanged += (_, args) =>
+        {
+            if (args.PropertyName == nameof(ModInspectorViewModel.Mod)) FillSoon();
+        };
+
+        Fill();
+
+        // An action changes the selection while the menu item that ran it is still closing its menu,
+        // and an item taken out of the tree by then leaves the menu open.
+        void FillSoon()
+        {
+            if (_modActionsAreStale) return;
+            _modActionsAreStale = true;
+            Dispatcher.UIThread.Post(Fill);
+        }
+
+        void Fill()
+        {
+            _modActionsAreStale = false;
+            var entries = ModActionEntries.For(vm);
+            _refreshModMenu = ContributedMenuHost.Fill(vm, menu, entries, source: "mod-actions");
+            ContributedMenuHost.FillButtons(vm, buttons, vm.ModList.HasManySelected ? entries : []);
+        }
     }
 
     /// <summary>
@@ -205,16 +233,15 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Puts the contributed entries in the top menu: inside the menu they named when it already
-    /// exists, behind a separator so it is clear where ours end, and in a menu of their own when the
-    /// name is new.
+    /// Puts the registered entries, CMM's and the plugins', in the top menu they named. A name that is
+    /// not there opens a menu of its own.
     /// </summary>
-    private void BuildPluginMenuActions(MainWindowViewModel vm)
+    private void FillTopMenus(MainWindowViewModel vm)
     {
         var menu = this.FindControl<Menu>("TopMenu");
         if (menu == null) return;
 
-        foreach (var group in vm.PluginMenuGroups)
+        foreach (var group in vm.TopMenus)
         {
             var target = menu.Items.OfType<MenuItem>()
                 .FirstOrDefault(m => StripAccessKey(m.Header as string) == group.Menu);
@@ -225,35 +252,13 @@ public partial class MainWindow : Window
                 menu.Items.Add(target);
             }
 
-            var entries = group.Actions
-                .Select(a => new MenuEntry(a.Label, () => a.IsEnabled, a.ExecuteAsync))
-                .ToList();
-
-            var refresh = ContributedMenuHost.Fill(vm, target, entries);
-            target.SubmenuOpened += (_, _) => refresh();
+            var refresh = ContributedMenuHost.Fill(vm, target, group.Entries.Select(TopMenuEntries.From));
+            ContributedMenu.OnOpening(target, refresh);
         }
     }
 
     /// <summary>The header as the contribution spells it, without the underscore Avalonia reads.</summary>
     private static string StripAccessKey(string? header) => header?.Replace("_", "") ?? "";
-
-    /// <summary>
-    /// The position of a tab id among the tabs actually on screen, or -1 when it is not one of them.
-    /// A hidden tab takes no slot, so this has to skip the same ones the strip does.
-    /// </summary>
-    private static int IndexOfVisibleTab(MainWindowViewModel vm, string tabId)
-    {
-        IModInfo? modInfo = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
-
-        int index = 0;
-        foreach (var tab in vm.InspectorTabs)
-        {
-            if (!tab.IsVisible(modInfo)) continue;
-            if (tab.TabId == tabId) return index;
-            index++;
-        }
-        return -1;
-    }
 
     /// <summary>
     /// Rebuilds the inspector strip from the registered tabs, dropping the ones that say they do not
@@ -265,7 +270,7 @@ public partial class MainWindow : Window
         var tc = this.FindControl<TabControl>("InspectorTabControl");
         if (tc == null) return;
 
-        IModInfo? modInfo = vm.ModList.SelectedMod != null ? new ModInfoAdapter(vm.ModList.SelectedMod) : null;
+        IModInfo? modInfo = vm.ModList.SelectedMod;
         int selected = tc.SelectedIndex;
 
         // Detached one by one first: a cached view still held by the old TabItem cannot be given a
@@ -318,14 +323,6 @@ public partial class MainWindow : Window
 
         ContributedSections.Fill(view, views);
     }
-
-    private void GameSettings_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is not MainWindowViewModel vm) return;
-        if (vm.GameManager.CurrentGame is not { Id: > 0 }) return;
-
-        await GameSettingsDialog.ShowAsync(this, vm);
-    });
 
     /// <summary>
     /// Runs the store scan and turns the pick into an unsaved game, or returns null when the user
@@ -381,41 +378,6 @@ public partial class MainWindow : Window
         GameFolderDefaults.Fill(game);
         return game;
     }
-
-    private void ChangeMountPoint_Click(object? sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is MainWindowViewModel vm)
-            await MountPointPickerDialog.AskAndAssignAsync(this, vm);
-    });
-
-    private void AddModFromArchive_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is MainWindowViewModel vm) await WorkspaceActions.AddModFromArchiveAsync(this, vm);
-    });
-
-    private void AddModFromFolder_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is MainWindowViewModel vm) await WorkspaceActions.AddModFromFolderAsync(this, vm);
-    });
-
-    private void BrowsePlugins_Click(object sender, RoutedEventArgs e) => CmmHandler.Run(async () =>
-    {
-        if (DataContext is MainWindowViewModel vm) await WorkspaceActions.BrowsePluginsAsync(this, vm);
-    });
-
-    /// <summary>
-    /// Adds an empty tool for the editor to fill in, rather than opening a file dialog.
-    ///
-    /// A tool is not always a file: on Linux one usually has to be started through something else —
-    /// "steam" with a rungameid argument, or a wine invocation. A picker can only name a file, which
-    /// cannot express that, and it is also where arguments and "mount first" are set.
-    /// </summary>
-    private void AddTool_Click(object sender, RoutedEventArgs e)
-    {
-        if (DataContext is MainWindowViewModel vm) vm.Tools.AddBlankTool();
-    }
-
-    private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
     private async Task OfferUpdateAsync(string latestTag, string downloadUrl)
     {

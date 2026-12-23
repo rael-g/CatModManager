@@ -5,6 +5,7 @@ using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
 using CmmPlugin.NexusMods;
 using CmmPlugin.NexusMods.Tabs;
+using NSubstitute;
 using Xunit;
 
 namespace CatModManager.Tests.Plugins.NexusMods;
@@ -19,7 +20,7 @@ public class NexusRequirementStateTests : IDisposable
     private readonly string                  _tempDir;
     private readonly NexusDatabase           _db;
     private readonly NexusModTrackingService _tracking;
-    private readonly FakeState               _state = new();
+    private readonly IModManagerState        _state = Substitute.For<IModManagerState>();
 
     public NexusRequirementStateTests()
     {
@@ -61,7 +62,7 @@ public class NexusRequirementStateTests : IDisposable
     {
         string folder = InstalledFolder("Codeware");
         _tracking.Track(folder, 7780, 1, "1.0", "cyberpunk2077");
-        _state.ActiveMods = [new FakeMod(folder)];
+        _state.ActiveMods.Returns([new FakeMod(folder)]);
 
         Assert.Equal(NexusModInfoSection.RequirementState.Present,
                      Section().StateOf(Requires(7780)));
@@ -113,6 +114,19 @@ public class NexusRequirementStateTests : IDisposable
         public string Name        { get; set; } = Path.GetFileName(path);
         public string Version     { get; set; } = "1.0.0";
         public string Group    { get; set; } = "Uncategorized";
+        public System.Collections.Generic.IReadOnlyList<string> Groups => [Group];
+        public void JoinGroup(string group) { }
+        public void LeaveGroup(string group) { }
+        public string? MountPointId { get; set; }
+        public bool IsOverwrite => false;
+        public bool IsPinned => false;
+        public string? MountPointDisplayName => null;
+        public bool IsInstalling => false;
+        public double InstallProgress => 0;
+        public string? InstallError => null;
+        public void CancelInstall() { }
+        public void RenameGroup(string from, string to) { }
+        public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged { add { } remove { } }
         public string ModRootPath { get; }      = path;
         public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => 0;
@@ -122,31 +136,5 @@ public class NexusRequirementStateTests : IDisposable
     {
         public void Log(string message) { }
         public void LogError(string message, Exception? ex = null) { }
-    }
-
-    private sealed class FakeState : IModManagerState
-    {
-        public IReadOnlyList<IModInfo> ActiveMods { get; set; } = [];
-        public IReadOnlyList<IModInfo> AllMods    => ActiveMods;
-
-        public string? DataFolderPath      => null;
-        public string? ModsFolderPath      => null;
-        public string? DownloadsFolderPath => null;
-        public string? GameExecutablePath  => null;
-        public string? GameId              => null;
-        public int     SteamAppId          => 0;
-        public string? WinePrefixPath      => null;
-        public string? NexusDomain         => "cyberpunk2077";
-        public string? CurrentProfileName  => "Default";
-
-        public event Action<string>?           ProfileChanged;
-        public event Action<IModInfo, string>? ModInstalled;
-
-        public void SetLoadOrder(IEnumerable<IModInfo> ordered) { }
-        public void RequestInstallMod(string archivePath) { }
-        public void RequestInstallMod(string archivePath, FomodPreset? fomodPreset) { }
-        public void SetInstallFolderHint(string? existingFolderPath) { }
-        public void SetActiveDownloadCheck(Func<bool> check) { }
-        public void SetModNameSuggester(Func<string, string?> suggest) { }
     }
 }

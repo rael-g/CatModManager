@@ -43,7 +43,7 @@ public class OneThingMountedAtATimeTests
 
 
         _coordinator = new VfsLifecycleCoordinator(
-            _orchestrator, logService, () => gameConfig, () => new ModListViewModel(), () => { },
+            _orchestrator, logService, () => gameConfig, () => new ModLibrary(), () => { },
             currentGameId: () => _gameId,
             profileName:   () => _profile);
     }
@@ -167,7 +167,6 @@ public class OneThingMountedAtATimeTests
 
         _gameId = 2;
         Assert.False(_coordinator.IsVfsMounted);
-        Assert.Equal("Mount", _coordinator.MountButtonText);
 
         var res = await _coordinator.ToggleMountInternal();
 

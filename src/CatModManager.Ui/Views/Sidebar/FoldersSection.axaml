@@ -1,0 +1,25 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CatModManager.Ui.ViewModels"
+             xmlns:pluginSdk="using:CatModManager.PluginSdk"
+             x:Class="CatModManager.Ui.Views.Sidebar.FoldersSection"
+             x:DataType="vm:MainWindowViewModel">
+
+    <Border Padding="12,4,12,10">
+        <StackPanel Spacing="4">
+            <ItemsControl x:Name="FolderTargetList" ItemsSource="{Binding FolderTargets}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="pluginSdk:IFolderTarget">
+                        <Button Classes="folder-link" HorizontalAlignment="Stretch"
+                                Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenFolderTargetCommand}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding Path}">
+                            <TextBlock Text="{Binding Label, StringFormat='↗  {0}'}" FontSize="11"/>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+        </StackPanel>
+    </Border>
+</UserControl>

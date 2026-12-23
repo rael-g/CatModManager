@@ -16,8 +16,8 @@ public partial class ProfileCoordinator : ObservableObject
     private readonly ILogService           _logService;
     private readonly AppSessionState       _sessionState;
     private readonly Func<GameConfigViewModel> _gameConfigProvider;
-    private readonly Func<ModListViewModel>   _modListProvider;
-    private readonly Func<ExternalToolsViewModel> _toolsProvider;
+    private readonly Func<ModLibrary>   _libraryProvider;
+    private readonly Func<ToolLibrary> _toolsProvider;
     private readonly Action                   _refreshModMountPointDisplayNames;
     private readonly Action                   _syncActiveModsToState;
 
@@ -27,8 +27,8 @@ public partial class ProfileCoordinator : ObservableObject
         ILogService logService,
         AppSessionState sessionState,
         Func<GameConfigViewModel> gameConfigProvider,
-        Func<ModListViewModel> modListProvider,
-        Func<ExternalToolsViewModel> toolsProvider,
+        Func<ModLibrary> libraryProvider,
+        Func<ToolLibrary> toolsProvider,
         Action refreshModMountPointDisplayNames,
         Action syncActiveModsToState)
     {
@@ -37,7 +37,7 @@ public partial class ProfileCoordinator : ObservableObject
         _logService = logService;
         _sessionState = sessionState;
         _gameConfigProvider = gameConfigProvider;
-        _modListProvider = modListProvider;
+        _libraryProvider = libraryProvider;
         _toolsProvider = toolsProvider;
         _refreshModMountPointDisplayNames = refreshModMountPointDisplayNames;
         _syncActiveModsToState = syncActiveModsToState;
@@ -98,7 +98,7 @@ public partial class ProfileCoordinator : ObservableObject
     public Profile BuildCurrentProfile(string profileName)
     {
         var config = _gameConfigProvider();
-        var modList = _modListProvider();
+        var library = _libraryProvider();
 
         return new Profile
         {
@@ -107,24 +107,24 @@ public partial class ProfileCoordinator : ObservableObject
             // source archive, and only becomes the real folder once the install finishes. Persisting
             // it means that after closing or crashing mid-install it comes back looking installed
             // while pointing at the downloaded archive — and removing it then deletes that archive.
-            Mods = modList.AllMods.Where(m => !m.IsInstalling).ToList(),
+            Mods = library.AllMods.Where(m => !m.IsInstalling).ToList(),
         };
     }
 
     public void ApplyLoadedProfile(Profile profile)
     {
         var config = _gameConfigProvider();
-        var modList = _modListProvider();
+        var library = _libraryProvider();
 
-        using (modList.SuppressAutoSave?.Invoke())
-        using (modList.SuppressUpdates())
+        using (library.SuppressAutoSave?.Invoke())
+        using (library.SuppressUpdates())
         using (config.SuppressDetection())
         {
-            modList.AllMods.Clear();
-            foreach (var m in profile.Mods) modList.AllMods.Add(m);
+            library.AllMods.Clear();
+            foreach (var m in profile.Mods) library.AllMods.Add(m);
 
-            modList.EnforcePinnedBand();
-            MigrateOrphanedMountPointIds(modList.AllMods, config.EffectiveMountPoints);
+            library.EnforcePinnedBand();
+            MigrateOrphanedMountPointIds(library.AllMods, config.EffectiveMountPoints);
         }
 
         _refreshModMountPointDisplayNames();

@@ -163,6 +163,21 @@ public class InstallLayoutDialogTests
         Assert.Equal("root", world.ModList.AllMods.Single(m => m.Name == "MyENB — Optional").MountPointId);
     }
 
+    /// <summary>An installer that splits an archive gets one row per part, with the part's own name and mount.</summary>
+    [AvaloniaFact]
+    public async Task AnInstallerCanTurnOneArchiveIntoSeveralMods()
+    {
+        await using var world = new InstallWorld(@"Main\enbseries.ini", @"Optional\extra.ini");
+        world.Host.RegisterModInstaller(new SplitsInTwo());
+
+        await world.InstallAsync("data");
+
+        Assert.Equal(2, world.ModList.AllMods.Count);
+        Assert.Equal("data", world.ModList.AllMods.Single(m => m.Name == "WrappedMod").MountPointId);
+        Assert.Equal("root", world.ModList.AllMods.Single(m => m.Name == "Optional").MountPointId);
+        Assert.True(File.Exists(Path.Combine(world.ModsFolder, "Optional", "extra.ini")));
+    }
+
     /// <summary>
     /// A Nexus file is named for the site's own ids. The dialog offers the mod's real name, and the
     /// user types over it or does not.
@@ -338,11 +353,25 @@ public class InstallLayoutDialogTests
             Task.FromResult(InstallResult.Success(new FileMapping([new FileMove("WrappedMod", "")])));
     }
 
+    private sealed class SplitsInTwo : IModInstaller
+    {
+        public string Name => "splits-in-two";
+        public int Priority => 0;
+        public bool CanInstall(string archivePath) => true;
+
+        public Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx) =>
+            Task.FromResult(InstallResult.Success(
+            [
+                new InstalledPart(null,       new FileMapping([new FileMove("Main", "")])),
+                new InstalledPart("Optional", new FileMapping([new FileMove("Optional", "")]), "root"),
+            ]));
+    }
+
     private sealed class InstallWorld : IAsyncDisposable
     {
         public string ModsFolder { get; }
         public UiExtensionHost Host { get; } = new();
-        public ModListViewModel ModList { get; } = new();
+        public ModLibrary ModList { get; } = new();
         public AppSessionState Session { get; } = new();
 
         /// <summary>Stands in for the dialog. Null is the user cancelling.</summary>

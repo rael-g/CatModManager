@@ -34,7 +34,7 @@ public class InstallPersistsTests
             {
                 ModsFolderPath = modsFolder
             };
-            var modList = new ModListViewModel();
+            var modList = new ModLibrary();
 
             var notified = new List<Mod>();
 
@@ -50,7 +50,7 @@ public class InstallPersistsTests
                 () => modList,
                 (mod, _) => notified.Add(mod));
 
-            await installer.InstallModAtMountPointAsync(Path.Combine(modsFolder, "MyMod.zip"), null);
+            await installer.InstallModAtMountPointAsync(TestArchive.At(Path.Combine(modsFolder, "MyMod.zip")), null);
 
             var mod = Assert.Single(notified);
             Assert.Equal("MyMod", mod.Name);
@@ -68,11 +68,7 @@ public class InstallPersistsTests
         private readonly string _installed;
         public StubModManagement(string installed) => _installed = installed;
 
-        public Task<string> InstallModAsync(string s, string t, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => Task.FromResult(_installed);
         public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
-            => Task.FromResult(_installed);
-        public Task<string> InstallModToRootAsync(string a, string n, string t, IProgress<double>? p = null, CancellationToken ct = default)
             => Task.FromResult(_installed);
     }
 
