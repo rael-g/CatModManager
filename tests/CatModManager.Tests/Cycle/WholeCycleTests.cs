@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
+using Avalonia.Headless.XUnit;
 using CatModManager.Tests.Support;
 using Xunit;
 
@@ -24,7 +25,7 @@ public sealed class WholeCycleTests : IDisposable
 
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task TheGameFolderComesBackAsItWas()
     {
         var rig = new CycleRig(_root);
@@ -45,7 +46,7 @@ public sealed class WholeCycleTests : IDisposable
         await AssertGivenBackAsync(rig, before);
     }
 
-    [Fact]
+    [AvaloniaFact]
     public async Task ASecondStartRecoversWhatAKilledProcessLeftMounted()
     {
         var rig = new CycleRig(_root);
