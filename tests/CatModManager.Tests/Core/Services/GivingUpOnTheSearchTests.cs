@@ -29,16 +29,16 @@ public class GivingUpOnTheSearchTests
     {
         var runner = Substitute.For<IProcessRunner>();
         runner.Start(Arg.Any<ProcessStartInfo>()).Returns(new Process());
-        runner.GetProcesses().Returns([]);
-
         using var cts = new CancellationTokenSource();
-        var search = Service(runner).StartProcessAsync(
+        runner.GetProcesses().Returns(_ =>
+        {
+            cts.Cancel();
+            return [];
+        });
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Service(runner).StartProcessAsync(
             "/games/skyrim/skse.exe", "", false, waitForChildren: true, watchFolder: "/games/skyrim",
-            ct: cts.Token);
-
-        await cts.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => search);
+            ct: cts.Token));
     }
 
     /// <summary>
