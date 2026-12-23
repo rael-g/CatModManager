@@ -54,6 +54,18 @@ public sealed class AppSessionState
         SessionChanged?.Invoke();
     }
 
+    /// <inheritdoc cref="SessionChanged"/>
+    public event Action? ModsChanged;
+
+    /// <inheritdoc cref="SessionChanged"/>
+    public event Action? InspectedModChanged;
+
+    public void NotifyModsChanged()         => ModsChanged?.Invoke();
+    public void NotifyInspectedModChanged() => InspectedModChanged?.Invoke();
+
+    public Func<IModInfo?>?   ReadInspectedMod { get; set; }
+    public Action<IModInfo?>? InspectAction    { get; set; }
+
     public void NotifyMountChanged() => SessionChanged?.Invoke();
 
     /// <summary>What MainWindowViewModel does when a plugin, or CMM's own UI, asks.</summary>

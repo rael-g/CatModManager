@@ -118,6 +118,7 @@ public class NexusRequirementStateTests : IDisposable
         public void JoinGroup(string group) { }
         public void LeaveGroup(string group) { }
         public string? MountPointId { get; set; }
+        public bool IsOverwrite => false;
         public string ModRootPath { get; }      = path;
         public bool   IsEnabled   { get; set; } = true;
         public int    Priority    => 0;

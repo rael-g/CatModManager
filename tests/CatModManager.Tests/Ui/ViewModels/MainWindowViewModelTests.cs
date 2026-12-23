@@ -119,7 +119,7 @@ public class MainWindowViewModelTests : IDisposable
         folder.IsOverwrite = true;
         vm.ApplyModFolderScan(new ModReconcileResult([folder], [], []));
 
-        Assert.Equal([folder], vm.Overrides.Folders);
+        Assert.Equal([folder], CaptureFolders(vm));
         Assert.Empty(vm.ModList.DisplayedMods);
     }
 
@@ -134,18 +134,18 @@ public class MainWindowViewModelTests : IDisposable
     {
         var vm = await WithACaptureFolder();
         string mods = vm.GameConfig.ModsFolderPath!;
-        string ovr  = vm.Overrides.Folders[0].ModRootPath;
+        string ovr  = CaptureFolders(vm)[0].ModRootPath;
 
         vm.ModList.AllMods.Clear();
         vm.ModList.RebuildDisplayedMods();
 
         vm.ApplyModFolderScan((await vm.ScanModsFolderAsync(mods))!.Value);
 
-        Assert.Empty(vm.Overrides.Folders);
+        Assert.Empty(CaptureFolders(vm));
         Assert.Empty(vm.ModList.DisplayedMods);
 
         vm.ApplyModFolderScan((await vm.ScanModsFolderAsync(mods, [ovr]))!.Value);
-        Assert.Equal([ovr], vm.Overrides.Folders.Select(m => m.ModRootPath));
+        Assert.Equal([ovr], CaptureFolders(vm).Select(m => m.ModRootPath));
     }
 
     /// <summary>
@@ -156,7 +156,7 @@ public class MainWindowViewModelTests : IDisposable
     public async Task DeletingAProfileTakesItsCaptureFoldersWithIt()
     {
         var vm = await WithACaptureFolder();
-        string ovr = vm.Overrides.Folders[0].ModRootPath;
+        string ovr = CaptureFolders(vm)[0].ModRootPath;
 
         vm.ProfileManager.ConfirmDelete = _ => Task.FromResult(true);
         await vm.ProfileManager.DeleteProfileCommand.ExecuteAsync(null);
@@ -173,7 +173,7 @@ public class MainWindowViewModelTests : IDisposable
     public async Task DuplicatingAProfileGivesTheCopyItsOwnCaptureFolder()
     {
         var vm = await WithACaptureFolder();
-        string source = vm.Overrides.Folders[0].ModRootPath;
+        string source = CaptureFolders(vm)[0].ModRootPath;
         string name   = vm.ProfileManager.CurrentProfileName!;
 
         string copied = ModFolderReconciler.PathKey(
@@ -215,7 +215,7 @@ public class MainWindowViewModelTests : IDisposable
         await _overwrites.RegisterAsync(7, ovr, "data");
 
         vm.ApplyModFolderScan((await vm.ScanModsFolderAsync(mods, [ovr]))!.Value);
-        Assert.Equal([ovr], vm.Overrides.Folders.Select(m => m.ModRootPath));
+        Assert.Equal([ovr], CaptureFolders(vm).Select(m => m.ModRootPath));
 
         return vm;
     }
@@ -326,4 +326,7 @@ public class MainWindowViewModelTests : IDisposable
             try { Directory.Delete(_tempDir, true); } catch { }
         }
     }
+
+    private static List<Mod> CaptureFolders(MainWindowViewModel vm) =>
+        vm.ModList.AllMods.Where(m => m.IsOverwrite).ToList();
 }

@@ -369,4 +369,27 @@ public class HeadlessUiTests
         Assert.Equal(["GAME", "PROFILE", "ACTIONS", "OPEN FOLDER"], titles);
         Assert.Contains(window.GetVisualDescendants().OfType<Button>(), b => b.Classes.Contains("mount-btn"));
     }
+
+    /// <summary>The list and the overrides screen share one inspector, and only one holds a selection.</summary>
+    [AvaloniaFact]
+    public void InspectingACaptureFolderLetsGoOfTheListsSelectionAndBack()
+    {
+        var services = ((App)Application.Current!).Services!;
+        var vm      = services.GetRequiredService<MainWindowViewModel>();
+        var state   = services.GetRequiredService<IModManagerState>();
+        var mod     = new CatModManager.Core.Models.Mod("Alpha",    "/mods/alpha",    1, "Cat");
+        var capture = new CatModManager.Core.Models.Mod("Captured", "/mods/captured", 0, "Cat") { IsOverwrite = true };
+        vm.ModList.AllMods.Clear();
+        vm.ModList.AllMods.Add(mod);
+        vm.ModList.AllMods.Add(capture);
+        vm.ModList.SelectedMod = mod;
+        Assert.Same(mod, state.InspectedMod);
+
+        state.InspectedMod = capture;
+        Assert.Null(vm.ModList.SelectedMod);
+        Assert.Same(capture, state.InspectedMod);
+
+        vm.ModList.SelectedMod = mod;
+        Assert.Same(mod, state.InspectedMod);
+    }
 }

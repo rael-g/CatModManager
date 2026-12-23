@@ -27,6 +27,13 @@ public interface IModInfo
     void LeaveGroup(string group);
 
     string ModRootPath { get; }
+
+    /// <summary>
+    /// Whether this is a capture folder: files a profile kept out of the game folder, rather than
+    /// something the user installed. It deploys like a mod, and its files exist nowhere else.
+    /// </summary>
+    bool   IsOverwrite { get; }
+
     bool   IsEnabled { get; set; }
 
     /// <summary>

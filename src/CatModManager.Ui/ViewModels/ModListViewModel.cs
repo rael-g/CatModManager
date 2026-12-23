@@ -143,15 +143,6 @@ public partial class ModListViewModel : ObservableObject
     }
 
     /// <summary>
-    /// The capture folders, which are shown on a screen of their own rather than among the mods.
-    ///
-    /// Kept here, and refreshed by the same pass that builds <see cref="DisplayedMods"/>, because
-    /// what makes a row one of these is a flag written onto a mod already in the list — that is not
-    /// a change to the collection, and nothing watching the collection ever hears about it.
-    /// </summary>
-    public ObservableCollection<Mod> Overrides { get; } = new();
-
-    /// <summary>
     /// Enabled count against the total, for the status bar. The enabled one leads because it is what
     /// a mount deploys; the total only says how much is sitting in the folder.
     /// </summary>
@@ -300,18 +291,6 @@ public partial class ModListViewModel : ObservableObject
     }
 
 
-    private void SyncOverrides()
-    {
-        var wanted = AllMods.Where(m => m.IsOverwrite).ToList();
-
-        if (wanted.Count == Overrides.Count &&
-            !wanted.Where((mod, i) => !ReferenceEquals(mod, Overrides[i])).Any())
-            return;
-
-        Overrides.Clear();
-        foreach (var mod in wanted) Overrides.Add(mod);
-    }
-
     public void RebuildDisplayedMods()
     {
         if (_updateSuppressCount > 0) return;
@@ -325,8 +304,6 @@ public partial class ModListViewModel : ObservableObject
         // leaves the displayed rows identical, and the count still changed.
         OnPropertyChanged(nameof(ModCountSummary));
         OnPropertyChanged(nameof(AllDisplayedEnabled));
-
-        SyncOverrides();
 
         var savedMod = SelectedMod;
         _isRebuilding = true;

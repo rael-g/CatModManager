@@ -17,13 +17,23 @@ public class ModManagerStateAdapter : IModManagerState
     public ModManagerStateAdapter(AppSessionState state)
     {
         _state = state;
-        _state.SessionChanged += () =>
-        {
-            if (SessionChanged is not { } changed) return;
+        _state.SessionChanged      += () => Raise(SessionChanged);
+        _state.ModsChanged         += () => Raise(ModsChanged);
+        _state.InspectedModChanged += () => Raise(InspectedModChanged);
+    }
 
-            if (Dispatcher.UIThread.CheckAccess()) changed();
-            else Dispatcher.UIThread.Post(changed);
-        };
+    private static void Raise(Action? changed)
+    {
+        if (changed is null) return;
+
+        if (Dispatcher.UIThread.CheckAccess()) changed();
+        else Dispatcher.UIThread.Post(changed);
+    }
+
+    public IModInfo? InspectedMod
+    {
+        get => _state.ReadInspectedMod?.Invoke();
+        set => _state.InspectAction?.Invoke(value);
     }
 
     public IReadOnlyList<ManagedGame> Games    => _state.Games;
@@ -31,6 +41,8 @@ public class ModManagerStateAdapter : IModManagerState
     public bool                       IsMounted => _state.ReadIsMounted?.Invoke() ?? false;
 
     public event Action? SessionChanged;
+    public event Action? ModsChanged;
+    public event Action? InspectedModChanged;
 
     public IReadOnlyList<IModInfo> ActiveMods        => _state.ActiveMods;
     public IReadOnlyList<IModInfo> AllMods           => _state.AllMods;

@@ -21,7 +21,7 @@ public static class BuiltinUi
     {
         new BuiltinMenus(state, shell).Register(ui);
 
-        foreach (var tab in BuiltinWorkspaceTab.Create()) ui.RegisterWorkspaceTab(tab);
+        foreach (var tab in BuiltinWorkspaceTab.Create(state)) ui.RegisterWorkspaceTab(tab);
         foreach (var tab in BuiltinInspectorTab.Create()) ui.RegisterInspectorTab(tab);
 
         foreach (var section in BuiltinSidebarSection.Create(state)) ui.RegisterSidebarSection(section);

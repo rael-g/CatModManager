@@ -1,58 +1,60 @@
-using System;
-using System.Collections.ObjectModel;
-using System.Threading.Tasks;
-using CatModManager.Core.Models;
+using System.Collections.Generic;
+using System.Linq;
+using CatModManager.PluginSdk;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace CatModManager.Ui.ViewModels;
 
 /// <summary>
-/// What this profile kept out of the game folder, away from the mods it was kept from.
-///
-/// A capture folder deploys like a mod and used to be shown as one, which made a list of things the
-/// user installed include a thing he never installed. It belongs to the profile that filled it and
-/// goes with it: there is nothing to remove here, only somewhere to open.
+/// The capture folders of the open profile, apart from the mods the user installed. There is
+/// nothing to remove here, only somewhere to open: a folder goes with its profile.
 /// </summary>
-public partial class OverridesViewModel : ObservableObject
+public sealed partial class OverridesViewModel : ObservableObject
 {
-    private readonly ModListViewModel _mods;
-    private readonly Func<string, Task> _openFolder;
+    private readonly IModManagerState _state;
 
-    public OverridesViewModel(ModListViewModel mods, Func<string, Task> openFolder)
+    public OverridesViewModel(IModManagerState state)
     {
-        _mods       = mods;
-        _openFolder = openFolder;
-
-        Folders.CollectionChanged += (_, _) => OnPropertyChanged(nameof(IsEmpty));
+        _state = state;
+        _state.ModsChanged         += Refresh;
+        _state.InspectedModChanged += () => OnPropertyChanged(nameof(Selected));
+        Refresh();
     }
 
-    /// <summary>
-    /// The list the mod list keeps, not a copy of it. A copy would be rebuilt when the collection
-    /// changes, and what makes a row one of these is a flag written onto a row that is already
-    /// there — which the collection never reports.
-    /// </summary>
-    public ObservableCollection<Mod> Folders => _mods.Overrides;
+    public IReadOnlyList<IModInfo> Folders { get; private set; } = [];
 
     public bool IsEmpty => Folders.Count == 0;
 
     /// <summary>
-    /// The folder whose contents the inspector is showing. A capture folder is never in the mod
-    /// list, so selecting one here is the only way to read what is in it.
+    /// The folder the inspector is showing, or null when it is showing something else. Setting null
+    /// asks for nothing: it is what the list does by itself when another screen takes over.
     /// </summary>
-    [ObservableProperty] private Mod? _selected;
-
-    /// <summary>Points the inspector at a folder. Wired by the host, which owns the inspector.</summary>
-    public Action<Mod?>? Inspect { get; set; }
-
-    partial void OnSelectedChanged(Mod? value)
+    public IModInfo? Selected
     {
-        if (value != null) Inspect?.Invoke(value);
+        get => _state.InspectedMod is { } shown && Folders.Contains(shown) ? shown : null;
+        set { if (value != null && !ReferenceEquals(value, Selected)) _state.InspectedMod = value; }
     }
 
+    /// <summary>Why the last folder asked for did not open, or null when it did.</summary>
+    [ObservableProperty] private string? _problem;
+
     [RelayCommand]
-    private async Task OpenFolder(Mod? folder)
+    private void OpenFolder(IModInfo? folder)
     {
-        if (folder != null) await _openFolder(folder.ModRootPath);
+        if (folder != null)
+            Problem = DesktopOpen.Try(folder.ModRootPath) is { } failure
+                ? $"Could not open {folder.ModRootPath}: {failure}" : null;
+    }
+
+    private void Refresh()
+    {
+        var folders = _state.AllMods.Where(m => m.IsOverwrite).ToList();
+        if (folders.SequenceEqual(Folders)) return;
+
+        Folders = folders;
+        OnPropertyChanged(nameof(Folders));
+        OnPropertyChanged(nameof(IsEmpty));
+        OnPropertyChanged(nameof(Selected));
     }
 }

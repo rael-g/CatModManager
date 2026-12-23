@@ -1,7 +1,9 @@
+using System;
 using System.Linq;
-using System.Threading.Tasks;
 using CatModManager.Core.Models;
+using CatModManager.PluginSdk;
 using CatModManager.Ui.ViewModels;
+using NSubstitute;
 using Xunit;
 
 namespace CatModManager.Tests.Ui.ViewModels;
@@ -24,8 +26,17 @@ public class OverridesHaveTheirOwnScreenTests
         return list;
     }
 
-    private static OverridesViewModel Screen(ModListViewModel list) =>
-        new(list, _ => Task.CompletedTask);
+    private readonly IModManagerState _state = Substitute.For<IModManagerState>();
+
+    private OverridesViewModel Screen(ModListViewModel list)
+    {
+        _state.AllMods.Returns(_ => list.AllMods.ToList());
+        list.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ModListViewModel.DisplayedMods)) _state.ModsChanged += Raise.Event<Action>();
+        };
+        return new OverridesViewModel(_state);
+    }
 
     [Fact]
     public void TheModListDoesNotShowThem()
@@ -78,19 +89,30 @@ public class OverridesHaveTheirOwnScreenTests
     }
 
     /// <summary>
-    /// Being off the mod list left the folder unreachable by the one panel that reads what is inside
-    /// a mod. Picking it here is the only way in, so it has to be a way in.
+    /// Being off the mod list leaves the folder unreachable by the one panel that reads what is
+    /// inside a mod. Picking it here is the only way in, so it has to be a way in.
     /// </summary>
     [Fact]
-    public void PickingOneHandsItToWhoeverShowsIt()
+    public void PickingOneShowsItInTheInspector()
     {
         var screen = Screen(WithBoth());
-        Mod? shown  = null;
-        screen.Inspect = m => shown = m;
 
         screen.Selected = screen.Folders[0];
 
-        Assert.Equal(screen.Folders[0], shown);
+        _state.Received().InspectedMod = screen.Folders[0];
+        Assert.Equal(screen.Folders[0], screen.Selected);
+    }
+
+    [Fact]
+    public void TheSelectionGoesWhenTheInspectorMovesOnToAMod()
+    {
+        var list   = WithBoth();
+        var screen = Screen(list);
+        screen.Selected = screen.Folders[0];
+
+        _state.InspectedMod = list.AllMods[0];
+
+        Assert.Null(screen.Selected);
     }
 
     /// <summary>Clearing the selection is not a request to show nothing — it is the other screen taking over.</summary>
@@ -99,11 +121,10 @@ public class OverridesHaveTheirOwnScreenTests
     {
         var screen = Screen(WithBoth());
         screen.Selected = screen.Folders[0];
+        _state.ClearReceivedCalls();
 
-        bool asked = false;
-        screen.Inspect = _ => asked = true;
         screen.Selected = null;
 
-        Assert.False(asked);
+        _state.DidNotReceive().InspectedMod = Arg.Any<IModInfo?>();
     }
 }

@@ -48,7 +48,6 @@ public partial class MainWindowViewModel : ObservableObject
     public GameConfigViewModel      GameConfig     { get; }
     public ModListViewModel         ModList        { get; }
     public ModInspectorViewModel    Inspector      { get; }
-    public OverridesViewModel       Overrides      { get; }
     public ExternalToolsViewModel   Tools          { get; }
 
     /// <summary>
@@ -113,6 +112,21 @@ public partial class MainWindowViewModel : ObservableObject
         Inspector.Show(mod);
         OnPropertyChanged(nameof(SelectedModMountPointName));
         OnPropertyChanged(nameof(SelectedModIsPinned));
+    }
+
+    private bool _isInspecting;
+
+    /// <summary>
+    /// Shows a mod from anywhere, the mod list following along: it selects the mod when it lists it,
+    /// and lets go of its own otherwise.
+    /// </summary>
+    private void Inspect(Mod? mod)
+    {
+        _isInspecting = true;
+        try { ModList.SelectedMod = mod != null && ModList.DisplayedMods.Contains(mod) ? mod : null; }
+        finally { _isInspecting = false; }
+
+        ShowInInspector(mod);
     }
 
     /// <summary>
@@ -184,7 +198,6 @@ public partial class MainWindowViewModel : ObservableObject
 
         GameConfig = new GameConfigViewModel(gameSupportService, gameDiscoveryService, logService);
         ModList    = new ModListViewModel();
-        Overrides  = new OverridesViewModel(ModList, OpenFolder);
         Inspector  = new ModInspectorViewModel(logService);
         Tools      = new ExternalToolsViewModel(processService, vfsOrchestrator, logService, globalToolService);
 
@@ -223,7 +236,7 @@ public partial class MainWindowViewModel : ObservableObject
         ProfileManager.BuildSaveData  = () => Profiles.BuildCurrentProfile(ProfileManager.CurrentProfileName ?? "Untitled");
         ProfileManager.IsVfsMounted   = () => Vfs.IsVfsMounted;
         ProfileManager.PrepareCopy    = CopyCaptureFoldersAsync;
-        ProfileManager.DiscardWhatIsOnlyMine = () => RemoveModsAsync(ModList.Overrides.ToList());
+        ProfileManager.DiscardWhatIsOnlyMine = () => RemoveModsAsync(ModList.AllMods.Where(m => m.IsOverwrite).ToList());
         ProfileManager.CurrentGameId  = () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : null;
         ProfileManager.ProfileLoaded = async p =>
         {
@@ -276,17 +289,17 @@ public partial class MainWindowViewModel : ObservableObject
         Inspector.Promote        = PromoteCapturedAsync;
         Inspector.ReturnToOrigin = ReturnCapturedAsync;
 
-        ModList.SelectedModChanged += mod =>
+        ModList.SelectedModChanged += mod => { if (!_isInspecting) ShowInInspector(mod); };
+        ModList.PropertyChanged += (_, e) =>
         {
-            if (mod != null) Overrides.Selected = null;
-            ShowInInspector(mod);
+            if (e.PropertyName == nameof(ModListViewModel.DisplayedMods)) _sessionState.NotifyModsChanged();
         };
-
-        Overrides.Inspect = folder =>
+        Inspector.PropertyChanged += (_, e) =>
         {
-            ModList.SelectedMod = null;
-            ShowInInspector(folder);
+            if (e.PropertyName == nameof(ModInspectorViewModel.Mod)) _sessionState.NotifyInspectedModChanged();
         };
+        _sessionState.ReadInspectedMod = () => Inspector.Mod;
+        _sessionState.InspectAction    = mod => Inspect(mod as Mod);
 
         Tools.IsVfsMounted   = () => Vfs.IsVfsMounted;
         Tools.EnsureMounted  = () => Vfs.HoldForLaunchAsync();

@@ -44,6 +44,20 @@ public interface IModManagerState
     string?                 NexusDomain         { get; }
     string?                 CurrentProfileName  { get; }
 
+    /// <summary>
+    /// Raised on the UI thread when <see cref="AllMods"/>, its order, or a mod in it may have changed.
+    /// </summary>
+    event Action? ModsChanged;
+
+    /// <summary>
+    /// The mod the inspector is showing, or null when it is showing none. Setting it shows that one,
+    /// selecting it in the mod list when it is there. UI thread only.
+    /// </summary>
+    IModInfo?               InspectedMod        { get; set; }
+
+    /// <summary>Raised on the UI thread when <see cref="InspectedMod"/> changes.</summary>
+    event Action? InspectedModChanged;
+
     /// <summary>The installations CMM manages.</summary>
     IReadOnlyList<ManagedGame> Games            { get; }
 
