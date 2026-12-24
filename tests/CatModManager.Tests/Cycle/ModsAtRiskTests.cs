@@ -7,6 +7,7 @@ using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
+using CatModManager.VirtualFileSystem;
 using Xunit;
 
 namespace CatModManager.Tests.Cycle;
@@ -42,7 +43,75 @@ public sealed class ModsAtRiskTests : IDisposable
             Assert.NotNull(await _recipes.LoadAsync(CycleRig.GameId, PathOf(name)));
     }
 
+    [AvaloniaFact]
+    public async Task RefreshRemovesNothingAndSavingKeepsTheRecipes()
+    {
+        var app = await StartAsync();
+        EmptyTheModsFolder();
+
+        await app.RefreshCommand.ExecuteAsync(null);
+
+        Assert.Contains("empty", app.StatusMessage);
+        Assert.Contains(_rig.Mods, File.ReadAllText(Path.Combine(_root, "cmm.log")));
+        await app.ProfileManager.SaveProfile();
+        await AssertNothingWasLostAsync(app);
+    }
+
+    [AvaloniaFact]
+    public async Task TheScanAfterAProfileLoadsRemovesNothing()
+    {
+        var app = await StartAsync();
+        var other = await _rig.Profiles.SaveProfileAsync(new Profile { Name = "Other", GameId = CycleRig.GameId });
+        await app.ProfileManager.RefreshListAsync(_profile);
+        EmptyTheModsFolder();
+
+        Assert.True(await app.ProfileManager.SwitchToAsync(other));
+        await app.ProfileManager.SaveProfile();
+
+        await AssertNothingWasLostAsync(app);
+    }
+
+    /// <summary>The unmount puts what it captured into the mods folder, so it is not bare by then.</summary>
+    [AvaloniaFact]
+    public async Task TheScanAfterAnUnmountRemovesNothing()
+    {
+        const string written = "written-by-the-game.sav";
+        var app = await StartAsync();
+        Assert.True((await app.Vfs.MountAsync()).IsSuccess);
+        EmptyTheModsFolder();
+        await _rig.Decisions.RememberAsync(CycleRig.GameId, written, FileDisposition.Capture);
+        CycleRig.Write(Path.Combine(_rig.Data, written), "save");
+
+        Assert.True((await app.Vfs.UnmountAsync()).IsSuccess);
+        await app.ProfileManager.FinishSavesAsync();
+
+        Assert.True(File.Exists(Path.Combine(_rig.Capture, written)));
+        Assert.Contains(app.Library.AllMods, m => m.IsOverwrite && m.ModRootPath == _rig.Capture);
+        await AssertNothingWasLostAsync(app);
+    }
+
+    [AvaloniaFact]
+    public async Task AFolderThatCannotBeReadRemovesNothing()
+    {
+        if (OperatingSystem.IsWindows()) return;
+        var app = await StartAsync();
+        var mode = File.GetUnixFileMode(_rig.Mods);
+        File.SetUnixFileMode(_rig.Mods, UnixFileMode.None);
+
+        try { await app.RefreshCommand.ExecuteAsync(null); }
+        finally { File.SetUnixFileMode(_rig.Mods, mode); }
+
+        Assert.Contains("could not be read", app.StatusMessage);
+        await app.ProfileManager.SaveProfile();
+        await AssertNothingWasLostAsync(app);
+    }
+
     private string PathOf(string mod) => Path.Combine(_rig.Mods, mod);
+
+    private void EmptyTheModsFolder()
+    {
+        foreach (var folder in Directory.GetDirectories(_rig.Mods)) Directory.Delete(folder, true);
+    }
 
     /// <summary>The application, open on a profile with two mods installed from a package.</summary>
     private async Task<MainWindowViewModel> StartAsync()
@@ -63,5 +132,17 @@ public sealed class ModsAtRiskTests : IDisposable
         Assert.True(await app.ProfileManager.SwitchToAsync(_profile));
         await app.ProfileManager.FinishSavesAsync();
         return app;
+    }
+
+    private async Task AssertNothingWasLostAsync(MainWindowViewModel app)
+    {
+        Assert.Equal(["Water", "Stone"], app.Library.AllMods.Where(m => !m.IsOverwrite).Select(m => m.Name));
+
+        var saved = (await _rig.Profiles.LoadProfileAsync(_profile))!.Mods
+            .Where(m => m.ModRootPath != _rig.Capture).ToList();
+        Assert.Equal([("Water", true), ("Stone", true)], saved.Select(m => (m.Name, m.IsEnabled)));
+
+        foreach (var name in new[] { "Water", "Stone" })
+            Assert.NotNull(await _recipes.LoadAsync(CycleRig.GameId, PathOf(name)));
     }
 }

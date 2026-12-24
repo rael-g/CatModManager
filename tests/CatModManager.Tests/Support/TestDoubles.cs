@@ -95,6 +95,11 @@ public class MockFileService : StubFileService
     public List<string> DeletedDirectories { get; } = new();
     public List<(string From, string To)> CopiedDirectories { get; } = new();
 
+    /// <summary>What any folder is told to hold.</summary>
+    public string[] Folders { get; set; } = [];
+
+    public override string[] GetDirectories(string path) => Folders;
+
     public override bool FileExists(string path)      => ForceExists;
     public override bool DirectoryExists(string path) => ForceExists;
 
