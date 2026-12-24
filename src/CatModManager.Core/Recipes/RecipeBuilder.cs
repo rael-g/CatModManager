@@ -120,6 +120,8 @@ public static class RecipeBuilder
             Result = Kept(entry.Result,
                 entry.Result?.Any(m => privacy.IsPrivate(m.Source) || privacy.IsPrivate(m.Destination)) ?? false,
                 "the list of files"),
+            Contents = Kept(entry.Contents,
+                entry.Contents?.Any(f => privacy.IsPrivate(f.Destination)) ?? false, "the list of files"),
             Choices = Kept(entry.Choices,
                 entry.Choices is { } choices
                 && (privacy.IsPrivate(choices.Installer) || privacy.IsPrivateData(choices.Data)),

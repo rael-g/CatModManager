@@ -140,10 +140,11 @@ public sealed record ImportPlan(
     {
         var refused = mod.Packages.SelectMany(p => p.Result ?? [])
             .SelectMany(m => new[] { m.Source, m.Destination })
+            .Concat(mod.Packages.SelectMany(p => p.Contents ?? []).Select(f => f.Destination))
             .FirstOrDefault(path => !RecipeRules.Takes(path, windows));
         return refused == null
             ? (mod, null)
-            : (mod with { Packages = mod.Packages.Select(p => p with { Result = null }).ToList() },
+            : (mod with { Packages = mod.Packages.Select(p => p with { Result = null, Contents = null }).ToList() },
                $"'{refused}' is a name this system does not accept");
     }
 

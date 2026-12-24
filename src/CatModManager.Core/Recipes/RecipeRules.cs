@@ -92,6 +92,14 @@ internal static class RecipeRules
 
             foreach (var move in package.Result ?? []) CheckMove(move);
 
+            Require(package.Result == null || package.Contents == null, $"'{name}' has two lists of files");
+            foreach (var content in package.Contents ?? [])
+            {
+                Require(content != null && !string.IsNullOrEmpty(content.Destination) && content.Md5 != null
+                        && IsHex(content.Md5, 32), $"a file of '{name}' has no destination or hash");
+                CheckStays(content!.Destination);
+            }
+
             if (package.LocalFile is { } local)
             {
                 CheckPath(local, limits);
@@ -100,10 +108,15 @@ internal static class RecipeRules
             }
 
             if (package.Page is { } page)
+            {
                 Require(page.Text != null && page.Text.Length <= MaxTextLength
-                        && Uri.TryCreate(page.Url, UriKind.Absolute, out var url)
-                        && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps),
+                        && (page.Url != null || IsText(page.Text, MaxTextLength)),
+                        $"the instructions of '{name}' are missing");
+                Require(page.Url == null
+                        || (Uri.TryCreate(page.Url, UriKind.Absolute, out var url)
+                            && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps)),
                         $"the page of '{name}' is not a web address");
+            }
         }
     }
 

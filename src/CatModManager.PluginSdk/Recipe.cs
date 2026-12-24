@@ -71,6 +71,13 @@ public sealed record RecipePackageEntry
     /// </summary>
     public IReadOnlyList<FileMove>? Result { get; init; }
 
+    /// <summary>
+    /// Instead of <see cref="Result"/>, when only the files of the mod folder are known: each is taken
+    /// from whichever file of the package has its content. When the package lacks one of them, the
+    /// mod counts as having no result.
+    /// </summary>
+    public IReadOnlyList<RecipeContentFile>? Contents { get; init; }
+
     /// <summary>The answers for the installer, used when there is no <see cref="Result"/>.</summary>
     public InstallerChoices? Choices { get; init; }
 
@@ -88,9 +95,17 @@ public sealed record RecipePackageEntry
 /// <param name="Sha256">In hexadecimal, as <paramref name="Md5"/> is.</param>
 public sealed record RecipePackageFile(string Name, long? Size = null, string? Sha256 = null, string? Md5 = null);
 
-/// <param name="Url">An http or https address, opened only when the user clicks it.</param>
-/// <param name="Text">What the user has to do there.</param>
-public sealed record RecipePage(string Url, string Text);
+/// <param name="Url">
+/// An http or https address, opened only when the user clicks it, or null when there are only
+/// instructions.
+/// </param>
+/// <param name="Text">What the user has to do. May be "" when there is an address.</param>
+public sealed record RecipePage(string? Url, string Text);
+
+/// <summary>One file of a mod folder, known by its content.</summary>
+/// <param name="Destination">Its path in the mod folder.</param>
+/// <param name="Md5">In hexadecimal.</param>
+public sealed record RecipeContentFile(string Destination, string Md5);
 
 /// <param name="Name">What the mount point is called.</param>
 /// <param name="Path">

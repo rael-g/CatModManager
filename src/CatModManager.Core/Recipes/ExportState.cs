@@ -27,7 +27,7 @@ public static class ExportStates
 
     /// <summary>A result is of no use when neither a source nor a hash says which file it is of.</summary>
     private static ExportState Of(RecipePackageEntry package) =>
-        (package.Origin != null, package.Result != null) switch
+        (package.Origin != null, package.Result != null || package.Contents != null) switch
         {
             (true, true) => ExportState.Complete,
             (true, false) => ExportState.NoResult,
