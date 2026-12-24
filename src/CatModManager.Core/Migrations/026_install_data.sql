@@ -1,8 +1,9 @@
 -- How each mod of a game was installed, and the hashes of the packages already read.
 -- No column holds an absolute path.
 
-CREATE TABLE mod_recipes (
-    game_mod_id    INTEGER PRIMARY KEY REFERENCES game_mods(id) ON DELETE CASCADE,
+CREATE TABLE mod_install_data (
+    game_mod_id    INTEGER NOT NULL REFERENCES game_mods(id) ON DELETE CASCADE,
+    position       INTEGER NOT NULL,
     package_name   TEXT,
     package_size   INTEGER,
     package_sha256 TEXT,
@@ -10,8 +11,11 @@ CREATE TABLE mod_recipes (
     source         TEXT,
     reference      TEXT,
     result         TEXT,
+    files          TEXT,
+    installed_at   INTEGER,
     installer      TEXT,
-    choices        TEXT
+    choices        TEXT,
+    PRIMARY KEY (game_mod_id, position)
 );
 
 CREATE TABLE package_hashes (

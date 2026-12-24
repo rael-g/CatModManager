@@ -43,7 +43,7 @@ public static class ModFolderReconciler
         var onDisk = new HashSet<string>(scanned.Select(m => PathKey(m.ModRootPath)), StringComparer.Ordinal);
         var known  = new HashSet<string>(existing.Select(m => PathKey(m.ModRootPath)), StringComparer.Ordinal);
 
-        var removed = existing.Where(m => removeMissing && !m.IsInstalling
+        var removed = existing.Where(m => removeMissing && !m.AwaitsFirstInstall && !m.IsInstalling
                                           && !onDisk.Contains(PathKey(m.ModRootPath))).ToList();
 
         if (overwrites is { Count: > 0 })

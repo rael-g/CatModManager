@@ -37,6 +37,19 @@ public partial class ProfileManagerViewModel : ViewModelBase
     private sealed record OnScreen(long ProfileId, long? GameId);
 
 
+    /// <summary>Runs <paramref name="change"/> once everything asked to be saved so far is written.</summary>
+    /// <returns>Done when it has run. A failure is logged.</returns>
+    public Task AfterSaves(Func<Task> change) => _saves = RunAfterAsync(_saves, change);
+
+    private async Task RunAfterAsync(Task earlier, Func<Task> change)
+    {
+        await earlier;
+        await _lock.WaitAsync();
+        try { await change(); }
+        catch (Exception ex) { _logService.LogError("Could not update the mods of the game", ex); }
+        finally { _lock.Release(); }
+    }
+
     /// <summary>
     /// Puts a loaded profile on screen. From here on, what is saved is saved under its id, so the
     /// list on screen has to be its own by the time this returns.

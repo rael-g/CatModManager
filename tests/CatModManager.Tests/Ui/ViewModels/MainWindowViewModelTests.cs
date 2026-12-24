@@ -79,8 +79,8 @@ public class MainWindowViewModelTests : IDisposable
 
     /// <summary>
     /// An unreachable mods folder scans as empty, and an empty scan is indistinguishable from "the
-    /// user deleted every mod". Acting on it removes every mod from the list, and saving the profile
-    /// then drops their inventory rows for good — a library on an external drive that did not come
+    /// user deleted every mod". Acting on it removes every mod from the list and from the game,
+    /// for good: a library on an external drive that did not come
     /// up would be enough.
     /// </summary>
     [Fact]

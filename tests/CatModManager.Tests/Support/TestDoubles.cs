@@ -81,7 +81,7 @@ public class MockModManagementService : IModManagementService
 
     public Task<string> InstallModFromMappingAsync(
         string archive, string name, string target, FileMapping map, string? only = null,
-        IProgress<double>? progress = null, CancellationToken ct = default, ICollection<FileMove>? copied = null)
+        IProgress<double>? progress = null, CancellationToken ct = default, ICollection<FileMove>? copied = null, OverMod? over = null)
         => Task.FromResult(ResultPath ?? target);
 
 }
@@ -224,6 +224,7 @@ public class NullHardlinkStateStore : IHardlinkStateStore
     public virtual void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) { }
     public virtual IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => Array.Empty<HardlinkStateEntry>();
     public virtual void Replace(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) { }
+    public virtual void Restamp(IReadOnlyDictionary<string, DateTime> changedAtByDestPath) { }
     public virtual void Clear(string? mountPoint) { }
     public virtual void BeginMount(string mountPoint, DateTime startedAtUtc) { }
     public virtual DateTime? MountStart(string mountPoint) => null;
@@ -257,6 +258,14 @@ public class MemoryHardlinkStateStore : IHardlinkStateStore
         if (!_entries.TryGetValue(mountPoint, out var list))
             _entries[mountPoint] = list = new List<HardlinkStateEntry>();
         list.AddRange(entries);
+    }
+
+    public void Restamp(IReadOnlyDictionary<string, DateTime> changedAtByDestPath)
+    {
+        foreach (var list in _entries.Values)
+            for (var i = 0; i < list.Count; i++)
+                if (changedAtByDestPath.TryGetValue(list[i].DestPath, out var changed))
+                    list[i] = list[i] with { ChangedAt = changed };
     }
 
     public void Replace(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) =>

@@ -546,6 +546,25 @@ public partial class MainWindowViewModel : ObservableObject
         return names;
     }
 
+    private void DeleteModFiles(string path)
+    {
+        using var writes = Installer.Deployed?.Begin();
+        IEnumerable<string> files =
+            !_fileService.DirectoryExists(path) ? [path]
+            : new DirectoryInfo(path).LinkTarget != null ? []
+            : Directory.EnumerateFiles(path, "*", InstalledFiles.EveryFileButLinks);
+        var deleting = writes == null ? [] : files.Select(writes.Writing).ToList();
+        try
+        {
+            if (_fileService.DirectoryExists(path)) _fileService.DeleteDirectory(path, true);
+            else if (_fileService.FileExists(path)) _fileService.DeleteFile(path);
+        }
+        finally
+        {
+            foreach (var deleted in deleting) deleted?.Dispose();
+        }
+    }
+
     /// <summary>
     /// Takes mods off the list, off the disk and out of the game's inventory.
     ///
@@ -568,14 +587,10 @@ public partial class MainWindowViewModel : ObservableObject
                     // still carries the source archive as its ModRootPath, and deleting that wipes
                     // the user's download — the archive they would need to install it again.
                     if (!IsInsideModsFolder(mod.ModRootPath))
-                    {
-                        _logService.Log($"Removed '{mod.Name}' from the list only: '{mod.ModRootPath}' " +
-                                        "is outside the mods folder, so nothing was deleted.");
-                        continue;
-                    }
-
-                    if (_fileService.DirectoryExists(mod.ModRootPath)) await Task.Run(() => _fileService.DeleteDirectory(mod.ModRootPath, true));
-                    else if (_fileService.FileExists(mod.ModRootPath)) await Task.Run(() => _fileService.DeleteFile(mod.ModRootPath));
+                        _logService.Log($"Removed '{mod.Name}' without deleting anything: " +
+                                        $"'{mod.ModRootPath}' is outside the mods folder.");
+                    else
+                        await Task.Run(() => DeleteModFiles(mod.ModRootPath));
 
                     if (GameManager.CurrentGame is { Id: > 0 } game && !string.IsNullOrEmpty(mod.ModRootPath))
                     {
@@ -887,12 +902,26 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         ApplyChanges(result);
+        ForgetGoneMods(result.Removed);
 
         if (result.NothingRemovedBecause is { } why)
         {
             StatusMessage = why;
             _logService.Log(why);
         }
+    }
+
+    /// <summary>
+    /// The game forgets the mods a scan found gone, unless another profile has them. Queued behind
+    /// the saves, so that none taken before the scan brings them back.
+    /// </summary>
+    private void ForgetGoneMods(IReadOnlyList<Mod> removed)
+    {
+        if (removed.Count == 0 || CurrentGameId is not (> 0 and var gameId)) return;
+        if (ProfileManager.ShownProfileId is not { } profileId) return;
+
+        var paths = removed.Select(m => m.ModRootPath).ToList();
+        _ = ProfileManager.AfterSaves(() => _profileService.ForgetGoneModsAsync(gameId, profileId, paths));
     }
 
     private void ApplyChanges(ModReconcileResult result)
@@ -906,7 +935,7 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        // A save of the list half refilled would drop the missing mods, and their recipes, from the game.
+        // A save of the list half refilled would lose the order and the state of the missing mods.
         using (Library.HoldSaves())
         using (Library.SuppressUpdates())
         {

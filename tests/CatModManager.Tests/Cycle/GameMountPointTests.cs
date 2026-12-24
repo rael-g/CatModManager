@@ -46,7 +46,7 @@ public sealed class GameMountPointTests : IDisposable
             });
         _app = await App.StartAsync(_rig, management: management);
         var database = new AppDatabase(new TempPathService(_rig.AppData));
-        _app.Installer.Recipes = new RecipeRecorder(new SqliteModRecipeStore(database), new PackageHasher(database));
+        _app.Installer.InstallData = new InstallDataRecorder(new SqliteInstallDataStore(database), new PackageHasher(database));
         _app.GameConfig.UserMountPoints.Add(new MountPointDef { Id = Root, Name = "Game Root", Path = "" });
         _first = _app.ProfileManager.CurrentProfile!.Id;
     }
@@ -237,11 +237,11 @@ public sealed class GameMountPointTests : IDisposable
         public async Task<string> InstallModFromMappingAsync(
             string archivePath, string modName, string targetBaseDir, FileMapping fileMapping,
             string? overrideTargetPath = null, IProgress<double>? progress = null, CancellationToken ct = default,
-            ICollection<FileMove>? copied = null)
+            ICollection<FileMove>? copied = null, OverMod? over = null)
         {
             await meanwhile();
             return await inner.InstallModFromMappingAsync(
-                archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied);
+                archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied, over);
         }
     }
 }

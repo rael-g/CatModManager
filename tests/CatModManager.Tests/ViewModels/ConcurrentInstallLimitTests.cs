@@ -61,6 +61,56 @@ public class ConcurrentInstallLimitTests
         }
     }
 
+    [AvaloniaFact]
+    public async Task CancellingAnInstallThatWaitsItsTurnIsNotAFailure()
+    {
+        string modsFolder = Path.Combine(Path.GetTempPath(), "cmm-conc-" + Path.GetRandomFileName());
+        Directory.CreateDirectory(modsFolder);
+
+        try
+        {
+            var gameConfig = new GameConfigViewModel(new StubGameSupports(), new StubDiscovery(), new MockLogService())
+            {
+                ModsFolderPath = modsFolder
+            };
+            var library = new ModLibrary();
+            var management = new BlockingModManagement(modsFolder);
+            var installer = new ModInstallationCoordinator(
+                management, new StubScanner(), new LibArchiveExtractor(), new PhysicalFileService(), new MockLogService(),
+                new AppSessionState(), null, () => gameConfig, () => library,
+                (_, _) => { });
+
+            Task Install(string name) => installer.InstallModAtMountPointAsync(
+                TestArchive.At(Path.Combine(modsFolder, name + ".zip")), null);
+
+            Task[] running = [Install("One"), Install("Two")];
+            await Until(() => management.Started == 2);
+            var waiting = Install("Three");
+            await Until(() => library.AllMods.Any(m => m is { Name: "Three", IsInstalling: true }));
+
+            library.AllMods.Single(m => m.Name == "Three").CancelInstall();
+            await waiting;
+            var status = installer.StatusMessage;
+
+            management.ReleaseAll();
+            await Task.WhenAll(running);
+
+            Assert.Equal("Installation cancelled.", status);
+            Assert.DoesNotContain(library.AllMods, m => m.Name == "Three");
+            Assert.Equal(2, management.Started);
+        }
+        finally
+        {
+            Directory.Delete(modsFolder, recursive: true);
+        }
+    }
+
+    private static async Task Until(Func<bool> holds)
+    {
+        for (int i = 0; i < 1000 && !holds(); i++) await Task.Delay(5, TestContext.Current.CancellationToken);
+        Assert.True(holds());
+    }
+
     /// <summary>Blocks inside the install so overlap can be observed, then lets everything finish.</summary>
     private sealed class BlockingModManagement : IModManagementService
     {
@@ -97,7 +147,7 @@ public class ConcurrentInstallLimitTests
             while (value > seen && Interlocked.CompareExchange(ref target, value, seen) != seen);
         }
 
-        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default, ICollection<FileMove>? copied = null)
+        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default, ICollection<FileMove>? copied = null, OverMod? over = null)
             => RunAsync(n);
     }
 
