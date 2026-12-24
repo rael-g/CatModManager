@@ -46,26 +46,8 @@ public partial class GameConfigViewModel : ViewModelBase
     /// Combined view: game-defined (read-only) + user-defined mount points.
     /// Game-defined entries are marked <see cref="MountPointDef.IsGameDefined"/> = true.
     /// </summary>
-    public IReadOnlyList<MountPointDef> EffectiveMountPoints
-    {
-        get
-        {
-            var result = new List<MountPointDef>();
-
-            foreach (var mp in ActiveGameSupport?.GameDefinedMountPoints ?? [])
-            {
-                var userOverride = UserMountPoints.FirstOrDefault(u =>
-                    string.Equals(u.Id, mp.Id, StringComparison.OrdinalIgnoreCase));
-                result.Add(userOverride ?? mp);
-            }
-
-            foreach (var mp in UserMountPoints)
-                if (!result.Any(e => string.Equals(e.Id, mp.Id, StringComparison.OrdinalIgnoreCase)))
-                    result.Add(mp);
-
-            return result;
-        }
-    }
+    public IReadOnlyList<MountPointDef> EffectiveMountPoints =>
+        MountPointDef.Effective(ActiveGameSupport?.GameDefinedMountPoints ?? [], UserMountPoints);
 
     /// <summary>
     /// Game-defined mount points from the active game support (read-only; game TOML-defined).

@@ -7,7 +7,8 @@ using CatModManager.PluginSdk;
 namespace CatModManager.Core.Recipes;
 
 /// <summary>A mod the game already has, with the install data of each of its packages.</summary>
-public sealed record GameMod(long Id, string Name, string Version, IReadOnlyList<RecipePackageEntry> Packages);
+public sealed record GameMod(
+    long Id, string Name, string Version, IReadOnlyList<RecipePackageEntry> Packages, string Folder = "");
 
 public sealed record DownloadedFile(string Path, string? Sha256, string? Md5);
 

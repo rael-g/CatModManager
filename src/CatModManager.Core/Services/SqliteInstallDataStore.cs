@@ -91,6 +91,25 @@ public sealed class SqliteInstallDataStore : IInstallDataStore
         return (IReadOnlyList<InstallData>)packages;
     });
 
+    public IReadOnlyList<StoredMod> ModsOf(long gameId)
+    {
+        using var conn = _db.Open();
+        using var cmd  = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT id, mod_root_path, name, COALESCE(version, '') FROM game_mods
+            WHERE game_id = @g
+              AND mod_root_path NOT IN (SELECT folder_path FROM overwrite_folders WHERE game_id = @g)
+            ORDER BY id
+            """;
+        cmd.Parameters.AddWithValue("@g", gameId);
+        using var reader = cmd.ExecuteReader();
+
+        var mods = new List<StoredMod>();
+        while (reader.Read())
+            mods.Add(new StoredMod(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3)));
+        return mods;
+    }
+
     public IReadOnlyList<InstalledOrigin> OriginsOf(string source)
     {
         using var conn = _db.Open();
