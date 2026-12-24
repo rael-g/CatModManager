@@ -31,6 +31,9 @@ public partial class ModInstallationCoordinator : ObservableObject
 
     private readonly List<Task> _activeInstallTasks = new();
 
+    /// <summary>Cancelled by <see cref="CancelAll"/>, so no install under way starts another part.</summary>
+    private CancellationTokenSource _everything = new();
+
     /// <summary>
     /// How many mods may be extracting at once. Two, not one: extraction alternates between CPU and
     /// disk, so a second one fills the gaps, while a third mostly buys more peak memory. The
@@ -176,6 +179,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         (bool Answered, string? Folder) hint)
     {
         string sourcePath = request.Path;
+        var cancelled = _everything.Token;
         var ctx = new SimpleInstallContext(_gameConfigProvider().ModsFolderPath!,
             new LogServiceAdapter(_logService),
             request.Choices is { } chosen && chosen.Installer == installer.Name ? chosen.Data : null);
@@ -205,13 +209,20 @@ public partial class ModInstallationCoordinator : ObservableObject
 
         if (result.Parts.Count > 1) hint = default;
 
-        foreach (var part in result.Parts)
+        async Task InstallPartsAsync()
         {
-            var choices = part.Choices ?? result.Choices;
-            await Tracked(InstallOneAsync(request, part.Name ?? suggestedName, part.FileMapping,
-                                          part.MountPointId ?? mountPointId, hint,
-                                          choices == null ? null : new InstallerChoices(installer.Name, choices)));
+            foreach (var part in result.Parts)
+            {
+                if (cancelled.IsCancellationRequested) return;
+
+                var choices = part.Choices ?? result.Choices;
+                await InstallOneAsync(request, part.Name ?? suggestedName, part.FileMapping,
+                                      part.MountPointId ?? mountPointId, hint,
+                                      choices == null ? null : new InstallerChoices(installer.Name, choices));
+            }
         }
+
+        await Tracked(InstallPartsAsync());
     }
 
     /// <summary>
@@ -426,6 +437,10 @@ public partial class ModInstallationCoordinator : ObservableObject
 
     public void CancelAll()
     {
+        var everything = _everything;
+        _everything = new();
+        everything.Cancel();
+
         var installingMods = _libraryProvider().AllMods.Where(m => m.IsInstalling).ToList();
         foreach (var mod in installingMods) mod.CancelInstall();
     }
