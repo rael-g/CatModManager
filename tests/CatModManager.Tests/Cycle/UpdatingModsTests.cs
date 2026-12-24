@@ -149,6 +149,19 @@ public sealed class UpdatingModsTests : IDisposable
         Assert.NotNull(new DirectoryInfo(Full(mod, "textures")).LinkTarget);
     }
 
+    [AvaloniaFact]
+    public async Task ACaptureFolderIsNeverUpdated()
+    {
+        var capture = Path.Combine(Mods, "Mod");
+        Write(capture, "captured.sav", "c");
+        _library.AllMods.Add(new Mod("Mod", capture, 1) { IsOverwrite = true });
+
+        await InstallAsync(new InstallRequest(Package(1, ("a", "1"))) { Name = "Mod" }, named: false);
+
+        Assert.Equal(["captured.sav=c"], Tree(capture));
+        Assert.Equal(2, _library.AllMods.Count);
+    }
+
     private async Task<string> InstallVersionAsync(int version, params (string Path, string Content)[] entries)
     {
         await InstallAsync(new InstallRequest(Package(version, entries)) { Name = "Mod" });
@@ -158,11 +171,12 @@ public sealed class UpdatingModsTests : IDisposable
     private Task UpdateAsync(string mod, int version, params (string Path, string Content)[] entries) =>
         InstallAsync(new InstallRequest(Package(version, entries)) { Name = "Mod", FolderToUpdate = mod });
 
-    private async Task InstallAsync(InstallRequest request)
+    private async Task InstallAsync(InstallRequest request, bool named = true)
     {
         if ((await _games.ListGamesAsync()).Count == 0)
             await _games.SaveGameAsync(new Game { DisplayName = "Game" });
-        await _installer.InstallAsync(request);
+        if (named) await _installer.InstallAsync(request);
+        else await _installer.InstallModAtMountPointAsync(request.Path, null);
     }
 
     private string Package(int version, params (string Path, string Content)[] entries)

@@ -126,7 +126,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                                        (bool Answered, string? Folder) hint)
     {
         var (answered, folder) = hint;
-        var installed = library.AllMods.Where(m => !IsFailedFirstInstall(m));
+        var installed = library.AllMods.Where(m => !IsFailedFirstInstall(m) && !m.IsOverwrite);
 
         if (answered)
             return folder == null ? null : installed.FirstOrDefault(m =>
