@@ -50,6 +50,9 @@ public enum SameModBy
     /// <summary>One side has no result.</summary>
     Package,
 
+    /// <summary>A side has no hash, and both came from the same origin.</summary>
+    Origin,
+
     /// <summary>Neither has a package.</summary>
     NameAndVersion,
 }
@@ -169,9 +172,9 @@ public sealed record ImportPlan(
             from mod in Keys(recipe[i].Packages, recipe[i].Name, recipe[i].Version).SelectMany(k => had[k]).Distinct()
             let same = Same(recipe[i], mod)
             where same != null
-            orderby same.Value.By, same.Value.ByOrigin,
+            orderby same,
                 string.Equals(mod.Name, recipe[i].Name, StringComparison.OrdinalIgnoreCase) ? 0 : 1, i
-            select (Index: i, Mod: mod, same.Value.By);
+            select (Index: i, Mod: mod, By: same.Value);
 
         var matches = new Dictionary<int, (GameMod, SameModBy)>();
         var used = new HashSet<long>();
@@ -202,12 +205,12 @@ public sealed record ImportPlan(
         if (packages[0].Origin is { } origin) yield return $"origin:{origin.Source}\n{origin.Reference}";
     }
 
-    private static (SameModBy By, bool ByOrigin)? Same(RecipeMod wanted, GameMod had)
+    private static SameModBy? Same(RecipeMod wanted, GameMod had)
     {
         if (!wanted.Packages.Any(IsIdentified) && !had.Packages.Any(IsIdentified))
             return string.Equals(wanted.Name, had.Name, StringComparison.OrdinalIgnoreCase)
                    && string.Equals(wanted.Version, had.Version, StringComparison.OrdinalIgnoreCase)
-                ? (SameModBy.NameAndVersion, false)
+                ? SameModBy.NameAndVersion
                 : null;
 
         if (wanted.Packages.Count != had.Packages.Count) return null;
@@ -226,7 +229,7 @@ public sealed record ImportPlan(
             if (one.Result == null || other.Result == null) by = SameModBy.Package;
             else if (!Moves(one).SequenceEqual(Moves(other), StringComparer.OrdinalIgnoreCase)) return null;
         }
-        return (by, byOrigin);
+        return byOrigin ? SameModBy.Origin : by;
     }
 
     private static bool HaveAHashInCommon(RecipePackageFile? one, RecipePackageFile? other) =>

@@ -180,7 +180,7 @@ public sealed class ImportPlanTests
         var plan = ImportPlan.For(recipe, target);
 
         Assert.Equal([1L, 2, null], plan.Mods.Select(m => m.Existing));
-        Assert.Equal([SameModBy.Package, SameModBy.Package], plan.Mods.Take(2).Select(m => m.SameBy!.Value));
+        Assert.Equal([SameModBy.Origin, SameModBy.Origin], plan.Mods.Take(2).Select(m => m.SameBy!.Value));
     }
 
     [Fact]
