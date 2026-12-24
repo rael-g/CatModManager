@@ -553,6 +553,25 @@ public partial class MainWindowViewModel : ObservableObject
     /// way to get rid of one is to delete the profile it belongs to, or to empty it by hand.
     /// </summary>
     /// <returns>False when something went wrong, which is also logged and shown.</returns>
+    private void DeleteModFiles(string path)
+    {
+        var writes = Installer.Deployed?.Begin();
+        IEnumerable<string> files =
+            !_fileService.DirectoryExists(path) ? [path]
+            : new DirectoryInfo(path).LinkTarget != null ? []
+            : Directory.EnumerateFiles(path, "*", InstalledFiles.EveryFileButLinks);
+        var deleting = writes == null ? [] : files.Select(writes.Writing).ToList();
+        try
+        {
+            if (_fileService.DirectoryExists(path)) _fileService.DeleteDirectory(path, true);
+            else if (_fileService.FileExists(path)) _fileService.DeleteFile(path);
+        }
+        finally
+        {
+            foreach (var deleted in deleting) deleted?.Dispose();
+        }
+    }
+
     public async Task<bool> RemoveModsAsync(IReadOnlyList<Mod> toRemove)
     {
         if (toRemove.Count == 0) return true;
@@ -570,10 +589,8 @@ public partial class MainWindowViewModel : ObservableObject
                     if (!IsInsideModsFolder(mod.ModRootPath))
                         _logService.Log($"Removed '{mod.Name}' without deleting anything: " +
                                         $"'{mod.ModRootPath}' is outside the mods folder.");
-                    else if (_fileService.DirectoryExists(mod.ModRootPath))
-                        await Task.Run(() => _fileService.DeleteDirectory(mod.ModRootPath, true));
-                    else if (_fileService.FileExists(mod.ModRootPath))
-                        await Task.Run(() => _fileService.DeleteFile(mod.ModRootPath));
+                    else
+                        await Task.Run(() => DeleteModFiles(mod.ModRootPath));
 
                     if (GameManager.CurrentGame is { Id: > 0 } game && !string.IsNullOrEmpty(mod.ModRootPath))
                     {

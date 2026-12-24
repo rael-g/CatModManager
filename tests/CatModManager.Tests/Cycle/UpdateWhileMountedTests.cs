@@ -30,6 +30,33 @@ public sealed class UpdateWhileMountedTests : IDisposable
     [InlineData(SameNameAnswer.Join)]
     public async Task OnlyWhatTheGameWroteIsReported(SameNameAnswer answer)
     {
+        var (rig, app) = await StartMountedAsync();
+        File.WriteAllText(Path.Combine(rig.Data, "played.esp"), "written by the game");
+        var mod = app.Library.AllMods.Single();
+
+        app.Installer.AskSameName = _ => Task.FromResult(answer);
+        await app.Installer.InstallAsync(new InstallRequest(Package(2, "rewritten.esp")) { Name = mod.Name });
+        Assert.Null(mod.InstallError);
+        Assert.True((await app.Vfs.UnmountAsync()).IsSuccess);
+
+        var reported = _lines.Where(line => line.Contains("was written to while it was deployed")).ToList();
+        Assert.Contains("'played.esp'", Assert.Single(reported));
+    }
+
+    [AvaloniaFact]
+    public async Task RemovingAModReportsNothingOfIt()
+    {
+        var (_, app) = await StartMountedAsync();
+
+        Assert.True(await app.RemoveModsAsync([app.Library.AllMods.Single()]));
+        Assert.True((await app.Vfs.UnmountAsync()).IsSuccess);
+
+        Assert.DoesNotContain(_lines, line => line.Contains("was written to while it was deployed"));
+    }
+
+    /// <summary>A mod of three files, deployed.</summary>
+    private async Task<(CycleRig, MainWindowViewModel)> StartMountedAsync()
+    {
         var rig = new CycleRig(_root);
         rig.Log.OnLog += entry => _lines.Add(entry.Text);
         await rig.CreateGameAsync();
@@ -42,19 +69,11 @@ public sealed class UpdateWhileMountedTests : IDisposable
         app.Installer.Deployed = deployed;
 
         await app.Installer.InstallAsync(new InstallRequest(Package(1, "rewritten.esp", "dropped.esp", "played.esp")));
-        var mod = app.Library.AllMods.Single();
-        mod.IsEnabled = true;
+        app.Library.AllMods.Single().IsEnabled = true;
         await app.ProfileManager.FinishSavesAsync();
         Assert.True((await app.Vfs.MountAsync()).IsSuccess);
 
-        File.WriteAllText(Path.Combine(rig.Data, "played.esp"), "written by the game");
-        app.Installer.AskSameName = _ => Task.FromResult(answer);
-        await app.Installer.InstallAsync(new InstallRequest(Package(2, "rewritten.esp")) { Name = mod.Name });
-        Assert.Null(mod.InstallError);
-        Assert.True((await app.Vfs.UnmountAsync()).IsSuccess);
-
-        var reported = _lines.Where(line => line.Contains("was written to while it was deployed")).ToList();
-        Assert.Contains("'played.esp'", Assert.Single(reported));
+        return (rig, app);
     }
 
     private string Package(int version, params string[] entries)
