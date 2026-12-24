@@ -14,7 +14,8 @@ namespace CatModManager.Tests.Cycle;
 internal static class App
 {
     /// <summary>The application over the rig's database, as opening it and waiting for it leaves it.</summary>
-    public static async Task<MainWindowViewModel> StartAsync(CycleRig rig, AppSessionState? session = null)
+    public static async Task<MainWindowViewModel> StartAsync(
+        CycleRig rig, AppSessionState? session = null, IProfileService? profiles = null, IModScanner? scanner = null)
     {
         var files = new PhysicalFileService();
         var paths = new TempPathService(rig.AppData);
@@ -22,7 +23,7 @@ internal static class App
         var processes = new ProcessService(rig.Log);
 
         var app = new MainWindowViewModel(
-            new LocalModScanner(files), rig.Profiles, rig.Games,
+            scanner ?? new LocalModScanner(files), profiles ?? rig.Profiles, rig.Games,
             new ModManagementService(files, rig.Log, new LibArchiveExtractor()), new LibArchiveExtractor(),
             processes, rig.Vfs, new GameLaunchService(processes, rig.Log), files, paths, rig.Log,
             new MockConfigService(), supports, new GameDiscoveryService(supports, []),
@@ -36,10 +37,6 @@ internal static class App
         app.Vfs.ConfirmUnmountOnClose = _ => Task.FromResult(true);
         app.Vfs.ConfirmSwitchingMount = _ => Task.FromResult(true);
         app.Vfs.ReviewAppearedFiles = _ => Task.CompletedTask;
-
-        // Drains the saves that setting up queued: one still waiting when a test switches profile
-        // writes the old list under the new one.
-        await app.ProfileManager.SaveProfile();
 
         return app;
     }

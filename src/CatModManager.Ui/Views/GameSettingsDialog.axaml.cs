@@ -79,7 +79,7 @@ public partial class GameSettingsDialog : Window
         {
             scan = await vm.ScanModsFolderAsync(chosenModsFolder);
             if (scan is not { } proposed) { vm.GameConfig.ModsFolderPath = opened.ModsFolderPath; modsFolderMoved = false; }
-            else if (proposed.Added.Count > 0 || proposed.Removed.Count > 0)
+            else if (!vm.IsStale(proposed) && (proposed.Added.Count > 0 || proposed.Removed.Count > 0))
             {
                 bool confirmed = await CmmAsk.ConfirmAsync(this,
                     "Adopt this mods folder?",
