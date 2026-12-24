@@ -10,6 +10,7 @@
   <Folder Name="/src/plugins/">
     <Project Path="src/plugins/CmmPlugin.BethesdaTools/CmmPlugin.BethesdaTools.csproj" />
     <Project Path="src/plugins/CmmPlugin.FomodInstaller/CmmPlugin.FomodInstaller.csproj" />
+    <Project Path="src/plugins/CmmPlugin.NexusCollections/CmmPlugin.NexusCollections.csproj" />
     <Project Path="src/plugins/CmmPlugin.NexusMods/CmmPlugin.NexusMods.csproj" />
     <Project Path="src/plugins/CmmPlugin.REEngine/CmmPlugin.REEngine.csproj" />
     <Project Path="src/plugins/CmmPlugin.SaveManager/CmmPlugin.SaveManager.csproj" />
