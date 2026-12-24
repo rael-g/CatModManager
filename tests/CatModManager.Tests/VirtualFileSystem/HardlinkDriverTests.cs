@@ -40,6 +40,26 @@ public class HardlinkDriverTests : IDisposable
 
 
     [Fact]
+    public void DisposingAnUnmountedDriverLeavesOtherMountsAlone()
+    {
+        var sourceFile = Path.Combine(_modDir, "pak.pak");
+        File.WriteAllText(sourceFile, "mod content");
+        var otherGame = Path.Combine(_root, "OtherGame");
+        Directory.CreateDirectory(otherGame);
+
+        var other = new HardlinkDriver(_store, null, BackupFolder.RootFor(otherGame, "Game Root"));
+        other.Mount(otherGame, SingleFileFs("pak.pak", sourceFile));
+        var driver = NewDriver();
+        driver.Mount(_gameDir, SingleFileFs("pak.pak", sourceFile));
+
+        driver.Unmount();
+        driver.Dispose();
+
+        Assert.True(File.Exists(Path.Combine(otherGame, "pak.pak")), "The other mount was taken down.");
+        other.Unmount();
+    }
+
+    [Fact]
     public void Mount_CreatesHardLink_InGameDir()
     {
         var sourceFile = Path.Combine(_modDir, "pak.pak");

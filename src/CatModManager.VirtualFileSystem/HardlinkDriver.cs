@@ -356,7 +356,11 @@ public class HardlinkDriver : IFileSystemDriver
         return Path.Combine(_backupRoot, rel);
     }
 
-    public void Dispose() => Unmount();
+    public void Dispose()
+    {
+        // Unmount on a driver with nothing mounted takes out every session the store knows.
+        if (_isMounted) Unmount();
+    }
 
     /// <param name="createdDirs">
     /// Destination directories already created. <see cref="Directory.CreateDirectory"/> is a syscall
