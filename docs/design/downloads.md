@@ -101,7 +101,7 @@ belongs to no game is left out and logged. The same file in several profiles bec
 ## Collections
 
 They stay in the Nexus plugin, as a reference that `Expands`, until the last delivery of
-`mod-lists.md` moves them to a plugin of their own.
+`recipes.md` moves them to a plugin of their own.
 
 ## Not in this design
 
