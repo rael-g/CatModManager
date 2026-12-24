@@ -73,6 +73,20 @@ public sealed class DeleteDeployedGameTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task NotWhenItWasMountedWhileTheDeletionWasBeingConfirmed()
+    {
+        var (rig, _) = await AGameAsync();
+        var app = await App.StartAsync(rig);
+        app.GameManager.ConfirmDelete = async (_, _) =>
+        {
+            Assert.True((await app.Vfs.MountAsync()).IsSuccess);
+            return GameDeleteChoice.RecordOnly;
+        };
+
+        await AssertRefusedAsync(rig, app);
+    }
+
+    [AvaloniaFact]
     public async Task AMountOfAnotherGameDoesNotStandInTheWay()
     {
         var (rig, _) = await AGameAsync();

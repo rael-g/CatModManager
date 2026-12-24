@@ -162,15 +162,19 @@ public partial class GameManagerViewModel : ViewModelBase
         return true;
     }
 
+    private bool RefusedAsDeployed(Game game)
+    {
+        if (IsDeployed?.Invoke(game.Id) != true) return false;
+
+        _logService.Log("ERROR: Cannot delete a game while it is mounted. Unmount first.");
+        return true;
+    }
+
     public async Task DeleteGame()
     {
         if (CurrentGame is not { Id: > 0 } game) return;
 
-        if (IsDeployed?.Invoke(game.Id) == true)
-        {
-            _logService.Log("ERROR: Cannot delete a game while it is mounted. Unmount first.");
-            return;
-        }
+        if (RefusedAsDeployed(game)) return;
 
         var profiles = await _profileService.ListProfilesAsync(game.Id);
 
@@ -178,7 +182,8 @@ public partial class GameManagerViewModel : ViewModelBase
             ? GameDeleteChoice.RecordOnly
             : await ConfirmDelete.Invoke(game, profiles.Count);
 
-        if (choice == GameDeleteChoice.Cancel) return;
+        // Asked again: a launch can mount the game while the question is on screen.
+        if (choice == GameDeleteChoice.Cancel || RefusedAsDeployed(game)) return;
 
         await _gameService.DeleteGameAsync(game.Id);
 
