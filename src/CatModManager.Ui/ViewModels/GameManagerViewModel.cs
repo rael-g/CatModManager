@@ -90,8 +90,8 @@ public partial class GameManagerViewModel : ViewModelBase
     /// </summary>
     public Func<Task>? GameAdded;
 
-    /// <summary>Guard, same as the profile one: a game cannot be swapped out from under a mount.</summary>
-    public Func<bool>? IsVfsMounted;
+    /// <summary>Whether anything of a game is deployed, under any of its profiles.</summary>
+    public Func<long, bool>? IsDeployed;
 
     public GameManagerViewModel(IGameService gameService, IProfileService profileService,
                                 ILogService logService)
@@ -162,15 +162,19 @@ public partial class GameManagerViewModel : ViewModelBase
         return true;
     }
 
+    private bool RefusedAsDeployed(Game game)
+    {
+        if (IsDeployed?.Invoke(game.Id) != true) return false;
+
+        _logService.Log("ERROR: Cannot delete a game while it is mounted. Unmount first.");
+        return true;
+    }
+
     public async Task DeleteGame()
     {
         if (CurrentGame is not { Id: > 0 } game) return;
 
-        if (IsVfsMounted?.Invoke() == true)
-        {
-            _logService.Log("ERROR: Cannot delete a game while it is mounted. Unmount first.");
-            return;
-        }
+        if (RefusedAsDeployed(game)) return;
 
         var profiles = await _profileService.ListProfilesAsync(game.Id);
 
@@ -178,7 +182,8 @@ public partial class GameManagerViewModel : ViewModelBase
             ? GameDeleteChoice.RecordOnly
             : await ConfirmDelete.Invoke(game, profiles.Count);
 
-        if (choice == GameDeleteChoice.Cancel) return;
+        // Asked again: a launch can mount the game while the question is on screen.
+        if (choice == GameDeleteChoice.Cancel || RefusedAsDeployed(game)) return;
 
         await _gameService.DeleteGameAsync(game.Id);
 

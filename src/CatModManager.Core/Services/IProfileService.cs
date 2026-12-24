@@ -40,6 +40,13 @@ public interface IProfileService
     Task RenameProfileAsync(long profileId, string newName);
 
     /// <summary>
+    /// Puts a capture folder at the top of a profile's list, enabled, pinned and on the mount point
+    /// it captures out of, leaving every other entry as it is. A folder the profile already lists is
+    /// left as it is too, and a profile with no game has no list to take it.
+    /// </summary>
+    Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId);
+
+    /// <summary>
     /// Drops a mod from the game's inventory, and so from every profile of that game.
     ///
     /// Saving a profile cannot express this. That path prunes only what no other profile still

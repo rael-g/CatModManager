@@ -15,8 +15,14 @@ public interface IOverwriteRegistry
     /// <summary>Every capture folder of a game, by full folder path, mapped to its mount point id.</summary>
     Task<IReadOnlyDictionary<string, string>> LoadAsync(long gameId);
 
-    /// <summary>Records a folder as a capture folder. Repeating it updates the mount point.</summary>
-    Task RegisterAsync(long gameId, string folderPath, string mountPointId);
+    /// <summary>The profile recorded for each capture folder that has one, across every game.</summary>
+    Task<IReadOnlyList<(string Path, long ProfileId)>> OwnersAsync();
+
+    /// <summary>
+    /// Records a folder as a capture folder. Repeating it updates the mount point. A profile is
+    /// recorded only on a folder that has none: a folder never changes hands.
+    /// </summary>
+    Task RegisterAsync(long gameId, string folderPath, string mountPointId, long profileId = 0);
 
     /// <summary>
     /// Drops the record, for a folder that is gone. A row pointing at a deleted folder makes every

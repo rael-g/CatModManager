@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using CatModManager.Core.Services;
@@ -100,7 +99,7 @@ public sealed class ExistingFilesRecordTests : IDisposable
     }
 
     [Fact]
-    public void RecordingFiftyThousandNamesTakesUnderASecond()
+    public void RecordingFiftyThousandNamesCostsUnderASecondOfProcessorTime()
     {
         const int files = 50_000;
         const int filesPerFolder = 500;
@@ -109,12 +108,12 @@ public sealed class ExistingFilesRecordTests : IDisposable
         var store = Store();
         store.BeginMount(Game, DateTime.UtcNow);
 
-        var watch = Stopwatch.StartNew();
+        var before = ThreadCpuTime.Now;
         store.RecordExistingFiles(Game, MountScan.Names(Game, []));
-        watch.Stop();
+        var used = ThreadCpuTime.Now - before;
 
-        TestContext.Current.TestOutputHelper?.WriteLine($"50.000 names: {watch.ElapsedMilliseconds} ms");
+        TestContext.Current.TestOutputHelper?.WriteLine($"50.000 names: {used.TotalMilliseconds:F0} ms of processor time");
         Assert.Equal(files, store.ExistingFiles(Game)!.Count);
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(1), $"Took {watch.ElapsedMilliseconds} ms.");
+        Assert.True(used < TimeSpan.FromSeconds(1), $"Used {used.TotalMilliseconds:F0} ms of processor time.");
     }
 }

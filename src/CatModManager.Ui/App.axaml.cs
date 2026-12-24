@@ -133,7 +133,8 @@ public partial class App : Application
             driverFactory: null,
             dispositions: sp.GetRequiredService<IDispositionApplier>(),
             overwrites:   sp.GetRequiredService<IOverwriteRegistry>(),
-            pathRewriters: sp.GetRequiredService<UiExtensionHost>().PathRewriters));
+            pathRewriters: sp.GetRequiredService<UiExtensionHost>().PathRewriters,
+            profiles:     sp.GetRequiredService<IProfileService>()));
         services.AddSingleton<IGameLaunchService>(sp => new GameLaunchService(
             sp.GetRequiredService<IProcessService>(),
             sp.GetRequiredService<ILogService>(),

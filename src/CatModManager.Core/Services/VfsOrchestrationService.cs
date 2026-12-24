@@ -35,6 +35,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
     private readonly IDispositionApplier? _dispositions;
     private readonly IOverwriteRegistry?  _overwrites;
+    private readonly IProfileService?     _profiles;
+
+    /// <inheritdoc/>
+    public Func<MountOwner>? OpenProfile { private get; set; }
 
     /// <summary>
     /// One mount: every mount point deployed at once for one game and profile.
@@ -63,11 +67,20 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private readonly List<MountAftermath> _aftermath = new();
 
     /// <summary>
-    /// Mount points found already standing when the app opened. They have no
-    /// <see cref="CatVirtualFileSystem"/> behind them — nothing in this process deployed them — so
-    /// taking them down is driven from what was recorded.
+    /// Mount points standing with no <see cref="CatVirtualFileSystem"/> behind them: found already
+    /// standing when the app opened, or left by a mount that failed and could not take everything
+    /// back out. Taking them down is driven from what was recorded.
     /// </summary>
     private readonly List<string> _adopted = new();
+
+    /// <summary>
+    /// What has come down of the adopted mount points and is not surveyed yet. Outlives an unmount
+    /// that fails on a later one, which is when the record of those already down is gone from the
+    /// store.
+    /// </summary>
+    private readonly List<RevertedMount> _recovered      = new();
+    private readonly HashSet<string>     _recoveredPaths = new();
+    private readonly List<string>        _recoveredEdits = new();
 
     /// <summary>
     /// Where captures out of each mounted target are kept, by resolved target path, along with the
@@ -76,12 +89,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private readonly Dictionary<string, (string Root, string MountPointId)> _captureRoots = new();
 
     /// <summary>
-    /// Which game each mount point was deployed for, by resolved target path.
+    /// Which game and profile each mount point was deployed for, by resolved target path.
     ///
     /// The answers about what a session left belong to the game whose folder it was — so with more
     /// than one deployment standing, a single current game is the wrong thing to apply them against.
     /// </summary>
-    private readonly Dictionary<string, long> _gameIdByMountPoint = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MountOwner> _ownerByMountPoint = new(StringComparer.Ordinal);
 
     public IReadOnlyList<MountAftermath> PendingReview { get; private set; } = [];
 
@@ -128,7 +141,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         Func<string?, string?, IFileSystemDriver>? driverFactory = null,
         IDispositionApplier? dispositions = null,
         IOverwriteRegistry?  overwrites = null,
-        IReadOnlyList<IDeployPathRewriter>? pathRewriters = null)
+        IReadOnlyList<IDeployPathRewriter>? pathRewriters = null,
+        IProfileService?     profiles = null)
     {
         _resolver        = resolver;
         _stateStore      = stateStore;
@@ -137,6 +151,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         _pathRewriters   = pathRewriters ?? [];
         _dispositions    = dispositions;
         _overwrites      = overwrites;
+        _profiles        = profiles;
         _driverFactory   = driverFactory
             ?? ((target, backupRoot) =>
                     FileSystemFactory.CreateDriver(stateStore, target, logService.Log, backupRoot));
@@ -144,17 +159,17 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
     private void Collect(MountAftermath aftermath)
     {
-        lock (_aftermath) _aftermath.Add(aftermath);
+        lock (_aftermath) _aftermath.Add(aftermath with { GameId = GameIdOf(aftermath.MountPoint) });
     }
 
     /// <summary>
     /// Which game a mount point was deployed for. Zero when nothing says — a mount point this
-    /// session did not deploy and whose row named no game — which leaves its answers unapplied
-    /// rather than applied against the wrong memory.
+    /// session did not deploy and whose row named no game.
     /// </summary>
-    private long GameIdOf(string mountPoint) =>
-        _gameIdByMountPoint.TryGetValue(mountPoint, out var id) ? id
-            : _stateStore.OwnerOf(mountPoint)?.GameId ?? 0;
+    private long GameIdOf(string mountPoint) => OwnerOfDeployed(mountPoint)?.GameId ?? 0;
+
+    private MountOwner? OwnerOfDeployed(string mountPoint) =>
+        _ownerByMountPoint.TryGetValue(mountPoint, out var owner) ? owner : _stateStore.OwnerOf(mountPoint);
 
     /// <summary>
     /// Carries out what the user decided in an earlier session, and leaves the rest for whoever can
@@ -173,17 +188,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             _aftermath.Clear();
         }
 
-        var pending = new List<MountAftermath>();
+        var (pending, captured) = await ApplyToAsync(collected, 0, null);
 
-        CapturedWhileUnmounting = 0;
-
-        foreach (var group in collected.GroupBy(m => GameIdOf(m.MountPoint)))
-        {
-            var (stillPending, captured) = await ApplyToAsync([.. group], group.Key, null);
-            pending.AddRange(stillPending);
-            CapturedWhileUnmounting += captured;
-        }
-
+        CapturedWhileUnmounting = captured;
         PendingReview = pending;
     }
 
@@ -191,10 +198,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// Runs the memory over what is still pending, which is what turns answers just given in the
     /// review into files moved and deleted. What still has no answer stays pending.
     /// </summary>
+    /// <param name="gameId">
+    /// Whose decisions rule a mount that recorded no game. Any other is ruled by its own.
+    /// </param>
     /// <param name="captureRoots">
-    /// Where captures out of each mount point go, by resolved mount point path, for pending that
-    /// this instance did not mount — what a crashed session left is reviewed before anything is
-    /// mounted, so the folders it would capture into are not in hand yet.
+    /// Where captures out of each mount point go, by resolved mount point path, for a mount that
+    /// recorded no capture folder of its own, or whose profile no longer exists.
     /// </param>
     /// <returns>How many files were moved into a capture folder.</returns>
     public async Task<int> ApplyPendingAsync(
@@ -209,32 +218,33 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         IReadOnlyList<MountAftermath> mounts, long gameId,
         IReadOnlyDictionary<string, CaptureTarget>? captureRoots)
     {
-        if (_dispositions == null || gameId == 0) return (mounts, 0);
+        if (_dispositions == null) return (mounts, 0);
 
         var pending    = new List<MountAftermath>();
         int capturedAll = 0;
 
         foreach (var mount in mounts)
         {
-            bool known = _captureRoots.TryGetValue(mount.MountPoint, out var capture);
-
-            if (!known && _stateStore.CaptureTargetOf(mount.MountPoint) is { } recorded)
+            long ruling = mount.GameId != 0 ? mount.GameId : gameId;
+            if (ruling == 0)
             {
-                capture = recorded;
-                known   = true;
+                pending.Add(mount);
+                continue;
             }
 
-            if (captureRoots?.TryGetValue(mount.MountPoint, out var supplied) == true)
-            {
-                capture = (supplied.Root, supplied.MountPointId);
-                known   = true;
-            }
+            var (capture, ownerId, unseenProfile) = await CaptureFolderOfAsync(mount.MountPoint, captureRoots);
 
             var outcome = await _dispositions.ApplyAsync(
-                gameId, mount.MountPoint, known ? capture.Root : "", mount.Appeared);
+                ruling, mount.MountPoint, capture?.Root ?? "", mount.Appeared);
 
-            if (known && outcome.Captured > 0 && _overwrites != null)
-                await _overwrites.RegisterAsync(gameId, capture.Root, capture.MountPointId);
+            if (capture is { } into && outcome.Captured > 0)
+            {
+                if (_overwrites != null)
+                    await _overwrites.RegisterAsync(ruling, into.Root, into.MountPointId, ownerId);
+
+                if (unseenProfile is { } profileId)
+                    await _profiles!.AddCaptureFolderAsync(profileId, into.Root, into.MountPointId);
+            }
 
             capturedAll += outcome.Captured;
 
@@ -248,6 +258,48 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     }
 
 
+    /// <summary>
+    /// Where captures out of a mount point go: what was recorded for the mount, unless its profile is
+    /// gone, else what was supplied. OwnerId is the profile the folder is for, zero when that cannot
+    /// be told; UnseenProfile is set when the folder has to be added to that profile here, because
+    /// its list is not on screen.
+    /// </summary>
+    private async Task<(CaptureTarget? Capture, long OwnerId, long? UnseenProfile)> CaptureFolderOfAsync(
+        string mountPoint, IReadOnlyDictionary<string, CaptureTarget>? supplied)
+    {
+        var recorded = _captureRoots.TryGetValue(mountPoint, out var held)
+            ? held
+            : _stateStore.CaptureTargetOf(mountPoint);
+        var deployedFor = OwnerOfDeployed(mountPoint);
+
+        if (recorded is { } mine)
+        {
+            var target = new CaptureTarget(mine.Root, mine.MountPointId);
+
+            if (_profiles == null || deployedFor is not { } owner) return (target, 0, null);
+
+            var profile = (await _profiles.ListProfilesAsync(owner.GameId)).FirstOrDefault(
+                p => owner.ProfileId != 0 ? p.Id == owner.ProfileId : p.Name == owner.ProfileName);
+
+            if (profile != null)
+            {
+                bool onScreen = OpenProfile?.Invoke() is { } open && open.Matches(owner);
+                return (target, profile.Id, onScreen ? null : profile.Id);
+            }
+        }
+
+        if (supplied?.TryGetValue(mountPoint, out var fallback) != true) return (null, 0, null);
+
+        var shown = OpenProfile?.Invoke();
+        return (fallback, shown is { } s && s.GameId == deployedFor?.GameId ? s.ProfileId : 0, null);
+    }
+
+    public Task<string> CaptureFolderForAsync(string modsFolder, MountOwner owner, string mountPointId, bool unused = false) =>
+        _profiles == null || _overwrites == null || owner.GameId == 0
+            ? Task.FromResult(OverwriteFolder.PathFor(modsFolder, owner.ProfileName, mountPointId))
+            : new CaptureFolderLookup(_profiles, _overwrites, _stateStore)
+                .FindAsync(modsFolder, owner, mountPointId, unused);
+
     public IReadOnlyList<string> AdoptExistingMounts()
     {
         _adopted.Clear();
@@ -260,34 +312,35 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     }
 
     /// <summary>
-    /// Takes the links of mount points this instance did not deploy back out, and surveys what they
-    /// leave behind. Same work an unmount does, driven from what was recorded rather than from a
-    /// live <see cref="CatVirtualFileSystem"/> — which is all that separates a mount adopted from an
-    /// earlier session from one made in this one.
+    /// Takes the links of adopted mount points back out, and surveys what they leave behind. Same
+    /// work an unmount does, driven from what was recorded rather than from a live
+    /// <see cref="CatVirtualFileSystem"/>.
     /// </summary>
-    private void RevertAdopted(IReadOnlyList<string> mountPoints)
+    private void RevertAdopted(IReadOnlyList<string> mountPoints, List<Exception> failures)
     {
         if (mountPoints.Count == 0) return;
-
-        var reverted = new List<RevertedMount>();
-        var ours     = new HashSet<string>();
-        var edited   = new List<string>();
 
         foreach (var mountPoint in mountPoints)
         {
             // Read before the revert, which clears the row they are read from.
             if (_stateStore.OwnerOf(mountPoint) is { } owner)
-                _gameIdByMountPoint[mountPoint] = owner.GameId;
+                _ownerByMountPoint[mountPoint] = owner;
             if (_stateStore.CaptureTargetOf(mountPoint) is { } capture)
                 _captureRoots[mountPoint] = capture;
 
             var since  = _stateStore.MountStart(mountPoint);
             var names  = _stateStore.ExistingFiles(mountPoint);
             var driver = FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log);
-            driver.Recover(mountPoint);
+            try { driver.Recover(mountPoint); }
+            catch (Exception ex)
+            {
+                _logService.LogError($"[VFS] Unmount of '{mountPoint}' failed", ex);
+                failures.Add(ex);
+                continue;
+            }
 
-            foreach (var path in driver.RevertedPaths) ours.Add(path);
-            edited.AddRange(driver.EditedInPlace);
+            foreach (var path in driver.RevertedPaths) _recoveredPaths.Add(path);
+            _recoveredEdits.AddRange(driver.EditedInPlace);
 
             if (driver.RevertedPaths.Count == 0)
                 _logService.Log(
@@ -295,17 +348,23 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                     $"deployed there survived. What is in it cannot be told apart from what CMM put " +
                     $"there, so it is not surveyed.");
             else if (since != null)
-                reverted.Add(new RevertedMount(
+                _recovered.Add(new RevertedMount(
                     mountPoint, since.Value, driver.RewrittenGameFiles,
                     _stateStore.WorkingFolders(mountPoint), _stateStore.Unanswered(mountPoint), names));
 
             _adopted.Remove(mountPoint);
         }
 
-        EditedInPlace = edited;
+        if (failures.Count > 0) return;
 
-        foreach (var aftermath in MountSurvey.Run(reverted, ours, _logService.Log))
+        EditedInPlace = [.. _recoveredEdits];
+
+        foreach (var aftermath in MountSurvey.Run(_recovered, _recoveredPaths, _logService.Log))
             Collect(aftermath);
+
+        _recovered.Clear();
+        _recoveredPaths.Clear();
+        _recoveredEdits.Clear();
     }
 
     public async Task<OperationResult> MountAsync(MountOptions options)
@@ -322,11 +381,14 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         finally { _gate.Release(); }
     }
 
+    private static MountOwner OwnerOf(MountOptions options) =>
+        new(options.GameId, options.ProfileName, options.ProfileId);
+
     private async Task<OperationResult> MountCoreAsync(MountOptions options)
     {
-        var owner = new MountOwner(options.GameId, options.ProfileName);
+        var owner = OwnerOf(options);
 
-        if (MountedOwners.Contains(owner))
+        if (MountedOwners.Any(o => o?.Matches(owner) == true))
             return OperationResult.Failure("This game and profile are already mounted.");
 
         if (string.IsNullOrEmpty(options.GameFolderPath))
@@ -356,7 +418,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         {
             _logService.LogError("Mount failed", ex);
 
-            try { await RevertAsync(deployment); }
+            try { await RevertAsync(deployment, []); }
             catch (Exception cleanupEx) { _logService.LogError("Rollback after failed mount", cleanupEx); }
 
             return OperationResult.Failure($"MOUNT ERROR: {ex.Message}", ex);
@@ -412,9 +474,11 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
             if (options.OverwriteFolderPath.Length > 0)
                 _captureRoots[targetPath] =
-                    (OverwriteFolder.PathFor(options.OverwriteFolderPath, options.ProfileName, mp.Id), mp.Id);
+                    (await CaptureFolderForAsync(options.OverwriteFolderPath, OwnerOf(options), mp.Id), mp.Id);
+            else
+                _captureRoots.Remove(targetPath);
 
-            _gameIdByMountPoint[targetPath] = options.GameId;
+            _ownerByMountPoint[targetPath] = OwnerOf(options);
 
             _stateStore.RecordWorkingFolders(targetPath, workingFolders);
         }
@@ -475,28 +539,47 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         foreach (var p in planned)
         {
-            await Task.Run(() => p.Vfs.MountPrepared(p.Target, p.Map));
+            bool mounted = false;
+            try
+            {
+                await Task.Run(() => p.Vfs.MountPrepared(p.Target, p.Map));
+                mounted = true;
+            }
+            finally
+            {
+                bool stranded = !mounted && _stateStore.Load(p.Target).Count > 0;
+
+                if (mounted || stranded) RecordMount(p.Target, owner, alreadyThere);
+                if (stranded && !_adopted.Contains(p.Target)) _adopted.Add(p.Target);
+            }
+
             deployment.Points.Add(p.Vfs);
-
-            // After mounting, not before: the row these write into is the one the driver creates
-            // when the mount begins.
-            _stateStore.RecordOwner(p.Target, owner);
-
-            if (alreadyThere.TryGetValue(p.Target, out var names))
-                _stateStore.RecordExistingFiles(p.Target, names);
-
-            if (_captureRoots.TryGetValue(p.Target, out var capture))
-                _stateStore.RecordCaptureTarget(p.Target, capture.Root, capture.MountPointId);
 
             _logService.Log($"  [{p.Mp.Name}] → {p.Target} ({p.ModCount} mod(s), {p.Map.Count} file(s))");
         }
+    }
+
+    /// <summary>
+    /// Writes what only this service knows about a mount. Call after the driver has begun it: the
+    /// record these go into is the one the driver creates.
+    /// </summary>
+    private void RecordMount(
+        string target, MountOwner owner, IReadOnlyDictionary<string, IReadOnlyList<string>> alreadyThere)
+    {
+        _stateStore.RecordOwner(target, owner);
+
+        if (alreadyThere.TryGetValue(target, out var names))
+            _stateStore.RecordExistingFiles(target, names);
+
+        if (_captureRoots.TryGetValue(target, out var capture))
+            _stateStore.RecordCaptureTarget(target, capture.Root, capture.MountPointId);
     }
 
     private async Task<OperationResult> UnmountCoreAsync(MountOwner? only)
     {
         var going = only == null
             ? _deployments.ToList()
-            : _deployments.Where(d => d.Owner == only.Value).ToList();
+            : _deployments.Where(d => d.Owner.Matches(only.Value)).ToList();
 
         var adopted = AdoptedFor(only);
 
@@ -506,8 +589,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         {
             var folders = going.Select(d => d.GameFolderPath).ToList();
 
-            foreach (var deployment in going) await RevertAsync(deployment);
-            RevertAdopted(adopted);
+            var failures = new List<Exception>();
+            foreach (var deployment in going) await RevertAsync(deployment, failures);
+            RevertAdopted(adopted, failures);
+            if (failures.Count > 0) throw new AggregateException(failures);
 
             SurveyWhatCameDown();
             _logService.Log("Unmounted.");
@@ -523,7 +608,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         catch (Exception ex)
         {
             _logService.LogError("Unmount failed", ex);
-            return OperationResult.Failure($"UNMOUNT ERROR: {ex.Message}", ex);
+            return OperationResult.Failure(UnmountFailure.Describe(ex), ex);
         }
     }
 
@@ -534,7 +619,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private List<string> AdoptedFor(MountOwner? only) =>
         only == null
             ? _adopted.ToList()
-            : _adopted.Where(mp => _stateStore.OwnerOf(mp) == only.Value).ToList();
+            : _adopted.Where(mp => _stateStore.OwnerOf(mp) is { } by && by.Matches(only.Value)).ToList();
 
     /// <summary>
     /// Gives every physical destination a single owner, so no two mount points deploy to the same
@@ -820,11 +905,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// the survey. Mount points that could not be reverted stay in the deployment: forgetting them
     /// is what once made a failed unmount look like a successful one.
     /// </summary>
-    /// <exception cref="IOException">When any mount point could not be reverted.</exception>
-    private async Task RevertAsync(Deployment deployment)
+    /// <param name="failures">Receives what stopped each mount point that stayed.</param>
+    private async Task RevertAsync(Deployment deployment, List<Exception> failures)
     {
         var stillMounted = new List<CatVirtualFileSystem>();
-        Exception? firstFailure = null;
 
         // Read before the first revert: clearing a mount point's entries also drops the record of
         // when it started and what it held, and the survey needs both to tell what the session added
@@ -851,16 +935,17 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                         vfs.Dispose();
                         return true;
                     }
-                    catch (IOException) when (retries > 1)
+                    catch (UnrevertedFilesException ex) when (retries > 1)
                     {
-                        _logService.Log("[VFS] Files locked, retrying unmount...");
+                        _logService.Log($"[VFS] {ex.Files.Count} file(s) could not be put back yet " +
+                                        $"('{ex.Files[0].RelPath}': {ex.Files[0].Reason}). Trying again...");
                         await Task.Delay(1000);
                         retries--;
                     }
                     catch (Exception ex)
                     {
                         _logService.LogError("[VFS] Unmount failed", ex);
-                        firstFailure ??= ex;
+                        failures.Add(ex);
                         return false;
                     }
                 }
@@ -874,10 +959,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         deployment.Points.AddRange(stillMounted);
 
         if (stillMounted.Count == 0) _deployments.Remove(deployment);
-        else
-            throw new IOException(
-                $"{stillMounted.Count} mount point(s) could not be reverted: {firstFailure?.Message}",
-                firstFailure);
     }
 
     /// <summary>
@@ -885,7 +966,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     ///
     /// Nothing is asked while a mount point is still deployed: its files are sitting in a folder
     /// about to be walked, and there is no answer worth giving about a folder half of which has not
-    /// been put back yet. That is what the revert throwing guarantees — it never gets here.
+    /// been put back yet, which is why a failed unmount stops before getting here.
     /// </summary>
     private void SurveyWhatCameDown()
     {

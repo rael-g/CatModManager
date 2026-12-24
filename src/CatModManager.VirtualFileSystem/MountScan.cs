@@ -16,7 +16,11 @@ public sealed record AppearedFile(string RelPath, long Size);
 /// update, and the only thing that earns a warning about one.
 /// </param>
 public sealed record MountAftermath(
-    string MountPoint, IReadOnlyList<AppearedFile> Appeared, int RewrittenGameFiles);
+    string MountPoint, IReadOnlyList<AppearedFile> Appeared, int RewrittenGameFiles)
+{
+    /// <summary>The game the mount was deployed for. Zero when nothing recorded one.</summary>
+    public long GameId { get; init; }
+}
 
 /// <summary>
 /// What turned up in the mount point while the mods were deployed there — the caches, logs, backups

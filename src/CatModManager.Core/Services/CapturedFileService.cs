@@ -1,3 +1,4 @@
+using CatModManager.PluginSdk;
 using System;
 using System.IO;
 using System.Threading.Tasks;
@@ -147,7 +148,6 @@ public class CapturedFileService : ICapturedFileService
 
     private static string SanitizeName(string name)
     {
-        foreach (var c in Path.GetInvalidFileNameChars()) name = name.Replace(c, '_');
-        return name.Trim();
+        return PortableFileName.Clean(name).Trim();
     }
 }

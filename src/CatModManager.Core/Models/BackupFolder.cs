@@ -1,4 +1,5 @@
 using System.IO;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Models;
 
@@ -21,9 +22,5 @@ public static class BackupFolder
     public static string RootOf(string gameFolder) => Path.Combine(gameFolder, "cmm", "backup");
 
     /// <summary>A mount point id comes from a game definition, which owes the filesystem nothing.</summary>
-    private static string Sanitize(string part)
-    {
-        foreach (var c in Path.GetInvalidFileNameChars()) part = part.Replace(c, '_');
-        return part;
-    }
+    private static string Sanitize(string part) => PortableFileName.Clean(part);
 }

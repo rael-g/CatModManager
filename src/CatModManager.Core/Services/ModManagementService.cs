@@ -89,9 +89,7 @@ public class ModManagementService : IModManagementService
     /// </summary>
     internal static string SafeFolderName(string name)
     {
-        var rejected = Path.GetInvalidFileNameChars().Concat(['/', '\\']).ToArray();
-
-        string cleaned = new string(name.Select(c => rejected.Contains(c) ? ' ' : c).ToArray())
+        string cleaned = PortableFileName.Clean(name, ' ')
             .Trim()
             .Trim('.');
 

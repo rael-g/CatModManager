@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
@@ -11,6 +12,14 @@ public readonly record struct CaptureTarget(string Root, string MountPointId);
 public interface IVfsOrchestrationService
 {
     bool IsMounted { get; }
+
+    /// <summary>
+    /// The folder <paramref name="owner"/> captures into at a mount point: the one it already has,
+    /// else one no other profile of the game holds. With <paramref name="unused"/>, one that is not
+    /// on disk either.
+    /// </summary>
+    Task<string> CaptureFolderForAsync(string modsFolder, MountOwner owner, string mountPointId, bool unused = false) =>
+        Task.FromResult(OverwriteFolder.PathFor(modsFolder, owner.ProfileName, mountPointId));
 
     /// <summary>
     /// One entry per mount standing right now, each naming its owner.
@@ -36,10 +45,13 @@ public interface IVfsOrchestrationService
     /// Applies the memory to <see cref="PendingReview"/> again, for after the user has answered.
     /// What still has no answer stays pending.
     /// </summary>
+    /// <param name="gameId">
+    /// Whose decisions rule a mount that recorded no game. Any other is ruled by its own.
+    /// </param>
     /// <param name="captureRoots">
-    /// Where captures out of each mount point go, by resolved mount point path. Needed only for
-    /// pending this instance did not mount: what a crashed session left is reviewed before anything
-    /// is mounted, so the folders it would capture into have not been worked out yet.
+    /// Where captures out of each mount point go, by resolved mount point path, for a mount that
+    /// recorded no capture folder of its own, or whose profile no longer exists. Any other keeps
+    /// what it recorded, whatever is supplied.
     /// </param>
     /// <returns>
     /// How many files were moved into a capture folder. A capture folder holding its first file is
@@ -65,6 +77,13 @@ public interface IVfsOrchestrationService
     /// worth reinstalling can be named. Only where the platform can see it — Linux, via ctime.
     /// </summary>
     IReadOnlyList<string> EditedInPlace { get; }
+
+    /// <summary>
+    /// Says which game and profile are on screen. A capture into the folder of any other one is
+    /// added to that profile's saved list as it happens; the one on screen is left to whoever holds
+    /// its list. Unset means nothing is on screen.
+    /// </summary>
+    Func<MountOwner>? OpenProfile { set; }
 
     Task<OperationResult> MountAsync(MountOptions options);
     /// <param name="only">

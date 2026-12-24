@@ -62,6 +62,14 @@ public sealed class FakeProfileService : IProfileService
         return Task.CompletedTask;
     }
 
+    public Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId)
+    {
+        if (_profiles.TryGetValue(profileId, out var profile) && profile.Mods.All(m => m.ModRootPath != folderPath))
+            profile.Mods.Insert(0, new Mod(System.IO.Path.GetFileName(folderPath), folderPath, profile.Mods.Count)
+                { IsPinned = true, MountPointId = mountPointId });
+        return Task.CompletedTask;
+    }
+
     /// <summary>Mirrors the real one: the mod leaves every profile of the game, not just one.</summary>
     public Task UninstallModAsync(long gameId, string modRootPath)
     {
