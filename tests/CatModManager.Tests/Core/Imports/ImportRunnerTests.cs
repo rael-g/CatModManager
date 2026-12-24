@@ -1,0 +1,386 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+using CatModManager.Core.Imports;
+using CatModManager.Core.Models;
+using CatModManager.Core.Recipes;
+using CatModManager.Core.Services;
+using CatModManager.Core.Services.Downloads;
+using CatModManager.PluginSdk;
+using CatModManager.Tests.Support;
+using Microsoft.Data.Sqlite;
+using Xunit;
+
+namespace CatModManager.Tests.Core.Imports;
+
+[Integration]
+public sealed class ImportRunnerTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "cmm-import-" + Path.GetRandomFileName());
+    private readonly AppDatabase _database;
+    private readonly SqliteGameService _games;
+    private readonly SqliteProfileService _profiles;
+    private readonly SqliteInstallDataStore _installData;
+    private readonly SqlitePluginDataStore _pluginData;
+    private readonly FakeSource _source = new();
+    private readonly Host _host;
+    private readonly Game _game;
+    private DownloadService _downloads = null!;
+    private ImportRunner _runner = null!;
+    private Importer _importer = null!;
+
+    public ImportRunnerTests()
+    {
+        Directory.CreateDirectory(_root);
+        _database = new AppDatabase(new TempPathService(_root));
+        _games = new SqliteGameService(_database);
+        _profiles = new SqliteProfileService(_database);
+        _installData = new SqliteInstallDataStore(_database);
+        _pluginData = new SqlitePluginDataStore(_database, new MockLogService());
+        _host = new Host(_profiles);
+        _game = new Game
+        {
+            DisplayName = "game", GameSupportId = "game", BaseDataPath = _root,
+            ModsFolderPath = Path.Combine(_root, "mods"), DownloadsFolderPath = Path.Combine(_root, "downloads"),
+            GameExecutablePath = Path.Combine(_root, "Game.exe"),
+        };
+        _game.Id = _games.SaveGameAsync(_game).Result;
+        Directory.CreateDirectory(_game.DownloadsFolderPath);
+        Start();
+    }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        try { Directory.Delete(_root, true); } catch { }
+    }
+
+    /// <summary>The application, started again over what it had stored.</summary>
+    private void Start()
+    {
+        var log = new MockLogService();
+        _downloads = new DownloadService(new SqliteDownloadStore(_database), new UncontestedLock(), _games,
+            DownloadFakes.Supports(), [_source], new FakeDownloadHost(), log, new SystemClock(),
+            new FileTransfer(new HttpClient()));
+        _downloads.GamesLoaded();
+
+        var extractor = new LibArchiveExtractor();
+        var store = new ImportStore(_database);
+        _runner = new ImportRunner(store, _downloads, _games,
+            new ModManagementService(new PhysicalFileService(), log, extractor),
+            new InstallDataRecorder(_installData, new PackageHasher(_database)), _profiles, extractor, _host, log);
+        _importer = new Importer(_games, _profiles, _pluginData, new SqliteOverwriteRegistry(_database), store,
+            _runner, log);
+    }
+
+    /// <summary>A zip of one file named after it, and the package of a recipe that installs it.</summary>
+    private (string Path, RecipePackageEntry Entry) Package(string name, string? folder = null)
+    {
+        var zip = Path.Combine(folder ?? _root, name + ".zip");
+        using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+        using (var writer = new StreamWriter(archive.CreateEntry(name + ".txt").Open()))
+            writer.Write(name);
+
+        var sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(zip)));
+        return (zip, new RecipePackageEntry
+        {
+            File = new RecipePackageFile(name + ".zip", Sha256: sha256),
+            Result = [new FileMove(name + ".txt", name + ".txt")],
+        });
+    }
+
+    private static RecipeMod Mod(string name, params RecipePackageEntry[] packages) =>
+        new() { Name = name, Version = "1", Packages = packages };
+
+    private async Task<long> Import(string profile, params RecipeMod[] mods) =>
+        await Import(new Recipe { Game = new RecipeGame(null, "Game.exe"), Mods = mods }, profile);
+
+    private async Task<long> Import(Recipe recipe, string profile, params RecipeAttachment[] files)
+    {
+        var target = await new ImportTargets(_installData, new PackageHasher(_database), DownloadFakes.Supports())
+            .ReadAsync((await _games.LoadGameAsync(_game.Id))!, recipe, ["fake"], []);
+        var id = await _importer.ImportAsync(new ConfirmedImport(_game.Id, recipe, ImportPlan.For(recipe, target), profile)
+        {
+            Files = files,
+        });
+        await Settled();
+        return id;
+    }
+
+    private async Task Settled()
+    {
+        for (var i = 0; i < 3; i++)
+        {
+            await _downloads.WhenIdle();
+            await _runner.Last;
+        }
+    }
+
+    /// <summary>The user points at the file of the item of a mod.</summary>
+    private async Task<bool> Give(string mod, string file)
+    {
+        var taken = await _runner.SupplyAsync(_downloads.Items.First(i => i.Name == mod && i.ForImport).Id, file);
+        await Settled();
+        return taken;
+    }
+
+    /// <summary>The mods the profile has on, the top first.</summary>
+    private async Task<string> Enabled(long profile) => string.Join(" ",
+        (await _profiles.LoadProfileAsync(profile))!.Mods.Where(m => m.IsEnabled).Select(m => m.Name));
+
+    private string Installed(string mod) => string.Join(" ",
+        Directory.GetFiles(Path.Combine(_game.ModsFolderPath, mod)).Select(Path.GetFileName).Order());
+
+    [Fact]
+    public async Task WhatIsHereIsInstalledAndTheRestArrivesInAnyOrder()
+    {
+        var here = Package("here", _game.DownloadsFolderPath);
+        var (one, two) = (Package("one"), Package("two"));
+
+        var profile = await Import("new", Mod("first", one.Entry), Mod("here", here.Entry), Mod("last", two.Entry));
+
+        Assert.Equal("here", await Enabled(profile));
+        Assert.Equal(2, _downloads.Items.Count(i => i.ForImport));
+
+        await Give("last", two.Path);
+        await Give("first", one.Path);
+
+        Assert.Equal("first here last", await Enabled(profile));
+        Assert.Equal("one.txt", Installed("first"));
+        Assert.DoesNotContain(_downloads.Items, i => i.ForImport);
+        Assert.Empty(new ImportStore(_database).LoadAll());
+    }
+
+    [Fact]
+    public async Task OnlyTheExpectedFileIsTakenForAnItemAndItIsKeptWithTheDownloads()
+    {
+        var (missing, other) = (Package("m"), Package("other"));
+        var profile = await Import("p", Mod("m", missing.Entry));
+
+        Assert.False(await Give("m", other.Path));
+        Assert.Contains("not the file", Assert.Single(_downloads.Items).Message);
+        Assert.True(await Give("m", missing.Path));
+
+        Assert.Equal("m", await Enabled(profile));
+        Assert.True(File.Exists(Path.Combine(_game.DownloadsFolderPath, "m.zip")));
+    }
+
+    [Fact]
+    public async Task AnImportAfterAnotherEnablesWhatTheGameHasAndChangesNoOtherProfile()
+    {
+        var a = Package("a", _game.DownloadsFolderPath);
+        var first = await Import("first", Mod("a", a.Entry));
+        var before = await Enabled(first);
+
+        var second = await Import("first", Mod("a", a.Entry));
+
+        Assert.Equal("a", await Enabled(second));
+        Assert.Equal(before, await Enabled(first));
+        Assert.Equal(["first", "first (2)"], (await _profiles.ListProfilesAsync(_game.Id)).Select(p => p.Name));
+        Assert.Single(Directory.GetDirectories(_game.ModsFolderPath));
+    }
+
+    [Fact]
+    public async Task AModArrivesAfterTheNearestEarlierOneEvenWhenTheProfileWasReordered()
+    {
+        var (b, c) = (Package("b", _game.DownloadsFolderPath), Package("c", _game.DownloadsFolderPath));
+        var missing = Package("m");
+        var profile = await Import("p", Mod("a", b.Entry), Mod("b", c.Entry), Mod("m", missing.Entry));
+        await StoredProfiles.EditAsync(_profiles, profile, mods => mods.Reverse(0, 2));
+
+        await Give("m", missing.Path);
+
+        Assert.Equal("b m a", await Enabled(profile));
+    }
+
+    [Fact]
+    public async Task WithTheEarlierModRemovedItGoesAfterTheOneBeforeThat()
+    {
+        var (a, b) = (Package("a", _game.DownloadsFolderPath), Package("b", _game.DownloadsFolderPath));
+        var x = Package("x", _game.DownloadsFolderPath);
+        var missing = Package("m");
+        await Import("other", Mod("x", x.Entry));
+        var profile = await Import("p", Mod("a", a.Entry), Mod("x", x.Entry), Mod("b", b.Entry), Mod("m", missing.Entry));
+        await _profiles.UninstallModAsync(_game.Id, Path.Combine(_game.ModsFolderPath, "b"));
+
+        await Give("m", missing.Path);
+
+        Assert.Equal("a x m", await Enabled(profile));
+    }
+
+    [Fact]
+    public async Task TwoProfilesWaitingForOnePackageShareItsItem()
+    {
+        var missing = Package("m");
+        var first = await Import("first", Mod("m", missing.Entry));
+        var second = await Import("second", Mod("m", missing.Entry));
+        Assert.Single(_downloads.Items);
+
+        await Give("m", missing.Path);
+
+        Assert.Equal(("m", "m"), (await Enabled(first), await Enabled(second)));
+        Assert.Single(Directory.GetDirectories(_game.ModsFolderPath));
+    }
+
+    [Fact]
+    public async Task DeletingTheProfileCancelsItsItemsButNotAPackageAnotherWaitsFor()
+    {
+        var (shared, alone) = (Package("shared"), Package("alone"));
+        var gone = await Import("gone", Mod("shared", shared.Entry), Mod("alone", alone.Entry));
+        await Import("kept", Mod("shared", shared.Entry));
+
+        await _profiles.DeleteProfileAsync(gone);
+        await _runner.AdvanceAsync();
+
+        Assert.Equal("shared", Assert.Single(_downloads.Items).Name);
+    }
+
+    [Fact]
+    public async Task AModOfSeveralPackagesIsEnabledWhenAllAreIn()
+    {
+        var (main, patch) = (Package("main"), Package("patch"));
+        var profile = await Import("p", Mod("joined", main.Entry, patch.Entry));
+        Assert.Single(_downloads.Items);
+
+        await Give("joined", main.Path);
+        Assert.Equal("", await Enabled(profile));
+
+        await Give("joined", patch.Path);
+
+        Assert.Equal("joined", await Enabled(profile));
+        Assert.Equal("main.txt patch.txt", Installed("joined"));
+        Assert.Equal(2, (await _installData.LoadAsync(_game.Id, Path.Combine(_game.ModsFolderPath, "joined"))).Count);
+    }
+
+    [Fact]
+    public async Task RemovingAnItemGivesUpOnTheModAndLeavesNoHalfOfIt()
+    {
+        var (main, patch) = (Package("main", _game.DownloadsFolderPath), Package("patch"));
+        var profile = await Import("p", Mod("joined", main.Entry, patch.Entry));
+        Assert.True(Directory.Exists(Path.Combine(_game.ModsFolderPath, "joined")));
+
+        _downloads.Remove(_downloads.Items.Single().Id);
+        await Settled();
+
+        Assert.False(Directory.Exists(Path.Combine(_game.ModsFolderPath, "joined")));
+        Assert.Empty(new ImportStore(_database).LoadAll());
+        Assert.Equal("", await Enabled(profile));
+    }
+
+    [Fact]
+    public async Task AnInstallerThatHasToAskWaitsForTheUser()
+    {
+        var asked = Package("asked", _game.DownloadsFolderPath);
+        _host.Answers = [new FileMove("asked.txt", "chosen.txt")];
+
+        var profile = await Import("p", Mod("asked", asked.Entry with { Result = null }));
+
+        var item = Assert.Single(_downloads.Items);
+        Assert.Equal(("", "Needs your answer to install."), (await Enabled(profile), item.Message));
+
+        await _downloads.Install(item.Id);
+        await Settled();
+
+        Assert.Equal("chosen.txt", Installed("asked"));
+        Assert.Equal("asked", await Enabled(profile));
+    }
+
+    [Fact]
+    public async Task AResultKnownByContentIsFoundInThePackage()
+    {
+        var package = Package("c", _game.DownloadsFolderPath);
+        var md5 = Convert.ToHexStringLower(MD5.HashData("c"u8));
+
+        await Import("p", Mod("c", package.Entry with { Result = null, Contents = [new("renamed.txt", md5)] }));
+
+        Assert.Equal("renamed.txt", Installed("c"));
+    }
+
+    [Fact]
+    public async Task APackageThatDoesNotHoldItsResultLeavesNoMod()
+    {
+        var package = Package("broken", _game.DownloadsFolderPath);
+
+        var profile = await Import("p", Mod("broken", package.Entry with { Result = [new("absent", "a")] }));
+
+        Assert.Contains("does not hold", Assert.Single(_downloads.Items).Message);
+        Assert.False(Directory.Exists(Path.Combine(_game.ModsFolderPath, "broken")));
+        Assert.Equal("", await Enabled(profile));
+    }
+
+    [Fact]
+    public async Task KilledBeforeTheModWasPutInTheProfileItIsFinishedAtTheNextStart()
+    {
+        var (main, patch) = (Package("main", _game.DownloadsFolderPath), Package("patch", _game.DownloadsFolderPath));
+        _host.Dies = true;
+        var profile = await Import("p", Mod("joined", main.Entry, patch.Entry));
+        Assert.Equal("", await Enabled(profile));
+
+        _host.Dies = false;
+        Start();
+        await _runner.AdvanceAsync();
+
+        Assert.Equal("joined", await Enabled(profile));
+        Assert.Single(Directory.GetDirectories(_game.ModsFolderPath));
+        Assert.Equal(2, (await _installData.LoadAsync(_game.Id, Path.Combine(_game.ModsFolderPath, "joined"))).Count);
+    }
+
+    [Fact]
+    public async Task KilledBeforeAnyItemWasListedTheItemsComeAtTheNextStart()
+    {
+        var missing = Package("m");
+        var profile = await Import("p", Mod("m", missing.Entry));
+        foreach (var record in new SqliteDownloadStore(_database).Load())
+            new SqliteDownloadStore(_database).Delete(record.Id);
+
+        Start();
+        await _runner.AdvanceAsync();
+        await Give("m", missing.Path);
+
+        Assert.Equal("m", await Enabled(profile));
+    }
+
+    [Fact]
+    public async Task WhatTheRecipeBringsGoesToTheNewProfile()
+    {
+        var bundled = Package("bundled");
+        var loose = Path.Combine(_root, "loose.ini");
+        File.WriteAllText(loose, "x");
+        var recipe = new Recipe
+        {
+            Game = new RecipeGame(null, "Game.exe"),
+            Mods = [Mod("bundled", bundled.Entry with { LocalFile = "local/0.zip" })],
+            MountPoints = [new RecipeMountPoint("Ini", "ini")],
+            PluginData = new Dictionary<string, IReadOnlyDictionary<string, string>>
+            {
+                ["absent-plugin"] = new Dictionary<string, string> { ["k"] = "{\"a\":1}", ["bad"] = "{" },
+            },
+        };
+
+        var profile = await Import(recipe, "p",
+            new RecipeAttachment("local/0.zip", bundled.Path), new RecipeAttachment("files/0/sub/loose.ini", loose));
+
+        Assert.Equal("p overrides bundled", await Enabled(profile));
+        Assert.Equal("x", File.ReadAllText(Path.Combine(_game.ModsFolderPath, "p overrides", "sub", "loose.ini")));
+        Assert.True(File.Exists(Path.Combine(_game.DownloadsFolderPath, "bundled.zip")));
+        Assert.Equal("{\"a\":1}", Assert.Single(_pluginData.AllOf(profile)["absent-plugin"]).Value);
+        Assert.Equal("ini", Assert.Single((await _games.LoadGameAsync(_game.Id))!.UserMountPoints).Path);
+    }
+
+    private sealed class Host(IProfileService profiles) : IImportHost
+    {
+        public bool Dies { get; set; }
+        public IReadOnlyList<FileMove> Answers { get; set; } = [];
+
+        public Task EditProfileAsync(long profileId, Action<List<Mod>> edit) =>
+            Dies ? throw new IOException("killed") : StoredProfiles.EditAsync(profiles, profileId, edit);
+
+        public Task<PlannedInstall?> PlanAsync(long gameId, string package, InstallerChoices? choices, bool mayAsk) =>
+            Task.FromResult(mayAsk ? new PlannedInstall(Answers, choices) : null);
+    }
+}
