@@ -67,6 +67,18 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
         }
     }
 
+    public void Restamp(IReadOnlyDictionary<string, DateTime> changedAtByDestPath)
+    {
+        using var conn = _db.Open();
+        using var tx   = conn.BeginTransaction();
+
+        foreach (var (destPath, changedAtUtc) in changedAtByDestPath)
+            Db.Execute(conn, tx, "UPDATE hardlink_entries SET changed_at = @at WHERE dest_path = @dest",
+                ("@at", changedAtUtc.ToString("O")), ("@dest", destPath));
+
+        tx.Commit();
+    }
+
     public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint)
     {
         var result = new List<HardlinkStateEntry>();

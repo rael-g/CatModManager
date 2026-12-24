@@ -22,9 +22,11 @@ as a question first.
   - `IsFor(reference, game)`: whether the file is for that game, or null when it cannot tell;
   - `ResolveAsync(request, cancellation)`: one of the answers below;
   - `InstalledFolder(reference)`: the mod this file updates, or null for a new one;
+  - `RecogniseAsync(md5, game, cancellation)`: the files of that game with this content, each with its
+    reference and file name, or none;
   - `CreateStatusView()`: what it shows about the account, or null.
 - The answers: `Ready` (URL, file name, name, version, group), `NeedsUser` (the page to open),
-  `Expands` (other requests, in order, of any source), `Refused` (a message for the user).
+  `Refused` (a message for the user).
 
 `RequestInstallMod` takes one request with the path, the FOMOD choices and the folder to update, all
 travelling together. `SetInstallFolderHint`, `SetActiveDownloadCheck`, `SetModNameSuggester` and
@@ -58,9 +60,6 @@ pause nor by an open page. A link with another reference is an ordinary download
 folder. The other shows the list, starts, changes and cleans nothing, and says that the downloads run
 in the CMM that is already open. It takes over when that one closes.
 
-**`Expands`** replaces the item by the requests it expands to, keeping their order. A request for a
-source that is not installed becomes an item that failed, naming the source.
-
 **Changing game or profile** asks nothing: the list is per game and what runs goes on.
 
 **Ending.** Failed, cancelled and interrupted items stay and can be tried again. Closing the
@@ -91,7 +90,7 @@ pause and cancel. Each source's status view goes at the top. The tab leaves the 
 Keeps the API, the account, the registration of `nxm://`, search, update checks and tracking. The code
 that talks to Nexus changes only in who calls it. When the API refuses a link for lack of Premium the
 answer is `NeedsUser`, for one file as for a batch. The free and the paid account take the same path.
-A collection is a reference that `Expands`; the browser window queues it that way too.
+A collection is one file to download, for the browser window too.
 
 **What is already there.** On its first start with this version the plugin hands its old list to
 `Adopt`, once. The game is the one whose downloads folder holds the file, or else by `IsFor`; what
@@ -100,8 +99,8 @@ belongs to no game is left out and logged. The same file in several profiles bec
 
 ## Collections
 
-They stay in the Nexus plugin, as a reference that `Expands`, until the last delivery of
-`mod-lists.md` moves them to a plugin of their own.
+The Nexus plugin answers a collection link with the file to download, and `recipes.md` says what is done with
+it.
 
 ## Not in this design
 

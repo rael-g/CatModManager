@@ -124,6 +124,22 @@ public class SqliteProfileService : IProfileService
     });
 
 
+    public Task ForgetGoneModsAsync(long gameId, long profileId, IReadOnlyCollection<string> modRootPaths) => Task.Run(() =>
+    {
+        using var conn = _db.Open();
+        using var tx   = conn.BeginTransaction();
+
+        foreach (var path in modRootPaths)
+            Db.Execute(conn, tx, """
+                DELETE FROM game_mods
+                 WHERE game_id = @g AND mod_root_path = @path
+                   AND id NOT IN (SELECT game_mod_id FROM profile_entries
+                                   WHERE game_mod_id IS NOT NULL AND profile_id <> @self)
+                """, ("@g", gameId), ("@path", path), ("@self", profileId));
+
+        tx.Commit();
+    });
+
     private long Save(Profile profile)
     {
         using var conn = _db.Open();
@@ -158,7 +174,8 @@ public class SqliteProfileService : IProfileService
     }
 
     /// <summary>
-    /// Writes what this profile says is installed into the game's inventory.
+    /// Writes what this profile says is installed into the game's inventory. It only adds and
+    /// updates.
     ///
     /// The inventory belongs to the game, but the profile is what knows about a mod the moment it is
     /// installed — so this is where a new mod first reaches the database. A parked profile has no
@@ -189,9 +206,6 @@ public class SqliteProfileService : IProfileService
 
             SaveGroups(conn, tx, gameId, m);
         }
-
-        PruneInventory(conn, tx, gameId, profile.Id,
-                       installed.Select(m => m.ModRootPath!).ToList());
     }
 
     /// <summary>
@@ -213,49 +227,6 @@ public class SqliteProfileService : IProfileService
                 "INSERT OR IGNORE INTO game_mod_groups (game_mod_id, name) VALUES (@m, @name)",
                 ("@m", gameModId), ("@name", group));
         }
-    }
-
-    /// <summary>
-    /// Drops inventory rows this profile no longer lists — but only the ones no other profile of the
-    /// same game still refers to.
-    ///
-    /// The narrower rule is not caution, it is a bug that was caught on real data. Importing the
-    /// developer's own profiles, NewProfile and Starfield shared a game, and NewProfile's three mods
-    /// were not among Starfield's thirty-eight. Saving Starfield second deleted them from the
-    /// inventory, and the cascade took NewProfile's entries with them: three enabled mods became
-    /// zero, silently.
-    ///
-    /// What survives is a mod some other profile asked for whose files are gone. That shows up
-    /// broken, which is what it is — and is what happened before the split too, when each profile
-    /// kept its own list. Vanishing from a profile the user was not looking at is the worse of the
-    /// two.
-    /// </summary>
-    private static void PruneInventory(SqliteConnection conn, SqliteTransaction tx, long gameId,
-                                       long profileId, IReadOnlyList<string> keepPaths)
-    {
-        using var cmd = conn.CreateCommand();
-        cmd.Transaction = tx;
-        cmd.Parameters.AddWithValue("@g", gameId);
-        cmd.Parameters.AddWithValue("@self", profileId);
-
-        var placeholders = new List<string>();
-        for (int i = 0; i < keepPaths.Count; i++)
-        {
-            placeholders.Add($"@p{i}");
-            cmd.Parameters.AddWithValue($"@p{i}", keepPaths[i]);
-        }
-
-        var notListed = keepPaths.Count == 0
-            ? ""
-            : $" AND mod_root_path NOT IN ({string.Join(", ", placeholders)})";
-
-        cmd.CommandText = $"""
-            DELETE FROM game_mods
-            WHERE game_id = @g{notListed}
-              AND id NOT IN (SELECT game_mod_id FROM profile_entries
-                             WHERE game_mod_id IS NOT NULL AND profile_id <> @self)
-            """;
-        cmd.ExecuteNonQuery();
     }
 
     private static void SaveEntries(SqliteConnection conn, SqliteTransaction tx, Profile profile)

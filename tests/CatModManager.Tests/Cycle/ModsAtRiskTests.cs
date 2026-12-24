@@ -13,26 +13,26 @@ using Xunit;
 
 namespace CatModManager.Tests.Cycle;
 
-/// <summary>A scan of the mods folder never costs a mod that is still installed, or its recipe.</summary>
+/// <summary>A scan of the mods folder never costs a mod that is still installed, or its data.</summary>
 [Integration]
 public sealed class ModsAtRiskTests : IDisposable
 {
     private readonly string _root =
         Path.Combine(Path.GetTempPath(), "CMM_Risk_" + Guid.NewGuid().ToString("N"));
     private readonly CycleRig _rig;
-    private readonly SqliteModRecipeStore _recipes;
+    private readonly SqliteInstallDataStore _store;
     private long _profile;
 
     public ModsAtRiskTests()
     {
         _rig = new CycleRig(_root);
-        _recipes = new SqliteModRecipeStore(new AppDatabase(new TempPathService(_rig.AppData)));
+        _store = new SqliteInstallDataStore(new AppDatabase(new TempPathService(_rig.AppData)));
     }
 
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 
     [AvaloniaFact]
-    public async Task ARefreshThatAddsAModKeepsTheRecipesOfTheRest()
+    public async Task ARefreshThatAddsAModKeepTheInstallDataOfTheRest()
     {
         var app = await StartAsync();
         CycleRig.Write(Path.Combine(PathOf("Dropped"), "Dropped.esp"), "dropped");
@@ -41,11 +41,11 @@ public sealed class ModsAtRiskTests : IDisposable
         await app.ProfileManager.FinishSavesAsync();
 
         foreach (var name in new[] { "Water", "Stone" })
-            Assert.NotNull(await _recipes.LoadAsync(CycleRig.GameId, PathOf(name)));
+            Assert.NotEmpty(await _store.LoadAsync(CycleRig.GameId, PathOf(name)));
     }
 
     [AvaloniaFact]
-    public async Task RefreshRemovesNothingAndSavingKeepsTheRecipes()
+    public async Task RefreshRemovesNothingAndSavingKeepTheInstallData()
     {
         var app = await StartAsync();
         EmptyTheModsFolder();
@@ -163,8 +163,8 @@ public sealed class ModsAtRiskTests : IDisposable
         await _rig.Profiles.SaveProfileAsync(
             new Profile { Id = _profile, Name = CycleRig.Profile, GameId = CycleRig.GameId, Mods = mods });
         foreach (var mod in mods)
-            await _recipes.SaveAsync(CycleRig.GameId, mod,
-                new ModRecipe { Package = new RecipePackage(mod.Name + ".zip") });
+            await _store.SaveAsync(CycleRig.GameId, mod,
+                new InstallData { Package = new InstallPackage(mod.Name + ".zip") });
 
         var app = await App.StartAsync(_rig, management: management);
         await app.ProfileManager.RefreshListAsync(app.ProfileManager.CurrentProfile?.Id);
@@ -182,6 +182,6 @@ public sealed class ModsAtRiskTests : IDisposable
         Assert.Equal([("Water", true), ("Stone", true)], saved.Select(m => (m.Name, m.IsEnabled)));
 
         foreach (var name in new[] { "Water", "Stone" })
-            Assert.NotNull(await _recipes.LoadAsync(CycleRig.GameId, PathOf(name)));
+            Assert.NotEmpty(await _store.LoadAsync(CycleRig.GameId, PathOf(name)));
     }
 }

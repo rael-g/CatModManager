@@ -148,8 +148,9 @@ public class SqliteProfileServiceTests : IDisposable
         second.Mods.RemoveAt(1);
         await _service.SaveProfileAsync(second);
 
+        Assert.Equal(1, CountRows("profile_entries"));
         var loaded = await _service.LoadProfileAsync(id);
-        Assert.Single(loaded!.Mods);
+        Assert.False(loaded!.Mods.Single(m => m.Name == "SFSE").IsEnabled);
     }
 
     /// <summary>
@@ -389,11 +390,11 @@ public class SqliteProfileServiceTests : IDisposable
     }
 
     /// <summary>
-    /// The other half of the rule: removing a mod really does uninstall it, and once nothing refers
-    /// to it the inventory row has to go, or the list keeps showing a folder that is not there.
+    /// A list can be saved short of a mod for reasons that say nothing about the mod, and what the
+    /// game knows about it cannot be rebuilt.
     /// </summary>
     [Fact]
-    public async Task AModNoProfileListsAnyMoreLeavesTheInventory()
+    public async Task SavingNeverDropsAModFromTheInventory()
     {
         long id = await _service.SaveProfileAsync(Sample());
 
@@ -401,8 +402,23 @@ public class SqliteProfileServiceTests : IDisposable
         trimmed.Mods.RemoveAll(m => m.Name == "SFSE");
         await _service.SaveProfileAsync(trimmed);
 
+        Assert.Equal(2, CountRows("game_mods"));
+    }
+
+    [Fact]
+    public async Task AGoneModIsForgottenOnlyWhenNoOtherProfileHasIt()
+    {
+        long mine  = await _service.SaveProfileAsync(Sample("Mine"));
+        var other  = Sample("Other");
+        other.Mods.RemoveAll(m => m.Name == "SFSE");
+        await _service.SaveProfileAsync(other);
+        var paths = Sample().Mods.Select(m => m.ModRootPath).ToList();
+
+        await _service.ForgetGoneModsAsync(_starfield, mine, paths);
+
         Assert.Equal(1, CountRows("game_mods"));
-        Assert.DoesNotContain("SFSE", (await _service.LoadProfileAsync(id))!.Mods.Select(m => m.Name));
+        Assert.Equal(other.Mods.Single().Name,
+                     Assert.Single((await _service.LoadProfileAsync(mine))!.Mods).Name);
     }
 
     private long CountRows(string table)

@@ -17,5 +17,5 @@ public interface IModManagementService
         string? overrideTargetPath = null,
         IProgress<double>? progress = null,
         CancellationToken ct = default,
-        ICollection<FileMove>? copied = null);
+        ICollection<FileMove>? copied = null, OverMod? over = null);
 }

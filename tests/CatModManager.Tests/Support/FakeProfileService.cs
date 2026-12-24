@@ -70,6 +70,9 @@ public sealed class FakeProfileService : IProfileService
         return Task.CompletedTask;
     }
 
+    public Task ForgetGoneModsAsync(long gameId, long profileId, IReadOnlyCollection<string> modRootPaths) =>
+        Task.CompletedTask;
+
     /// <summary>Mirrors the real one: the mod leaves every profile of the game, not just one.</summary>
     public Task UninstallModAsync(long gameId, string modRootPath)
     {

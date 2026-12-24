@@ -10,7 +10,7 @@ using Xunit;
 
 namespace CatModManager.Tests.Core.Services;
 
-/// <summary>Mods installed before their recipes were kept.</summary>
+/// <summary>Mods installed before their install data was kept.</summary>
 [Integration]
 public sealed class ModOriginsTests : IDisposable
 {
@@ -18,7 +18,7 @@ public sealed class ModOriginsTests : IDisposable
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "cmm-origins-" + Path.GetRandomFileName());
     private readonly AppDatabase _database;
-    private readonly SqliteModRecipeStore _recipes;
+    private readonly SqliteInstallDataStore _store;
     private readonly SqliteProfileService _profiles;
     private readonly ModOrigins _origins;
     private readonly ModOrigin _origin = new("fake", "sword/1");
@@ -30,9 +30,9 @@ public sealed class ModOriginsTests : IDisposable
     {
         Directory.CreateDirectory(Downloads);
         _database = new AppDatabase(new TempPathService(_root));
-        _recipes = new SqliteModRecipeStore(_database);
+        _store = new SqliteInstallDataStore(_database);
         _profiles = new SqliteProfileService(_database);
-        _origins = new ModOrigins(_recipes, new PackageHasher(_database), new MockLogService());
+        _origins = new ModOrigins(_store, new PackageHasher(_database), new MockLogService());
     }
 
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
@@ -53,11 +53,11 @@ public sealed class ModOriginsTests : IDisposable
         return path;
     }
 
-    private async Task<RecipePackage?> AdoptedPackageAsync(string? packagePath)
+    private async Task<InstallPackage?> AdoptedPackageAsync(string? packagePath)
     {
         await _origins.Adopt([new AdoptedOrigin(Folder, _origin, packagePath)]);
         await _origins.HashOwedPackagesAsync();
-        return (await _recipes.LoadAsync(Game, Folder))!.Package;
+        return Assert.Single(await _store.LoadAsync(Game, Folder)).Package;
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class ModOriginsTests : IDisposable
 
         var installed = Assert.Single(_origins.From("fake"));
         Assert.Equal((Game, Folder, _origin), (installed.GameId, installed.ModFolder, installed.Origin));
-        Assert.Null((await _recipes.LoadAsync(Game, Folder))!.Result);
+        Assert.Null(Assert.Single(await _store.LoadAsync(Game, Folder)).Result);
     }
 
     [Fact]
@@ -90,7 +90,7 @@ public sealed class ModOriginsTests : IDisposable
 
         var package = await AdoptedPackageAsync(Path.Combine(Downloads, "gone.7z"));
 
-        Assert.Equal(new RecipePackage("gone.7z"), package);
+        Assert.Equal(new InstallPackage("gone.7z"), package);
     }
 
     [Fact]

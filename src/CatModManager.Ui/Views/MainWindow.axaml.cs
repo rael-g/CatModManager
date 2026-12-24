@@ -134,6 +134,8 @@ public partial class MainWindow : Window
         vm.GameManager.GameAdded = async () => await GameSettingsDialog.ShowAsync(this, vm);
 
         vm.Installer.AskInstallLayout = request => InstallLayoutDialog.AskAsync(this, request);
+        vm.Installer.AskSameName = question => UpdateQuestions.SameNameAsync(this, question);
+        vm.Installer.ConfirmJoinedUpdate = question => UpdateQuestions.JoinedUpdateAsync(this, question);
 
         vm.Vfs.ReviewAppearedFiles = request => OverwriteReviewDialog.ShowAsync(this, request);
 

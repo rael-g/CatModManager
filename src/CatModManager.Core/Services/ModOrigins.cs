@@ -10,15 +10,15 @@ namespace CatModManager.Core.Services;
 /// <summary>
 /// The origins plugins see, and the hashes still owed to packages recorded without them.
 /// </summary>
-public sealed class ModOrigins(IModRecipeStore recipes, PackageHasher packages, ILogService log) : IModOrigins
+public sealed class ModOrigins(IInstallDataStore store, PackageHasher packages, ILogService log) : IModOrigins
 {
     private readonly SemaphoreSlim _oneAtATime = new(1, 1);
 
-    public IReadOnlyList<InstalledOrigin> From(string source) => recipes.OriginsOf(source);
+    public IReadOnlyList<InstalledOrigin> From(string source) => store.OriginsOf(source);
 
     public async Task Adopt(IReadOnlyList<AdoptedOrigin> origins)
     {
-        await recipes.AdoptAsync(origins);
+        await store.AdoptAsync(origins);
         _ = HashOwedPackagesAsync();
     }
 
@@ -31,12 +31,12 @@ public sealed class ModOrigins(IModRecipeStore recipes, PackageHasher packages, 
         await _oneAtATime.WaitAsync();
         try
         {
-            foreach (var owed in await Task.Run(recipes.PackagesWithoutHashes))
+            foreach (var owed in await Task.Run(store.PackagesWithoutHashes))
             {
                 var path = Path.Combine(owed.DownloadsFolder, owed.FileName);
                 if (!File.Exists(path)) continue;
 
-                try { await recipes.SetPackageAsync(owed.ModId, await packages.IdentifyAsync(path)); }
+                try { await store.SetPackageAsync(owed.ModId, owed.Position, await packages.IdentifyAsync(path)); }
                 catch (Exception ex) { log.LogError($"Could not read the package {owed.FileName}", ex); }
             }
         }

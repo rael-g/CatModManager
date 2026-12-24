@@ -15,8 +15,12 @@ public class ModManagementService : IModManagementService
     private readonly ILogService _logService;
     private readonly IArchiveExtractor _extractor;
 
-    public ModManagementService(IFileService fileService, ILogService logService, IArchiveExtractor extractor)
+    private readonly DeployedFiles? _deployed;
+
+    public ModManagementService(IFileService fileService, ILogService logService, IArchiveExtractor extractor,
+        DeployedFiles? deployed = null)
     {
+        _deployed = deployed;
         _fileService = fileService;
         _logService = logService;
         _extractor = extractor;
@@ -51,8 +55,9 @@ public class ModManagementService : IModManagementService
         string? overrideTargetPath = null,
         IProgress<double>? progress = null,
         CancellationToken ct = default,
-        ICollection<FileMove>? copied = null) =>
-        CopyAsync(archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied);
+        ICollection<FileMove>? copied = null,
+        OverMod? over = null) =>
+        CopyAsync(archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied, over);
 
     /// <summary>
     /// Installs a recorded result again, with no installer, as a new mod. The package has to hold
@@ -62,22 +67,45 @@ public class ModManagementService : IModManagementService
     /// <exception cref="InvalidDataException">
     /// A source is not in the package, or a move leaves its folder. No mod is left behind.
     /// </exception>
-    public async Task<string> RepeatAsync(
+    public Task<string> RepeatAsync(
         string packagePath,
         string modName,
         string targetBaseDir,
         IReadOnlyList<FileMove> result,
         IProgress<double>? progress = null,
+        CancellationToken ct = default) =>
+        RepeatAsync([(packagePath, result)], modName, targetBaseDir, progress, ct);
+
+    /// <summary>The same for a mod joined from several packages, given in the order it was.</summary>
+    public async Task<string> RepeatAsync(
+        IReadOnlyList<(string Package, IReadOnlyList<FileMove> Result)> packages,
+        string modName,
+        string targetBaseDir,
+        IProgress<double>? progress = null,
         CancellationToken ct = default)
     {
-        var copied = new List<FileMove>();
-        var folder = await CopyAsync(packagePath, modName, targetBaseDir, result, null, progress, ct, copied);
-        if (copied.Count == result.Count) return folder;
+        string folder = GetUniquePath(targetBaseDir, modName);
+        try
+        {
+            foreach (var (package, result) in packages)
+            {
+                var copied = new List<FileMove>();
+                await CopyAsync(package, modName, targetBaseDir, result, folder, progress, ct, copied, null);
+                if (copied.Count == result.Count) continue;
 
-        _fileService.DeleteDirectory(folder, true);
-        var found = copied.Select(m => m.Source).ToHashSet();
-        var missing = result.Select(m => FromNoRoot(m.Source)).First(source => !found.Contains(source));
-        throw new InvalidDataException($"'{Path.GetFileName(packagePath)}' does not hold '{missing}'.");
+                var found = copied.Select(m => m.Source).ToHashSet();
+                var missing = result.Select(m => FromNoRoot(m.Source)).First(source => !found.Contains(source));
+                throw new InvalidDataException($"'{Path.GetFileName(package)}' does not hold '{missing}'.");
+            }
+        }
+        catch
+        {
+            try { _fileService.DeleteDirectory(folder, true); }
+            catch (Exception ex) { _logService.LogError($"Could not delete '{folder}'", ex); }
+            throw;
+        }
+
+        return folder;
     }
 
     private async Task<string> CopyAsync(
@@ -88,7 +116,8 @@ public class ModManagementService : IModManagementService
         string? overrideTargetPath,
         IProgress<double>? progress,
         CancellationToken ct,
-        ICollection<FileMove>? copied)
+        ICollection<FileMove>? copied,
+        OverMod? over)
     {
         _fileService.CreateDirectory(targetBaseDir);
         string targetPath = overrideTargetPath ?? GetUniquePath(targetBaseDir, modName);
@@ -106,21 +135,26 @@ public class ModManagementService : IModManagementService
                 .Select(m => (Move: m, From: Inside(sourceRoot, m.Source), To: Inside(targetPath, m.Destination)))
                 .ToList();
 
-            _fileService.CreateDirectory(targetPath);
-            foreach (var (move, sourceInTemp, destInTarget) in moves)
-            {
-                if (File.Exists(sourceInTemp))
-                {
-                    _fileService.CreateDirectory(Path.GetDirectoryName(destInTarget)!);
-                    _fileService.CopyFile(sourceInTemp, destInTarget, true);
-                }
-                else if (Directory.Exists(sourceInTemp))
-                {
-                    _fileService.CopyDirectory(sourceInTemp, destInTarget);
-                }
-                else continue;
+            var files = moves.SelectMany(move => FilesOf(move.From, move.To)).ToList();
+            var folders = moves.SelectMany(move => FoldersOf(move.From, move.To)).ToList();
 
-                copied?.Add(new FileMove(FromNoRoot(move.Source), FromNoRoot(move.Destination)));
+            _fileService.CreateDirectory(targetPath);
+            using var writes = over == null ? null : _deployed?.Begin();
+            var overwrite = over == null ? null : new ModOverwrite(targetPath, over, _logService, writes);
+            overwrite?.MakeWay(files.Select(f => f.Destination).ToList(), folders);
+            string Destination(string path) => overwrite?.Destination(path) ?? path;
+
+            foreach (var folder in folders)
+                _fileService.CreateDirectory(Destination(folder));
+
+            foreach (var (file, planned) in files)
+            {
+                var destination = Destination(planned);
+                _fileService.CreateDirectory(Path.GetDirectoryName(destination)!);
+                overwrite?.Overwriting(destination);
+                using (writes?.Writing(destination))
+                    _fileService.CopyFile(file, destination, true);
+                copied?.Add(new FileMove(Relative(sourceRoot, file), Relative(targetPath, destination)));
             }
 
             _logService.Log($"Mod installed via mapping: {modName} → {targetPath}");
@@ -131,6 +165,29 @@ public class ModManagementService : IModManagementService
             _logService.LogError($"Failed to install mapped mod: {modName}", ex);
             throw;
         }
+    }
+
+    private static string Relative(string root, string path) =>
+        Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '\\');
+
+    /// <summary>Each file a move copies and where to. A source that is not there has none.</summary>
+    private static IEnumerable<(string File, string Destination)> FilesOf(string source, string destination)
+    {
+        if (File.Exists(source)) return [(source, destination)];
+        if (!Directory.Exists(source)) return [];
+
+        return Directory.GetFiles(source, "*", SearchOption.AllDirectories)
+            .Select(file => (file, Path.Combine(destination, Path.GetRelativePath(source, file))));
+    }
+
+    /// <summary>The folders a move makes even when they hold no file.</summary>
+    private static IEnumerable<string> FoldersOf(string source, string destination)
+    {
+        if (!Directory.Exists(source)) return [];
+
+        return Directory.GetDirectories(source, "*", SearchOption.AllDirectories)
+            .Select(folder => Path.Combine(destination, Path.GetRelativePath(source, folder)))
+            .Prepend(destination);
     }
 
     /// <summary>

@@ -62,6 +62,6 @@ public sealed class MappingStaysInsideTests : IDisposable
         var folder = await _service.InstallModFromMappingAsync(Package(), "Mod", Mods, mapping, copied: copied);
 
         Assert.True(File.Exists(Path.Combine(folder, "textures", "a.dds")));
-        Assert.Equal(new FileMove(@"textures\a.dds", destination[1..]), Assert.Single(copied));
+        Assert.Equal(new FileMove(@"textures\a.dds", @"textures\a.dds"), Assert.Single(copied));
     }
 }

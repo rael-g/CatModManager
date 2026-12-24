@@ -235,11 +235,11 @@ public sealed class GameMountPointTests : IDisposable
         public async Task<string> InstallModFromMappingAsync(
             string archivePath, string modName, string targetBaseDir, FileMapping fileMapping,
             string? overrideTargetPath = null, IProgress<double>? progress = null, CancellationToken ct = default,
-            ICollection<FileMove>? copied = null)
+            ICollection<FileMove>? copied = null, OverMod? over = null)
         {
             await meanwhile();
             return await inner.InstallModFromMappingAsync(
-                archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied);
+                archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied, over);
         }
     }
 }
