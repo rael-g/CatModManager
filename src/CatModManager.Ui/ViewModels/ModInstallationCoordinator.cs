@@ -495,7 +495,10 @@ public partial class ModInstallationCoordinator : ObservableObject
                 if (InstallData != null && !_fileService.DirectoryExists(sourcePath))
                     package = await InstallData.IdentifyAsync(sourcePath, cts.Token);
 
-                over = isUpdate ? new OverMod(targetMod.Name, previous, way == InstallWay.Update) : null;
+                over = isUpdate
+                    ? new OverMod(targetMod.Name, previous, way == InstallWay.Update,
+                                  Path.GetFileName(Path.TrimEndingDirectorySeparator(sourcePath)))
+                    : null;
                 return await _modManagementService.InstallModFromMappingAsync(sourcePath, baseName, targetBaseDir,
                     mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token, copied, over);
             }

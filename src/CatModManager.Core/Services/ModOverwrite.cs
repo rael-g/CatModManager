@@ -14,7 +14,8 @@ namespace CatModManager.Core.Services;
 /// of what the previous one left. A package joined to the mod keeps the spelling that is there and
 /// removes nothing.
 /// </param>
-public sealed record OverMod(string ModName, IReadOnlyList<InstallData> Installed, bool Update)
+/// <param name="Package">The name of the file or folder being copied, for the log of a join.</param>
+public sealed record OverMod(string ModName, IReadOnlyList<InstallData> Installed, bool Update, string Package)
 {
     /// <summary>Whether the copy got as far as changing the mod folder. Until then the mod is as it was.</summary>
     public bool Written { get; internal set; }
@@ -123,9 +124,9 @@ internal sealed class ModOverwrite
     public void Overwriting(string destination)
     {
         var file = new FileInfo(destination);
-        if (!_over.Update || !_brought.Add(destination) || !file.Exists) return;
+        if (!_brought.Add(destination) || !file.Exists) return;
 
-        var operation = $"Updating '{_over.ModName}'";
+        var operation = _over.Update ? $"Updating '{_over.ModName}'" : $"Joining '{_over.Package}' to '{_over.ModName}'";
         var path = _installed.Relative(destination);
         if (_installed.Find(destination) is not { } left)
         {

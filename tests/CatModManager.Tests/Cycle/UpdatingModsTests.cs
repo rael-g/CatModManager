@@ -438,6 +438,24 @@ public sealed class UpdatingModsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task TheLogNamesWhatAJoinOverwrites()
+    {
+        var mod = await InstallVersionAsync(1, ("edited", "1"), ("plain", "1"));
+        Write(mod, "edited", "edited by hand");
+        Write(mod, "mine", "by hand");
+        Answer(SameNameAnswer.Join);
+
+        await ArriveAsync(2, ("edited", "2"), ("mine", "2"), ("plain", "2"));
+
+        Assert.Equal(
+            [
+                "Joining 'Mod.zip' to 'Mod': replaced 'edited', which had been changed since it was installed.",
+                "Joining 'Mod.zip' to 'Mod': replaced 'mine', which no install had put there.",
+            ],
+            _lines.Where(line => line.Contains("replaced")).Order(StringComparer.Ordinal));
+    }
+
+    [AvaloniaFact]
     public async Task AnInstallThatMatchesNoModDoesNotWaitForAnOpenQuestion()
     {
         var mod = await InstallVersionAsync(1, ("a", "1"));
