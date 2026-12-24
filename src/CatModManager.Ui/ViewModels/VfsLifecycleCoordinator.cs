@@ -374,7 +374,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         RefreshMountState();
 
-        if (res.IsSuccess) StatusMessage = "Mounted.";
+        if (res.IsSuccess) StatusMessage = string.Join(' ', res.Warnings.Prepend("Mounted."));
         else if (IsVfsMounted) Ownership.TakenByTheUser();
 
         return res;

@@ -383,6 +383,20 @@ public sealed class PluginOrderCycleTests : IDisposable
         Assert.DoesNotContain("unlisted.esp", File_);
     }
 
+    [AvaloniaFact]
+    public async Task AFileThatCannotBeWrittenIsSaidAfterTheMount()
+    {
+        await SetUpAsync();
+        await StartAsync();
+        await EnableEveryModAsync();
+        Directory.CreateDirectory(PluginsTxt);
+
+        Assert.True((await _app.Vfs.MountAsync()).IsSuccess);
+
+        Assert.StartsWith("Mounted. plugins.txt was not written", _app.Vfs.StatusMessage);
+        Assert.True((await _app.Vfs.UnmountAsync()).IsSuccess);
+    }
+
     private sealed class Fails : IVfsLifecycleHook
     {
         public Task OnBeforeMountAsync(MountInfo info) => throw new IOException("no");

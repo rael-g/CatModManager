@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace CatModManager.Core.Models;
 
@@ -8,6 +9,9 @@ public class OperationResult
     public string? ErrorMessage { get; }
     public Exception? Exception { get; }
 
+    /// <summary>What a successful operation could not do, to be shown with its outcome.</summary>
+    public IReadOnlyList<string> Warnings { get; init; } = [];
+
     protected OperationResult(bool success, string? errorMessage = null, Exception? ex = null)
     {
         IsSuccess = success;
@@ -16,6 +20,7 @@ public class OperationResult
     }
 
     public static OperationResult Success() => new(true);
+    public static OperationResult Success(IReadOnlyList<string> warnings) => new(true) { Warnings = warnings };
     public static OperationResult Failure(string message, Exception? ex = null) => new(false, message, ex);
 }
 

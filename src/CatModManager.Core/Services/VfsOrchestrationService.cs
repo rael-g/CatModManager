@@ -401,7 +401,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             if (options.MountPoints.Count == 0)
                 return OperationResult.Failure("ERROR: No mount points defined for this profile.");
 
-            await AnnounceMountAsync(options);
+            var warnings = await AnnounceMountAsync(options);
 
             var planned = await PlanAsync(options);
             await Task.Run(() => Settle(planned, options));
@@ -412,7 +412,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             await DeployAsync(planned, alreadyThere, deployment, owner);
 
             _logService.Log("Mounted.");
-            return OperationResult.Success();
+            return OperationResult.Success(warnings);
         }
         catch (Exception ex)
         {
@@ -426,7 +426,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     }
 
     /// <summary>Lets the plugins see the mount that is about to happen, then says so in the log.</summary>
-    private async Task AnnounceMountAsync(MountOptions options)
+    private async Task<IReadOnlyList<string>> AnnounceMountAsync(MountOptions options)
     {
         var mountInfo = new MountInfo
         {
@@ -439,8 +439,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         foreach (var hook in _vfsHooks)
             await hook.OnBeforeMountAsync(mountInfo);
 
+        foreach (var warning in mountInfo.Warnings)
+            _logService.LogError(warning);
+
         _logService.Log($"Mounting {options.ActiveMods.Count} mod(s) → {options.GameFolderPath} " +
                         $"({options.MountPoints.Count} mount point(s))");
+        return mountInfo.Warnings;
     }
 
     /// <summary>

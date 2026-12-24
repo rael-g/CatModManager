@@ -6,8 +6,7 @@ using CmmPlugin.BethesdaTools.Services;
 namespace CmmPlugin.BethesdaTools.Hooks;
 
 /// <summary>Writes plugins.txt with the order of the profile about to be mounted.</summary>
-public class BethesdaPluginOrderHook(PluginOrders orders, IModManagerState state, IPluginLogger log)
-    : IVfsLifecycleHook
+public class BethesdaPluginOrderHook(PluginOrders orders, IPluginLogger log) : IVfsLifecycleHook
 {
     private const string NotWritten = "plugins.txt was not written: the game will use the order it had.";
 
@@ -17,18 +16,16 @@ public class BethesdaPluginOrderHook(PluginOrders orders, IModManagerState state
         {
             var (_, file) = orders.Find(info.GameExecutablePath, info.GameFolderPath, info.ActiveMods);
             if (file != null && info.ProfileId != 0 && !orders.Mount(file, info.ProfileId))
-                Tell(null);
+                info.Warn(NotWritten);
         }
-        catch (Exception ex) { Tell(ex); }
+        catch (Exception ex)
+        {
+            log.LogError("[BethesdaTools] Failed to apply the plugin order", ex);
+            info.Warn(NotWritten);
+        }
 
         return Task.CompletedTask;
     }
 
     public Task OnAfterUnmountAsync(string mountPath) => Task.CompletedTask;
-
-    private void Tell(Exception? ex)
-    {
-        log.LogError($"[BethesdaTools] {NotWritten}", ex);
-        state.ShowStatus(NotWritten);
-    }
 }

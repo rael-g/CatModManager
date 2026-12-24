@@ -30,7 +30,7 @@ public class BethesdaToolsPlugin : ICmmPlugin
 
         context.Ui.RegisterInspectorTab(tab);
         context.Ui.RegisterGameLaunchHook(hook);
-        context.Ui.RegisterVfsLifecycleHook(new BethesdaPluginOrderHook(orders, context.State, context.Log));
+        context.Ui.RegisterVfsLifecycleHook(new BethesdaPluginOrderHook(orders, context.Log));
 
         context.Log.Log($"[{DisplayName}] Initialized — supports Skyrim, Fallout, Oblivion, Starfield and more.");
     }
