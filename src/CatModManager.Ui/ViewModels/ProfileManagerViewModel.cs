@@ -14,7 +14,8 @@ namespace CatModManager.Ui.ViewModels;
 /// Owns all profile list / CRUD state and commands, for one game at a time.
 ///
 /// Communicates with MainWindowViewModel via events and callbacks:
-///   - ProfileLoaded  → awaited when a profile is loaded; caller applies the data.
+///   - ApplyProfile   → called when a profile is loaded; caller puts it on screen.
+///   - ProfileLoaded  → awaited after that, for what has to read the disk.
 ///   - BuildSaveData  → callback that returns the current Profile to persist.
 ///   - IsVfsMounted   → callback used by DeleteProfile to guard against deletion while mounted.
 ///   - ConfirmDelete  → async callback set by the View to show a confirmation dialog.
@@ -29,12 +30,22 @@ public partial class ProfileManagerViewModel : ViewModelBase
     private readonly SemaphoreSlim _lock = new(1, 1);
     private int _suppressionCount;
     private bool _confirming;
+    private OnScreen? _onScreen;
+    private int _screensLeft;
+    private Task _saves = Task.CompletedTask;
+
+    private sealed record OnScreen(long ProfileId, long? GameId);
 
 
     /// <summary>
-    /// Called after a profile is loaded, and awaited. The subscriber applies mods, tools and mount
-    /// points, and part of that reads the disk: leaving it unawaited would let a caller that awaited
-    /// the load act on a list still being built.
+    /// Puts a loaded profile on screen. From here on, what is saved is saved under its id, so the
+    /// list on screen has to be its own by the time this returns.
+    /// </summary>
+    public Action<Profile>?      ApplyProfile;
+
+    /// <summary>
+    /// Called after a profile is on screen, and awaited. Part of what follows reads the disk:
+    /// leaving it unawaited would let a caller that awaited the load act on a list still being built.
     /// </summary>
     public Func<Profile, Task>? ProfileLoaded;
 
@@ -66,8 +77,12 @@ public partial class ProfileManagerViewModel : ViewModelBase
     /// <summary>
     /// Called before the open profile's row is deleted, to take with it what belonged to it alone.
     /// Runs while its mod list is still on screen, which is where that is known.
+    /// False stops the deletion, and the profile is loaded again as it was left.
     /// </summary>
-    public Func<Task>? DiscardWhatIsOnlyMine;
+    public Func<Task<bool>>? DiscardWhatIsOnlyMine;
+
+    /// <summary>Called once a deletion is over, whether it went through or was stopped.</summary>
+    public Func<Task>? DeletionEnded;
 
     /// <summary>
     /// Set by the View: asks for the new name, given the current one, and returns null if the user
@@ -90,6 +105,9 @@ public partial class ProfileManagerViewModel : ViewModelBase
     /// </summary>
     public string? CurrentProfileName => CurrentProfile?.Name;
 
+
+    /// <summary>The profile whose list is on screen, or null when the list is no profile's.</summary>
+    public long? ShownProfileId => _onScreen?.ProfileId;
 
     public bool IsAutoSaveSuppressed => _suppressionCount > 0;
 
@@ -229,12 +247,29 @@ public partial class ProfileManagerViewModel : ViewModelBase
             return;
         }
 
+        await FinishSavesAsync();
+        var shown = _onScreen;
+        _onScreen = null;
+
         if (DiscardWhatIsOnlyMine != null)
         {
+            bool discarded;
             using (SuppressAutoSave())
             {
-                try { await DiscardWhatIsOnlyMine(); }
-                catch (Exception ex) { _logService.LogError("Could not delete the profile", ex); return; }
+                try { discarded = await DiscardWhatIsOnlyMine(); }
+                catch (Exception ex)
+                {
+                    _logService.LogError("Could not delete the profile", ex);
+                    _onScreen ??= shown;
+                    return;
+                }
+            }
+
+            if (!discarded)
+            {
+                await LoadProfileAsync(profile.Id);
+                if (DeletionEnded != null) await DeletionEnded();
+                return;
             }
         }
 
@@ -252,12 +287,19 @@ public partial class ProfileManagerViewModel : ViewModelBase
                 AvailableProfiles.Remove(profile);
             }
         }
-        catch (Exception ex) { _logService.LogError("Could not delete the profile", ex); return; }
+        catch (Exception ex)
+        {
+            _logService.LogError("Could not delete the profile", ex);
+            _onScreen ??= shown;
+            return;
+        }
         finally { _lock.Release(); }
 
         await RefreshListAsync(null);
         if (AvailableProfiles.Count > 0) await LoadProfileAsync(AvailableProfiles[0].Id);
         else await NewProfile();
+
+        if (DeletionEnded != null) await DeletionEnded();
     }
 
     [RelayCommand]
@@ -284,19 +326,57 @@ public partial class ProfileManagerViewModel : ViewModelBase
         finally { _lock.Release(); }
     }
 
+    /// <summary>
+    /// Saves what is on screen into the profile it belongs to. Both are taken now, so the write can
+    /// run however late. With no profile on screen there is nothing to take.
+    /// </summary>
+    /// <returns>Done when this save and every one asked before it have been written.</returns>
     [RelayCommand]
-    public async Task SaveProfile()
+    public Task SaveProfile()
     {
-        await _lock.WaitAsync();
-        try { await SaveProfileInternalAsync(); }
-        finally { _lock.Release(); }
+        if (_onScreen is not { } shown) return _saves;
+
+        Profile profile;
+        try { profile = BuildSaveData?.Invoke() ?? new Profile(); }
+        catch (Exception ex)
+        {
+            _logService.LogError("Could not save the profile", ex);
+            return _saves;
+        }
+
+        profile.Id     = shown.ProfileId;
+        profile.GameId = shown.GameId;
+        return _saves = WriteAfterAsync(_saves, profile);
+    }
+
+    /// <summary>
+    /// Says the list on screen is about to stop being any profile's, as when the game changes under
+    /// it. Nothing is saved from here until a profile is loaded.
+    /// </summary>
+    /// <returns>Done when the saves already asked for have been written.</returns>
+    public Task LeaveScreen()
+    {
+        _screensLeft++;
+        _onScreen = null;
+        return _saves;
+    }
+
+    /// <returns>Done when nothing asked to be saved is still waiting.</returns>
+    public async Task FinishSavesAsync()
+    {
+        Task asked;
+        do
+        {
+            asked = _saves;
+            await asked;
+        }
+        while (asked != _saves);
     }
 
 
     public void AutoSave()
     {
         if (IsAutoSaveSuppressed) return;
-        if (CurrentProfile == null) return;
         _ = SaveProfile();
     }
 
@@ -341,15 +421,26 @@ public partial class ProfileManagerViewModel : ViewModelBase
 
     public async Task LoadProfileAsync(long profileId)
     {
+        int screensLeft = _screensLeft;
+        await FinishSavesAsync();
         await _lock.WaitAsync();
+
+        var previous = _onScreen;
+        _onScreen = null;
         try
         {
             var p = await _profileService.LoadProfileAsync(profileId);
+
+            // Whoever left the screen meanwhile loads what belongs on it now.
+            if (screensLeft != _screensLeft) return;
+
             if (p == null)
             {
                 _logService.Log($"LOAD ERROR: Profile not found: {profileId}");
+                _onScreen = previous;
                 return;
             }
+            previous = null;
 
             using (SuppressAutoSave())
             {
@@ -361,31 +452,42 @@ public partial class ProfileManagerViewModel : ViewModelBase
                 _configService.Save();
             }
 
+            ApplyProfile?.Invoke(p);
+            _onScreen = new OnScreen(profileId, p.GameId);
+
             if (ProfileLoaded != null) await ProfileLoaded(p);
             _logService.Log($"Profile '{p.Name}' loaded.");
         }
-        catch (Exception ex) { _logService.LogError("Could not load the profile", ex); }
+        catch (Exception ex)
+        {
+            _logService.LogError("Could not load the profile", ex);
+            if (screensLeft == _screensLeft) _onScreen ??= previous;
+        }
         finally { _lock.Release(); }
     }
 
-    private async Task SaveProfileInternalAsync()
+    private async Task WriteAfterAsync(Task earlier, Profile profile)
     {
-        if (CurrentProfile is not { } current) return;
+        await earlier;
+        await _lock.WaitAsync();
         try
         {
-            var profile = BuildSaveData?.Invoke() ?? new Profile { Name = current.Name };
-            profile.Id     = current.Id;
-            profile.Name   = current.Name;
-            profile.GameId = CurrentGameId?.Invoke();
+            var stored = (await _profileService.ListAllProfilesAsync()).FirstOrDefault(p => p.Id == profile.Id);
+            if (stored == null) return;
+
+            // The name is the stored one: a rename made while this waited stands.
+            profile.Name = stored.Name;
             await _profileService.SaveProfileAsync(profile);
 
+            if (_onScreen?.ProfileId != profile.Id) return;
             using (SuppressAutoSave())
             {
-                _configService.Current.LastProfileId = current.Id;
+                _configService.Current.LastProfileId = profile.Id;
                 _configService.Save();
             }
         }
         catch (Exception ex) { _logService.LogError("Could not save the profile", ex); }
+        finally { _lock.Release(); }
     }
 
     private string GetUniqueProfileName(string baseName)

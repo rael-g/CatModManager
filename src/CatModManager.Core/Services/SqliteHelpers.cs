@@ -9,11 +9,12 @@ namespace CatModManager.Core.Services;
 /// </summary>
 internal static class Db
 {
-    public static void Execute(SqliteConnection conn, SqliteTransaction? tx, string sql,
-                               params (string Name, object Value)[] parameters)
+    /// <returns>How many rows it changed.</returns>
+    public static int Execute(SqliteConnection conn, SqliteTransaction? tx, string sql,
+                              params (string Name, object Value)[] parameters)
     {
         using var cmd = Prepare(conn, tx, sql, parameters);
-        cmd.ExecuteNonQuery();
+        return cmd.ExecuteNonQuery();
     }
 
     public static long ScalarLong(SqliteConnection conn, SqliteTransaction? tx, string sql,

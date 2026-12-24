@@ -62,11 +62,11 @@ public sealed class FakeProfileService : IProfileService
         return Task.CompletedTask;
     }
 
-    public Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId)
+    public Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId, bool enabled = true)
     {
         if (_profiles.TryGetValue(profileId, out var profile) && profile.Mods.All(m => m.ModRootPath != folderPath))
             profile.Mods.Insert(0, new Mod(System.IO.Path.GetFileName(folderPath), folderPath, profile.Mods.Count)
-                { IsPinned = true, MountPointId = mountPointId });
+                { IsPinned = true, MountPointId = mountPointId, IsEnabled = enabled });
         return Task.CompletedTask;
     }
 

@@ -57,7 +57,8 @@ public class SqliteProfileService : IProfileService
     });
 
     /// <inheritdoc/>
-    public Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId) => Task.Run(() =>
+    public Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId,
+                                      bool enabled = true) => Task.Run(() =>
     {
         using var conn = _db.Open();
         using var tx   = conn.BeginTransaction();
@@ -79,7 +80,7 @@ public class SqliteProfileService : IProfileService
                                          is_enabled, priority, mount_point_id, is_pinned)
             SELECT @p,
                    (SELECT COALESCE(MIN(position), 1) - 1 FROM profile_entries WHERE profile_id = @p),
-                   m.id, 1,
+                   m.id, @enabled,
                    (SELECT COALESCE(MAX(priority), -1) + 1 FROM profile_entries WHERE profile_id = @p),
                    @mount, 1
             FROM game_mods m
@@ -87,7 +88,8 @@ public class SqliteProfileService : IProfileService
               AND m.id NOT IN (SELECT game_mod_id FROM profile_entries
                                WHERE profile_id = @p AND game_mod_id IS NOT NULL)
             """,
-            ("@p", profileId), ("@g", gameId), ("@path", path), ("@mount", mountPointId));
+            ("@p", profileId), ("@g", gameId), ("@path", path), ("@mount", mountPointId),
+            ("@enabled", enabled ? 1 : 0));
 
         tx.Commit();
     });
@@ -123,11 +125,11 @@ public class SqliteProfileService : IProfileService
 
             profile.Id = Db.ScalarLong(conn, tx, "SELECT last_insert_rowid()");
         }
-        else
+        else if (Db.Execute(conn, tx, "UPDATE profiles SET game_id = @g, name = @name WHERE id = @id",
+                     ("@id", profile.Id), ("@g", (object?)profile.GameId ?? DBNull.Value),
+                     ("@name", profile.Name)) == 0)
         {
-            Db.Execute(conn, tx, "UPDATE profiles SET game_id = @g, name = @name WHERE id = @id",
-                ("@id", profile.Id), ("@g", (object?)profile.GameId ?? DBNull.Value),
-                ("@name", profile.Name));
+            return profile.Id;
         }
 
         Db.Execute(conn, tx, "DELETE FROM profile_entries WHERE profile_id = @p", ("@p", profile.Id));

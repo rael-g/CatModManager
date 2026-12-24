@@ -17,7 +17,10 @@ public record ProfileSummary(long Id, string Name);
 /// </summary>
 public interface IProfileService
 {
-    /// <summary>Stores the profile, and returns its id — assigned here when it was zero.</summary>
+    /// <summary>
+    /// Stores the profile, and returns its id, assigned here when it was zero. An id that no
+    /// profile has any more is written nowhere: a deleted profile is not brought back.
+    /// </summary>
     Task<long> SaveProfileAsync(Profile profile);
 
     /// <summary>The profile, or null when there is no such row.</summary>
@@ -40,11 +43,11 @@ public interface IProfileService
     Task RenameProfileAsync(long profileId, string newName);
 
     /// <summary>
-    /// Puts a capture folder at the top of a profile's list, enabled, pinned and on the mount point
-    /// it captures out of, leaving every other entry as it is. A folder the profile already lists is
+    /// Puts a capture folder at the top of a profile's list, pinned, on the mount point it captures
+    /// out of, and enabled unless <paramref name="enabled"/> says otherwise, leaving every other entry as it is. A folder the profile already lists is
     /// left as it is too, and a profile with no game has no list to take it.
     /// </summary>
-    Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId);
+    Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId, bool enabled = true);
 
     /// <summary>
     /// Drops a mod from the game's inventory, and so from every profile of that game.

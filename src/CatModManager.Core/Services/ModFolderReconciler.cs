@@ -85,4 +85,11 @@ public static class ModFolderReconciler
 public readonly record struct ModReconcileResult(
     IReadOnlyList<Mod> Mods,
     IReadOnlyList<Mod> Added,
-    IReadOnlyList<Mod> Removed);
+    IReadOnlyList<Mod> Removed)
+{
+    /// <summary>
+    /// The game and profile that were open when the scan began, or null when the result is tied to
+    /// neither.
+    /// </summary>
+    public (long GameId, long? ProfileId)? StartedFor { get; init; }
+}

@@ -59,4 +59,12 @@ public class SqliteOverwriteRegistry : IOverwriteRegistry
             "DELETE FROM overwrite_folders WHERE game_id = @game AND folder_path = @path",
             ("@game", gameId), ("@path", ModFolderReconciler.PathKey(folderPath)));
     });
+
+    public Task DisownAsync(long profileId, string folderPath) => Task.Run(() =>
+    {
+        using var conn = _db.Open();
+        Db.Execute(conn, null,
+            "UPDATE overwrite_folders SET profile_id = 0 WHERE profile_id = @profile AND folder_path = @path",
+            ("@profile", profileId), ("@path", ModFolderReconciler.PathKey(folderPath)));
+    });
 }

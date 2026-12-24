@@ -47,6 +47,8 @@ public class FakeOverwriteRegistry : IOverwriteRegistry
         return Task.CompletedTask;
     }
 
+    public Task DisownAsync(long profileId, string folderPath) => Task.CompletedTask;
+
     public Task ForgetAsync(long gameId, string folderPath)
     {
         if (_byGame.TryGetValue(gameId, out var folders))
