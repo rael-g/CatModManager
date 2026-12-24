@@ -170,7 +170,7 @@ public partial class ModInstallationCoordinator : ObservableObject
     public Task InstallAsync(InstallRequest order) =>
         InstallAsync(order.Path, mountPointId: null, order);
 
-    /// <summary>where each install records its install data. Unset, nothing is recorded.</summary>
+    /// <summary>Where each install records its install data. Unset, nothing is recorded.</summary>
     public InstallDataRecorder? InstallData { get; set; }
 
     private async Task InstallAsync(string sourcePath, string? mountPointId, InstallRequest? order)
