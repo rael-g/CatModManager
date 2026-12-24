@@ -88,7 +88,7 @@ public class NexusDownloadSourceTests : IDisposable
     }
 
     [Fact]
-    public async Task WhatTheBrowserAskedForNamesTheFile()
+    public async Task TheNameAndVersionAskedForNameTheFile()
     {
         PaidAccount();
 
@@ -157,8 +157,13 @@ public class NexusDownloadSourceTests : IDisposable
         Assert.Null(expands.Requests[1].FomodPreset);
 
         PaidAccount();
-        var ready = Assert.IsType<DownloadAnswer.Ready>(await Resolve(expands.Requests[1]));
-        Assert.Equal("Sword Main-100-2.0-200.7z", ready.FileName);
+        var restarted = new NexusDownloadSource(_api, _tracking, _state, new SilentLogger());
+        foreach (var source in new[] { _source, restarted })
+        {
+            var ready = Assert.IsType<DownloadAnswer.Ready>(
+                await source.ResolveAsync(expands.Requests[1], CancellationToken.None));
+            Assert.Equal("Sword Page-100-2.0-200.7z", ready.FileName);
+        }
     }
 
     [Fact]

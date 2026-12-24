@@ -22,9 +22,6 @@ internal sealed class NexusDownloadSource : IDownloadSource
     private readonly NexusCollectionResolver _resolver;
     private readonly Func<object?> _statusView;
 
-    // A file of a collection takes its file name from Nexus, whatever the collection calls it.
-    private readonly HashSet<string> _fromCollections = new();
-
     public NexusDownloadSource(NexusApiService api, NexusModTrackingService tracking,
         IModManagerState state, IPluginLogger log, Func<object?>? statusView = null)
     {
@@ -98,11 +95,8 @@ internal sealed class NexusDownloadSource : IDownloadSource
         if (links.Count == 0 || string.IsNullOrWhiteSpace(links[0].URI))
             return new DownloadAnswer.Refused("No download links available.");
 
-        bool fromCollection;
-        lock (_fromCollections) fromCollection = _fromCollections.Contains(request.Reference);
         var fileName = NexusFileName.For(
-            (fromCollection ? null : request.Name) ?? name, modId, fileId,
-            (fromCollection ? null : request.Version) ?? version, links[0].URI);
+            request.Name ?? name, modId, fileId, request.Version ?? version, links[0].URI);
 
         return new DownloadAnswer.Ready(links[0].URI, fileName) { Name = name, Version = version, Group = group };
     }
@@ -152,9 +146,6 @@ internal sealed class NexusDownloadSource : IDownloadSource
                 Version = mod.Version.Length > 0 ? mod.Version : null,
                 FomodPreset = mod.FomodPreset
             }).ToList();
-
-        lock (_fromCollections)
-            _fromCollections.UnionWith(requests.Select(r => r.Reference));
 
         return new DownloadAnswer.Expands(requests);
     }
