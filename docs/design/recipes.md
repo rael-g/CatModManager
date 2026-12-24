@@ -93,7 +93,8 @@ source that cannot be reached is reported and changes nothing.
 Profile > Import Recipe, or a file a plugin reads as one. It creates a profile and enables the mods
 in it, in order. It changes no other profile. The game is the same when its definition is, or without one
 when the executable name is, or the Nexus domain for a list that names only that; another game is refused. A mount point is recognised by its path in the game, and
-one outside the game by its name, with the folder shown so that it can be changed.
+one outside the game by its name, with the folder shown so that it can be
+changed. Another folder is another mount point: those the game has stay as they are.
 
 Before anything is created the window shows: mods the game has, to download and to look for; optional mods,
 unticked; mount points to create, and those whose folder the user must choose; missing plugins; overrides;
@@ -102,7 +103,7 @@ and need a confirmation of their own. Data of a missing plugin is stored, and is
 
 Each mod takes the first of these that applies:
 
-1. **The game has it:** it is enabled. It is the same mod when package and result are the same. When one
+1. **The game has it:** it is enabled, and keeps the groups it has, which are the game's. It is the same mod when package and result are the same. When one
    side has no hash, the same origin is the same package. When one side has no result, the package is enough; when neither has a package, name and version are. The window
    says when either was the reason.
 2. **The package is in the downloads folder**, by hash: it is installed from there.
@@ -122,8 +123,9 @@ like any download, so closing the application loses nothing.
   Otherwise the installer waits behind a button on the item, with what matched selected.
 - A file gone from its origin becomes "point at the file".
 - Two items waiting for one package download it once.
-- A mod made of several packages is one item for each. The later ones know the mod they join and wait for it,
-  and the mod is enabled when all are in.
+- A mod made of several packages is one item for each. Nothing of it is installed until all have arrived and
+  every question is answered: no half made mod is ever in the game.
+- An import deletes no mod of the game, whatever is removed or cancelled.
 - Removing an item gives up on that mod. Deleting the profile cancels its items, except a package another
   profile waits for.
 
