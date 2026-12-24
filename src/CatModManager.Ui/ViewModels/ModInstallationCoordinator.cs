@@ -272,8 +272,10 @@ public partial class ModInstallationCoordinator : ObservableObject
     /// Settles which row an install is and marks it as installing. Waits for an install already
     /// under way, or being asked about, on the mod it would land on.
     /// </summary>
-    /// <returns>Null when the user gave up, or everything was cancelled.</returns>
-    private async Task<(Mod Mod, InstallWay Way)?> ClaimAsync(
+    /// <returns>
+    /// Null when the user gave up, or everything was cancelled. <c>Error</c> is what the row carried.
+    /// </returns>
+    private async Task<(Mod Mod, InstallWay Way, string? Error)?> ClaimAsync(
         InstallRequest request,
         string baseName,
         Func<Mod> newRow,
@@ -295,7 +297,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                 if (cancelled.IsCancellationRequested) return null;
 
                 match = ExistingModFor(library, baseName, hint.Folder, samePackage);
-                if (match == null) return (await AddRowAsync(newRow(), request, hold), InstallWay.New);
+                if (match == null) return (await AddRowAsync(newRow(), request, hold), InstallWay.New, null);
 
                 if (_underWay.TryGetValue(match, out var running)) busy = running.Task;
                 else _underWay[match] = hold;
@@ -323,12 +325,13 @@ public partial class ModInstallationCoordinator : ObservableObject
 
             if (chosen == InstallWay.New)
                 return (await AddRowAsync(newRow(), request,
-                    new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)), chosen);
+                    new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)), chosen, null);
 
+            var error = match.InstallError;
             match.IsInstalling = true;
             match.InstallProgress = 0;
             match.InstallError = null;
-            return (match, chosen);
+            return (match, chosen, error);
         }
     }
 
@@ -436,7 +439,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         };
 
         var claim = await ClaimAsync(request, baseName, NewRow, hint, (IReadOnlySet<Mod>)made, gameId, cancelled);
-        if (claim is not var (targetMod, way))
+        if (claim is not var (targetMod, way, errorBefore))
         {
             StatusMessage = "Install cancelled.";
             return;
@@ -455,6 +458,9 @@ public partial class ModInstallationCoordinator : ObservableObject
         // between acquiring it and finishing, and each one would otherwise leak a slot until the
         // limit was exhausted and installs stopped starting at all.
         bool holdsInstallSlot = false;
+
+        OverMod? over = null;
+        bool ModIsAsItWas() => isUpdate && over?.Written != true;
 
         try
         {
@@ -489,9 +495,9 @@ public partial class ModInstallationCoordinator : ObservableObject
                 if (InstallData != null && !_fileService.DirectoryExists(sourcePath))
                     package = await InstallData.IdentifyAsync(sourcePath, cts.Token);
 
+                over = isUpdate ? new OverMod(targetMod.Name, previous, way == InstallWay.Update) : null;
                 return await _modManagementService.InstallModFromMappingAsync(sourcePath, baseName, targetBaseDir,
-                    mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token, copied,
-                    isUpdate ? new OverMod(targetMod.Name, previous, way == InstallWay.Update) : null);
+                    mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token, copied, over);
             }
 
             var installTask = IdentifyAndCopyAsync();
@@ -503,7 +509,7 @@ public partial class ModInstallationCoordinator : ObservableObject
 
             if (failure != null)
             {
-                await FailAsync(targetMod, failure, "Install task failed");
+                await FailAsync(targetMod, failure, "Install task failed", ModIsAsItWas() ? errorBefore : failure.Message);
                 return;
             }
 
@@ -517,6 +523,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                     });
                 }
                 targetMod.IsInstalling = false;
+                if (ModIsAsItWas()) targetMod.InstallError = errorBefore;
                 StatusMessage = "Installation cancelled.";
                 return;
             }
@@ -556,7 +563,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         }
         catch (Exception ex)
         {
-            await FailAsync(targetMod, ex, "Installation error");
+            await FailAsync(targetMod, ex, "Installation error", ModIsAsItWas() ? errorBefore : ex.Message);
         }
         finally
         {
@@ -596,15 +603,15 @@ public partial class ModInstallationCoordinator : ObservableObject
     }
 
     /// <summary>
-    /// Leaves the row in the list carrying the reason it failed, and the message in the status bar.
+    /// Leaves the row in the list carrying <paramref name="rowError"/>, and the reason in the status bar.
     /// A failed install has nothing on disk for a rescan to find, so removing the row is the same as
     /// never having shown it — which is what the user sees as a flicker.
     ///
-    /// It applies to an update too: the target directory is replaced in place, so a failure partway
-    /// can leave the previous install damaged, and holding the mod out of the mount is the safe
-    /// reading until someone looks at it.
+    /// An update or a join that failed after writing carries the reason too: the folder is written in
+    /// place, so the previous install may be damaged, and holding the mod out of the mount is the safe
+    /// reading until someone looks at it. One that wrote nothing keeps what it had.
     /// </summary>
-    private async Task FailAsync(Mod mod, Exception ex, string logContext)
+    private async Task FailAsync(Mod mod, Exception ex, string logContext, string? rowError)
     {
         _logService.LogError(logContext, ex);
 
@@ -612,7 +619,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         {
             mod.IsInstalling  = false;
             mod.InstallProgress = 0;
-            mod.InstallError  = ex.Message;
+            mod.InstallError  = rowError;
             _libraryProvider().NotifyChanged();
         });
 

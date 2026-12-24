@@ -14,7 +14,11 @@ namespace CatModManager.Core.Services;
 /// of what the previous one left. A package joined to the mod keeps the spelling that is there and
 /// removes nothing.
 /// </param>
-public sealed record OverMod(string ModName, IReadOnlyList<InstallData> Installed, bool Update);
+public sealed record OverMod(string ModName, IReadOnlyList<InstallData> Installed, bool Update)
+{
+    /// <summary>Whether the copy got as far as changing the mod folder. Until then the mod is as it was.</summary>
+    public bool Written { get; internal set; }
+}
 
 /// <summary>What copying over a mod has to settle, so that it does not stop half way.</summary>
 internal sealed class ModOverwrite
@@ -65,6 +69,7 @@ internal sealed class ModOverwrite
                 $"'{_installed.Relative(kept)}' is in the way, and is not a file the previous version " +
                 "left unchanged. The mod was not touched.");
 
+        _over.Written = true;
         foreach (var path in leaving)
             using (_writes?.Writing(path))
                 File.Delete(path);

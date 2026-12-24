@@ -377,8 +377,47 @@ public sealed class UpdatingModsTests : IDisposable
 
         await UpdateAsync(mod, 2, ("first", "f"), ("one/inside", "now a folder"), ("two", "now a file"));
 
-        Assert.Contains($"'{named}'", _library.AllMods.Single().InstallError);
+        Assert.Null(_library.AllMods.Single().InstallError);
+        Assert.Contains($"'{named}'", _installer.StatusMessage);
+        Assert.Contains(_lines, line => line.Contains($"'{named}'"));
         Assert.Equal(before, Tree(mod));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(SameNameAnswer.Update)]
+    [InlineData(SameNameAnswer.Join)]
+    public async Task AFailureBeforeTheFirstWriteLeavesTheModUsable(SameNameAnswer answer)
+    {
+        var mod = await InstallVersionAsync(1, ("a", "1"));
+        Answer(answer);
+        var unreadable = PackagePath(2);
+        Directory.CreateDirectory(Path.GetDirectoryName(unreadable)!);
+        File.WriteAllText(unreadable, "no archive");
+
+        await ArriveAsync(2);
+
+        var row = _library.AllMods.Single();
+        Assert.Null(row.InstallError);
+        Assert.False(row.IsInstalling);
+        Assert.Contains("Mod", _installer.StatusMessage);
+        Assert.Equal(["a=1"], Tree(mod));
+
+        _host.RegisterPostInstallStage(new Throws());
+        await ArriveAsync(3, ("b", "3"));
+
+        Assert.Null(row.InstallError);
+        Assert.Equal(["a=1"], Tree(mod));
+    }
+
+    [AvaloniaFact]
+    public async Task AFailureAfterTheFirstWriteKeepsTheError()
+    {
+        var mod = await InstallVersionAsync(1, ("a", "1"));
+        _host.RegisterPostInstallStage(new FailsMidway());
+
+        await UpdateAsync(mod, 2, ("added", "2"));
+
+        Assert.NotNull(_library.AllMods.Single().InstallError);
     }
 
     [AvaloniaFact]
@@ -484,6 +523,12 @@ public sealed class UpdatingModsTests : IDisposable
     {
         public Task<FileMapping> TransformAsync(string archivePath, FileMapping fileMapping, IInstallContext ctx) =>
             Task.FromResult(new FileMapping([new FileMove("added", "added"), new FileMove("added", new string('x', 300))]));
+    }
+
+    private sealed class Throws : IPostInstallStage
+    {
+        public Task<FileMapping> TransformAsync(string archivePath, FileMapping fileMapping, IInstallContext ctx) =>
+            throw new InvalidDataException("the stage failed");
     }
 
     private sealed class Cancels(ModLibrary library) : IPostInstallStage
