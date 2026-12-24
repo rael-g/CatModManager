@@ -5,7 +5,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
-using CatModManager.Core.Recipes;
 using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Services.Downloads;
@@ -708,10 +707,6 @@ public sealed class DownloadService : IDownloads
                     lock (_lock) Expand(entry, attempt, expands.Requests);
                     break;
 
-                case DownloadAnswer.WithRecipe answered:
-                    Fail(entry, attempt, Hide(WhyNotImported(answered), grant));
-                    break;
-
                 case DownloadAnswer.Refused refused:
                     Fail(entry, attempt, Hide(refused.Message, grant));
                     break;
@@ -744,13 +739,6 @@ public sealed class DownloadService : IDownloads
 
             idle?.SetResult();
         }
-    }
-
-    private static string WhyNotImported(DownloadAnswer.WithRecipe answer)
-    {
-        try { RecipeArchive.CheckAnswer(answer.Recipe, answer.Files, new RecipeLimits(long.MaxValue)); }
-        catch (RecipeException ex) { return ex.Message; }
-        return "This version of CMM cannot import a list of mods yet.";
     }
 
     private async Task TransferAsync(Entry entry, CancellationTokenSource attempt, int number,
