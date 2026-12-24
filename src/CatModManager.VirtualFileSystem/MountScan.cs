@@ -27,12 +27,32 @@ public sealed record MountAftermath(
 public static class MountScan
 {
     /// <summary>
+    /// The files under <paramref name="mountPoint"/>, relative to it, before anything is deployed
+    /// there. A mount point that does not exist yet holds none.
+    /// </summary>
+    /// <param name="ours">Absolute paths CMM has deployed and not taken back out.</param>
+    /// <param name="skip">Folders under the mount point that are CMM's own.</param>
+    /// <exception cref="IOException">When the folder cannot be listed.</exception>
+    public static List<string> Names(
+        string mountPoint, IEnumerable<string> ours, IReadOnlyList<string>? skip = null)
+    {
+        if (!Directory.Exists(mountPoint)) return [];
+
+        var deployed = new HashSet<string>(ours, HardlinkDriver.PathComparer);
+
+        return FilesOutside(mountPoint, skip)
+            .Where(path => !deployed.Contains(path))
+            .Select(path => Path.GetRelativePath(mountPoint, path))
+            .ToList();
+    }
+
+    /// <summary>
     /// Files under <paramref name="mountPoint"/> that arrived at their name after
     /// <paramref name="since"/> and are not in <paramref name="ours"/>.
     ///
-    /// A file that already existed and was rewritten in place arrives again by this measure, so it
-    /// is included. That is a false positive for "new", and the reason nothing acts on this list on
-    /// its own.
+    /// A file that already existed and was replaced or rewritten arrives again by this measure, so
+    /// it is included. Telling it from an addition takes the <see cref="Names"/> from before the
+    /// mount, in <paramref name="ours"/>.
     /// </summary>
     /// <param name="ours">Absolute paths CMM put there itself, links and backups alike.</param>
     /// <param name="skip">
@@ -45,22 +65,9 @@ public static class MountScan
     {
         var found = new List<AppearedFile>();
 
-        var skipping = (skip ?? [])
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)) + Path.DirectorySeparatorChar)
-            .ToList();
-
-        var options = new EnumerationOptions
-        {
-            RecurseSubdirectories = true,
-            IgnoreInaccessible    = true,
-            AttributesToSkip      = 0,
-        };
-
-        foreach (var path in Directory.EnumerateFiles(mountPoint, "*", options))
+        foreach (var path in FilesOutside(mountPoint, skip))
         {
             if (ours.Contains(path)) continue;
-            if (skipping.Any(s => path.StartsWith(s, StringComparison.Ordinal))) continue;
 
             var arrived = FileFacts.ChangedAtUtc(path);
             if (arrived == null || arrived < since) continue;
@@ -73,6 +80,24 @@ public static class MountScan
         }
 
         return found;
+    }
+
+    private static IEnumerable<string> FilesOutside(string mountPoint, IReadOnlyList<string>? skip)
+    {
+        var skipping = (skip ?? [])
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)) + Path.DirectorySeparatorChar)
+            .ToList();
+
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible    = true,
+            AttributesToSkip      = 0,
+        };
+
+        return Directory.EnumerateFiles(mountPoint, "*", options)
+            .Where(path => !skipping.Any(s => path.StartsWith(s, StringComparison.Ordinal)));
     }
 
     /// <summary>

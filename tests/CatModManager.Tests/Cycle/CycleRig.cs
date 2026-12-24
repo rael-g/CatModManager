@@ -139,6 +139,15 @@ internal sealed class CycleRig
         return found;
     }
 
+    /// <summary>Leaves the standing mounts as a version that did not record their files would have.</summary>
+    public void ForgetWhatWasThere()
+    {
+        using var connection = _database.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "UPDATE mounts SET existing_files = NULL";
+        if (command.ExecuteNonQuery() == 0) throw new InvalidOperationException("Nothing is mounted.");
+    }
+
     public static void Write(string path, string text)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

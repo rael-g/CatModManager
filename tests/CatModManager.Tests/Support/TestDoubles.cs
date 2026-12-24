@@ -215,6 +215,8 @@ public class NullHardlinkStateStore : IHardlinkStateStore
     public virtual void Clear(string? mountPoint) { }
     public virtual void BeginMount(string mountPoint, DateTime startedAtUtc) { }
     public virtual DateTime? MountStart(string mountPoint) => null;
+    public virtual void RecordExistingFiles(string mountPoint, IReadOnlyList<string> names) { }
+    public virtual IReadOnlyList<string>? ExistingFiles(string mountPoint) => null;
     public virtual void RecordOwner(string mountPoint, MountOwner owner) { }
     public virtual MountOwner? OwnerOf(string mountPoint) => null;
     public virtual IReadOnlyList<string> StartedMounts() => Array.Empty<string>();
@@ -252,12 +254,25 @@ public class MemoryHardlinkStateStore : IHardlinkStateStore
 
     public void Clear(string? mountPoint)
     {
-        if (mountPoint == null) { _entries.Clear(); _starts.Clear(); return; }
+        if (mountPoint == null) { _entries.Clear(); _starts.Clear(); _existing.Clear(); return; }
         _entries.Remove(mountPoint);
         _starts.Remove(mountPoint);
+        _existing.Remove(mountPoint);
     }
 
-    public void BeginMount(string mountPoint, DateTime startedAtUtc) => _starts[mountPoint] = startedAtUtc;
+    public void BeginMount(string mountPoint, DateTime startedAtUtc)
+    {
+        _starts[mountPoint] = startedAtUtc;
+        _existing.Remove(mountPoint);
+    }
+
+    private readonly Dictionary<string, List<string>> _existing = new(StringComparer.Ordinal);
+
+    public void RecordExistingFiles(string mountPoint, IReadOnlyList<string> names) =>
+        _existing[mountPoint] = names.ToList();
+
+    public IReadOnlyList<string>? ExistingFiles(string mountPoint) =>
+        _existing.TryGetValue(mountPoint, out var names) ? names.ToList() : null;
 
     public DateTime? MountStart(string mountPoint) =>
         _starts.TryGetValue(mountPoint, out var t) ? t : null;
