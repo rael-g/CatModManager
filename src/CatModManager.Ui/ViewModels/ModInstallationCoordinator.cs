@@ -367,6 +367,8 @@ public partial class ModInstallationCoordinator : ObservableObject
                 return;
             }
 
+            if (isUpdate) await DeleteLeftoversAsync(targetMod, installedPath, targetBaseDir, gameId, copied);
+
             targetMod.ModRootPath = installedPath;
             targetMod.AwaitsFirstInstall = false;
 
@@ -405,6 +407,28 @@ public partial class ModInstallationCoordinator : ObservableObject
             cts.Dispose();
         }
     }
+
+    /// <summary>The new version is in place by now, so failing to clean up does not undo the update.</summary>
+    private async Task DeleteLeftoversAsync(
+        Mod mod, string folder, string modsFolder, long? gameId, IReadOnlyList<FileMove> copied)
+    {
+        if (!IsInside(folder, modsFolder)) return;
+
+        try
+        {
+            var previous = InstallData != null && gameId is { } game
+                ? await InstallData.LoadAsync(game, folder)
+                : [];
+            await Task.Run(() => UpdateLeftovers.Delete(
+                mod.Name, folder, previous, copied.Select(move => move.Destination).ToList(), _logService));
+        }
+        catch (Exception ex) { _logService.LogError($"Could not delete what '{mod.Name}' no longer brings", ex); }
+    }
+
+    private static bool IsInside(string path, string folder) =>
+        Path.GetFullPath(path).StartsWith(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar,
+            StringComparison.Ordinal);
 
     /// <summary>The mod is installed by now, so failing to record how does not undo it.</summary>
     private async Task RecordAsync(long gameId, Mod mod, InstallData data)
