@@ -37,8 +37,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Called when capturing put a file in a folder the mods list does not know about yet. Wired to
     /// whatever rescanning the mods folder does, which is what the user had to reach for by hand.
     ///
-    /// Given the folders captured into: they belong to the profile that is open, and a scan on its
-    /// own has no way to know that of a folder shared with every other profile.
+    /// Given the capture folders of the profile that is open, which are the ones its list may take
+    /// in: a scan on its own cannot tell them from those of every other profile. A mount of another
+    /// profile captures into a folder that is not among them.
     /// </summary>
     public Func<IReadOnlyCollection<string>, Task>? ModsChangedOnDisk { get; set; }
 
