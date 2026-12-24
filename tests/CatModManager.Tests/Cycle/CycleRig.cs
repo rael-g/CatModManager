@@ -44,7 +44,8 @@ internal sealed class CycleRig
     private readonly string _root;
     private readonly AppDatabase _database;
 
-    public CycleRig(string root, Func<IHardlinkStateStore, IFileSystemDriver>? driver = null)
+    public CycleRig(string root, Func<IHardlinkStateStore, IFileSystemDriver>? driver = null,
+                    IReadOnlyList<IVfsLifecycleHook>? hooks = null)
     {
         _root = root;
         GamePath = Path.Combine(root, "game");
@@ -61,6 +62,7 @@ internal sealed class CycleRig
             new SimpleConflictResolver(Log),
             store,
             Log,
+            hooks,
             driverFactory: driver == null ? null : (_, _) => driver(store),
             dispositions: new DispositionApplier(Decisions, Log),
             overwrites: new SqliteOverwriteRegistry(_database),

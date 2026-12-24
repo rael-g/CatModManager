@@ -22,9 +22,5 @@ internal sealed class LoadOrderReorderSource : IReorderSource<EspEntry>
 
     public void MovePast(EspEntry held, EspEntry displaced) => _vm.MovePast(held, displaced);
 
-    /// <summary>
-    /// Nothing to settle: each step already renumbered the order, and writing plugins.txt is what
-    /// the Save button is for.
-    /// </summary>
-    public void End() { }
+    public void End() => _vm.SaveMoves();
 }

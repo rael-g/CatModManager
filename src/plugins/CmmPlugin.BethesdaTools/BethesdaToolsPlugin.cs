@@ -20,7 +20,8 @@ public class BethesdaToolsPlugin : ICmmPlugin
         var looseFiles = new LooseFilesIniService(fileService, context.Log);
 
         var loadOrder = new LoadOrderService(context.Log, fileService);
-        var vm = new PluginsTabViewModel(loadOrder, context.State, context.Log, detector, paths);
+        var orders = new PluginOrders(loadOrder, detector, paths, context.ProfileData, context.Settings, context.State);
+        var vm = new PluginsTabViewModel(orders, context.State);
         var tab = new PluginsInspectorTab(vm);
         var hook = new BethesdaLaunchHook(context.State, detector, paths, looseFiles);
 
@@ -29,6 +30,7 @@ public class BethesdaToolsPlugin : ICmmPlugin
 
         context.Ui.RegisterInspectorTab(tab);
         context.Ui.RegisterGameLaunchHook(hook);
+        context.Ui.RegisterVfsLifecycleHook(new BethesdaPluginOrderHook(orders, context.State, context.Log));
 
         context.Log.Log($"[{DisplayName}] Initialized — supports Skyrim, Fallout, Oblivion, Starfield and more.");
     }
