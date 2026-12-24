@@ -91,9 +91,31 @@ public class ScreenPicturesTests
             await ScreenSession.ShowsAsync(settings, "MOUNT POINTS");
             await CompareAsync("game-settings", settings);
             settings.Close();
+            await ScreenSession.UntilAsync(() => session.Window.OwnedWindows.Count == 0, "the dialog is closed");
+
+            var installer = App.Services!.GetRequiredService<MainWindowViewModel>().Installer;
+            var answer = installer.AskSameName!(
+                new SameNameQuestion("Better Water", "2.1", "Better Water-1042-2-2-1735000000.7z"));
+            await CompareQuestionAsync("same-name-question", session);
+            Assert.Equal(SameNameAnswer.Cancel, await answer);
+
+            var confirmed = installer.ConfirmJoinedUpdate!(new JoinedUpdateQuestion("Better Water",
+                ["Better Water - 4K Textures-1043-1-0.7z", "Water Patch for Weathers-1101-1-2.zip"]));
+            await CompareQuestionAsync("joined-update-question", session);
+            Assert.False(await confirmed);
         }
 
         Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
+    }
+
+    private async Task CompareQuestionAsync(string name, ScreenSession session)
+    {
+        await ScreenSession.UntilAsync(() => session.Window.OwnedWindows.Count == 1, "the question is asked");
+        var question = session.Window.OwnedWindows[0];
+        await ScreenSession.ShowsAsync(question, "Update");
+        await CompareAsync(name, question);
+        question.Close();
+        await ScreenSession.UntilAsync(() => session.Window.OwnedWindows.Count == 0, "the question is closed");
     }
 
     /// <summary>

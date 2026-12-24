@@ -13,6 +13,15 @@ using CatModManager.Ui.Plugins;
 
 namespace CatModManager.Ui.ViewModels;
 
+/// <summary>What is asked about a package that only has the name of a mod in the list.</summary>
+public sealed record SameNameQuestion(string ModName, string Version, string Package);
+
+/// <summary>The first member is what closing the question is worth.</summary>
+public enum SameNameAnswer { Cancel, Update, Join, Beside }
+
+/// <param name="Joined">The packages that were joined to the mod, which its update drops.</param>
+public sealed record JoinedUpdateQuestion(string ModName, IReadOnlyList<string> Joined);
+
 public partial class ModInstallationCoordinator : ObservableObject
 {
     private readonly IModManagementService _modManagementService;
@@ -83,6 +92,19 @@ public partial class ModInstallationCoordinator : ObservableObject
     /// </summary>
     public Func<InstallLayoutRequest, Task<InstallLayoutChoice?>>? AskInstallLayout { get; set; }
 
+    /// <summary>Unset, an install updates the mod of its name unless its request says not to.</summary>
+    public Func<SameNameQuestion, Task<SameNameAnswer>>? AskSameName { get; set; }
+
+    /// <summary>Unset, a joined mod is updated like any other.</summary>
+    public Func<JoinedUpdateQuestion, Task<bool>>? ConfirmJoinedUpdate { get; set; }
+
+    /// <summary>Held while an install settles which row it is, so that questions come one at a time.</summary>
+    private readonly SemaphoreSlim _claiming = new(1, 1);
+
+    private readonly Dictionary<Mod, TaskCompletionSource> _underWay = new();
+
+    private enum InstallWay { New, Update, Join }
+
     /// <summary>Every file inside the source, relative to it and backslash-separated.</summary>
     private IReadOnlyList<string> Entries(string sourcePath)
     {
@@ -116,23 +138,23 @@ public partial class ModInstallationCoordinator : ObservableObject
     }
 
     /// <summary>
-    /// The mod this install replaces, or null to make a new one.
+    /// The mod of the folder the request names, or else of the same name, not counting those the
+    /// same package has just made.
     ///
     /// A request that says which folder it updates decides, because whoever made it knows the file
     /// and the name does not: a main file and its optional files are often spelled the same, and
     /// matching on the name alone turns "install the optional patch" into "overwrite the mod".
     /// </summary>
-    private static Mod? ExistingModFor(ModLibrary library, string baseName,
-                                       (bool Answered, string? Folder) hint)
+    private static Mod? ExistingModFor(ModLibrary library, string baseName, string? folder,
+                                       IReadOnlySet<Mod> samePackage)
     {
-        var (answered, folder) = hint;
         var installed = library.AllMods.Where(m => !IsFailedFirstInstall(m) && !m.IsOverwrite);
 
-        if (answered)
-            return folder == null ? null : installed.FirstOrDefault(m =>
+        if (folder != null)
+            return installed.FirstOrDefault(m =>
                 string.Equals(m.ModRootPath, folder, StringComparison.OrdinalIgnoreCase));
 
-        return installed.FirstOrDefault(m =>
+        return installed.Except(samePackage).FirstOrDefault(m =>
             string.Equals(Path.GetFileName(m.ModRootPath), baseName, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(m.Name, baseName, StringComparison.OrdinalIgnoreCase));
     }
@@ -214,13 +236,14 @@ public partial class ModInstallationCoordinator : ObservableObject
 
         async Task InstallPartsAsync()
         {
+            var made = new HashSet<Mod>();
             foreach (var part in result.Parts)
             {
                 if (cancelled.IsCancellationRequested) return;
 
                 var choices = part.Choices ?? result.Choices;
                 await InstallOneAsync(request, part.Name ?? suggestedName, part.FileMapping,
-                                      part.MountPointId ?? mountPointId, hint,
+                                      part.MountPointId ?? mountPointId, hint, made, cancelled,
                                       choices == null ? null : new InstallerChoices(installer.Name, choices));
             }
         }
@@ -240,6 +263,94 @@ public partial class ModInstallationCoordinator : ObservableObject
     }
 
     /// <summary>
+    /// Settles which row an install is and marks it as installing. Waits its turn, and for an
+    /// install already under way on the mod it would land on.
+    /// </summary>
+    /// <returns>Null when the user gave up, or everything was cancelled.</returns>
+    private async Task<(Mod Mod, InstallWay Way)?> ClaimAsync(
+        InstallRequest request,
+        string baseName,
+        Func<Mod> newRow,
+        (bool Answered, string? Folder) hint,
+        IReadOnlySet<Mod> samePackage,
+        long? gameId,
+        CancellationToken cancelled)
+    {
+        var library = _libraryProvider();
+        while (true)
+        {
+            Task busy;
+            await _claiming.WaitAsync();
+            try
+            {
+                if (cancelled.IsCancellationRequested) return null;
+
+                var match = ExistingModFor(library, baseName, hint.Folder, samePackage);
+                if (match != null && _underWay.TryGetValue(match, out var running)) busy = running.Task;
+                else
+                {
+                    var way = match == null ? InstallWay.New : await WayAsync(match, request, hint, gameId);
+                    if (way is not { } chosen || cancelled.IsCancellationRequested) return null;
+
+                    var mod = chosen == InstallWay.New ? newRow() : match!;
+                    _underWay[mod] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+                    if (chosen == InstallWay.New)
+                    {
+                        _sessionState.NotifyModInstalled(mod, request.Path);
+                        foreach (var failed in library.AllMods.Where(m => IsFailedFirstInstall(m) && m.Name == baseName).ToList())
+                            library.AllMods.Remove(failed);
+                        library.InsertNewMod(mod);
+                        library.NotifyChanged();
+                    }
+                    else
+                    {
+                        mod.IsInstalling = true;
+                        mod.InstallProgress = 0;
+                        mod.InstallError = null;
+                    }
+
+                    return (mod, chosen);
+                }
+            }
+            finally { _claiming.Release(); }
+
+            await busy;
+        }
+    }
+
+    /// <summary>What an install does to the mod it matches. Null when the user gave up.</summary>
+    private async Task<InstallWay?> WayAsync(
+        Mod mod, InstallRequest request, (bool Answered, string? Folder) hint, long? gameId)
+    {
+        if (hint.Folder == null)
+        {
+            if (AskSameName == null)
+            {
+                if (hint.Answered) return InstallWay.New;
+            }
+            else
+            {
+                var package = Path.GetFileName(Path.TrimEndingDirectorySeparator(request.Path));
+                switch (await AskSameName(new SameNameQuestion(mod.Name, mod.Version, package)))
+                {
+                    case SameNameAnswer.Join: return InstallWay.Join;
+                    case SameNameAnswer.Beside: return InstallWay.New;
+                    case SameNameAnswer.Cancel: return null;
+                }
+            }
+        }
+
+        if (ConfirmJoinedUpdate == null || InstallData == null || gameId is not { } game) return InstallWay.Update;
+
+        var packages = await InstallData.LoadAsync(game, mod.ModRootPath);
+        if (packages.Count < 2) return InstallWay.Update;
+
+        var joined = packages.Skip(1).Select(data => data.Package?.FileName ?? "a folder").ToList();
+        return await ConfirmJoinedUpdate(new JoinedUpdateQuestion(mod.Name, joined)) ? InstallWay.Update : null;
+    }
+
+    /// <summary>
     /// Installs one mod: the row, the extraction, and the list afterwards. One call is one row, so an
     /// archive the user split into two roots comes through here twice.
     /// </summary>
@@ -249,6 +360,8 @@ public partial class ModInstallationCoordinator : ObservableObject
         FileMapping mapping,
         string? mountPointId,
         (bool Answered, string? Folder) hint,
+        ISet<Mod> made,
+        CancellationToken cancelled,
         InstallerChoices? choices)
     {
         string sourcePath = request.Path;
@@ -260,42 +373,28 @@ public partial class ModInstallationCoordinator : ObservableObject
         var mountPoint = config.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == mountPointId)
                          ?? config.EffectiveMountPoints.FirstOrDefault();
 
-        var existingMod = ExistingModFor(library, baseName, hint);
-
-        Mod targetMod;
-        bool isUpdate = existingMod != null;
-
-        if (isUpdate)
+        Mod NewRow() => new(baseName, sourcePath, library.AllMods.Count + 1)
         {
-            targetMod = existingMod!;
-            targetMod.IsInstalling = true;
-            targetMod.InstallProgress = 0;
-            targetMod.InstallError = null;
-        }
-        else
+            IsInstalling = true,
+            AwaitsFirstInstall = true,
+            InstallProgress = 0,
+            // null means "use the default mount point" everywhere else (MountPointMatches,
+            // the picker, the display name lookup). A literal "Default" is an id no game
+            // defines (KOTOR uses "override", Skyrim/Starfield "data"/"root"), so it would
+            // match no mount point at all and the mod would silently never mount.
+            MountPointId = mountPoint?.Id,
+            Group = "Uncategorized"
+        };
+
+        var claim = await ClaimAsync(request, baseName, NewRow, hint, (IReadOnlySet<Mod>)made, gameId, cancelled);
+        if (claim is not var (targetMod, way))
         {
-            targetMod = new Mod(baseName, sourcePath, library.AllMods.Count + 1)
-            {
-                IsInstalling = true,
-                AwaitsFirstInstall = true,
-                InstallProgress = 0,
-                // null means "use the default mount point" everywhere else (MountPointMatches,
-                // the picker, the display name lookup). A literal "Default" is an id no game
-                // defines — KOTOR uses "override", Skyrim/Starfield "data"/"root" — so it would
-                // match no mount point at all and the mod would silently never mount.
-                MountPointId = mountPoint?.Id,
-                Group = "Uncategorized"
-            };
-
-            _sessionState.NotifyModInstalled(targetMod, sourcePath);
-
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
-                foreach (var failed in library.AllMods.Where(m => IsFailedFirstInstall(m) && m.Name == baseName).ToList())
-                    library.AllMods.Remove(failed);
-                library.InsertNewMod(targetMod);
-                library.NotifyChanged();
-            });
+            StatusMessage = "Install cancelled.";
+            return;
         }
+
+        bool isUpdate = way != InstallWay.New;
+        if (!isUpdate) made.Add(targetMod);
 
         var cts = new CancellationTokenSource();
         targetMod.SetInstallCancellationTokenSource(cts);
@@ -337,7 +436,8 @@ public partial class ModInstallationCoordinator : ObservableObject
                     package = await InstallData.IdentifyAsync(sourcePath, cts.Token);
 
                 return await _modManagementService.InstallModFromMappingAsync(sourcePath, baseName, targetBaseDir,
-                    mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token, copied);
+                    mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token, copied,
+                    keepSpelling: way == InstallWay.Join);
             }
 
             var installTask = IdentifyAndCopyAsync();
@@ -367,15 +467,18 @@ public partial class ModInstallationCoordinator : ObservableObject
                 return;
             }
 
-            if (isUpdate) await DeleteLeftoversAsync(targetMod, installedPath, targetBaseDir, gameId, copied);
+            if (way == InstallWay.Update) await DeleteLeftoversAsync(targetMod, installedPath, targetBaseDir, gameId, copied);
 
             targetMod.ModRootPath = installedPath;
             targetMod.AwaitsFirstInstall = false;
 
             _sessionState.NotifyModInstalled(targetMod, sourcePath);
 
-            if (!string.IsNullOrEmpty(request.Version)) targetMod.Version = request.Version;
-            if (!string.IsNullOrEmpty(request.Group)) targetMod.Group = request.Group;
+            if (way != InstallWay.Join)
+            {
+                if (!string.IsNullOrEmpty(request.Version)) targetMod.Version = request.Version;
+                if (!string.IsNullOrEmpty(request.Group)) targetMod.Group = request.Group;
+            }
 
             targetMod.IsInstalling = false;
 
@@ -386,7 +489,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                     Origin = request.Origin ?? _sessionState.DescribeDownload?.Invoke(sourcePath)?.Origin,
                     Result = copied,
                     Choices = choices,
-                });
+                }, join: way == InstallWay.Join);
             
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
                 library.UpdatePriorities();
@@ -405,6 +508,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             if (holdsInstallSlot) _concurrentInstalls.Release();
             IsInstalling = library.AllMods.Any(m => m.IsInstalling);
             cts.Dispose();
+            if (_underWay.Remove(targetMod, out var done)) done.SetResult();
         }
     }
 
@@ -431,9 +535,9 @@ public partial class ModInstallationCoordinator : ObservableObject
             StringComparison.Ordinal);
 
     /// <summary>The mod is installed by now, so failing to record how does not undo it.</summary>
-    private async Task RecordAsync(long gameId, Mod mod, InstallData data)
+    private async Task RecordAsync(long gameId, Mod mod, InstallData data, bool join)
     {
-        try { await InstallData!.RecordAsync(gameId, mod, data); }
+        try { await InstallData!.RecordAsync(gameId, mod, data, join); }
         catch (Exception ex) { _logService.LogError($"Could not record how '{mod.Name}' was installed", ex); }
     }
 

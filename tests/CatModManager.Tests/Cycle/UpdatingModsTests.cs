@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
@@ -34,6 +35,9 @@ public sealed class UpdatingModsTests : IDisposable
     private readonly ModInstallationCoordinator _installer;
     private readonly SqliteInstallDataStore _store;
     private readonly SqliteGameService _games;
+    private readonly SqliteProfileService _profiles;
+    private readonly ModManagementService _management;
+    private readonly List<SameNameQuestion> _asked = [];
 
     private string Mods => Path.Combine(_root, "mods");
 
@@ -47,13 +51,15 @@ public sealed class UpdatingModsTests : IDisposable
         var database = new AppDatabase(new TempPathService(_root));
         _store = new SqliteInstallDataStore(database);
         _games = new SqliteGameService(database);
+        _profiles = new SqliteProfileService(database);
         var supports = new GameSupportService(new TempPathService(_root), _log);
         var config = new GameConfigViewModel(supports, new GameDiscoveryService(supports, []), _log)
         {
             ModsFolderPath = Mods,
         };
 
-        _installer = new ModInstallationCoordinator(new ModManagementService(files, _log, extractor),
+        _management = new ModManagementService(files, _log, extractor);
+        _installer = new ModInstallationCoordinator(_management,
             new LocalModScanner(files), extractor, files, _log, _session, _host, () => config, () => _library,
             (_, _) => { })
         {
@@ -162,6 +168,174 @@ public sealed class UpdatingModsTests : IDisposable
         Assert.Equal(2, _library.AllMods.Count);
     }
 
+    [AvaloniaFact]
+    public async Task CancellingTheQuestionChangesNothing()
+    {
+        var mod = await InstallVersionAsync(1, ("a", "1"));
+        _library.AllMods.Single().Version = "1.5";
+        Answer(SameNameAnswer.Cancel);
+
+        await ArriveAsync(2, ("b", "2"));
+
+        Assert.Equal([new SameNameQuestion("Mod", "1.5", "Mod.zip")], _asked);
+        Assert.Same(mod, Assert.Single(_library.AllMods).ModRootPath);
+        Assert.Equal(["a=1"], Tree(mod));
+    }
+
+    [AvaloniaFact]
+    public async Task AnsweringUpdateUpdates()
+    {
+        var mod = await InstallVersionAsync(1, ("a", "1"));
+        Answer(SameNameAnswer.Update);
+
+        await ArriveAsync(2, ("b", "2"));
+
+        Assert.Single(_library.AllMods);
+        Assert.Equal(["b=2"], Tree(mod));
+    }
+
+    [AvaloniaFact]
+    public async Task AnsweringInstallBesideMakesASecondMod()
+    {
+        var mod = await InstallVersionAsync(1, ("a", "1"));
+        Answer(SameNameAnswer.Beside);
+
+        await ArriveAsync(2, ("b", "2"));
+
+        Assert.Equal(2, _library.AllMods.Count);
+        Assert.Equal(["a=1"], Tree(mod));
+    }
+
+    [AvaloniaFact]
+    public async Task AnInstallThatNamesItsFolderDoesNotAsk()
+    {
+        var mod = await InstallVersionAsync(1, ("a", "1"));
+        Answer(SameNameAnswer.Cancel);
+
+        await UpdateAsync(mod, 2, ("b", "2"));
+
+        Assert.Empty(_asked);
+        Assert.Equal(["b=2"], Tree(mod));
+    }
+
+    [AvaloniaFact]
+    public async Task InstallsOfTheSameNameAskOneAtATimeAfterTheFirstIsIn()
+    {
+        var answers = new List<TaskCompletionSource<SameNameAnswer>>();
+        _installer.AskSameName = question =>
+        {
+            answers.Add(new TaskCompletionSource<SameNameAnswer>());
+            return answers[^1].Task;
+        };
+
+        var first = ArriveAsync(1, ("a", "1"));
+        var second = ArriveAsync(2, ("b", "2"));
+        var third = ArriveAsync(3, ("c", "3"));
+        await UntilAsync(() => answers.Count == 1);
+        await first;
+        Assert.Single(answers);
+        answers[0].SetResult(SameNameAnswer.Join);
+        await second;
+        await UntilAsync(() => answers.Count == 2);
+        answers[1].SetResult(SameNameAnswer.Update);
+        await third;
+
+        Assert.Equal(["c=3"], Tree(Assert.Single(_library.AllMods).ModRootPath));
+    }
+
+    [AvaloniaFact]
+    public async Task PartsOfOnePackageWithTheSameNameAreNotAskedAbout()
+    {
+        _host.RegisterModInstaller(new TwoOfTheSameName());
+        Answer(SameNameAnswer.Cancel);
+
+        await ArriveAsync(1, ("one/a", "1"), ("two/b", "2"));
+
+        Assert.Empty(_asked);
+        Assert.Equal(2, _library.AllMods.Count);
+    }
+
+    [AvaloniaFact]
+    public async Task AJoinedModKeepsWhatItWasAndIsRepeatedFromItsInstallData()
+    {
+        var mod = await InstallVersionAsync(1, ("Data/a.esp", "a"), ("Data/shared.esp", "first"));
+        var row = _library.AllMods.Single();
+        row.Version = "1.5";
+        Answer(SameNameAnswer.Join);
+
+        await ArriveAsync(2, ("data/SHARED.esp", "second"), ("data/Extra/b.esp", "b"));
+
+        Assert.Equal(["Data/", "Data/Extra/", "Data/Extra/b.esp=b", "Data/a.esp=a", "Data/shared.esp=second"],
+                     Tree(mod));
+        Assert.Same(row, Assert.Single(_library.AllMods));
+        Assert.Equal(("Mod", "1.5"), (row.Name, row.Version));
+        var packages = await _store.LoadAsync(Game, mod);
+        Assert.Equal(2, packages.Count);
+
+        var again = await _management.RepeatAsync(
+            [(PackagePath(1), packages[0].Result!), (PackagePath(2), packages[1].Result!)],
+            "Again", Mods);
+
+        Assert.Equal(Tree(mod), Tree(again));
+    }
+
+    [AvaloniaFact]
+    public async Task UpdatingAJoinedModNamesWhatLeavesAndAsksEvenWithTheFolderNamed()
+    {
+        var mod = await InstallVersionAsync(1, ("a", "1"));
+        Answer(SameNameAnswer.Join);
+        await ArriveAsync(2, ("patch", "p"));
+        var questions = new List<JoinedUpdateQuestion>();
+        var yes = false;
+        _installer.ConfirmJoinedUpdate = question =>
+        {
+            questions.Add(question);
+            return Task.FromResult(yes);
+        };
+
+        await UpdateAsync(mod, 3, ("b", "3"));
+
+        var asked = Assert.Single(questions);
+        Assert.Equal("Mod", asked.ModName);
+        Assert.Equal(["Mod.zip"], asked.Joined);
+        Assert.Equal(["a=1", "patch=p"], Tree(mod));
+
+        yes = true;
+        await UpdateAsync(mod, 3, ("b", "3"));
+
+        Assert.Equal(["b=3"], Tree(mod));
+        Assert.Single(await _store.LoadAsync(Game, mod));
+    }
+
+    [AvaloniaFact]
+    public async Task JoiningAModThatHasNoInstallDataDoesNotLetAnUpdateDeleteWhatItHad()
+    {
+        var mod = await InstallVersionAsync(1, ("old", "o"));
+        await _profiles.UninstallModAsync(Game, mod);
+        Answer(SameNameAnswer.Join);
+
+        await ArriveAsync(2, ("joined", "j"));
+        await UpdateAsync(mod, 3, ("new", "n"));
+
+        Assert.Equal(["joined=j", "new=n", "old=o"], Tree(mod));
+    }
+
+    private void Answer(SameNameAnswer answer) =>
+        _installer.AskSameName = question =>
+        {
+            _asked.Add(question);
+            return Task.FromResult(answer);
+        };
+
+    /// <summary>A package that only has the name of the mod arrives.</summary>
+    private Task ArriveAsync(int version, params (string Path, string Content)[] entries) =>
+        InstallAsync(new InstallRequest(Package(version, entries)) { Name = "Mod" });
+
+    private static async Task UntilAsync(Func<bool> done)
+    {
+        while (!done()) await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+    }
+
     private async Task<string> InstallVersionAsync(int version, params (string Path, string Content)[] entries)
     {
         await InstallAsync(new InstallRequest(Package(version, entries)) { Name = "Mod" });
@@ -179,11 +353,13 @@ public sealed class UpdatingModsTests : IDisposable
         else await _installer.InstallModAtMountPointAsync(request.Path, null);
     }
 
+    private string PackagePath(int version) => Path.Combine(_root, "packages", version.ToString(), "Mod.zip");
+
     private string Package(int version, params (string Path, string Content)[] entries)
     {
-        var folder = Path.Combine(_root, "packages", version.ToString());
-        Directory.CreateDirectory(folder);
-        var path = Path.Combine(folder, "Mod.zip");
+        var path = PackagePath(version);
+        if (File.Exists(path)) return path;
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         using var zip = ZipFile.Open(path, ZipArchiveMode.Create);
         foreach (var (entry, content) in entries)
         {
@@ -209,6 +385,19 @@ public sealed class UpdatingModsTests : IDisposable
                             (Directory.Exists(path) ? "/" : "=" + File.ReadAllText(path)))
             .Order(StringComparer.Ordinal)
             .ToArray();
+
+    private sealed class TwoOfTheSameName : IModInstaller
+    {
+        public string Name => "two";
+        public bool CanInstall(string archivePath) => true;
+
+        public Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx) =>
+            Task.FromResult(InstallResult.Success(
+            [
+                new InstalledPart("Mod", new FileMapping([new FileMove("one", "")])),
+                new InstalledPart("Mod", new FileMapping([new FileMove("two", "")])),
+            ]));
+    }
 
     private sealed class Cancels(ModLibrary library) : IPostInstallStage
     {
