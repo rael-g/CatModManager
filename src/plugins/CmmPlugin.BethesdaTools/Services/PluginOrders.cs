@@ -66,8 +66,11 @@ public sealed class PluginOrders(
         var loose = files.Unmanaged(data, state.AllMods);
 
         // A mod removed while mounted leaves its deployed file behind, which looks like a loose one.
-        if (settings.Get<LooseFolders>(LooseKey).All.FirstOrDefault(l => Same(l.Folder, data)) is { } before)
-            loose.IntersectWith(before.Names);
+        if (NotedIn(data) is { } before)
+        {
+            if (state.IsGameMounted) loose.IntersectWith(before.Names);
+            else Unnote(before.Folder);
+        }
 
         order.Plugins.RemoveAll(p => !brought.Contains(p.Name) && !loose.Contains(p.Name));
         return order.Plugins.Count > 0 ? JsonSerializer.Serialize(order) : null;
@@ -79,18 +82,22 @@ public sealed class PluginOrders(
         if (detector.Detect(executablePath, gameFolder) == null) return;
         if (GamePathResolver.GetDataFolder(gameFolder, executablePath) is not { } data) return;
 
-        var folders = Forget(data);
+        var folders = Without(data);
         folders.All.Add(new Loose { Folder = data, Names = files.Unmanaged(data, state.AllMods).ToList() });
         settings.Set(LooseKey, folders);
     }
 
-    public void AfterUnmount(string gameFolder)
+    public void AfterUnmount(string gameFolder) => Unnote(gameFolder);
+
+    private Loose? NotedIn(string? folder) =>
+        settings.Get<LooseFolders>(LooseKey).All.FirstOrDefault(l => Same(l.Folder, folder));
+
+    private void Unnote(string folder)
     {
-        if (settings.Get<LooseFolders>(LooseKey).All.Any(l => Same(l.Folder, gameFolder)))
-            settings.Set(LooseKey, Forget(gameFolder));
+        if (NotedIn(folder) != null) settings.Set(LooseKey, Without(folder));
     }
 
-    private LooseFolders Forget(string folder)
+    private LooseFolders Without(string folder)
     {
         var folders = settings.Get<LooseFolders>(LooseKey);
         folders.All.RemoveAll(l => Same(l.Folder, folder));

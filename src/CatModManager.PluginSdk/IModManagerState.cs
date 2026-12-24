@@ -129,6 +129,12 @@ public interface IModManagerState
     bool                    IsMounted           { get; }
 
     /// <summary>
+    /// Whether any profile of the open game is deployed, the open one or another, mounts left over from
+    /// an earlier session among them.
+    /// </summary>
+    bool                    IsGameMounted       { get; }
+
+    /// <summary>
     /// Raised on the UI thread when <see cref="Games"/>, <see cref="Profiles"/> or
     /// <see cref="IsMounted"/> may have changed.
     /// </summary>

@@ -297,6 +297,7 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState.ReadMountPoints  = () => GameConfig.EffectiveMountPoints
             .Select(mp => new MountPoint(mp.Id, mp.Name, mp.Path)).ToList();
         _sessionState.ReadIsMounted       = () => Vfs.IsVfsMounted;
+        _sessionState.ReadIsGameMounted   = () => Vfs.IsGameMounted;
         _sessionState.ReadOpenGameId      = () => CurrentGameId is > 0 and var id ? id : null;
         _sessionState.SwitchGameAction    = GameManager.SwitchToAsync;
         _sessionState.SwitchProfileAction = ProfileManager.SwitchToAsync;

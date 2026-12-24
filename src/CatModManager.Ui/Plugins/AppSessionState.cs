@@ -76,6 +76,7 @@ public sealed class AppSessionState
 
     /// <summary>What MainWindowViewModel does when a plugin, or CMM's own UI, asks.</summary>
     public Func<bool>?             ReadIsMounted       { get; set; }
+    public Func<bool>?             ReadIsGameMounted   { get; set; }
     public Func<long?>?            ReadOpenGameId      { get; set; }
     public Func<bool>?             ReadHasRunningDownloads { get; set; }
     public Func<Task>?             StopDownloads       { get; set; }
