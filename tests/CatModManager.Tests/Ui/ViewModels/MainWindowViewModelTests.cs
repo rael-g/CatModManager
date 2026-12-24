@@ -96,6 +96,7 @@ public class MainWindowViewModelTests : IDisposable
         Assert.Single(vm.Library.AllMods);
 
         _mockFileService.ForceExists = true;
+        _mockFileService.Folders = [Path.Combine(_tempDir, "mods", "Another")];
         var scan = await vm.ScanModsFolderAsync(Path.Combine(_tempDir, "mods"));
         Assert.Equal("KeepMe", Assert.Single(scan!.Value.Removed).Name);
     }
