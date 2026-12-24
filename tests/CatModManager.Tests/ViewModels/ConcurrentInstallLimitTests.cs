@@ -97,7 +97,7 @@ public class ConcurrentInstallLimitTests
             while (value > seen && Interlocked.CompareExchange(ref target, value, seen) != seen);
         }
 
-        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default, ICollection<FileMove>? copied = null)
+        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default, ICollection<FileMove>? copied = null, bool keepSpelling = false)
             => RunAsync(n);
     }
 

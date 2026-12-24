@@ -20,9 +20,22 @@ public sealed class InstallDataRecorder(IInstallDataStore store, PackageHasher p
 
     /// <summary>
     /// Records an install that has just copied its files into the mod's folder, in place of what the
-    /// mod had.
+    /// mod had, or after it when the package joined the mod.
     /// </summary>
-    public Task RecordAsync(long gameId, Mod mod, InstallData data) => store.SaveAsync(gameId, mod, Stamped(mod, data));
+    public async Task RecordAsync(long gameId, Mod mod, InstallData data, bool join = false)
+    {
+        if (!join)
+        {
+            await store.SaveAsync(gameId, mod, Stamped(mod, data));
+            return;
+        }
+
+        // What was there before has to stay first, even when nothing is known about it.
+        if ((await store.LoadAsync(gameId, mod.ModRootPath)).Count == 0)
+            await store.SaveAsync(gameId, mod, new InstallData());
+
+        await store.AppendAsync(gameId, mod, Stamped(mod, data));
+    }
 
     private static InstallData Stamped(Mod mod, InstallData data) => data with
     {

@@ -51,8 +51,10 @@ public class ModManagementService : IModManagementService
         string? overrideTargetPath = null,
         IProgress<double>? progress = null,
         CancellationToken ct = default,
-        ICollection<FileMove>? copied = null) =>
-        CopyAsync(archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied);
+        ICollection<FileMove>? copied = null,
+        bool keepSpelling = false) =>
+        CopyAsync(archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied,
+                  keepSpelling);
 
     /// <summary>
     /// Installs a recorded result again, with no installer, as a new mod. The package has to hold
@@ -62,22 +64,44 @@ public class ModManagementService : IModManagementService
     /// <exception cref="InvalidDataException">
     /// A source is not in the package, or a move leaves its folder. No mod is left behind.
     /// </exception>
-    public async Task<string> RepeatAsync(
+    public Task<string> RepeatAsync(
         string packagePath,
         string modName,
         string targetBaseDir,
         IReadOnlyList<FileMove> result,
         IProgress<double>? progress = null,
+        CancellationToken ct = default) =>
+        RepeatAsync([(packagePath, result)], modName, targetBaseDir, progress, ct);
+
+    /// <summary>The same for a mod joined from several packages, given in the order it was.</summary>
+    public async Task<string> RepeatAsync(
+        IReadOnlyList<(string Package, IReadOnlyList<FileMove> Result)> packages,
+        string modName,
+        string targetBaseDir,
+        IProgress<double>? progress = null,
         CancellationToken ct = default)
     {
-        var copied = new List<FileMove>();
-        var folder = await CopyAsync(packagePath, modName, targetBaseDir, result, null, progress, ct, copied);
-        if (copied.Count == result.Count) return folder;
+        string folder = GetUniquePath(targetBaseDir, modName);
+        try
+        {
+            foreach (var (package, result) in packages)
+            {
+                var copied = new List<FileMove>();
+                await CopyAsync(package, modName, targetBaseDir, result, folder, progress, ct, copied, false);
+                if (copied.Count == result.Count) continue;
 
-        _fileService.DeleteDirectory(folder, true);
-        var found = copied.Select(m => m.Source).ToHashSet();
-        var missing = result.Select(m => FromNoRoot(m.Source)).First(source => !found.Contains(source));
-        throw new InvalidDataException($"'{Path.GetFileName(packagePath)}' does not hold '{missing}'.");
+                var found = copied.Select(m => m.Source).ToHashSet();
+                var missing = result.Select(m => FromNoRoot(m.Source)).First(source => !found.Contains(source));
+                throw new InvalidDataException($"'{Path.GetFileName(package)}' does not hold '{missing}'.");
+            }
+        }
+        catch
+        {
+            _fileService.DeleteDirectory(folder, true);
+            throw;
+        }
+
+        return folder;
     }
 
     private async Task<string> CopyAsync(
@@ -88,7 +112,8 @@ public class ModManagementService : IModManagementService
         string? overrideTargetPath,
         IProgress<double>? progress,
         CancellationToken ct,
-        ICollection<FileMove>? copied)
+        ICollection<FileMove>? copied,
+        bool keepSpelling)
     {
         _fileService.CreateDirectory(targetBaseDir);
         string targetPath = overrideTargetPath ?? GetUniquePath(targetBaseDir, modName);
@@ -107,9 +132,11 @@ public class ModManagementService : IModManagementService
                 .ToList();
 
             _fileService.CreateDirectory(targetPath);
+            string Spelled(string path) => keepSpelling ? AsSpelledIn(targetPath, path) : path;
+
             foreach (var (move, sourceInTemp, destInTarget) in moves)
             {
-                foreach (var (file, destination) in FilesOf(sourceInTemp, destInTarget))
+                foreach (var (file, destination) in FilesOf(sourceInTemp, destInTarget, Spelled))
                 {
                     _fileService.CreateDirectory(Path.GetDirectoryName(destination)!);
                     _fileService.CopyFile(file, destination, true);
@@ -134,18 +161,39 @@ public class ModManagementService : IModManagementService
     /// Each file a move copies and where to, creating the folders of a moved folder. A source that
     /// is not there has none.
     /// </summary>
-    private IEnumerable<(string File, string Destination)> FilesOf(string source, string destination)
+    private IEnumerable<(string File, string Destination)> FilesOf(
+        string source, string destination, Func<string, string> spelled)
     {
-        if (File.Exists(source)) return [(source, destination)];
+        if (File.Exists(source)) return [(source, spelled(destination))];
         if (!Directory.Exists(source)) return [];
 
-        string Rebase(string path) => Path.Combine(destination, Path.GetRelativePath(source, path));
+        string Rebase(string path) => spelled(Path.Combine(destination, Path.GetRelativePath(source, path)));
 
-        _fileService.CreateDirectory(destination);
+        _fileService.CreateDirectory(spelled(destination));
         foreach (var folder in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
             _fileService.CreateDirectory(Rebase(folder));
 
         return Directory.GetFiles(source, "*", SearchOption.AllDirectories).Select(file => (file, Rebase(file)));
+    }
+
+    /// <summary>
+    /// <paramref name="path"/>, with each part that differs only in case from what is in
+    /// <paramref name="root"/> spelled as it is there.
+    /// </summary>
+    private static string AsSpelledIn(string root, string path)
+    {
+        var spelled = root;
+        foreach (var part in Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar))
+        {
+            var exact = Path.Combine(spelled, part);
+            spelled = part == "." ? spelled
+                : Path.Exists(exact) || !Directory.Exists(spelled) ? exact
+                : Directory.EnumerateFileSystemEntries(spelled)
+                      .Where(entry => string.Equals(Path.GetFileName(entry), part, StringComparison.OrdinalIgnoreCase))
+                      .Order(StringComparer.Ordinal)
+                      .FirstOrDefault() ?? exact;
+        }
+        return spelled;
     }
 
     /// <summary>
