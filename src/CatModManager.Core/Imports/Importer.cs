@@ -76,24 +76,31 @@ public sealed class Importer(
     private static List<string> AddMountPoints(Game game, ConfirmedImport import)
     {
         var ids = new List<string>();
+        var names = game.UserMountPoints.Select(mp => mp.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < import.Plan.MountPoints.Count; i++)
         {
             var planned = import.Plan.MountPoints[i];
-            if (planned.Id is { } had && !import.Folders.ContainsKey(i))
+            var chosen = import.Folders.GetValueOrDefault(i);
+            if (planned.Id is { } had && (chosen == null || SameFolder(chosen, planned.Folder)))
             {
                 ids.Add(had);
                 continue;
             }
 
-            var path = import.Folders.GetValueOrDefault(i) ?? planned.MountPoint.Path ?? "";
-            var existing = game.UserMountPoints.FirstOrDefault(mp => mp.Id == planned.Id);
-            if (existing != null) existing.Path = path;
-            var id = planned.Id ?? "import-" + Guid.NewGuid().ToString("N")[..8];
-            if (existing == null) game.UserMountPoints.Add(new MountPointDef(id, planned.MountPoint.Name, path));
+            var name = planned.MountPoint.Name;
+            for (var number = 2; !names.Add(name); number++) name = $"{planned.MountPoint.Name} ({number})";
+
+            var id = "import-" + Guid.NewGuid().ToString("N")[..8];
+            game.UserMountPoints.Add(new MountPointDef(id, name, chosen ?? planned.MountPoint.Path ?? ""));
             ids.Add(id);
         }
         return ids;
     }
+
+    private static bool SameFolder(string one, string? other) =>
+        other != null && string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(one)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(other)), StringComparison.Ordinal);
 
     /// <summary>Copies the packages that come with the recipe to the downloads folder, by entry.</summary>
     private static Dictionary<string, string> CopyPackages(string downloads, ConfirmedImport import)

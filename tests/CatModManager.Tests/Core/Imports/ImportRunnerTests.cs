@@ -100,13 +100,18 @@ public sealed class ImportRunnerTests : IDisposable
     private async Task<long> Import(string profile, params RecipeMod[] mods) =>
         await Import(new Recipe { Game = new RecipeGame(null, "Game.exe"), Mods = mods }, profile);
 
-    private async Task<long> Import(Recipe recipe, string profile, params RecipeAttachment[] files)
+    private Task<long> Import(Recipe recipe, string profile, params RecipeAttachment[] files) =>
+        Import(recipe, profile, null, files);
+
+    private async Task<long> Import(Recipe recipe, string profile, IReadOnlyDictionary<int, string>? folders,
+        params RecipeAttachment[] files)
     {
         var target = await new ImportTargets(_installData, new PackageHasher(_database), DownloadFakes.Supports())
             .ReadAsync((await _games.LoadGameAsync(_game.Id))!, recipe, ["fake"], []);
         var id = await _importer.ImportAsync(new ConfirmedImport(_game.Id, recipe, ImportPlan.For(recipe, target), profile)
         {
             Files = files,
+            Folders = folders ?? new Dictionary<int, string>(),
         });
         await Settled();
         return id;
@@ -370,6 +375,29 @@ public sealed class ImportRunnerTests : IDisposable
         Assert.True(File.Exists(Path.Combine(_game.DownloadsFolderPath, "bundled.zip")));
         Assert.Equal("{\"a\":1}", Assert.Single(_pluginData.AllOf(profile)["absent-plugin"]).Value);
         Assert.Equal("ini", Assert.Single((await _games.LoadGameAsync(_game.Id))!.UserMountPoints).Path);
+    }
+
+    [Fact]
+    public async Task AnotherFolderForAMountPointTheGameHasIsAnotherMountPoint()
+    {
+        var had = Path.Combine(Path.GetDirectoryName(_root)!, "had");
+        var other = Path.Combine(Path.GetDirectoryName(_root)!, "other");
+        _game.UserMountPoints.Add(new MountPointDef("mine", "Ini", had));
+        await _games.SaveGameAsync(_game);
+        var mod = Package("m", _game.DownloadsFolderPath);
+        var recipe = new Recipe
+        {
+            Game = new RecipeGame(null, "Game.exe"),
+            Mods = [Mod("m", mod.Entry) with { MountPoint = 0 }],
+            MountPoints = [new RecipeMountPoint("Ini", null)],
+        };
+
+        var profile = await Import(recipe, "p", new Dictionary<int, string> { [0] = other });
+
+        var points = (await _games.LoadGameAsync(_game.Id))!.UserMountPoints;
+        var added = Assert.Single(points, p => p.Id != "mine");
+        Assert.Equal((had, other), (points.Single(p => p.Id == "mine").Path, added.Path));
+        Assert.Equal(added.Id, (await _profiles.LoadProfileAsync(profile))!.Mods.Single().MountPointId);
     }
 
     private sealed class Host(IProfileService profiles) : IImportHost
