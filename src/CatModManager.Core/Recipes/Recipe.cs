@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using CatModManager.PluginSdk;
 
@@ -63,7 +64,14 @@ public sealed record RecipePackageEntry
     public RecipePage? Page { get; init; }
 }
 
-public sealed record RecipePackageFile(string Name, long? Size = null, string? Sha256 = null, string? Md5 = null);
+public sealed record RecipePackageFile(string Name, long? Size = null, string? Sha256 = null, string? Md5 = null)
+{
+    /// <summary>By SHA-256 when both have it, otherwise by MD5.</summary>
+    public bool SameAs(string? sha256, string? md5) =>
+        Sha256 != null && sha256 != null
+            ? string.Equals(Sha256, sha256, StringComparison.OrdinalIgnoreCase)
+            : Md5 != null && string.Equals(Md5, md5, StringComparison.OrdinalIgnoreCase);
+}
 
 /// <summary>Where the user looks for a file that no source can fetch.</summary>
 public sealed record RecipePage(string Url, string Text);
