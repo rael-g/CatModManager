@@ -5,6 +5,7 @@ using CatModManager.Ui.ViewModels;
 using CatModManager.Ui.Views;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
+using CatModManager.Core.Imports;
 using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
@@ -202,7 +203,7 @@ public partial class App : Application
         services.AddSingleton<InstallDataRecorder>();
         services.AddSingleton<DeployedFiles>();
         services.AddSingleton(sp => new WaitingDownloads(
-            sp.GetRequiredService<AppDatabase>(),
+            new ImportStore(sp.GetRequiredService<AppDatabase>()),
             () => sp.GetRequiredService<DownloadService>().Wanted,
             () => sp.GetRequiredService<DownloadService>().Items));
         services.AddSingleton(sp => new RecipeExporter(

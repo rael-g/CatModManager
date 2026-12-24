@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using CatModManager.Core.Imports;
 using CatModManager.Core.Models;
 using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
@@ -24,13 +25,15 @@ public sealed class WaitingDownloadsTests : IDisposable
         Execute(database, """
             INSERT INTO games (id, display_name) VALUES (1, 'Game');
             INSERT INTO profiles (id, game_id, name) VALUES (1, 1, 'One'), (2, 1, 'Two');
-            INSERT INTO imports (id, game_id, profile_id) VALUES (10, 1, 1), (20, 1, 2);
             """);
-        var waiting = new WaitingDownloads(database,
+        var imports = new ImportStore(database);
+        var mine = imports.Create(1, 1, [new StoredImportMod(0, new ImportMod())]);
+        var theirs = imports.Create(1, 2, [new StoredImportMod(0, new ImportMod())]);
+        var waiting = new WaitingDownloads(imports,
             () =>
             [
-                new WantedItem(100, 1, DownloadState.Queued, null, [new ImportWant(10, 0, 0)]),
-                new WantedItem(200, 1, DownloadState.Queued, null, [new ImportWant(20, 0, 0)]),
+                new WantedItem(100, 1, DownloadState.Queued, null, [new ImportWant(mine, 0, 0)]),
+                new WantedItem(200, 1, DownloadState.Queued, null, [new ImportWant(theirs, 0, 0)]),
             ],
             () => [Item(100, "Mine"), Item(200, "Theirs"), Item(300, "Asked for by hand")]);
 
