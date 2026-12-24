@@ -196,15 +196,21 @@ public sealed class DownloadService : IDownloads
 
     public void Retry(long itemId)
     {
+        Entry? waiting = null;
         lock (_lock)
         {
-            if (ById(itemId) is not
-                { Record.State: DownloadState.Failed or DownloadState.Cancelled or DownloadState.Interrupted } entry)
-                return;
-
-            Requeue(entry);
+            switch (ById(itemId))
+            {
+                case { Record.State: DownloadState.WaitingForUser } entry:
+                    waiting = entry;
+                    break;
+                case { Record.State: DownloadState.Failed or DownloadState.Cancelled or DownloadState.Interrupted } entry:
+                    Requeue(entry);
+                    break;
+            }
         }
 
+        if (waiting?.Record.Message is { } page) OpenPage(waiting, page);
         Pump();
     }
 

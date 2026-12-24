@@ -26,7 +26,9 @@ public interface IDownloads
 
     void Cancel(long itemId);
 
-    /// <summary>Starts again a failed, cancelled or interrupted item.</summary>
+    /// <summary>
+    /// Starts again a failed, cancelled or interrupted item, and opens again the page of a waiting one.
+    /// </summary>
     void Retry(long itemId);
 
     /// <summary>Takes the item off the list and leaves the file on disk.</summary>

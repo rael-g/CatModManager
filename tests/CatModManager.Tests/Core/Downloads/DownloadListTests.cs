@@ -136,6 +136,21 @@ public class DownloadListTests
     }
 
     [Fact]
+    public async Task RetryOnAWaitingItemOpensItsPageAgain()
+    {
+        _games.Add("game");
+        _source.NeedsUser();
+        var service = Service();
+        await Asked(service, "1");
+
+        service.Retry(service.Item("1").Id);
+        await service.WhenIdle();
+
+        Assert.Equal(["https://example.test/1", "https://example.test/1"], _host.Pages);
+        Assert.Equal(DownloadState.WaitingForUser, service.Item("1").State);
+    }
+
+    [Fact]
     public async Task CancellingTheItemWhosePageIsOpenOpensTheNext()
     {
         _games.Add("game");
