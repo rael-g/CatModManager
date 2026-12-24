@@ -23,14 +23,14 @@ public class InstallResult
     public string? Choices { get; init; }
 
     /// <summary>One mod, named and mounted by the core's defaults.</summary>
-    public static InstallResult Success(FileMapping fileMapping) =>
-        Success([new InstalledPart(null, fileMapping)]);
+    public static InstallResult Success(FileMapping fileMapping, string? choices = null) =>
+        Success([new InstalledPart(null, fileMapping)], choices);
 
     /// <exception cref="ArgumentException"><paramref name="parts"/> is empty.</exception>
-    public static InstallResult Success(IReadOnlyList<InstalledPart> parts) =>
+    public static InstallResult Success(IReadOnlyList<InstalledPart> parts, string? choices = null) =>
         parts.Count == 0
             ? throw new ArgumentException("An install produces at least one part.", nameof(parts))
-            : new() { IsSuccess = true, Parts = parts };
+            : new() { IsSuccess = true, Parts = parts, Choices = choices };
 
     /// <summary>The user backed out. Nothing installs and nothing is reported as failed.</summary>
     public static InstallResult Cancelled() => new() { IsSuccess = false };

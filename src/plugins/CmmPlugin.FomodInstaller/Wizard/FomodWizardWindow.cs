@@ -302,6 +302,6 @@ public class FomodWizardWindow : Window
     {
         var mapping = _vm.BuildFileMapping();
         _log.Log($"[FOMOD] Installation confirmed: {mapping.Count} file entries selected.");
-        Close(InstallResult.Success(mapping));
+        Close(InstallResult.Success(mapping, _vm.Chosen().ToChoices().Data));
     }
 }
