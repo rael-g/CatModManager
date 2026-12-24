@@ -12,7 +12,8 @@ as a question first.
 - `IPluginContext.Downloads` is `IDownloads`: the items of every game, an event for each change,
   `Enqueue(requests, gameId?)`, `Cancel`, `Retry`, `Remove`, `Install`, `ReceiveLink(uri)`, an event
   when a file is complete, `Adopt` for what a plugin already had on disk, `Pause`, `Resume` and
-  `CancelBatch` for the queue, and `Sources`, the registered sources.
+  `CancelBatch` for the queue, `Sources`, the registered sources,
+  and `IsPaused` and `RunsElsewhere` with an event when either changes.
 - `DownloadRequest`: the id of the source, a `Reference` that names the file inside it, and
   optionally a name, a version, a group, the FOMOD choices, and a one-time `Grant`. A grant is never
   written to disk or to the log.
@@ -81,8 +82,8 @@ offers it to each source in turn. When none reads it, the user is told. It knows
 ## The screen
 
 DOWNLOADS is a workspace tab, after OVERRIDES, built over the SDK alone. It shows the open game's
-items: what is running or waiting first, then the rest, newest first. Each has its name, file, source,
-state and progress, and the actions its state allows. The batch bar shows how many are waiting, with
+items: what is running or waiting first, in the order of the queue, then the rest, newest first. Each has its name, file, source,
+state and progress, and the actions its state allows. The batch bar shows how many are waiting, and how many of them in other games, with
 pause and cancel. Each source's status view goes at the top. The tab leaves the inspector.
 
 ## Nexus
