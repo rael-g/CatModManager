@@ -73,6 +73,106 @@ public sealed class SqliteModRecipeStore : IModRecipeStore
         };
     });
 
+    public IReadOnlyList<InstalledOrigin> OriginsOf(string source)
+    {
+        using var conn = _db.Open();
+        using var cmd  = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT m.game_id, m.mod_root_path, r.reference, r.package_name
+            FROM mod_recipes r JOIN game_mods m ON m.id = r.game_mod_id
+            WHERE r.source = @source AND r.reference IS NOT NULL
+            ORDER BY m.id
+            """;
+        cmd.Parameters.AddWithValue("@source", source);
+        using var reader = cmd.ExecuteReader();
+
+        var origins = new List<InstalledOrigin>();
+        while (reader.Read())
+            origins.Add(new InstalledOrigin(reader.GetInt64(0), reader.GetString(1),
+                new ModOrigin(source, reader.GetString(2)), Text(reader, 3)));
+        return origins;
+    }
+
+    public Task AdoptAsync(IReadOnlyList<AdoptedOrigin> origins) => Task.Run(() =>
+    {
+        using var conn = _db.Open();
+        using var tx   = conn.BeginTransaction();
+
+        foreach (var (folder, origin, packagePath) in origins)
+        {
+            var package = string.IsNullOrEmpty(packagePath)
+                ? ListedPackage(conn, tx, folder, origin)
+                : packagePath;
+            var values = new (string, object)[]
+            {
+                ("@path", folder), ("@source", origin.Source), ("@reference", origin.Reference),
+                ("@file", OrNull(Path.GetFileName(package))),
+            };
+
+            Db.Execute(conn, tx, """
+                INSERT OR IGNORE INTO mod_recipes (game_mod_id)
+                SELECT id FROM game_mods WHERE mod_root_path = @path COLLATE NOCASE
+                """, values);
+
+            Db.Execute(conn, tx, """
+                UPDATE mod_recipes SET source = @source, reference = @reference,
+                    package_name = COALESCE(package_name, @file)
+                WHERE source IS NULL AND result IS NULL
+                  AND game_mod_id IN (SELECT id FROM game_mods WHERE mod_root_path = @path COLLATE NOCASE)
+                """, values);
+        }
+
+        tx.Commit();
+    });
+
+    /// <summary>The path of the file of this origin in the download list of the mod's game.</summary>
+    private static string? ListedPackage(SqliteConnection conn, SqliteTransaction tx, string folder, ModOrigin origin)
+    {
+        using var cmd = conn.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = """
+            SELECT d.file_path FROM downloads d JOIN game_mods m ON m.game_id = d.game_id
+            WHERE m.mod_root_path = @path COLLATE NOCASE AND d.source = @source
+              AND d.reference = @reference AND d.state = 'Completed'
+            """;
+        cmd.Parameters.AddWithValue("@path", folder);
+        cmd.Parameters.AddWithValue("@source", origin.Source);
+        cmd.Parameters.AddWithValue("@reference", origin.Reference);
+        return cmd.ExecuteScalar() as string;
+    }
+
+    public IReadOnlyList<OwedPackage> PackagesWithoutHashes()
+    {
+        using var conn = _db.Open();
+        using var cmd  = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT m.id, g.downloads_folder_path, r.package_name
+            FROM mod_recipes r
+            JOIN game_mods m ON m.id = r.game_mod_id
+            JOIN games g ON g.id = m.game_id
+            WHERE r.package_name IS NOT NULL AND r.package_sha256 IS NULL AND g.downloads_folder_path <> ''
+            ORDER BY m.id
+            """;
+        using var reader = cmd.ExecuteReader();
+
+        var owed = new List<OwedPackage>();
+        while (reader.Read())
+            owed.Add(new OwedPackage(reader.GetInt64(0), reader.GetString(1), Path.GetFileName(reader.GetString(2))));
+        return owed;
+    }
+
+    public Task SetPackageAsync(long modId, RecipePackage package) => Task.Run(() =>
+    {
+        using var conn = _db.Open();
+        Db.Execute(conn, null, """
+            UPDATE mod_recipes SET package_name = @file, package_size = @size,
+                package_sha256 = @sha, package_md5 = @md5
+            WHERE game_mod_id = @id AND package_sha256 IS NULL
+            """,
+            ("@id", modId), ("@file", package.FileName), ("@size", OrNull(package.Size)),
+            ("@sha", OrNull(package.Sha256)), ("@md5", OrNull(package.Md5)));
+    });
+
     private static object OrNull(object? value) => value ?? DBNull.Value;
 
     private static string? Text(SqliteDataReader reader, int column) =>
