@@ -75,6 +75,7 @@ public partial class App : Application
         var session   = services.GetRequiredService<AppSessionState>();
 
         vm.Installer.InstallData            = services.GetRequiredService<InstallDataRecorder>();
+        vm.Installer.Deployed           = services.GetRequiredService<DeployedFiles>();
         session.DescribeDownload        = downloads.Describe;
         session.ReadHasRunningDownloads = () => downloads.HasRunning;
         session.StopDownloads           = downloads.Shutdown;
@@ -184,6 +185,7 @@ public partial class App : Application
         services.AddSingleton<IPluginDataStore, SqlitePluginDataStore>();
         services.AddSingleton<IInstallDataStore, SqliteInstallDataStore>();
         services.AddSingleton<InstallDataRecorder>();
+        services.AddSingleton<DeployedFiles>();
         services.AddSingleton<ModOrigins>();
         services.AddSingleton<IModOrigins>(sp => sp.GetRequiredService<ModOrigins>());
         services.AddSingleton<IDownloadStore>(sp => new SqliteDownloadStore(sp.GetRequiredService<AppDatabase>()));

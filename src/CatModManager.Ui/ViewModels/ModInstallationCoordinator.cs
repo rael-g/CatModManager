@@ -170,6 +170,9 @@ public partial class ModInstallationCoordinator : ObservableObject
     public Task InstallAsync(InstallRequest order) =>
         InstallAsync(order.Path, mountPointId: null, order);
 
+    /// <summary>The links deployed now, so that what an update deletes is not taken for the game's doing.</summary>
+    public DeployedFiles? Deployed { get; set; }
+
     /// <summary>Where each install records its install data. Unset, nothing is recorded.</summary>
     public InstallDataRecorder? InstallData { get; set; }
 
@@ -574,7 +577,8 @@ public partial class ModInstallationCoordinator : ObservableObject
         try
         {
             await Task.Run(() => UpdateLeftovers.Delete(
-                mod.Name, folder, previous, copied.Select(move => move.Destination).ToList(), _logService));
+                mod.Name, folder, previous, copied.Select(move => move.Destination).ToList(), _logService,
+                Deployed?.Begin()));
         }
         catch (Exception ex) { _logService.LogError($"Could not delete what '{mod.Name}' no longer brings", ex); }
     }

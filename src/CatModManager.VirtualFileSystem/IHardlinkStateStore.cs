@@ -20,6 +20,9 @@ public interface IHardlinkStateStore
     /// </summary>
     void Replace(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries);
 
+    /// <summary>Takes the file deployed at <paramref name="destPath"/> as it stood at <paramref name="changedAtUtc"/>.</summary>
+    void Restamp(string destPath, DateTime changedAtUtc);
+
     /// <summary>Forgets the mount along with its entries.</summary>
     /// <param name="mountPoint">null = delete all entries.</param>
     void Clear(string? mountPoint);

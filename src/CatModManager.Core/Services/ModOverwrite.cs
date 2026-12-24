@@ -23,16 +23,18 @@ internal sealed class ModOverwrite
     private readonly OverMod _over;
     private readonly InstalledFiles _installed;
     private readonly ILogService _log;
+    private readonly IOwnWrites? _writes;
 
     /// <summary>The spelling each name got in this copy, so that one copy never renames it twice.</summary>
     private readonly Dictionary<string, string> _spelled = new(StringComparer.OrdinalIgnoreCase);
 
-    public ModOverwrite(string folder, OverMod over, ILogService log)
+    public ModOverwrite(string folder, OverMod over, ILogService log, IOwnWrites? writes)
     {
         _folder = folder;
         _over = over;
         _installed = new InstalledFiles(folder, over.Installed);
         _log = log;
+        _writes = writes;
     }
 
     public static string Replaced(string modName, string path) =>
@@ -64,7 +66,8 @@ internal sealed class ModOverwrite
                 "left unchanged. The mod was not touched.");
 
         foreach (var path in leaving)
-            File.Delete(path);
+            using (_writes?.Writing(path))
+                File.Delete(path);
 
         foreach (var folder in foldersInTheWay)
         {
@@ -115,8 +118,11 @@ internal sealed class ModOverwrite
         var aside = from + ".cmm-" + Guid.NewGuid().ToString("N");
         if (File.Exists(from))
         {
-            File.Move(from, aside);
-            File.Move(aside, to);
+            using (_writes?.Writing(from))
+            {
+                File.Move(from, aside);
+                File.Move(aside, to);
+            }
         }
         else
         {

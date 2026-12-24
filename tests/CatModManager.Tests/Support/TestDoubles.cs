@@ -224,6 +224,7 @@ public class NullHardlinkStateStore : IHardlinkStateStore
     public virtual void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) { }
     public virtual IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => Array.Empty<HardlinkStateEntry>();
     public virtual void Replace(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) { }
+    public virtual void Restamp(string destPath, DateTime changedAtUtc) { }
     public virtual void Clear(string? mountPoint) { }
     public virtual void BeginMount(string mountPoint, DateTime startedAtUtc) { }
     public virtual DateTime? MountStart(string mountPoint) => null;
@@ -257,6 +258,13 @@ public class MemoryHardlinkStateStore : IHardlinkStateStore
         if (!_entries.TryGetValue(mountPoint, out var list))
             _entries[mountPoint] = list = new List<HardlinkStateEntry>();
         list.AddRange(entries);
+    }
+
+    public void Restamp(string destPath, DateTime changedAtUtc)
+    {
+        foreach (var list in _entries.Values)
+            for (var i = 0; i < list.Count; i++)
+                if (list[i].DestPath == destPath) list[i] = list[i] with { ChangedAt = changedAtUtc };
     }
 
     public void Replace(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) =>

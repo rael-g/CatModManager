@@ -19,7 +19,8 @@ public static class UpdateLeftovers
         string modFolder,
         IReadOnlyList<InstallData> previous,
         IReadOnlyCollection<string> installed,
-        ILogService log)
+        ILogService log,
+        IOwnWrites? writes = null)
     {
         var before = new InstalledFiles(modFolder, previous);
         if (!before.AllRecorded)
@@ -58,7 +59,7 @@ public static class UpdateLeftovers
 
             try
             {
-                File.Delete(full);
+                using (writes?.Writing(full)) File.Delete(full);
                 deleted.Add(full);
             }
             catch (Exception ex) { log.LogError($"Updating '{modName}': could not delete '{path}'", ex); }

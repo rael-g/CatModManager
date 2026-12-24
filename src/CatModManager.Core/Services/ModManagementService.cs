@@ -15,8 +15,12 @@ public class ModManagementService : IModManagementService
     private readonly ILogService _logService;
     private readonly IArchiveExtractor _extractor;
 
-    public ModManagementService(IFileService fileService, ILogService logService, IArchiveExtractor extractor)
+    private readonly DeployedFiles? _deployed;
+
+    public ModManagementService(IFileService fileService, ILogService logService, IArchiveExtractor extractor,
+        DeployedFiles? deployed = null)
     {
+        _deployed = deployed;
         _fileService = fileService;
         _logService = logService;
         _extractor = extractor;
@@ -135,7 +139,8 @@ public class ModManagementService : IModManagementService
             var folders = moves.SelectMany(move => FoldersOf(move.From, move.To)).ToList();
 
             _fileService.CreateDirectory(targetPath);
-            var overwrite = over == null ? null : new ModOverwrite(targetPath, over, _logService);
+            var writes = over == null ? null : _deployed?.Begin();
+            var overwrite = over == null ? null : new ModOverwrite(targetPath, over, _logService, writes);
             overwrite?.MakeWay(files.Select(f => f.Destination).ToList(), folders);
             string Destination(string path) => overwrite?.Destination(path) ?? path;
 
@@ -147,7 +152,8 @@ public class ModManagementService : IModManagementService
                 var destination = Destination(planned);
                 _fileService.CreateDirectory(Path.GetDirectoryName(destination)!);
                 overwrite?.Overwriting(destination);
-                _fileService.CopyFile(file, destination, true);
+                using (writes?.Writing(destination))
+                    _fileService.CopyFile(file, destination, true);
                 copied?.Add(new FileMove(Relative(sourceRoot, file), Relative(targetPath, destination)));
             }
 
