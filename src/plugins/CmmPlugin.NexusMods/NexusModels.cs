@@ -157,10 +157,17 @@ public class NexusCollectionModEntry
 public class NexusCollectionFomodChoices
 {
     [JsonPropertyName("type")]    public string Type    { get; set; } = string.Empty;
-    [JsonPropertyName("options")] public List<NexusCollectionFomodOption> Options { get; set; } = new();
+    [JsonPropertyName("options")] public List<NexusCollectionFomodStep> Options { get; set; } = new();
 }
 
-public class NexusCollectionFomodOption
+/// <summary>One install step: the manifest calls the list of them "options".</summary>
+public class NexusCollectionFomodStep
+{
+    [JsonPropertyName("name")]   public string Name   { get; set; } = string.Empty;
+    [JsonPropertyName("groups")] public List<NexusCollectionFomodGroup> Groups { get; set; } = new();
+}
+
+public class NexusCollectionFomodGroup
 {
     [JsonPropertyName("name")]    public string Name    { get; set; } = string.Empty;
     [JsonPropertyName("choices")] public List<NexusCollectionFomodChoice> Choices { get; set; } = new();

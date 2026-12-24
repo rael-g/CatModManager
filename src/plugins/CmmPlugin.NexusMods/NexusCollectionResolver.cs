@@ -163,10 +163,10 @@ public class NexusCollectionResolver
             return null;
 
         var preset = new FomodPreset();
-        foreach (var option in choices.Options)
+        foreach (var chosen in choices.Options.SelectMany(step => step.Groups))
         {
-            var group = new FomodPresetGroup { GroupName = option.Name };
-            foreach (var choice in option.Choices)
+            var group = new FomodPresetGroup { GroupName = chosen.Name };
+            foreach (var choice in chosen.Choices)
             {
                 group.SelectedNames.Add(choice.Name);
                 group.SelectedIndices.Add(choice.Idx);
