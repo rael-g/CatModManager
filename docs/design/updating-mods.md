@@ -19,12 +19,12 @@ new one did not are deleted, and the folders this empties. A failed or cancelled
 These are never deleted:
 
 - a file no install data mentions, which is what the user or a tool added;
-- a file modified after it was installed. The log names each one kept;
+- a file whose size or time is not what its install left. The log names each one kept;
 - anything of a mod whose install data has no result, as those installed before this version. The log says that
   leftovers may remain.
 
-Names are compared as the game sees them, ignoring case, so a file that only changed case is not a
-leftover. No deletion leaves the mod folder.
+A file the new version also brings is replaced, edited or not, and the log names each edited one. Names are
+compared as the game sees them, ignoring case: only the new spelling stays. No deletion leaves the mod folder.
 
 ## Join
 
@@ -38,7 +38,7 @@ leaves. It asks first, naming the packages to join again, even when the folder w
 ## What the install data needs
 
 - The result is recorded by file: a folder that was moved is recorded as the files it held.
-- The time of the install.
+- The time of the install, and the size and time of each file as it left them.
 - Several packages for one mod, in order. Export, import and the comparison of two mods use all of them.
 
 ## Accepted when
