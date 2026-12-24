@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
+using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
 using CatModManager.VirtualFileSystem;
@@ -106,6 +107,44 @@ public sealed class ModsAtRiskTests : IDisposable
         await AssertNothingWasLostAsync(app);
     }
 
+    [AvaloniaFact]
+    public async Task AModBeingUpdatedIsSavedWithItsPlaceAndState()
+    {
+        var management = Gated();
+        var app = await StartAsync(management);
+        var source = Path.Combine(_root, "sources", "newer");
+        CycleRig.Write(Path.Combine(source, "newer.esp"), "newer");
+
+        var updating = app.Installer.InstallAsync(new InstallRequest(source) { FolderToUpdate = PathOf("Water") });
+        await management.Reached;
+        await app.ProfileManager.SaveProfile();
+
+        try { await AssertNothingWasLostAsync(app); }
+        finally { management.Release(); }
+        await updating;
+    }
+
+    [AvaloniaFact]
+    public async Task ANewInstallThatHasNotFinishedIsLeftOutOfWhatIsSaved()
+    {
+        var management = Gated();
+        var app = await StartAsync(management);
+        var source = Path.Combine(_root, "sources", "Smoke");
+        CycleRig.Write(Path.Combine(source, "smoke.esp"), "smoke");
+
+        var installing = app.Installer.InstallModAtMountPointAsync(source, null);
+        await management.Reached;
+        await app.ProfileManager.SaveProfile();
+        var saved = (await _rig.Profiles.LoadProfileAsync(_profile))!.Mods.Select(m => m.Name).ToList();
+        management.Release();
+        await installing;
+
+        Assert.Equal(["Water", "Stone"], saved);
+    }
+
+    private GatedModManagementService Gated() => new(
+        new ModManagementService(new PhysicalFileService(), _rig.Log, new LibArchiveExtractor()));
+
     private string PathOf(string mod) => Path.Combine(_rig.Mods, mod);
 
     private void EmptyTheModsFolder()
@@ -114,7 +153,7 @@ public sealed class ModsAtRiskTests : IDisposable
     }
 
     /// <summary>The application, open on a profile with two mods installed from a package.</summary>
-    private async Task<MainWindowViewModel> StartAsync()
+    private async Task<MainWindowViewModel> StartAsync(IModManagementService? management = null)
     {
         await _rig.CreateGameAsync();
         _profile = Assert.Single(await _rig.Profiles.ListProfilesAsync(CycleRig.GameId)).Id;
@@ -127,7 +166,7 @@ public sealed class ModsAtRiskTests : IDisposable
             await _recipes.SaveAsync(CycleRig.GameId, mod,
                 new ModRecipe { Package = new RecipePackage(mod.Name + ".zip") });
 
-        var app = await App.StartAsync(_rig);
+        var app = await App.StartAsync(_rig, management: management);
         await app.ProfileManager.RefreshListAsync(app.ProfileManager.CurrentProfile?.Id);
         Assert.True(await app.ProfileManager.SwitchToAsync(_profile));
         await app.ProfileManager.FinishSavesAsync();

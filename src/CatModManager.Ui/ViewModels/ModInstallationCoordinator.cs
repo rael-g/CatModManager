@@ -263,6 +263,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             targetMod = new Mod(baseName, sourcePath, library.AllMods.Count + 1)
             {
                 IsInstalling = true,
+                AwaitsFirstInstall = true,
                 InstallProgress = 0,
                 // null means "use the default mount point" everywhere else (MountPointMatches,
                 // the picker, the display name lookup). A literal "Default" is an id no game
@@ -351,6 +352,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             }
 
             targetMod.ModRootPath = installedPath;
+            targetMod.AwaitsFirstInstall = false;
 
             _sessionState.NotifyModInstalled(targetMod, sourcePath);
 

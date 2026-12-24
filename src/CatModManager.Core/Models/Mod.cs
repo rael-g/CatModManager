@@ -214,6 +214,12 @@ public class Mod : ObservableObject, IModInfo
         set => SetProperty(ref _isInstalling, value); 
     }
 
+    /// <summary>
+    /// Whether no install of this row has put a folder on disk yet. Until one has,
+    /// <see cref="ModRootPath"/> is the package it is being installed from.
+    /// </summary>
+    public bool AwaitsFirstInstall { get; set; }
+
     private string? _installError;
     /// <summary>
     /// Why the last install attempt failed, or null if it did not. Set this instead of dropping the
