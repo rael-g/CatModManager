@@ -123,11 +123,11 @@ public class SqliteProfileService : IProfileService
 
             profile.Id = Db.ScalarLong(conn, tx, "SELECT last_insert_rowid()");
         }
-        else
+        else if (Db.Execute(conn, tx, "UPDATE profiles SET game_id = @g, name = @name WHERE id = @id",
+                     ("@id", profile.Id), ("@g", (object?)profile.GameId ?? DBNull.Value),
+                     ("@name", profile.Name)) == 0)
         {
-            Db.Execute(conn, tx, "UPDATE profiles SET game_id = @g, name = @name WHERE id = @id",
-                ("@id", profile.Id), ("@g", (object?)profile.GameId ?? DBNull.Value),
-                ("@name", profile.Name));
+            return profile.Id;
         }
 
         Db.Execute(conn, tx, "DELETE FROM profile_entries WHERE profile_id = @p", ("@p", profile.Id));

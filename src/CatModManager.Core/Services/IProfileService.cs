@@ -17,7 +17,10 @@ public record ProfileSummary(long Id, string Name);
 /// </summary>
 public interface IProfileService
 {
-    /// <summary>Stores the profile, and returns its id — assigned here when it was zero.</summary>
+    /// <summary>
+    /// Stores the profile, and returns its id, assigned here when it was zero. An id that no
+    /// profile has any more is written nowhere: a deleted profile is not brought back.
+    /// </summary>
     Task<long> SaveProfileAsync(Profile profile);
 
     /// <summary>The profile, or null when there is no such row.</summary>

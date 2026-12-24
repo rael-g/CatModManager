@@ -215,10 +215,9 @@ public partial class MainWindowViewModel : ObservableObject
         ProfileManager.CopySaved      = RecordCaptureFoldersOfAsync;
         ProfileManager.DiscardWhatIsOnlyMine = DiscardOwnCaptureFoldersAsync;
         ProfileManager.CurrentGameId  = () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : null;
-        ProfileManager.ProfileLoaded = async p =>
+        ProfileManager.ApplyProfile = Profiles.ApplyLoadedProfile;
+        ProfileManager.ProfileLoaded = async _ =>
         {
-            Profiles.ApplyLoadedProfile(p);
-
             // Which rows are capture folders is not in the profile — it is in the registry, which
             // only a scan reads. Without one here the list is whatever was saved, and a capture
             // folder stays a mod until the user happens to press Refresh.
@@ -232,11 +231,13 @@ public partial class MainWindowViewModel : ObservableObject
         // game's paths leaves the list looking empty.
         GameManager.GameActivated += async game =>
         {
+            var saved = ProfileManager.LeaveScreen();
             Profiles.ApplyLoadedGame(game);
             Profiles.SaveLastOpened(game?.Id, null);
             await ProfileManager.OpenGameProfilesAsync(
                 game?.Id == _configService.Current.LastGameId
                     ? _configService.Current.LastProfileId : null);
+            await saved;
 
             Vfs.RefreshMountState();
         };
