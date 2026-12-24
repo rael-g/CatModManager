@@ -113,7 +113,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     ///
     /// What is left unanswered about the game folder is not reviewed here: the window is closing,
     /// and a question asked now is one asked into a disappearing app. It waits, which is what makes
-    /// it survive a session that ended badly as well.
+    /// it survive a session that ended badly as well. What the unmount captured by itself does
+    /// enter the list here, because no later start adopts it.
     /// </summary>
     /// <param name="whatIsMounted">The game and profile, named for the question.</param>
     public async Task CloseOutAsync(string whatIsMounted)
@@ -134,6 +135,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             {
                 RefreshMountState();
                 Ownership.Released();
+                try { await ListCapturedAsync(_vfsOrchestrator.CapturedWhileUnmounting, CaptureRoots()); }
+                catch (Exception ex) { _logService.LogError("[VFS] Could not list what closing captured", ex); }
             }
             else _logService.LogError($"[VFS] Could not unmount while closing: {res.ErrorMessage}");
             return null;
@@ -375,9 +378,13 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             captured += await _vfsOrchestrator.ApplyPendingAsync(onScreen, captureRoots);
         }
 
-        if (captured > 0 && ModsChangedOnDisk != null)
-            await ModsChangedOnDisk(captureRoots.Values.Select(t => t.Root).ToList());
+        await ListCapturedAsync(captured, captureRoots);
     }
+
+    private Task ListCapturedAsync(int captured, Dictionary<string, CaptureTarget> captureRoots) =>
+        captured > 0 && ModsChangedOnDisk != null
+            ? ModsChangedOnDisk(captureRoots.Values.Select(t => t.Root).ToList())
+            : Task.CompletedTask;
 
     /// <summary>
     /// Says which mod is carrying an edit the game wrote through its deployed file.

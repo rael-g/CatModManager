@@ -712,6 +712,10 @@ public partial class MainWindowViewModel : ObservableObject
     {
         if (await ScanModsFolderAsync(GameConfig.ModsFolderPath, adopt) is { } result)
             ApplyModFolderScan(result);
+
+        // The scan's own save is not awaited, and closing the application right after an unmount
+        // would leave the adopted folder out of the profile.
+        if (adopt != null) await ProfileManager.SaveProfile();
     }
     [RelayCommand] private void ClearFocus() => RequestClearFocus?.Invoke();
     [RelayCommand] private void DeleteMountPoint(MountPointDef? mp) { if (mp != null) GameConfig.UserMountPoints.Remove(mp); }

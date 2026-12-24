@@ -37,6 +37,8 @@ internal sealed class CycleRig
     public LogService Log { get; }
     public SqliteFileDecisionMemory Decisions { get; }
     public SqliteProfileService Profiles { get; }
+    public SqliteGameService Games => new(_database);
+    public SqliteOverwriteRegistry Overwrites => new(_database);
     public VfsOrchestrationService Vfs { get; }
 
     private readonly string _root;
