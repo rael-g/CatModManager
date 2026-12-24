@@ -3,7 +3,10 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using CatModManager.Core.Models;
+using CatModManager.PluginSdk;
+using CatModManager.Core.Services;
 using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
 using Xunit;
@@ -191,6 +194,33 @@ public sealed class ProfileSaveTests : IDisposable
         Assert.Contains("without waiting", File.ReadAllText(Path.Combine(_root, "cmm.log")));
         _profiles.ReleaseSaves();
         await held;
+    }
+
+    [AvaloniaFact]
+    public async Task ClosingSavesAnInstallThatEndsWhileItWaitsForIt()
+    {
+        await StartAsync();
+        var files = new PhysicalFileService();
+        var management = new GatedModManagementService(
+            new ModManagementService(files, _rig.Log, new LibArchiveExtractor()));
+        _profiles = new GatedProfileService(_rig.Profiles);
+        _app = await App.StartAsync(_rig, profiles: _profiles, management: management);
+        var source = Path.Combine(_root, "sources", "Smoke");
+        CycleRig.Write(Path.Combine(source, "smoke.esp"), "smoke");
+
+        var installing = _app.Installer.InstallModAtMountPointAsync(source, null);
+        await management.Reached;
+        await _app.ProfileManager.FinishSavesAsync();
+        var closing = _app.Shutdown();
+        _profiles.HoldSaves();
+        management.Release();
+        await installing;
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        Assert.False(closing.IsCompleted, "Closing did not wait for the save of the install.");
+        _profiles.ReleaseSaves();
+        await closing;
+
+        Assert.Contains("Smoke", await EnabledAsync(_shown));
     }
 
     private async Task StartAsync()

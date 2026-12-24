@@ -208,10 +208,21 @@ public partial class ModInstallationCoordinator : ObservableObject
         foreach (var part in result.Parts)
         {
             var choices = part.Choices ?? result.Choices;
-            await InstallOneAsync(request, part.Name ?? suggestedName, part.FileMapping,
-                                  part.MountPointId ?? mountPointId, hint,
-                                  choices == null ? null : new InstallerChoices(installer.Name, choices));
+            await Tracked(InstallOneAsync(request, part.Name ?? suggestedName, part.FileMapping,
+                                          part.MountPointId ?? mountPointId, hint,
+                                          choices == null ? null : new InstallerChoices(installer.Name, choices)));
         }
+    }
+
+    /// <summary>
+    /// Makes <see cref="WaitForTasks"/> wait for all of <paramref name="install"/>: the list is only
+    /// asked to be saved after the files are in place.
+    /// </summary>
+    private async Task Tracked(Task install)
+    {
+        lock (_activeInstallTasks) _activeInstallTasks.Add(install);
+        try { await install; }
+        finally { lock (_activeInstallTasks) _activeInstallTasks.Remove(install); }
     }
 
     /// <summary>
@@ -252,6 +263,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             targetMod = new Mod(baseName, sourcePath, library.AllMods.Count + 1)
             {
                 IsInstalling = true,
+                AwaitsFirstInstall = true,
                 InstallProgress = 0,
                 // null means "use the default mount point" everywhere else (MountPointMatches,
                 // the picker, the display name lookup). A literal "Default" is an id no game
@@ -314,12 +326,10 @@ public partial class ModInstallationCoordinator : ObservableObject
 
             var installTask = IdentifyAndCopyAsync();
 
-            lock (_activeInstallTasks) _activeInstallTasks.Add(installTask);
             Exception? failure = null;
             try { installedPath = await installTask; }
             catch (OperationCanceledException) { installedPath = string.Empty; }
             catch (Exception ex) { failure = ex; installedPath = string.Empty; }
-            finally { lock (_activeInstallTasks) _activeInstallTasks.Remove(installTask); }
 
             if (failure != null)
             {
@@ -342,6 +352,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             }
 
             targetMod.ModRootPath = installedPath;
+            targetMod.AwaitsFirstInstall = false;
 
             _sessionState.NotifyModInstalled(targetMod, sourcePath);
 
@@ -421,8 +432,9 @@ public partial class ModInstallationCoordinator : ObservableObject
 
     public async Task WaitForTasks()
     {
-        if (_activeInstallTasks.Count > 0)
-            await Task.WhenAll(_activeInstallTasks.ToArray());
+        Task[] installs;
+        lock (_activeInstallTasks) installs = [.. _activeInstallTasks];
+        await Task.WhenAll(installs);
     }
 
     private sealed class SimpleInstallContext : IInstallContext

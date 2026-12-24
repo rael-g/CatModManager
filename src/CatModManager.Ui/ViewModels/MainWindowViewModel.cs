@@ -745,9 +745,10 @@ public partial class MainWindowViewModel : ObservableObject
     /// separator-terminated paths so that a sibling folder sharing a name prefix — "…/mods_backup"
     /// next to "…/mods" — is not mistaken for being inside it.
     /// </summary>
-    internal bool IsInsideModsFolder(string? path)
+    internal bool IsInsideModsFolder(string? path) => IsInside(GameConfig.ModsFolderPath, path);
+
+    private static bool IsInside(string? modsFolder, string? path)
     {
-        string? modsFolder = GameConfig.ModsFolderPath;
         if (string.IsNullOrWhiteSpace(path) || string.IsNullOrWhiteSpace(modsFolder)) return false;
 
         try
@@ -783,8 +784,40 @@ public partial class MainWindowViewModel : ObservableObject
             ? await _overwrites.LoadAsync(startedFor.GameId)
             : null;
 
-        return ModFolderReconciler.Reconcile(Library.AllMods.ToList(), scanned, overwrites, adopt)
-            with { StartedFor = startedFor };
+        var existing = Library.AllMods.ToList();
+        string? unproven = existing.Any(m => !m.IsInstalling && IsInside(folder, m.ModRootPath))
+            ? WhyNothingIsProvenGone(folder, adopt)
+            : null;
+
+        return ModFolderReconciler.Reconcile(existing, scanned, overwrites, adopt, removeMissing: unproven == null)
+            with
+            {
+                StartedFor = startedFor,
+                NothingRemovedBecause = unproven == null
+                    ? null
+                    : $"The mods folder {unproven}, so nothing was removed from the list: {folder}",
+            };
+    }
+
+    /// <summary>
+    /// An empty or unreadable folder is what a drive that did not mount leaves. The capture folders
+    /// an unmount has just filled do not count: it creates them in whatever it finds there.
+    /// </summary>
+    /// <returns>What is wrong with the folder, or null when what it lacks really is gone.</returns>
+    private string? WhyNothingIsProvenGone(string folder, IReadOnlyCollection<string>? adopt)
+    {
+        var justFilled = (adopt ?? []).Select(ModFolderReconciler.PathKey).ToHashSet(StringComparer.Ordinal);
+        try
+        {
+            return _fileService.GetDirectories(folder).Concat(_fileService.GetFiles(folder, "*"))
+                               .All(entry => justFilled.Contains(ModFolderReconciler.PathKey(entry)))
+                ? "is empty"
+                : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return $"could not be read ({ex.Message})";
+        }
     }
 
     private (long GameId, long? ProfileId) OpenNow => (CurrentGameId, ProfileManager.ShownProfileId);
@@ -830,6 +863,17 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        ApplyChanges(result);
+
+        if (result.NothingRemovedBecause is { } why)
+        {
+            StatusMessage = why;
+            _logService.Log(why);
+        }
+    }
+
+    private void ApplyChanges(ModReconcileResult result)
+    {
         if (result.Added.Count == 0 && result.Removed.Count == 0)
         {
             // The scan still learned which rows are capture folders, and that is written onto rows
@@ -839,6 +883,8 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        // A save of the list half refilled would drop the missing mods, and their recipes, from the game.
+        using (Library.HoldSaves())
         using (Library.SuppressUpdates())
         {
             Library.AllMods.Clear();
@@ -1157,11 +1203,11 @@ public partial class MainWindowViewModel : ObservableObject
                 return false;
             }
 
-            await WaitForSavesAsync();
             if (_sessionState.StopDownloads is { } stop) await stop();
             await _pluginLoader.ShutdownAllAsync();
             Installer.CancelAll();
             await Installer.WaitForTasks();
+            await WaitForSavesAsync();
             Profiles.SaveLastOpened(GameManager.CurrentGame?.Id, ProfileManager.CurrentProfile?.Id);
         }
         catch (Exception ex) { _logService.LogError("Shutdown did not finish", ex); }
