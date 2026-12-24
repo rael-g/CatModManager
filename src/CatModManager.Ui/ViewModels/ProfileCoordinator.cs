@@ -103,11 +103,10 @@ public partial class ProfileCoordinator : ObservableObject
         return new Profile
         {
             Name = profileName,
-            // A first install still running has no installed folder yet: its ModRootPath is still the
-            // source archive, and only becomes the real folder once the install finishes. Persisting
-            // it means that after closing or crashing mid-install it comes back looking installed
-            // while pointing at the downloaded archive — and removing it then deletes that archive.
-            Mods = library.AllMods.Where(m => !(m.IsInstalling && m.AwaitsFirstInstall)).ToList(),
+            // A first install that has not succeeded has no installed folder: its ModRootPath is still
+            // the source archive. Persisting it means that it comes back looking installed while
+            // pointing at the downloaded archive, and removing it then deletes that archive.
+            Mods = library.AllMods.Where(m => !m.AwaitsFirstInstall).ToList(),
         };
     }
 

@@ -126,15 +126,18 @@ public partial class ModInstallationCoordinator : ObservableObject
                                        (bool Answered, string? Folder) hint)
     {
         var (answered, folder) = hint;
+        var installed = library.AllMods.Where(m => !IsFailedFirstInstall(m));
 
         if (answered)
-            return folder == null ? null : library.AllMods.FirstOrDefault(m =>
+            return folder == null ? null : installed.FirstOrDefault(m =>
                 string.Equals(m.ModRootPath, folder, StringComparison.OrdinalIgnoreCase));
 
-        return library.AllMods.FirstOrDefault(m =>
+        return installed.FirstOrDefault(m =>
             string.Equals(Path.GetFileName(m.ModRootPath), baseName, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(m.Name, baseName, StringComparison.OrdinalIgnoreCase));
     }
+
+    private static bool IsFailedFirstInstall(Mod mod) => mod.AwaitsFirstInstall && mod.HasInstallError;
 
     public Task InstallModAtMountPointAsync(string sourcePath, string? mountPointId) =>
         InstallAsync(sourcePath, mountPointId, order: null);
@@ -287,6 +290,8 @@ public partial class ModInstallationCoordinator : ObservableObject
             _sessionState.NotifyModInstalled(targetMod, sourcePath);
 
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
+                foreach (var failed in library.AllMods.Where(m => IsFailedFirstInstall(m) && m.Name == baseName).ToList())
+                    library.AllMods.Remove(failed);
                 library.InsertNewMod(targetMod);
                 library.NotifyChanged();
             });
