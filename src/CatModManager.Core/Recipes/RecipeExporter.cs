@@ -232,6 +232,7 @@ public sealed class RecipeExporter(
                 Overrides = overrides,
                 PluginData = _pluginData.Values,
                 PluginDataFailed = _pluginData.Failed,
+                PluginsNotLoaded = _pluginData.NotLoaded,
             });
         }
 

@@ -100,6 +100,20 @@ public sealed class PluginDataStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task APluginThatFailedToLoadHasNoDataInARecipe()
+    {
+        long one = await ProfileAsync("One");
+        _store.For("broken").Set(one, "k", new Value { Text = "x" });
+        _store.Drop("broken");
+
+        var recipe = _store.ForRecipe(one, []);
+
+        Assert.Empty(recipe.Values);
+        Assert.Equal(["broken"], recipe.NotLoaded);
+        Assert.Equal("x", _store.For("broken").Get<Value>(one, "k").Text);
+    }
+
+    [Fact]
     public async Task ARecipeTakesEachValueAsItsPluginTrimsItAndTheStoredOneStays()
     {
         long one = await ProfileAsync("One");

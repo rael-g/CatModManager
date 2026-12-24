@@ -4,13 +4,18 @@ using CatModManager.PluginSdk;
 namespace CatModManager.Core.Services;
 
 /// <param name="Failed">The plugins with a value left out because trimming it threw.</param>
+/// <param name="NotLoaded">The plugins whose data is left out because nothing here can trim it.</param>
 public sealed record RecipePluginData(
-    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Values, IReadOnlyList<string> Failed);
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Values, IReadOnlyList<string> Failed,
+    IReadOnlyList<string> NotLoaded);
 
 /// <summary>The data every plugin keeps per profile.</summary>
 public interface IPluginDataStore
 {
     IPluginProfileData For(string pluginId);
+
+    /// <summary>Takes back what <see cref="For"/> handed to a plugin that then failed to load.</summary>
+    void Drop(string pluginId);
 
     /// <summary>Has every plugin bring the data of the profile up to date, before it is copied.</summary>
     void Gather(long profileId);
@@ -22,8 +27,8 @@ public interface IPluginDataStore
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> AllOf(long profileId);
 
     /// <summary>
-    /// <see cref="AllOf"/>, each value as its plugin has it go into a recipe that holds
-    /// <paramref name="enabled"/>.
+    /// <see cref="AllOf"/> for the loaded plugins, each value as its plugin has it go into a recipe
+    /// that holds <paramref name="enabled"/>.
     /// </summary>
     RecipePluginData ForRecipe(long profileId, IReadOnlyList<EnabledMod> enabled);
 }

@@ -132,6 +132,20 @@ public sealed class ExportRecipeTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task DataOfAPluginThatIsNotLoadedIsLeftOutAndNamed()
+    {
+        await StartAsync();
+        new SqlitePluginDataStore(new AppDatabase(new TempPathService(_rig.AppData)), _rig.Log).For("absent")
+            .Set(_app.ProfileManager.CurrentProfile!.Id, "names", new List<string> { "sleeper" });
+
+        var draft = await ExamineAsync();
+        await draft.SaveAsync(Saved, [], default);
+
+        Assert.Contains("data of the plugin 'absent', which is not loaded", draft.Report.Withheld);
+        Assert.DoesNotContain("sleeper", Text(Saved));
+    }
+
+    [AvaloniaFact]
     public async Task NoAbsolutePathIsInTheFileAndAModNamedLikeTheUserKeepsItsName()
     {
         await StartAsync();

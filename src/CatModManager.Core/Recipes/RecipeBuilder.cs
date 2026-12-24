@@ -35,6 +35,9 @@ public sealed record ExportProfile
 
     /// <summary>The plugins whose data already lacks a value that could not be trimmed.</summary>
     public IReadOnlyList<string> PluginDataFailed { get; init; } = [];
+
+    /// <summary>The plugins whose data was left out because they are not loaded.</summary>
+    public IReadOnlyList<string> PluginsNotLoaded { get; init; } = [];
 }
 
 /// <param name="Withheld">What was left out because it holds a path of this machine.</param>
@@ -163,6 +166,7 @@ public static class RecipeBuilder
         string Lost(string plugin) => $"data of the plugin '{privacy.Clean(plugin)}'";
 
         withheld.AddRange(profile.PluginDataFailed.Select(Lost));
+        withheld.AddRange(profile.PluginsNotLoaded.Select(p => $"{Lost(p)}, which is not loaded"));
         var kept = new Dictionary<string, IReadOnlyDictionary<string, string>>();
         foreach (var (plugin, values) in profile.PluginData)
         {

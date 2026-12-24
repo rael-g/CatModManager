@@ -104,9 +104,18 @@ public class PluginLoader
                         _recipeExport);
 
                     var host = _ui as UiExtensionHost;
+                    bool initialized = false;
                     if (host != null) host.AttributingTo = plugin.Id;
-                    try { plugin.Initialize(context); }
-                    finally { if (host != null) host.AttributingTo = null; }
+                    try
+                    {
+                        plugin.Initialize(context);
+                        initialized = true;
+                    }
+                    finally
+                    {
+                        if (host != null) host.AttributingTo = null;
+                        if (!initialized) _profileData.Drop(plugin.Id);
+                    }
 
                     _loaded.Add(plugin);
                     _log.Log($"Plugin loaded: {plugin.DisplayName} v{plugin.Version} by {plugin.Author}");

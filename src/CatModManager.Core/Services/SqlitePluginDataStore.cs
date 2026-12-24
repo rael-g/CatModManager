@@ -17,6 +17,8 @@ public sealed class SqlitePluginDataStore(AppDatabase database, ILogService log)
         return data;
     }
 
+    public void Drop(string pluginId) => _handedOut.RemoveAll(d => d.PluginId == pluginId);
+
     public void Gather(long profileId)
     {
         foreach (var data in _handedOut) data.Gather(profileId, log);
@@ -46,8 +48,15 @@ public sealed class SqlitePluginDataStore(AppDatabase database, ILogService log)
     {
         var kept = new Dictionary<string, IReadOnlyDictionary<string, string>>();
         var failed = new List<string>();
+        var notLoaded = new List<string>();
         foreach (var (plugin, values) in AllOf(profileId))
         {
+            if (_handedOut.All(d => d.PluginId != plugin))
+            {
+                notLoaded.Add(plugin);
+                continue;
+            }
+
             var filter = _handedOut.LastOrDefault(d => d.PluginId == plugin && d.Filter != null)?.Filter;
             var written = new Dictionary<string, string>();
             foreach (var (key, value) in values)
@@ -65,7 +74,7 @@ public sealed class SqlitePluginDataStore(AppDatabase database, ILogService log)
             }
             if (written.Count > 0) kept[plugin] = written;
         }
-        return new RecipePluginData(kept, failed);
+        return new RecipePluginData(kept, failed, notLoaded);
     }
 
     private sealed class OfPlugin(AppDatabase database, string pluginId) : IPluginProfileData
