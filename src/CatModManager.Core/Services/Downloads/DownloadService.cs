@@ -83,7 +83,6 @@ public sealed class DownloadService : IDownloads
     /// <summary>Lets the links and requests that name no game go on.</summary>
     public void GamesLoaded() => _gamesLoaded.TrySetResult();
 
-    /// <summary>Completes when nothing is being resolved or transferred.</summary>
     /// <summary>Completes once the downloads belong to this service.</summary>
     internal Task Owned => _owned.Task;
 
