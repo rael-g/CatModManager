@@ -268,11 +268,11 @@ public partial class MainWindowViewModel : ObservableObject
         Tools.RequestUnmount = hold => Vfs.ReleaseAfterLaunchAsync(hold);
         Tools.AutoSave = () => GameConfig.SaveGame?.Invoke();
 
-        _sessionState.RequestInstallModAction = (path, _) =>
+        _sessionState.RequestInstallModAction = order =>
             Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
             {
-                try { await Installer.InstallModAtMountPointAsync(path, null); }
-                catch (Exception ex) { _logService.LogError($"Install of '{path}' failed", ex); }
+                try { await Installer.InstallAsync(order); }
+                catch (Exception ex) { _logService.LogError($"Install of '{order.Request.Path}' failed", ex); }
             });
 
         _sessionState.SetLoadOrderAction = ordered =>

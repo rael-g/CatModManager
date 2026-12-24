@@ -222,6 +222,9 @@ public interface IModManagerState
     /// </summary>
     void RequestInstallMod(string archivePath, FomodPreset? fomodPreset);
 
+    /// <summary>Requests CMM to install what the request describes.</summary>
+    void RequestInstallMod(InstallRequest request);
+
     /// <summary>
     /// Answers, for the next install, which folder it belongs in. A path means overwrite that mod;
     /// null means this is a new mod, however its name reads. Consumed (cleared) after use.

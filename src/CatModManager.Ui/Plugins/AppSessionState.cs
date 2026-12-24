@@ -6,6 +6,12 @@ using CatModManager.PluginSdk;
 
 namespace CatModManager.Ui.Plugins;
 
+/// <param name="FolderAnswered">
+/// Whether <see cref="InstallRequest.FolderToUpdate"/> is an answer. When it is not, CMM looks for
+/// the mod by name.
+/// </param>
+public sealed record PendingInstall(InstallRequest Request, bool FolderAnswered);
+
 /// <summary>
 /// Observable state bag that plugins read via IModManagerState.
 /// Updated by MainWindowViewModel; decouples the adapter from ViewModel internals.
@@ -30,7 +36,7 @@ public sealed class AppSessionState
     public event Action<IModInfo, string>? ModInstalled;
 
     /// <summary>Wired by MainWindowViewModel to execute AddModCommand on the UI thread.</summary>
-    public Action<string, FomodPreset?>? RequestInstallModAction { get; set; }
+    public Action<PendingInstall>? RequestInstallModAction { get; set; }
 
     /// <summary>Wired by MainWindowViewModel to reorder the mod list on the UI thread.</summary>
     public Action<IEnumerable<IModInfo>>? SetLoadOrderAction { get; set; }
@@ -117,19 +123,6 @@ public sealed class AppSessionState
 
     internal void SetLoadOrder(IEnumerable<IModInfo> ordered) => SetLoadOrderAction?.Invoke(ordered);
 
-    /// <summary>
-    /// Temporarily holds a FOMOD preset between RequestInstallMod and the actual install.
-    /// Consumed (set to null) by MainWindowViewModel.AddMod.
-    /// </summary>
-    internal FomodPreset? PendingFomodPreset { get; private set; }
-
-    internal FomodPreset? ConsumePendingPreset()
-    {
-        var p = PendingFomodPreset;
-        PendingFomodPreset = null;
-        return p;
-    }
-
     private bool _hasInstallFolderHint;
     private string? _pendingInstallFolderHint;
 
@@ -174,9 +167,16 @@ public sealed class AppSessionState
 
     internal void RequestInstall(string archivePath, FomodPreset? preset = null)
     {
-        PendingFomodPreset = preset;
-        RequestInstallModAction?.Invoke(archivePath, preset);
+        var (answered, folder) = ConsumeInstallFolderHint();
+        RequestInstallModAction?.Invoke(new PendingInstall(
+            new InstallRequest(archivePath) { FomodPreset = preset, FolderToUpdate = folder }, answered));
     }
+
+    internal void RequestInstall(InstallRequest request) =>
+        RequestInstallModAction?.Invoke(new PendingInstall(request, FolderAnswered: true));
+
+    /// <summary>What the download list knows about an archive installed by hand, or null.</summary>
+    public Func<string, InstallRequest?>? DescribeDownload { get; set; }
 
 
 }
