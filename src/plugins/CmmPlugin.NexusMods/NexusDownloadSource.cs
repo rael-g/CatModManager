@@ -85,6 +85,11 @@ internal sealed class NexusDownloadSource : IDownloadSource
         {
             links = await _api.GetDownloadLinksAsync(domain, modId, fileId, key, expires, cancellation);
         }
+        catch (NexusKeyRefusedException)
+        {
+            return new DownloadAnswer.Refused(
+                "Nexus refused the API key. Change it with the Nexus button at the top of the DOWNLOADS tab.");
+        }
         catch (UnauthorizedAccessException)
         {
             return new DownloadAnswer.NeedsUser(

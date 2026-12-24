@@ -13,6 +13,8 @@ using CatModManager.PluginSdk;
 
 namespace CmmPlugin.NexusMods;
 
+internal sealed class NexusKeyRefusedException : Exception;
+
 public class NexusApiService
 {
     private const string BaseApiUrl = "https://api.nexusmods.com/v1";
@@ -137,7 +139,7 @@ public class NexusApiService
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
             {
                 ApiKeyValidityChanged?.Invoke(false);
-                response.EnsureSuccessStatusCode();
+                throw new NexusKeyRefusedException();
             }
 
             if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
@@ -149,7 +151,7 @@ public class NexusApiService
             var result = await response.Content.ReadFromJsonAsync<List<NexusDownloadLink>>(cancellationToken: ct);
             return result ?? new List<NexusDownloadLink>();
         }
-        catch (Exception ex) when (ex is not OperationCanceledException and not UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not (OperationCanceledException or UnauthorizedAccessException or NexusKeyRefusedException))
         {
             _log.LogError("[NexusMods] GetDownloadLinksAsync failed", ex);
             return new List<NexusDownloadLink>();

@@ -122,6 +122,18 @@ public class NexusDownloadSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task ARefusedKeyIsSaidWithWhereToChangeItAndNoPageIsOpened()
+    {
+        _nexus.Status("/v1/games/skyrimspecialedition/mods/100/files/200/download_link.json",
+            HttpStatusCode.Unauthorized);
+
+        var refused = Assert.IsType<DownloadAnswer.Refused>(await Resolve(Request(Sword)));
+
+        Assert.Contains("refused the API key", refused.Message);
+        Assert.Contains("DOWNLOADS tab", refused.Message);
+    }
+
+    [Fact]
     public async Task ACollectionWithoutItsManifestSaysWhatIsMissing()
     {
         _nexus.Json("/v2/graphql", """
