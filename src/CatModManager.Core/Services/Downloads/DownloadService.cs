@@ -68,6 +68,145 @@ public sealed class DownloadService : IDownloads
     /// <inheritdoc cref="Changed"/>
     public event Action<DownloadItem>? Completed;
 
+    /// <summary>A file some import waits for is complete.</summary>
+    public event Action? WantedArrived;
+
+    /// <summary>The user removed an item, and so gave up on what waited for it.</summary>
+    public event Action<IReadOnlyList<ImportWant>>? GivenUp;
+
+    /// <summary>The user asked to install a file an import waits on an answer for.</summary>
+    public event Action<long>? AnswerRequested;
+
+    public IReadOnlyList<WantedItem> Wanted
+    {
+        get
+        {
+            lock (_lock)
+                return Current().Where(e => e.Record.Wants.Count > 0).Select(e => new WantedItem(
+                    e.Record.Id, e.Record.GameId, e.Record.State,
+                    e.Record.State == DownloadState.Completed ? e.Record.FilePath : null,
+                    e.Record.Wants.ToList())).ToList();
+        }
+    }
+
+    /// <summary>
+    /// Has the list get a file for an import, on the item of that file when there is one. Without a
+    /// source the item waits for the user to give the file.
+    /// </summary>
+    /// <param name="file">The file, when it is already on disk.</param>
+    public void Want(long gameId, DownloadRequest request, ImportWant want,
+        string? message = null, string? file = null)
+    {
+        if (!Owns()) return;
+
+        lock (_lock)
+        {
+            if (_closed) return;
+
+            var entry = Find(gameId, request.Source, request.Reference);
+            var added = entry == null;
+            entry ??= Append(gameId, request);
+
+            entry.Record.Wants.RemoveAll(want.IsFor);
+            entry.Record.Wants.Add(want);
+
+            var here = entry.Record.State == DownloadState.Completed && File.Exists(entry.Record.FilePath);
+            if (file != null)
+            {
+                Complete(entry, file);
+                entry.Record.Message = message;
+            }
+            else if (!here && (added || entry.Ended))
+            {
+                Requeue(entry);
+                if (request.Source.Length == 0) entry.Record.Message = message;
+            }
+
+            Publish(entry);
+            if (entry.Record.State == DownloadState.Completed) _events.Add(() => WantedArrived?.Invoke());
+        }
+
+        Pump();
+    }
+
+    /// <summary>What waited for this item has it.</summary>
+    public void Settle(long itemId, ImportWant want)
+    {
+        lock (_lock)
+        {
+            if (ById(itemId) is not { } entry || entry.Record.Wants.RemoveAll(want.IsFor) == 0) return;
+
+            if (entry.Record.Wants.Count == 0) entry.Record.Message = null;
+            Publish(entry);
+        }
+
+        _events.Run();
+    }
+
+    public void Say(long itemId, string? message)
+    {
+        lock (_lock)
+        {
+            if (ById(itemId) is not { } entry || entry.Record.Message == message) return;
+            entry.Record.Message = message;
+            Publish(entry);
+        }
+
+        _events.Run();
+    }
+
+    /// <summary>The user found the file of an item.</summary>
+    public void Supply(long itemId, string path)
+    {
+        if (!Owns()) return;
+
+        lock (_lock)
+        {
+            if (ById(itemId) is not { } entry) return;
+
+            entry.Attempt?.Cancel();
+            entry.Attempt = null;
+            Complete(entry, path);
+            entry.Record.Message = null;
+            Publish(entry);
+            _events.Add(() => WantedArrived?.Invoke());
+        }
+
+        Pump();
+    }
+
+    /// <summary>Forgets what no longer waits, and drops the items nothing else was waiting for.</summary>
+    public void Discard(Func<ImportWant, bool> gone)
+    {
+        if (!Owns()) return;
+
+        lock (_lock)
+        {
+            foreach (var entry in _entries.Where(e => e.Record.Wants.Any(gone)).ToList())
+            {
+                entry.Record.Wants.RemoveAll(w => gone(w));
+                if (entry.Record.Wants.Count > 0 || entry.Record.State == DownloadState.Completed)
+                {
+                    Publish(entry);
+                    continue;
+                }
+
+                entry.Attempt?.Cancel();
+                entry.Attempt = null;
+                Drop(entry);
+            }
+        }
+
+        Pump();
+    }
+
+    private static void Complete(Entry entry, string file)
+    {
+        entry.Record.FilePath = file;
+        entry.Record.State = DownloadState.Completed;
+        entry.Progress = 100;
+    }
+
     public IReadOnlyList<DownloadItem> Items
     {
         get { lock (_lock) return Current().Select(Snapshot).ToList(); }
@@ -216,7 +355,8 @@ public sealed class DownloadService : IDownloads
         lock (_lock)
         {
             _paused = false;
-            foreach (var entry in _entries.Where(e => e.Record.State is DownloadState.Queued or DownloadState.WaitingForUser).ToList())
+            foreach (var entry in _entries.Where(e => !e.AwaitsFile &&
+                e.Record.State is DownloadState.Queued or DownloadState.WaitingForUser).ToList())
                 Stop(entry, DownloadState.Cancelled);
         }
 
@@ -233,7 +373,7 @@ public sealed class DownloadService : IDownloads
         {
             switch (ById(itemId))
             {
-                case { Record.State: DownloadState.WaitingForUser } entry:
+                case { Record.State: DownloadState.WaitingForUser, AwaitsFile: false } entry:
                     waiting = entry;
                     break;
                 case { Record.State: DownloadState.Failed or DownloadState.Cancelled or DownloadState.Interrupted } entry:
@@ -256,6 +396,8 @@ public sealed class DownloadService : IDownloads
             entry.Attempt?.Cancel();
             entry.Attempt = null;
             Drop(entry);
+
+            if (entry.Record.Wants.ToList() is { Count: > 0 } wants) _events.Add(() => GivenUp?.Invoke(wants));
         }
 
         Pump();
@@ -286,6 +428,12 @@ public sealed class DownloadService : IDownloads
             if (Current().FirstOrDefault(e => e.Record.Id == itemId) is not
                 { Record.State: DownloadState.Completed } entry) return;
 
+            if (entry.Record.Wants.Count > 0)
+            {
+                _events.Add(() => AnswerRequested?.Invoke(itemId));
+                request = null!;
+            }
+
             var source = Source(entry.Record.Source);
             request = Describe(entry.Record) with
             {
@@ -293,6 +441,9 @@ public sealed class DownloadService : IDownloads
                 FolderToUpdate = source?.InstalledFolder(entry.Record.Reference),
             };
         }
+
+        _events.Run();
+        if (request == null) return;
 
         if (!File.Exists(request.Path))
         {
@@ -341,7 +492,8 @@ public sealed class DownloadService : IDownloads
         {
             _closed = true;
             _closing.Cancel();
-            foreach (var entry in _entries.Where(e => !e.Ended).ToList()) Stop(entry, DownloadState.Interrupted);
+            foreach (var entry in _entries.Where(e => !e.Ended && !e.AwaitsFile).ToList())
+                Stop(entry, DownloadState.Interrupted);
         }
 
         _events.Run();
@@ -372,7 +524,7 @@ public sealed class DownloadService : IDownloads
         lock (_lock)
         {
             _entries.AddRange(_store.Load().Select(r => new Entry(r)));
-            foreach (var entry in _entries.Where(e => !e.Ended)) Interrupt(entry);
+            foreach (var entry in _entries.Where(e => !e.Ended && !e.AwaitsFile)) Interrupt(entry);
             foreach (var entry in _entries) Notify(entry);
             _owned.SetResult();
         }
@@ -533,8 +685,15 @@ public sealed class DownloadService : IDownloads
 
         entry.FromLink = false;
         entry.Progress = 0;
-        entry.Record.State = DownloadState.Queued;
-        entry.Record.Message = null;
+        if (entry.Record.Source.Length == 0)
+        {
+            entry.Record.State = DownloadState.WaitingForUser;
+        }
+        else
+        {
+            entry.Record.State = DownloadState.Queued;
+            entry.Record.Message = null;
+        }
         Publish(entry);
     }
 
@@ -545,7 +704,7 @@ public sealed class DownloadService : IDownloads
         entry.Grant = null;
         entry.Progress = 0;
         entry.Record.State = state;
-        entry.Record.Message = null;
+        if (!entry.Unsourced) entry.Record.Message = null;
         Publish(entry);
     }
 
@@ -799,6 +958,7 @@ public sealed class DownloadService : IDownloads
 
             var item = Snapshot(entry);
             _events.Add(() => Completed?.Invoke(item));
+            if (entry.Record.Wants.Count > 0) _events.Add(() => WantedArrived?.Invoke());
         }
     }
 
@@ -933,7 +1093,7 @@ public sealed class DownloadService : IDownloads
         Name = record.Name.Length == 0 ? null : record.Name,
         Version = record.Version,
         Group = record.Group,
-        Origin = new ModOrigin(record.Source, record.Reference),
+        Origin = record.Source.Length == 0 ? null : new ModOrigin(record.Source, record.Reference),
     };
 
     private static DownloadItem Snapshot(Entry entry)
@@ -951,6 +1111,8 @@ public sealed class DownloadService : IDownloads
             Message = record.Message,
             FilePath = record.State == DownloadState.Completed ? record.FilePath : null,
             AddedAt = record.AddedAt,
+            ForImport = record.Wants.Count > 0,
+            Page = record.Wants.Select(w => w.Page).FirstOrDefault(page => page != null),
         };
     }
 
@@ -968,6 +1130,11 @@ public sealed class DownloadService : IDownloads
         public CancellationTokenSource? Attempt { get; set; }
         public int Attempts { get; set; }
         public HashSet<(string, string)> Ancestors { get; set; } = [];
+
+        /// <summary>No source can fetch it.</summary>
+        public bool Unsourced => Record.Source.Length == 0;
+
+        public bool AwaitsFile => Unsourced && Record.State == DownloadState.WaitingForUser;
 
         public bool Ended => Record.State is DownloadState.Completed or DownloadState.Failed
             or DownloadState.Cancelled or DownloadState.Interrupted;
