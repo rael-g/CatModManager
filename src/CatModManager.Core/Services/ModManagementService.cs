@@ -96,7 +96,8 @@ public class ModManagementService : IModManagementService
         }
         catch
         {
-            _fileService.DeleteDirectory(folder, true);
+            try { _fileService.DeleteDirectory(folder, true); }
+            catch (Exception ex) { _logService.LogError($"Could not delete '{folder}'", ex); }
             throw;
         }
 
