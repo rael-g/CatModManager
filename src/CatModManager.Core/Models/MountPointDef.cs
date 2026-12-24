@@ -1,3 +1,6 @@
+using System.Collections.Generic;
+using System.Linq;
+
 namespace CatModManager.Core.Models;
 
 /// <summary>
@@ -25,6 +28,22 @@ public class MountPointDef
     /// False when added by the user.
     /// </summary>
     public bool IsGameDefined { get; set; }
+
+    /// <summary>
+    /// The mount points of a game, the default first: those of its definition, each replaced by the
+    /// user's of the same id, and then the user's own.
+    /// </summary>
+    public static IReadOnlyList<MountPointDef> Effective(
+        IReadOnlyList<MountPointDef> defined, IReadOnlyList<MountPointDef> user)
+    {
+        static bool Same(MountPointDef one, MountPointDef other) =>
+            string.Equals(one.Id, other.Id, System.StringComparison.OrdinalIgnoreCase);
+
+        var result = defined.Select(mp => user.FirstOrDefault(u => Same(u, mp)) ?? mp).ToList();
+        foreach (var mp in user)
+            if (!result.Any(e => Same(e, mp))) result.Add(mp);
+        return result;
+    }
 
     /// <summary>This mount point's absolute target, following the three rules documented above.</summary>
     public string ResolveAbsolute(string? gameFolder) => Resolve(Path, gameFolder);

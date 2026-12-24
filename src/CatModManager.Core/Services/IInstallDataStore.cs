@@ -8,6 +8,9 @@ namespace CatModManager.Core.Services;
 /// <summary>A package recorded by name only, and the folder it may still be in.</summary>
 public sealed record OwedPackage(long ModId, int Position, string DownloadsFolder, string FileName);
 
+/// <summary>A mod of a game, whether or not any profile has it.</summary>
+public sealed record StoredMod(long Id, string Folder, string Name, string Version);
+
 /// <summary>The install data of each mod of each game. It goes when the game forgets the mod.</summary>
 public interface IInstallDataStore
 {
@@ -19,6 +22,9 @@ public interface IInstallDataStore
 
     /// <summary>The data of each package of the mod, in the order they were installed.</summary>
     Task<IReadOnlyList<InstallData>> LoadAsync(long gameId, string modRootPath);
+
+    /// <summary>Every mod of the game but the capture folders, which belong to a profile.</summary>
+    IReadOnlyList<StoredMod> ModsOf(long gameId);
 
     /// <inheritdoc cref="IModOrigins.From"/>
     IReadOnlyList<InstalledOrigin> OriginsOf(string source);
