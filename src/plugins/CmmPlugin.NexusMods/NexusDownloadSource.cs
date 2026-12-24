@@ -14,6 +14,7 @@ internal sealed class NexusDownloadSource : IDownloadSource
     public const string SourceId = "nexus";
     private const string Scheme = "nxm";
     private const string Uncategorized = "Uncategorized";
+    private const int Md5Length = 32;
 
     private readonly NexusApiService _api;
     private readonly NexusInstalled _installed;
@@ -64,6 +65,17 @@ internal sealed class NexusDownloadSource : IDownloadSource
 
         var theirs = _api.GetDomainOverride(game.DefinitionId) ?? game.NexusDomain;
         return theirs == null ? null : string.Equals(theirs, domain, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public async Task<IReadOnlyList<RecognisedFile>> RecogniseAsync(
+        string md5, ManagedGame game, CancellationToken cancellation)
+    {
+        var domain = _api.GetDomainOverride(game.DefinitionId) ?? game.NexusDomain;
+        if (domain == null || md5.Length != Md5Length || !md5.All(char.IsAsciiHexDigit)) return [];
+
+        return (await _api.SearchByMd5Async(domain, md5.ToLowerInvariant(), cancellation))
+            .Select(f => new RecognisedFile(NexusReference.Mod(domain, f.ModId, f.FileId), f.FileName))
+            .ToList();
     }
 
     public async Task<DownloadAnswer> ResolveAsync(DownloadRequest request, CancellationToken cancellation)

@@ -51,6 +51,19 @@ public sealed class FakeSource(string id = "fake") : IDownloadSource
 
     public object? CreateStatusView() => null;
 
+    /// <summary>The hashes asked about.</summary>
+    public List<string> Asked { get; } = [];
+
+    public Func<string, ManagedGame, Task<IReadOnlyList<RecognisedFile>>> Recognises { get; set; } =
+        (_, _) => Task.FromResult<IReadOnlyList<RecognisedFile>>([]);
+
+    public Task<IReadOnlyList<RecognisedFile>> RecogniseAsync(
+        string md5, ManagedGame game, CancellationToken cancellation)
+    {
+        lock (Asked) Asked.Add(md5);
+        return Recognises(md5, game);
+    }
+
     public void Always(DownloadAnswer answer) => Answer = _ => Task.FromResult(answer);
 
     public void NeedsUser() => Answer = r => Task.FromResult<DownloadAnswer>(r.Grant == null

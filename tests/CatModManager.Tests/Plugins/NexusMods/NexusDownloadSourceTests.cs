@@ -257,6 +257,65 @@ public class NexusDownloadSourceTests : IDisposable
     private NexusDownloadSource Source() => new(_api, new NexusInstalled(_origins),
         () => [new ManagedGame(1, "Open", IsOpen: true)], new SilentLogger(), _told.Add);
 
+    private const string Hash = "0123456789abcdef0123456789abcdef";
+    private const string Search = "/v1/games/skyrimspecialedition/mods/md5_search/" + Hash + ".json";
+    private static readonly ManagedGame Skyrim = new(1, "Skyrim", true, "skyrimspecialedition");
+
+    [Fact]
+    public async Task RecognisesEveryFileWithTheContentAndSendsOnlyTheHash()
+    {
+        _nexus.Json(Search, """
+            [ { "mod": { "mod_id": 100, "domain_name": "skyrimspecialedition", "name": "Sword" },
+                "file_details": { "file_id": 200, "file_name": "Sword-100.7z", "md5": "0123456789ABCDEF0123456789ABCDEF" } },
+              { "mod": { "mod_id": "101" }, "file_details": { "file_id": "201" }, "unknown": [1] },
+              { "mod": { "mod_id": 102, "domain_name": "fallout4" }, "file_details": { "file_id": 202 } },
+              { "mod": { "mod_id": 103 }, "file_details": { "file_id": 203, "md5": "ffffffffffffffffffffffffffffffff" } },
+              { "mod": { "mod_id": 104 } },
+              7 ]
+            """);
+
+        var found = await _source.RecogniseAsync(Hash.ToUpperInvariant(), Skyrim, default);
+
+        Assert.Equal(
+            [new RecognisedFile(Sword, "Sword-100.7z"),
+             new RecognisedFile("skyrimspecialedition/mods/101/files/201", "")], found);
+        Assert.Equal("https://api.nexusmods.com" + Search, Assert.Single(_nexus.Asked));
+    }
+
+    [Fact]
+    public async Task AHashNexusDoesNotKnowIsNoFile() =>
+        Assert.Empty(await _source.RecogniseAsync(Hash, Skyrim, default));
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task ANexusThatCannotAnswerIsSaidAndNotTakenForNoFile(HttpStatusCode status)
+    {
+        _nexus.Status(Search, status);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _source.RecogniseAsync(Hash, Skyrim, default));
+    }
+
+    [Theory]
+    [InlineData("<html>")]
+    [InlineData("""{ "message": "no" }""")]
+    public async Task AnAnswerThatIsNoListIsSaidAndNotTakenForNoFile(string answer)
+    {
+        _nexus.Json(Search, answer);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _source.RecogniseAsync(Hash, Skyrim, default));
+    }
+
+    [Fact]
+    public async Task AGameWithNoDomainOrATextThatIsNoHashIsNotSent()
+    {
+        Assert.Empty(await _source.RecogniseAsync(Hash, new ManagedGame(1, "Other", true), default));
+        Assert.Empty(await _source.RecogniseAsync("../../users", Skyrim, default));
+
+        Assert.Empty(_nexus.Asked);
+    }
+
     private sealed class RecordedNexus : HttpMessageHandler
     {
         private readonly Dictionary<string, (HttpStatusCode Status, byte[] Body)> _answers = new();
