@@ -68,6 +68,36 @@ public static class RecipeArchive
         }
     }
 
+    /// <summary>Holds a recipe that did not come from a file to the rules of one that did.</summary>
+    /// <exception cref="RecipeException" />
+    public static void CheckAnswer(Recipe? recipe, IReadOnlyList<RecipeAttachment>? files, RecipeLimits limits)
+    {
+        RecipeRules.Require(recipe != null && files != null && files.All(f => f is { Entry: not null, Path: not null }),
+                            "it is incomplete");
+        CheckFormat(recipe!.Format);
+        RecipeRules.Check(recipe, limits);
+        RecipeRules.Require(files!.Count < limits.MaxEntries, "it holds too many files");
+
+        var names = files.Select(f => f.Entry.Replace('\\', '/')).ToList();
+        CheckNames([JsonEntry, .. names], limits);
+        CheckLocalFiles(recipe, names);
+
+        long total = 0;
+        foreach (var file in files)
+        {
+            var on = new FileInfo(file.Path);
+            RecipeRules.Require(on.Exists, $"'{file.Entry}' is not there");
+            RecipeRules.Require(on.Length <= limits.MaxUnpackedBytes - total, "it unpacks to more than fits");
+            total += on.Length;
+        }
+    }
+
+    private static void CheckFormat(int format)
+    {
+        if (format > Recipe.CurrentFormat)
+            throw new RecipeException("This recipe was made by a newer version of CatModManager. Update to import it.");
+    }
+
     /// <summary>Checks everything, unpacked sizes included, and writes nothing.</summary>
     /// <exception cref="RecipeException" />
     public static ReadRecipe Read(string path, RecipeLimits limits) =>
@@ -202,8 +232,7 @@ public static class RecipeArchive
                                     && document.RootElement.TryGetProperty("format", out var number)
                                     && number.ValueKind == JsonValueKind.Number && number.TryGetInt32(out format),
                                     "it has no format number");
-                if (format > Recipe.CurrentFormat)
-                    throw new RecipeException("This recipe was made by a newer version of CatModManager. Update to import it.");
+                CheckFormat(format);
             }
 
             var recipe = JsonSerializer.Deserialize<Recipe>(json, Json)!;

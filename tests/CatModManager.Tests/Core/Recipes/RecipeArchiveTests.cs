@@ -224,6 +224,29 @@ public sealed class RecipeArchiveTests : IDisposable
     }
 
     [Fact]
+    public void ARecipeFromElsewhereAndItsFilesAreHeldToTheSameRules()
+    {
+        var bundled = Path.Combine(_root, "bundled.zip");
+        File.WriteAllText(bundled, "1234");
+        var recipe = new Recipe
+        {
+            Game = new RecipeGame(null, "Game.exe"),
+            Mods = [new RecipeMod { Name = "m", Packages = [new() { LocalFile = "local/b.zip" }] }],
+        };
+        void Check(Recipe checking, RecipeLimits limits, params RecipeAttachment[] files) =>
+            RecipeArchive.CheckAnswer(checking, files, limits);
+
+        Check(recipe, Limits, new RecipeAttachment("local/b.zip", bundled));
+        Assert.Throws<RecipeException>(() => Check(recipe, Limits));
+        Assert.Throws<RecipeException>(() => Check(recipe, Limits, new RecipeAttachment("local/b.zip", bundled + ".absent")));
+        Assert.Throws<RecipeException>(() => Check(recipe, Limits, new RecipeAttachment("local/../b.zip", bundled)));
+        Assert.Throws<RecipeException>(
+            () => Check(recipe, Limits with { MaxUnpackedBytes = 3 }, new RecipeAttachment("local/b.zip", bundled)));
+        Assert.Throws<RecipeException>(
+            () => Check(recipe with { Format = 2 }, Limits, new RecipeAttachment("local/b.zip", bundled)));
+    }
+
+    [Fact]
     public void AFailedWriteLeavesNothing()
     {
         var path = Path.Combine(_root, "out.cmmrecipe");

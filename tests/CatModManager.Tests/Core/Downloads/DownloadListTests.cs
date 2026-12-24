@@ -265,6 +265,23 @@ public class DownloadListTests
         Assert.Equal(DownloadState.Failed, service.Item("b").State);
     }
 
+    [Theory]
+    [InlineData("Game.exe", "cannot import a list of mods yet")]
+    [InlineData("", "which game it is for")]
+    public async Task ARecipeFromASourceIsHeldToTheRulesOfAFile(string executable, string said)
+    {
+        _games.Add("game");
+        var recipe = new Recipe { Game = new RecipeGame(null, executable) };
+        _source.Answer = _ => Task.FromResult<DownloadAnswer>(new DownloadAnswer.WithRecipe(recipe, []));
+        var service = Service();
+
+        await Asked(service, "list");
+        await service.WhenIdle();
+
+        Assert.Equal(DownloadState.Failed, service.Item("list").State);
+        Assert.Contains(said, service.Item("list").Message);
+    }
+
     [Fact]
     public async Task ASourceMissingAtTheNextStartKeepsItsItemsAndIsNamedOnRetry()
     {

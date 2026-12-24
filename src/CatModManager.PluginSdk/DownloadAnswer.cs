@@ -23,6 +23,16 @@ public abstract record DownloadAnswer
     /// <summary>The request stands for these, in this order.</summary>
     public sealed record Expands(IReadOnlyList<DownloadRequest> Requests) : DownloadAnswer;
 
+    /// <summary>
+    /// The request stands for a whole list of mods, to be imported. CMM checks the recipe as it does
+    /// one from a file.
+    /// </summary>
+    /// <param name="Files">
+    /// The files that go with it, such as the packages its <see cref="RecipePackageEntry.LocalFile"/>
+    /// names. They have to stay on disk.
+    /// </param>
+    public sealed record WithRecipe(Recipe Recipe, IReadOnlyList<RecipeAttachment> Files) : DownloadAnswer;
+
     /// <param name="Message">Shown to the user.</param>
     public sealed record Refused(string Message) : DownloadAnswer;
 }
