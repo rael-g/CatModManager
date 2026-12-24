@@ -32,6 +32,8 @@ internal sealed class ModOverwrite
     /// <summary>The spelling each name got in this copy, so that one copy never renames it twice.</summary>
     private readonly Dictionary<string, string> _spelled = new(StringComparer.OrdinalIgnoreCase);
 
+    private readonly HashSet<string> _brought = new(StringComparer.Ordinal);
+
     public ModOverwrite(string folder, OverMod over, ILogService log, IOwnWrites? writes)
     {
         _folder = folder;
@@ -42,7 +44,13 @@ internal sealed class ModOverwrite
     }
 
     public static string Replaced(string modName, string path) =>
-        $"Updating '{modName}': replaced '{path}', which had been changed since it was installed.";
+        Changed($"Updating '{modName}'", path);
+
+    private static string Changed(string operation, string path) =>
+        $"{operation}: replaced '{path}', which had been changed since it was installed.";
+
+    private static string NotInstalled(string operation, string path) =>
+        $"{operation}: replaced '{path}', which no install had put there.";
 
     /// <summary>
     /// Checks that every file and folder of the copy can be where it goes, and then removes what an
@@ -108,13 +116,23 @@ internal sealed class ModOverwrite
         return spelled;
     }
 
-    /// <summary>Says so in the log when the copy is about to overwrite a file that was edited.</summary>
+    /// <summary>
+    /// Says so in the log when the copy is about to overwrite a file that was edited, or that no
+    /// install put there.
+    /// </summary>
     public void Overwriting(string destination)
     {
         var file = new FileInfo(destination);
-        if (_over.Update && file.Exists && _installed.Find(destination) is { } left
-            && !InstalledFiles.IsAsLeft(file, left))
-            _log.Log(Replaced(_over.ModName, _installed.Relative(destination)));
+        if (!_over.Update || !_brought.Add(destination) || !file.Exists) return;
+
+        var operation = $"Updating '{_over.ModName}'";
+        var path = _installed.Relative(destination);
+        if (_installed.Find(destination) is not { } left)
+        {
+            if (_installed.AllRecorded) _log.Log(NotInstalled(operation, path));
+        }
+        else if (!InstalledFiles.IsAsLeft(file, left))
+            _log.Log(Changed(operation, path));
     }
 
     private void Rename(string from, string to)

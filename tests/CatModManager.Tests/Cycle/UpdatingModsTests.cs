@@ -421,6 +421,23 @@ public sealed class UpdatingModsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task TheLogNamesAFileTheUpdateOverwritesThatNoInstallPutThere()
+    {
+        var mod = await InstallVersionAsync(1, ("a", "1"));
+        Write(mod, "mine.ini", "by hand");
+        Write(mod, "Other.ini", "by hand");
+
+        await UpdateAsync(mod, 2, ("a", "2"), ("mine.ini", "packed"), ("other.ini", "packed"), ("new", "n"));
+
+        Assert.Equal(
+            [
+                "Updating 'Mod': replaced 'mine.ini', which no install had put there.",
+                "Updating 'Mod': replaced 'other.ini', which no install had put there.",
+            ],
+            _lines.Where(line => line.Contains("replaced")).Order(StringComparer.Ordinal));
+    }
+
+    [AvaloniaFact]
     public async Task AnInstallThatMatchesNoModDoesNotWaitForAnOpenQuestion()
     {
         var mod = await InstallVersionAsync(1, ("a", "1"));
