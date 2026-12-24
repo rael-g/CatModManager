@@ -125,9 +125,6 @@ public sealed class DownloadService : IDownloads
         Pump();
     }
 
-    /// <summary>Whether a source reads the link.</summary>
-    public bool Reads(string link) => ReadLink(link) != null;
-
     public Task ReceiveLink(string uri) => Owns() ? InTurn(() => ReceiveAsync(uri)) : Task.CompletedTask;
 
     private async Task ReceiveAsync(string uri)

@@ -22,7 +22,7 @@ public sealed class TwoInstallsInARowTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "cmm-two-" + Path.GetRandomFileName());
     private readonly AppSessionState _session = new();
     private readonly ModLibrary _library = new();
-    private readonly List<PendingInstall> _asked = [];
+    private readonly List<InstallRequest> _asked = [];
     private readonly List<(string Archive, string Name, string? Updated)> _installed = [];
     private readonly RecordingInstaller _recorder = new();
     private readonly ModInstallationCoordinator _coordinator;
@@ -75,24 +75,6 @@ public sealed class TwoInstallsInARowTests : IDisposable
         Assert.Equal([("a.zip", "First", null), ("b.zip", "Second", existing.ModRootPath)], _installed);
         Assert.Equal("2.0", _library.AllMods.Single(m => m.Name == "First").Version);
         Assert.Equal("Armour", existing.Group);
-    }
-
-    [AvaloniaFact]
-    public async Task TheOlderCallsDoNotMixTheirChoicesEither()
-    {
-        var existing = new Mod("Old", "/old.zip", 1) { ModRootPath = Path.Combine(_root, "Old") };
-        _library.InsertNewMod(existing);
-        var first = new FomodPreset();
-        var second = new FomodPreset();
-
-        _state.SetInstallFolderHint(existing.ModRootPath);
-        _state.RequestInstallMod(Archive("a"), first);
-        _state.SetInstallFolderHint(null);
-        _state.RequestInstallMod(Archive("b"), second);
-        foreach (var order in _asked) await _coordinator.InstallAsync(order);
-
-        Assert.Equal([first, second], _recorder.Presets);
-        Assert.Equal([existing.ModRootPath, null], _installed.Select(i => i.Updated));
     }
 
     [AvaloniaFact]

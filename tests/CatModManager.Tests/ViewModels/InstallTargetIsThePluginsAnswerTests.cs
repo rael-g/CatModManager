@@ -22,38 +22,36 @@ namespace CatModManager.Tests.ViewModels;
 public class InstallTargetIsThePluginsAnswerTests
 {
     [AvaloniaFact]
-    public async Task ANullAnswerInstallsANewModEvenWhenTheNameAlreadyExists()
+    public async Task ARequestWithNoFolderMakesANewModEvenWhenTheNameAlreadyExists()
     {
         await using var fixture = new Fixture();
         fixture.ModList.InsertNewMod(new Mod("Shared Name", "/old.zip", 1));
 
-        fixture.Session.SetInstallFolderHint(null);
-        await fixture.InstallAsync("Shared Name");
+        await fixture.RequestAsync("Shared Name", folderToUpdate: null);
 
         Assert.Equal(2, fixture.ModList.AllMods.Count);
         Assert.Single(fixture.Notified);
     }
 
     /// <summary>
-    /// The other half of the same answer: a plugin that recognises the file points at the folder it
+    /// Whoever recognises the file points at the folder it
     /// belongs in, and the install must land there rather than beside it.
     /// </summary>
     [AvaloniaFact]
-    public async Task AFolderAnswerUpdatesThatModWhateverItIsCalled()
+    public async Task ARequestWithAFolderUpdatesThatModWhateverItIsCalled()
     {
         await using var fixture = new Fixture();
         var existing = new Mod("Named One Thing", "/old.zip", 1) { ModRootPath = fixture.Installed };
         fixture.ModList.InsertNewMod(existing);
 
-        fixture.Session.SetInstallFolderHint(fixture.Installed);
-        await fixture.InstallAsync("Named Another");
+        await fixture.RequestAsync("Named Another", fixture.Installed);
 
         Assert.Same(existing, Assert.Single(fixture.ModList.AllMods));
     }
 
-    /// <summary>With no plugin answering, the name is all there is to go on.</summary>
+    /// <summary>Installed by hand, the name is all there is to go on.</summary>
     [AvaloniaFact]
-    public async Task WithoutAnAnswerTheNameStillDecides()
+    public async Task ByHandTheNameStillDecides()
     {
         await using var fixture = new Fixture();
         fixture.ModList.InsertNewMod(new Mod("Shared Name", "/old.zip", 1));
@@ -61,20 +59,6 @@ public class InstallTargetIsThePluginsAnswerTests
         await fixture.InstallAsync("Shared Name");
 
         Assert.Single(fixture.ModList.AllMods);
-    }
-
-    /// <summary>An answer is for the install that follows it, and is spent by it.</summary>
-    [AvaloniaFact]
-    public async Task AnAnswerDoesNotCarryIntoTheNextInstall()
-    {
-        await using var fixture = new Fixture();
-        fixture.ModList.InsertNewMod(new Mod("Shared Name", "/old.zip", 1));
-
-        fixture.Session.SetInstallFolderHint(null);
-        await fixture.InstallAsync("Shared Name");
-        await fixture.InstallAsync("Shared Name");
-
-        Assert.Equal(2, fixture.ModList.AllMods.Count);
     }
 
     private sealed class Fixture : IAsyncDisposable
@@ -112,6 +96,12 @@ public class InstallTargetIsThePluginsAnswerTests
 
         public Task InstallAsync(string archiveName) =>
             _installer.InstallModAtMountPointAsync(TestArchive.At(Path.Combine(_modsFolder, archiveName + ".zip")), null);
+
+        public Task RequestAsync(string archiveName, string? folderToUpdate) =>
+            _installer.InstallAsync(new InstallRequest(TestArchive.At(Path.Combine(_modsFolder, archiveName + ".zip")))
+            {
+                FolderToUpdate = folderToUpdate
+            });
 
         public ValueTask DisposeAsync()
         {

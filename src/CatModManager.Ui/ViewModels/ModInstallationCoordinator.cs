@@ -113,20 +113,10 @@ public partial class ModInstallationCoordinator : ObservableObject
     }
 
     /// <summary>
-    /// What to call this mod before the user says otherwise: a plugin's answer when it recognises the
-    /// archive, and the file's own name when none does.
-    /// </summary>
-    private string SuggestedName(string sourcePath)
-    {
-        string? suggested = _sessionState.SuggestModName?.Invoke(sourcePath);
-        return string.IsNullOrWhiteSpace(suggested) ? DeriveModName(sourcePath) : suggested;
-    }
-
-    /// <summary>
     /// The mod this install replaces, or null to make a new one.
     ///
-    /// A plugin that recognised the archive decides, because it knows the file's identity and the
-    /// name does not: one Nexus page spells its main file and its optional files the same, and
+    /// A request that says which folder it updates decides, because whoever made it knows the file
+    /// and the name does not: a main file and its optional files are often spelled the same, and
     /// matching on the name alone turns "install the optional patch" into "overwrite the mod".
     /// </summary>
     private static Mod? ExistingModFor(ModLibrary library, string baseName,
@@ -146,10 +136,10 @@ public partial class ModInstallationCoordinator : ObservableObject
     public Task InstallModAtMountPointAsync(string sourcePath, string? mountPointId) =>
         InstallAsync(sourcePath, mountPointId, order: null);
 
-    public Task InstallAsync(PendingInstall order) =>
-        InstallAsync(order.Request.Path, mountPointId: null, order);
+    public Task InstallAsync(InstallRequest order) =>
+        InstallAsync(order.Path, mountPointId: null, order);
 
-    private async Task InstallAsync(string sourcePath, string? mountPointId, PendingInstall? order)
+    private async Task InstallAsync(string sourcePath, string? mountPointId, InstallRequest? order)
     {
         var config = _gameConfigProvider();
 
@@ -160,12 +150,10 @@ public partial class ModInstallationCoordinator : ObservableObject
         }
 
         var chosenInstaller = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(sourcePath));
-        var request = order?.Request ?? _sessionState.DescribeDownload?.Invoke(sourcePath)
+        var request = order ?? _sessionState.DescribeDownload?.Invoke(sourcePath)
                       ?? new InstallRequest(sourcePath);
-        string suggestedName = string.IsNullOrWhiteSpace(request.Name) ? SuggestedName(sourcePath) : request.Name;
-        var hint = order == null
-            ? _sessionState.ConsumeInstallFolderHint()
-            : (order.FolderAnswered, order.Request.FolderToUpdate);
+        string suggestedName = string.IsNullOrWhiteSpace(request.Name) ? DeriveModName(sourcePath) : request.Name;
+        (bool Answered, string? Folder) hint = order == null ? (false, null) : (true, order.FolderToUpdate);
 
         var installer = chosenInstaller ?? new LayoutModInstaller(
             AskInstallLayout, Entries, config.EffectiveMountPoints, mountPointId, suggestedName);

@@ -75,7 +75,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
 
     /// <summary>
     /// Set by the View to confirm a profile switch. Receives the new profile name.
-    /// Return false to cancel. Only invoked when CheckHasActiveDownloads (set by a plugin) returns true.
+    /// Return false to cancel. Only invoked while a download is running.
     /// </summary>
     public Func<string, Task<bool>>? ConfirmProfileChange;
 

@@ -16,6 +16,15 @@ public class DownloadsNameNoSourceTests
             .Concat(Directory.GetFiles(Path.Combine(src, "CatModManager.PluginSdk"), "*Download*.cs"))
             .Concat(Directory.GetFiles(Path.Combine(src, "CatModManager.Ui", "Plugins"), "*Download*.cs"))
             .Append(Path.Combine(src, "CatModManager.PluginSdk", "InstallRequest.cs"))
+            .Concat(new[]
+            {
+                "CatModManager.PluginSdk/IModManagerState.cs",
+                "CatModManager.Ui/App.axaml.cs",
+                "CatModManager.Ui/Program.cs",
+                "CatModManager.Ui/Plugins/AppSessionState.cs",
+                "CatModManager.Ui/Plugins/ModManagerStateAdapter.cs",
+                "CatModManager.Ui/ViewModels/ModInstallationCoordinator.cs",
+            }.Select(f => Path.Combine(src, f)))
             .ToList();
 
         var offenders = files.Where(f =>

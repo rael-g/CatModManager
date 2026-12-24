@@ -6,19 +6,12 @@ using CatModManager.PluginSdk;
 
 namespace CatModManager.Ui.Plugins;
 
-/// <param name="FolderAnswered">
-/// Whether <see cref="InstallRequest.FolderToUpdate"/> is an answer. When it is not, CMM looks for
-/// the mod by name.
-/// </param>
-public sealed record PendingInstall(InstallRequest Request, bool FolderAnswered);
-
 /// <summary>
 /// Observable state bag that plugins read via IModManagerState.
 /// Updated by MainWindowViewModel; decouples the adapter from ViewModel internals.
 /// </summary>
 public sealed class AppSessionState
 {
-
     public IReadOnlyList<IModInfo> ActiveMods        { get; set; } = [];
     public IReadOnlyList<IModInfo> AllMods           { get; set; } = [];
     public string?                 DataFolderPath    { get; set; }
@@ -36,7 +29,7 @@ public sealed class AppSessionState
     public event Action<IModInfo, string>? ModInstalled;
 
     /// <summary>Wired by MainWindowViewModel to execute AddModCommand on the UI thread.</summary>
-    public Action<PendingInstall>? RequestInstallModAction { get; set; }
+    public Action<InstallRequest>? RequestInstallModAction { get; set; }
 
     /// <summary>Wired by MainWindowViewModel to reorder the mod list on the UI thread.</summary>
     public Action<IEnumerable<IModInfo>>? SetLoadOrderAction { get; set; }
@@ -126,57 +119,10 @@ public sealed class AppSessionState
 
     internal void SetLoadOrder(IEnumerable<IModInfo> ordered) => SetLoadOrderAction?.Invoke(ordered);
 
-    private bool _hasInstallFolderHint;
-    private string? _pendingInstallFolderHint;
-
-    /// <summary>
-    /// A plugin's answer for where the next install belongs, or none when no plugin recognised it.
-    /// The inner value is the folder to overwrite, and null inside an answer means "a new mod".
-    /// Consumed after use.
-    /// </summary>
-    internal (bool Answered, string? Folder) ConsumeInstallFolderHint()
-    {
-        var answer = (_hasInstallFolderHint, _pendingInstallFolderHint);
-        _hasInstallFolderHint = false;
-        _pendingInstallFolderHint = null;
-        return answer;
-    }
-
-    public void SetInstallFolderHint(string? existingFolderPath)
-    {
-        _hasInstallFolderHint = true;
-        _pendingInstallFolderHint = existingFolderPath;
-    }
-
-    /// <summary>Registered by a plugin (NexusMods) to report whether downloads are active.</summary>
-    public Func<bool>? CheckHasActiveDownloads { get; private set; }
-
-    public void SetActiveDownloadCheck(Func<bool> check) => CheckHasActiveDownloads = check;
-
-    /// <summary>
-    /// Asked, before anything is installed, what an archive should be called. A null answer leaves
-    /// the file name standing.
-    ///
-    /// Asked here rather than corrected in <see cref="ModInstalled"/>: by then the user has already
-    /// named the mod in the install dialog, and overwriting that is the manager arguing with them.
-    /// </summary>
-    public Func<string, string?>? SuggestModName { get; private set; }
-
-    public void SetModNameSuggester(Func<string, string?> suggest) => SuggestModName = suggest;
-
-
     public void NotifyProfileChanged(string name) => ProfileChanged?.Invoke(name);
     public void NotifyModInstalled(IModInfo mod, string sourcePath) => ModInstalled?.Invoke(mod, sourcePath);
 
-    internal void RequestInstall(string archivePath, FomodPreset? preset = null)
-    {
-        var (answered, folder) = ConsumeInstallFolderHint();
-        RequestInstallModAction?.Invoke(new PendingInstall(
-            new InstallRequest(archivePath) { FomodPreset = preset, FolderToUpdate = folder }, answered));
-    }
-
-    internal void RequestInstall(InstallRequest request) =>
-        RequestInstallModAction?.Invoke(new PendingInstall(request, FolderAnswered: true));
+    internal void RequestInstall(InstallRequest request) => RequestInstallModAction?.Invoke(request);
 
     /// <summary>What the download list knows about an archive installed by hand, or null.</summary>
     public Func<string, InstallRequest?>? DescribeDownload { get; set; }

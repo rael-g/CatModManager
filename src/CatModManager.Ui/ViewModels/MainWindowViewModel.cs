@@ -59,8 +59,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public PluginBrowserViewModel? PluginBrowser { get; }
 
-    public bool HasActiveDownloads => (_sessionState.CheckHasActiveDownloads?.Invoke() ?? false) ||
-                                      (_sessionState.ReadHasRunningDownloads?.Invoke() ?? false);
+    public bool HasActiveDownloads => _sessionState.ReadHasRunningDownloads?.Invoke() ?? false;
 
     public string AppDataPath => _pathService.BaseDataPath;
 
@@ -276,7 +275,7 @@ public partial class MainWindowViewModel : ObservableObject
             Avalonia.Threading.Dispatcher.UIThread.Post(async () =>
             {
                 try { await Installer.InstallAsync(order); }
-                catch (Exception ex) { _logService.LogError($"Install of '{order.Request.Path}' failed", ex); }
+                catch (Exception ex) { _logService.LogError($"Install of '{order.Path}' failed", ex); }
             });
 
         _sessionState.SetLoadOrderAction = ordered =>

@@ -53,7 +53,6 @@ public partial class App : Application
     {
         var pathService = services.GetRequiredService<ICatPathService>();
         var uiHost      = services.GetRequiredService<UiExtensionHost>();
-        var eventBus    = services.GetRequiredService<IEventBus>();
 
         var loader         = services.GetRequiredService<PluginLoader>();
         var pluginBrowserVm = services.GetRequiredService<PluginBrowserViewModel>();
@@ -80,13 +79,7 @@ public partial class App : Application
         session.SessionChanged         += () => _ = Logged(downloads.GamesChanged(), log);
         _ = Logged(OpenToLinks(vm, downloads), log);
 
-        void Receive(string link)
-        {
-            if (!downloads.Reads(link) && link.StartsWith("nxm://", StringComparison.OrdinalIgnoreCase))
-                eventBus.Publish(new CatModManager.PluginSdk.NxmLinkEvent(link));
-            else
-                _ = Logged(downloads.ReceiveLink(link), log);
-        }
+        void Receive(string link) => _ = Logged(downloads.ReceiveLink(link), log);
 
         if (Program.ConsumePendingLink() is { } pending) Receive(pending);
 
