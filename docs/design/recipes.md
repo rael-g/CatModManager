@@ -90,7 +90,7 @@ source that cannot be reached is reported and changes nothing.
 
 ## 5. Import
 
-Profile > Import Recipe, or a recipe a source answered to a link. It creates a profile and enables the mods
+Profile > Import Recipe, or a file a plugin reads as one. It creates a profile and enables the mods
 in it, in order. It changes no other profile. The game is the same when its definition is, or without one
 when the executable name is; another game is refused. A mount point is recognised by its path in the game, and
 one outside the game by its name, with the folder shown so that it can be changed.
@@ -129,8 +129,14 @@ like any download, so closing the application loses nothing.
 
 ## 6. Collections
 
-A download source can answer a link with a recipe, which opens the import window. That takes the place of
-`Expands` in `downloads.md`. `CmmPlugin.NexusCollections` only translates the manifest:
+A collection is a file that says how to recreate a profile, as a `.cmmrecipe` is. The SDK lets a plugin read
+such a file: it gets the extracted folder and an empty work folder, and gives back a recipe and its local
+files, held to the same rules as a recipe from a stranger. Import Recipe takes those files too, however the
+user got them. A download that is one opens the import window instead of installing as a mod. That takes the
+place of `Expands` in `downloads.md`.
+
+The account stays in `CmmPlugin.NexusMods`, which answers a collection link with the file to download.
+`CmmPlugin.NexusCollections` uses neither the account nor the network, and only translates the manifest:
 
 | In the manifest | In the recipe |
 |---|---|
@@ -140,10 +146,11 @@ A download source can answer a link with a recipe, which opens the import window
 | "before" and "after" rules | the order; without a rule or in a cycle, that of the manifest |
 | phases | nothing |
 | optional | optional |
-| mod bundled in the collection | a local file, installed from there |
+| mod bundled in the collection, as a folder | a local file packed from it, installed from there |
+| instructions of a mod | shown with it |
 | page or manual instruction | point at the file, with the text and a link that opens on click |
 | plugin order | the BethesdaTools data |
-| LOOT rules, INI tweaks, tools, binary patches, file overrides | not applied, and the window says which and for what mods |
+| LOOT rules, INI tweaks, tools, binary patches, file overrides, mod types, rules other than of order, any part not known | not applied, and the window says which and for what mods |
 
 ## 7. Trust
 
