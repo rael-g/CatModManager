@@ -17,6 +17,9 @@ public sealed record ImportTarget
     public string? Definition { get; init; }
     public string ExecutablePath { get; init; } = "";
     public string GameFolder { get; init; } = "";
+
+    /// <summary>The domain of the game definition on Nexus Mods, or null.</summary>
+    public string? NexusDomain { get; init; }
     public IReadOnlyList<MountPointDef> MountPoints { get; init; } = [];
     public IReadOnlyList<GameMod> Mods { get; init; } = [];
 
@@ -103,7 +106,8 @@ public sealed record ImportPlan(
     public static ImportPlan For(Recipe recipe, ImportTarget target, IReadOnlySet<int>? chosen = null)
     {
         if (!IsSameGame(recipe.Game, target))
-            throw new RecipeException($"This recipe is for another game ({recipe.Game.Executable}).");
+            throw new RecipeException("This recipe is for another game " +
+                $"({(recipe.Game.Executable.Length > 0 ? recipe.Game.Executable : recipe.Game.NexusDomain)}).");
 
         var usable = recipe.Mods.Select(mod => Usable(mod, target.WindowsNames)).ToList();
         var wanted = Enumerable.Range(0, usable.Count)
@@ -153,6 +157,9 @@ public sealed record ImportPlan(
         var definition = target.Definition is NoDefinition or "" ? null : target.Definition;
         if (game.Definition != null && definition != null)
             return string.Equals(game.Definition, definition, StringComparison.OrdinalIgnoreCase);
+
+        if (game.Executable.Length == 0)
+            return string.Equals(game.NexusDomain, target.NexusDomain, StringComparison.OrdinalIgnoreCase);
 
         var executable = target.ExecutablePath.Replace('\\', '/').Split('/')[^1];
         return string.Equals(game.Executable, executable, StringComparison.OrdinalIgnoreCase);

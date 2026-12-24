@@ -31,8 +31,11 @@ public sealed record Recipe
 
 /// <summary>The game a recipe is for. CMM refuses to import it into another.</summary>
 /// <param name="Definition">The id of CMM's game definition, or null without one.</param>
-/// <param name="Executable">The file name of the executable, with no folder.</param>
-public sealed record RecipeGame(string? Definition, string Executable);
+/// <param name="Executable">
+/// The file name of the executable, with no folder, or "" when only <paramref name="NexusDomain"/> is known.
+/// </param>
+/// <param name="NexusDomain">The domain of the game on Nexus Mods, for a list published there.</param>
+public sealed record RecipeGame(string? Definition, string Executable, string? NexusDomain = null);
 
 public sealed record RecipeMod
 {

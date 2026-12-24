@@ -142,6 +142,20 @@ public sealed class ImportPlanTests
         Assert.Equal(same, refusal == null);
     }
 
+    [Theory]
+    [InlineData("skyrimspecialedition", true)]
+    [InlineData("fallout4", false)]
+    [InlineData(null, false)]
+    public void AListKnowingOnlyTheDomainOfItsGameIsComparedByIt(string? domain, bool same)
+    {
+        var recipe = new Recipe { Game = new RecipeGame(null, "", "SkyrimSpecialEdition") };
+        var target = new ImportTarget { Definition = "skyrim", ExecutablePath = "/g/Skyrim.exe", NexusDomain = domain };
+
+        var refusal = Record.Exception(() => ImportPlan.For(recipe, target));
+
+        Assert.Equal(same, refusal == null);
+    }
+
     [Fact]
     public void AModWithANameTheSystemDoesNotTakeHasNoResultAndSaysWhy()
     {

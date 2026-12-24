@@ -36,8 +36,11 @@ internal static class RecipeRules
     public static void Check(Recipe recipe, RecipeLimits limits)
     {
         Require(recipe.Format >= 1, "it has no format number");
-        Require(recipe.Game != null && IsText(recipe.Game.Executable, MaxNameLength)
-                && recipe.Game.Executable.IndexOfAny(['/', '\\']) < 0, "it does not say which game it is for");
+        Require(recipe.Game is { Executable: not null } game
+                && (game.Executable.Length == 0
+                    ? IsText(game.NexusDomain, MaxNameLength)
+                    : IsText(game.Executable, MaxNameLength) && game.Executable.IndexOfAny(['/', '\\']) < 0),
+                "it does not say which game it is for");
         Require(recipe.Game!.Definition == null || IsText(recipe.Game.Definition, MaxNameLength),
                 "its game definition is not valid");
 
