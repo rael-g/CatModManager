@@ -140,12 +140,13 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             if (!IsVfsMounted) return true;
             if (!await ConfirmUnmountOnClose(whatIsMounted)) return true;
 
+            var roots = await CaptureRootsBeforeUnmountingAsync();
             var res = await _vfsOrchestrator.UnmountAsync();
             RefreshMountState();
             if (res.IsSuccess)
             {
                 Ownership.Released();
-                try { await ListCapturedAsync(_vfsOrchestrator.CapturedWhileUnmounting, CaptureRoots()); }
+                try { await ListCapturedAsync(_vfsOrchestrator.CapturedWhileUnmounting, roots ?? await CaptureRootsAsync()); }
                 catch (Exception ex) { _logService.LogError("[VFS] Could not list what closing captured", ex); }
                 return true;
             }
@@ -323,12 +324,13 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     private async Task<OperationResult> UnmountNowAsync(MountOwner? only = null)
     {
         StatusMessage = "Unmounting...";
+        var roots = await CaptureRootsBeforeUnmountingAsync();
         var res = await _vfsOrchestrator.UnmountAsync(only);
         RefreshMountState();
         if (res.IsSuccess)
         {
             StatusMessage = "Unmounted successfully.";
-            await ReviewWhatAppearedAsync();
+            await ReviewAsync(roots);
         }
         return res;
     }
@@ -376,7 +378,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Asks about what the session left and nobody had ruled on, then applies the answers. Silent
     /// when there is nothing left to ask, which is what a settled setup looks like.
     /// </summary>
-    public async Task ReviewWhatAppearedAsync()
+    public Task ReviewWhatAppearedAsync() => ReviewAsync(null);
+
+    private async Task ReviewAsync(Dictionary<string, CaptureTarget>? rootsBeforeUnmounting)
     {
         NameWhatWasEditedInPlace();
 
@@ -385,7 +389,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         long onScreen = _currentGameId?.Invoke() ?? 0;
         if (onScreen == 0 && !_vfsOrchestrator.PendingReview.Any(m => m.GameId != 0)) return;
 
-        var captureRoots = CaptureRoots();
+        var captureRoots = rootsBeforeUnmounting ?? await CaptureRootsAsync();
 
         int captured = _vfsOrchestrator.CapturedWhileUnmounting
                      + await _vfsOrchestrator.ApplyPendingAsync(onScreen, captureRoots);
@@ -449,7 +453,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Where captures out of each mount point would go for the profile that is open now, which is
     /// what a mount that recorded no capture folder falls back to.
     /// </summary>
-    private Dictionary<string, CaptureTarget> CaptureRoots()
+    private async Task<Dictionary<string, CaptureTarget>> CaptureRootsAsync()
     {
         var roots  = new Dictionary<string, CaptureTarget>(StringComparer.Ordinal);
         var config = _gameConfigProvider();
@@ -459,10 +463,27 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         string profile = _profileName?.Invoke() ?? "Default";
 
+        var owner = new MountOwner(_currentGameId?.Invoke() ?? 0, profile);
+
         foreach (var mp in config.EffectiveMountPoints)
-            roots[mp.ResolveAbsolute(config.BaseFolderPath)] =
-                new CaptureTarget(OverwriteFolder.PathFor(modsFolder, profile, mp.Id), mp.Id);
+            roots[mp.ResolveAbsolute(config.BaseFolderPath)] = new CaptureTarget(
+                await _vfsOrchestrator.CaptureFolderForAsync(modsFolder, owner, mp.Id), mp.Id);
 
         return roots;
+    }
+
+    /// <summary>
+    /// Asked while the mount still records its folders, which is what tells the open profile's own
+    /// folder apart once another profile's holding the plain name was renamed or deleted. Null when
+    /// it cannot be told, which does not stand in the way of the unmount.
+    /// </summary>
+    private async Task<Dictionary<string, CaptureTarget>?> CaptureRootsBeforeUnmountingAsync()
+    {
+        try { return await CaptureRootsAsync(); }
+        catch (Exception ex)
+        {
+            _logService.LogError("[VFS] Could not look up the capture folders", ex);
+            return null;
+        }
     }
 }

@@ -14,6 +14,14 @@ public interface IVfsOrchestrationService
     bool IsMounted { get; }
 
     /// <summary>
+    /// The folder <paramref name="owner"/> captures into at a mount point: the one it already has,
+    /// else one no other profile of the game holds. With <paramref name="unused"/>, one that is not
+    /// on disk either.
+    /// </summary>
+    Task<string> CaptureFolderForAsync(string modsFolder, MountOwner owner, string mountPointId, bool unused = false) =>
+        Task.FromResult(OverwriteFolder.PathFor(modsFolder, owner.ProfileName, mountPointId));
+
+    /// <summary>
     /// One entry per mount standing right now, each naming its owner.
     ///
     /// An entry is null when that mount was left by a version that did not record an owner. A mount

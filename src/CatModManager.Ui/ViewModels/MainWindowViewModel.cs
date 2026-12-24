@@ -11,6 +11,7 @@ using CommunityToolkit.Mvvm.Input;
 using Avalonia.Media;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
+using CatModManager.VirtualFileSystem;
 using CatModManager.Core.Services.GameDiscovery;
 using CatModManager.PluginSdk;
 using CatModManager.Ui.Models;
@@ -573,7 +574,8 @@ public partial class MainWindowViewModel : ObservableObject
             if (!source.IsOverwrite || string.IsNullOrEmpty(source.ModRootPath)) continue;
 
             string mountPointId = source.MountPointId ?? "";
-            string path = OverwriteFolder.PathFor(modsFolder, copy.Name, mountPointId);
+            string path = await _vfsOrchestrator.CaptureFolderForAsync(
+                modsFolder, new MountOwner(copy.GameId ?? 0, copy.Name), mountPointId, unused: true);
 
             if (_fileService.DirectoryExists(source.ModRootPath))
                 await Task.Run(() => _fileService.CopyDirectory(source.ModRootPath, path));

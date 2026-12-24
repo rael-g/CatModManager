@@ -27,10 +27,13 @@ public static class OverwriteFolder
     /// </summary>
     public static string PathFor(string modsFolder, string profile, string mountPointId)
     {
-        string legacy = Path.Combine(modsFolder,
-            $"[overwrite] {LegacySanitize(profile)} — {LegacySanitize(mountPointId)}");
+        string legacy = LegacyPathFor(modsFolder, profile, mountPointId);
         return Directory.Exists(legacy) ? legacy : Path.Combine(modsFolder, NameFor(profile, mountPointId));
     }
+
+    internal static string LegacyPathFor(string modsFolder, string profile, string mountPointId) =>
+        Path.Combine(modsFolder,
+            $"[overwrite] {LegacySanitize(profile)} \u2014 {LegacySanitize(mountPointId)}");
 
     /// <summary>
     /// A name a filesystem will take. A profile is named by the user and a mount point id comes from

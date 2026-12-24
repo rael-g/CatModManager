@@ -286,6 +286,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         return supplied?.TryGetValue(mountPoint, out var fallback) == true ? (fallback, null) : (null, null);
     }
 
+    public Task<string> CaptureFolderForAsync(string modsFolder, MountOwner owner, string mountPointId, bool unused = false) =>
+        _profiles == null || _overwrites == null || owner.GameId == 0
+            ? Task.FromResult(OverwriteFolder.PathFor(modsFolder, owner.ProfileName, mountPointId))
+            : new CaptureFolderLookup(_profiles, _overwrites, _stateStore)
+                .FindAsync(modsFolder, owner, mountPointId, unused);
+
     public IReadOnlyList<string> AdoptExistingMounts()
     {
         _adopted.Clear();
@@ -459,7 +465,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
             if (options.OverwriteFolderPath.Length > 0)
                 _captureRoots[targetPath] =
-                    (OverwriteFolder.PathFor(options.OverwriteFolderPath, options.ProfileName, mp.Id), mp.Id);
+                    (await CaptureFolderForAsync(options.OverwriteFolderPath,
+                                                 new MountOwner(options.GameId, options.ProfileName), mp.Id), mp.Id);
             else
                 _captureRoots.Remove(targetPath);
 
