@@ -12,4 +12,15 @@
     <ProjectReference Include="..\..\CatModManager.Theme\CatModManager.Theme.csproj" />
   </ItemGroup>
 
+  <!-- Copy plugin DLL next to the Ui output so PluginLoader can find it at runtime -->
+  <Target Name="CopyToAppPlugins" AfterTargets="Build">
+    <PropertyGroup>
+      <PluginOutputDir>$(MSBuildProjectDirectory)\..\..\CatModManager.Ui\bin\$(Configuration)\$(TargetFramework)\plugins\$(AssemblyName)\</PluginOutputDir>
+    </PropertyGroup>
+    <MakeDir Directories="$(PluginOutputDir)" />
+    <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll"
+          DestinationFolder="$(PluginOutputDir)"
+          SkipUnchangedFiles="true" />
+  </Target>
+
 </Project>

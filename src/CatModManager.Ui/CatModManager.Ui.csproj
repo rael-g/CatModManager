@@ -50,6 +50,8 @@
                       ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\plugins\CmmPlugin.FomodInstaller\CmmPlugin.FomodInstaller.csproj"
                       ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\plugins\CmmPlugin.NexusCollections\CmmPlugin.NexusCollections.csproj"
+                      ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\plugins\CmmPlugin.NexusMods\CmmPlugin.NexusMods.csproj"
                       ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\plugins\CmmPlugin.REEngine\CmmPlugin.REEngine.csproj"
