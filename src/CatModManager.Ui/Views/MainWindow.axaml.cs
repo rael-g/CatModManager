@@ -93,6 +93,7 @@ public partial class MainWindow : Window
                                 destructive: true);
 
         vm.Vfs.Tell = (title, detail) => CmmAsk.TellAsync(this, title, detail);
+        vm.Tell     = (title, detail) => CmmAsk.TellAsync(this, title, detail);
 
         GitHubUpdateChecker.UpdateAvailable += (tag, url) => _ = OfferUpdateAsync(tag, url);
 

@@ -78,8 +78,12 @@ public partial class ProfileManagerViewModel : ViewModelBase
     /// <summary>
     /// Called before the open profile's row is deleted, to take with it what belonged to it alone.
     /// Runs while its mod list is still on screen, which is where that is known.
+    /// False stops the deletion, and the profile is loaded again as it was left.
     /// </summary>
-    public Func<Task>? DiscardWhatIsOnlyMine;
+    public Func<Task<bool>>? DiscardWhatIsOnlyMine;
+
+    /// <summary>Called once a deletion is over, whether it went through or was stopped.</summary>
+    public Func<Task>? DeletionEnded;
 
     /// <summary>
     /// Set by the View: asks for the new name, given the current one, and returns null if the user
@@ -267,15 +271,23 @@ public partial class ProfileManagerViewModel : ViewModelBase
 
         if (DiscardWhatIsOnlyMine != null)
         {
+            bool discarded;
             using (SuppressAutoSave())
             {
-                try { await DiscardWhatIsOnlyMine(); }
+                try { discarded = await DiscardWhatIsOnlyMine(); }
                 catch (Exception ex)
                 {
                     _logService.LogError("Could not delete the profile", ex);
                     _onScreen ??= shown;
                     return;
                 }
+            }
+
+            if (!discarded)
+            {
+                await LoadProfileAsync(profile.Id);
+                if (DeletionEnded != null) await DeletionEnded();
+                return;
             }
         }
 
@@ -304,6 +316,8 @@ public partial class ProfileManagerViewModel : ViewModelBase
         await RefreshListAsync(null);
         if (AvailableProfiles.Count > 0) await LoadProfileAsync(AvailableProfiles[0].Id);
         else await NewProfile();
+
+        if (DeletionEnded != null) await DeletionEnded();
     }
 
     [RelayCommand]

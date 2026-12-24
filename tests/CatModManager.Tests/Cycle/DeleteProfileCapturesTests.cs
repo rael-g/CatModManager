@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -51,32 +52,89 @@ public sealed class DeleteProfileCapturesTests : IDisposable
     }
 
     [AvaloniaTheory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task AFolderThatWouldNotBeDeletedStaysRecordedAsTheProfiles(bool hadAnOwner)
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    public async Task AFolderThatWouldNotBeDeletedKeepsTheProfile(bool owned, bool listed)
     {
         var (rig, gone, _) = await AGameAsync();
-        var folder = await AFolderAsync(rig, "stuck", owner: hadAnOwner ? gone : 0, gone);
+        var deleted = await AFolderAsync(rig, "deleted", owner: gone, gone);
+        var stuck = await AFolderAsync(rig, "stuck", owner: owned ? gone : 0, listed ? [gone] : []);
+        var app = await OpenAsync(rig, gone);
+        var told = Told(app);
 
-        using (new Stuck(Path.Combine(folder, "kept.log")))
-            await DeleteAsync(rig, gone);
+        using (new Stuck(Path.Combine(stuck, "kept.log")))
+        {
+            // The list is deleted in its own order, so the stuck folder goes last on screen.
+            app.Library.AllMods.Move(IndexOf(app, deleted), 0);
+            await app.ProfileManager.DeleteProfile();
+        }
 
-        Assert.True(File.Exists(Path.Combine(folder, "kept.log")));
-        Assert.Contains((folder, gone), await rig.Overwrites.OwnersAsync());
+        Assert.Contains(await rig.Profiles.ListProfilesAsync(CycleRig.GameId), p => p.Id == gone);
+        Assert.Equal(gone, app.ProfileManager.CurrentProfile?.Id);
+        Assert.False(Directory.Exists(deleted));
+        Assert.True(File.Exists(Path.Combine(stuck, "kept.log")));
+        Assert.Equal([stuck], (await rig.Profiles.LoadProfileAsync(gone))!.Mods.Select(m => m.ModRootPath));
+        Assert.Equal([stuck], app.Library.AllMods.Select(m => m.ModRootPath));
+        Assert.Contains((stuck, gone), await rig.Overwrites.OwnersAsync());
+        Assert.Contains(stuck, Assert.Single(told));
+        Assert.Contains(stuck, app.StatusMessage);
+
+        await app.ProfileManager.DeleteProfile();
+
+        Assert.False(Directory.Exists(stuck));
         Assert.DoesNotContain(await rig.Profiles.ListProfilesAsync(CycleRig.GameId), p => p.Id == gone);
     }
 
-    private static async Task DeleteAsync(CycleRig rig, long profile)
+    [AvaloniaFact]
+    public async Task AFolderOutsideTheModsFolderStaysOnDiskAndTheProfileGoes()
+    {
+        var (rig, gone, _) = await AGameAsync();
+        var outside = await AFolderAsync(rig, "outside", owner: gone, Path.Combine(_root, "elsewhere"), gone);
+        var app = await OpenAsync(rig, gone);
+        var told = Told(app);
+
+        await app.ProfileManager.DeleteProfile();
+
+        Assert.True(File.Exists(Path.Combine(outside, "kept.log")));
+        Assert.DoesNotContain(await rig.Profiles.ListProfilesAsync(CycleRig.GameId), p => p.Id == gone);
+        Assert.Empty(await rig.Overwrites.LoadAsync(CycleRig.GameId));
+        Assert.Contains(outside, Assert.Single(told));
+        Assert.Contains(outside, app.StatusMessage);
+    }
+
+    private static int IndexOf(MainWindowViewModel app, string folder) =>
+        app.Library.AllMods.IndexOf(app.Library.AllMods.Single(m => m.ModRootPath == folder));
+
+    private static List<string> Told(MainWindowViewModel app)
+    {
+        var told = new List<string>();
+        app.Tell = (_, detail) =>
+        {
+            told.Add(detail);
+            return Task.CompletedTask;
+        };
+        return told;
+    }
+
+    private static async Task<MainWindowViewModel> OpenAsync(CycleRig rig, long profile)
     {
         var app = await App.StartAsync(rig);
         await app.ProfileManager.RefreshListAsync(app.ProfileManager.CurrentProfile?.Id);
         Assert.True(await app.ProfileManager.SwitchToAsync(profile));
-        await app.ProfileManager.DeleteProfile();
+        return app;
     }
 
-    private static async Task<string> AFolderAsync(CycleRig rig, string name, long owner, params long[] listers)
+    private static async Task DeleteAsync(CycleRig rig, long profile) =>
+        await (await OpenAsync(rig, profile)).ProfileManager.DeleteProfile();
+
+    private static Task<string> AFolderAsync(CycleRig rig, string name, long owner, params long[] listers) =>
+        AFolderAsync(rig, name, owner, rig.Mods, listers);
+
+    private static async Task<string> AFolderAsync(
+        CycleRig rig, string name, long owner, string parent, params long[] listers)
     {
-        var folder = Path.Combine(rig.Mods, $"[overwrite] {name} \u2014 data");
+        var folder = Path.Combine(parent, $"[overwrite] {name} \u2014 data");
         CycleRig.Write(Path.Combine(folder, "kept.log"), name);
         await rig.Overwrites.RegisterAsync(CycleRig.GameId, folder, CycleRig.MountPointId, owner);
         foreach (var lister in listers)
