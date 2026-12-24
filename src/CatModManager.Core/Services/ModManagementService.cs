@@ -41,14 +41,51 @@ public class ModManagementService : IModManagementService
         return full;
     }
 
-    public async Task<string> InstallModFromMappingAsync(
+    public Task<string> InstallModFromMappingAsync(
         string archivePath,
         string modName,
         string targetBaseDir,
         FileMapping fileMapping,
         string? overrideTargetPath = null,
         IProgress<double>? progress = null,
+        CancellationToken ct = default,
+        ICollection<FileMove>? copied = null) =>
+        CopyAsync(archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied);
+
+    /// <summary>
+    /// Installs a recorded result again, with no installer, as a new mod. The package has to hold
+    /// every source of it.
+    /// </summary>
+    /// <returns>The folder of the mod.</returns>
+    /// <exception cref="InvalidDataException">
+    /// A source is not in the package, or a move leaves its folder. No mod is left behind.
+    /// </exception>
+    public async Task<string> RepeatAsync(
+        string packagePath,
+        string modName,
+        string targetBaseDir,
+        IReadOnlyList<FileMove> result,
+        IProgress<double>? progress = null,
         CancellationToken ct = default)
+    {
+        var copied = new List<FileMove>();
+        var folder = await CopyAsync(packagePath, modName, targetBaseDir, result, null, progress, ct, copied);
+        if (copied.Count == result.Count) return folder;
+
+        _fileService.DeleteDirectory(folder, true);
+        var missing = result.Except(copied).First().Source;
+        throw new InvalidDataException($"'{Path.GetFileName(packagePath)}' does not hold '{missing}'.");
+    }
+
+    private async Task<string> CopyAsync(
+        string archivePath,
+        string modName,
+        string targetBaseDir,
+        IReadOnlyList<FileMove> result,
+        string? overrideTargetPath,
+        IProgress<double>? progress,
+        CancellationToken ct,
+        ICollection<FileMove>? copied)
     {
         _fileService.CreateDirectory(targetBaseDir);
         string targetPath = overrideTargetPath ?? GetUniquePath(targetBaseDir, modName);
@@ -62,12 +99,12 @@ public class ModManagementService : IModManagementService
             if (!fromFolder)
                 await _extractor.ExtractAsync(archivePath, workspace.Path, progress, ct);
 
-            var moves = fileMapping
-                .Select(m => (From: Inside(sourceRoot, m.Source), To: Inside(targetPath, m.Destination)))
+            var moves = result
+                .Select(m => (Move: m, From: Inside(sourceRoot, m.Source), To: Inside(targetPath, m.Destination)))
                 .ToList();
 
             _fileService.CreateDirectory(targetPath);
-            foreach (var (sourceInTemp, destInTarget) in moves)
+            foreach (var (move, sourceInTemp, destInTarget) in moves)
             {
                 if (File.Exists(sourceInTemp))
                 {
@@ -78,6 +115,9 @@ public class ModManagementService : IModManagementService
                 {
                     _fileService.CopyDirectory(sourceInTemp, destInTarget);
                 }
+                else continue;
+
+                copied?.Add(move);
             }
 
             _logService.Log($"Mod installed via mapping: {modName} → {targetPath}");

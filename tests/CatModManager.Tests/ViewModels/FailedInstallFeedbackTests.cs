@@ -125,14 +125,14 @@ public class FailedInstallFeedbackTests
 
     private sealed class ThrowingModManagement(string message) : IModManagementService
     {
-        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
+        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default, ICollection<FileMove>? copied = null)
             => Task.FromException<string>(new FileNotFoundException(message));
     }
 
     /// <summary>Returns the empty path the real service returns when the token is tripped.</summary>
     private sealed class CancellingModManagement : IModManagementService
     {
-        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
+        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default, ICollection<FileMove>? copied = null)
             => Task.FromResult(string.Empty);
     }
 
@@ -140,7 +140,7 @@ public class FailedInstallFeedbackTests
     {
         public bool Succeed { get; set; }
 
-        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
+        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default, ICollection<FileMove>? copied = null)
             => Succeed ? Task.FromResult(installed) : Task.FromException<string>(new IOException("boom"));
     }
 
