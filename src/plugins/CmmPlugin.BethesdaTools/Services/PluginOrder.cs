@@ -34,7 +34,8 @@ public static class PluginOrder
     }
 
     /// <summary>
-    /// The order as plugins.txt now has it. A file that names none of its plugins changes nothing.
+    /// The order as plugins.txt now has it. An empty order takes the whole file; otherwise a file that
+    /// names none of its plugins changes nothing.
     /// </summary>
     /// <param name="listed">
     /// The plugins that were installed when the file was last written. In the format that lists only
@@ -45,6 +46,8 @@ public static class PluginOrder
         IReadOnlyCollection<string> listed)
     {
         var inFile = file.DistinctBy(p => p.Name, Names).ToList();
+        if (order.Count == 0) return inFile;
+
         var known  = order.Select(p => p.Name).ToHashSet(Names);
         if (!inFile.Any(p => known.Contains(p.Name))) return order.ToList();
 

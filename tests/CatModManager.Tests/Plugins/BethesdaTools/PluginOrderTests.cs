@@ -18,6 +18,7 @@ public class PluginOrderTests
     [InlineData("a x b", "b a", "b x a")]
     [InlineData("a b", "-b a", "-b a")]
     [InlineData("a b", "", "a b")]
+    [InlineData("", "b -a", "b -a")]
     [InlineData("a b", "c d", "a b")]
     [InlineData("a b", "a n b", "a n b")]
     [InlineData("a b", "n a b", "n a b")]

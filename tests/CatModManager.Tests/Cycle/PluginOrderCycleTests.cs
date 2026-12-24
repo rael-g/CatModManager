@@ -412,6 +412,19 @@ public sealed class PluginOrderCycleTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task AFileThatAppearsBeforeTheFirstMountGivesItsOrder()
+    {
+        await SetUpAsync();
+        await StartAsync();
+        await EnableEveryModAsync();
+
+        Loot("*c.esp", "a.esp", "*b.esp");
+        await MountAndUnmountAsync();
+
+        Assert.Equal("*c.esp a.esp *b.esp", File_);
+    }
+
+    [AvaloniaFact]
     public async Task AChangeThatCannotBeWrittenChangesNothing()
     {
         await SetUpAsync();
