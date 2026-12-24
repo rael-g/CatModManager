@@ -92,7 +92,7 @@ source that cannot be reached is reported and changes nothing.
 
 Profile > Import Recipe, or a file a plugin reads as one. It creates a profile and enables the mods
 in it, in order. It changes no other profile. The game is the same when its definition is, or without one
-when the executable name is; another game is refused. A mount point is recognised by its path in the game, and
+when the executable name is, or the Nexus domain for a list that names only that; another game is refused. A mount point is recognised by its path in the game, and
 one outside the game by its name, with the folder shown so that it can be changed.
 
 Before anything is created the window shows: mods the game has, to download and to look for; optional mods,
@@ -148,6 +148,7 @@ The account stays in `CmmPlugin.NexusMods`, which answers a collection link with
 | optional | optional |
 | mod bundled in the collection, as a folder | a local file packed from it, installed from there |
 | instructions of a mod | shown with it |
+| instructions of the collection | shown first in the import window |
 | page or manual instruction | point at the file, with the text and a link that opens on click |
 | plugin order | the BethesdaTools data |
 | LOOT rules, INI tweaks, tools, binary patches, file overrides, mod types, rules other than of order, any part not known | not applied, and the window says which and for what mods |
