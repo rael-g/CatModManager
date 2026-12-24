@@ -14,35 +14,34 @@ namespace CmmPlugin.NexusMods;
 /// </summary>
 internal sealed class NexusCheckUpdateAction : IModAction
 {
-    private readonly NexusModTrackingService _tracking;
+    private readonly NexusInstalled          _installed;
     private readonly NexusApiService         _api;
     private readonly IPluginLogger           _log;
 
     public string Label => "Check for Updates (Nexus)";
     public string Section => NexusModsPlugin.ActionSection;
 
-    public NexusCheckUpdateAction(NexusModTrackingService tracking, NexusApiService api, IPluginLogger log)
+    public NexusCheckUpdateAction(NexusInstalled installed, NexusApiService api, IPluginLogger log)
     {
-        _tracking = tracking;
+        _installed = installed;
         _api      = api;
         _log      = log;
     }
 
     public bool IsVisible(IReadOnlyList<IModInfo> mods)
-        => mods is [var mod] && _tracking.IsTracked(mod.ModRootPath);
+        => mods is [var mod] && _installed.Of(mod) != null;
 
     public async Task<string?> ExecuteAsync(IReadOnlyList<IModInfo> mods)
     {
         var mod   = mods[0];
-        var entry = _tracking.GetEntry(mod.ModRootPath);
-        if (entry == null)
-            return $"[Nexus] No tracking entry found for {mod.Name}.";
+        if (_installed.Of(mod) is not { } entry)
+            return $"[Nexus] {mod.Name} did not come from Nexus.";
 
         _log.Log($"[Nexus] Checking for updates: {mod.Name}…");
 
         try
         {
-            var filesResponse = await _api.GetFilesAsync(entry.GameDomain, entry.ModId);
+            var filesResponse = await _api.GetFilesAsync(entry.Domain, entry.ModId);
 
             var mainFile = filesResponse.Files
                 .Where(f => f.CategoryName.Contains("MAIN", StringComparison.OrdinalIgnoreCase) || f.IsPrimary)
@@ -56,10 +55,10 @@ internal sealed class NexusCheckUpdateAction : IModAction
             if (mainFile.FileId == entry.FileId)
                 return $"{mod.Name} is up to date (v{mainFile.Version}).";
 
-            string nexusUrl = $"https://www.nexusmods.com/{entry.GameDomain}/mods/{entry.ModId}";
-            _log.Log($"[Nexus] Update available for {mod.Name}: v{entry.Version} → v{mainFile.Version}");
+            string nexusUrl = $"https://www.nexusmods.com/{entry.Domain}/mods/{entry.ModId}";
+            _log.Log($"[Nexus] Update available for {mod.Name}: v{mod.Version} → v{mainFile.Version}");
 
-            await Dispatcher.UIThread.InvokeAsync(() => ShowUpdateDialogAsync(mod.Name, entry.Version, mainFile.Version, nexusUrl, _log));
+            await Dispatcher.UIThread.InvokeAsync(() => ShowUpdateDialogAsync(mod.Name, mod.Version, mainFile.Version, nexusUrl, _log));
             return null;
         }
         catch (Exception ex)

@@ -13,15 +13,15 @@ namespace CatModManager.PluginSdk;
 public readonly record struct FileMove(string Source, string Destination);
 
 /// <summary>
-/// What an install is going to copy, in the order it copies. Two moves may share a destination —
-/// whichever comes later overwrites, which is how one mod is built out of several folders.
+/// What an install is going to copy, in the order it copies. A source may go to several destinations,
+/// and several sources to one, where the later move overwrites.
 ///
-/// A source appears once: adding one already present is ignored, and <see cref="Add"/> says so.
+/// A move appears once: adding one already present, same source and destination ignoring case,
+/// takes it from its old position and puts it last.
 /// </summary>
 public sealed class FileMapping : IReadOnlyList<FileMove>
 {
     private readonly List<FileMove> _moves = [];
-    private readonly HashSet<string> _sources = new(StringComparer.OrdinalIgnoreCase);
 
     public FileMapping() { }
 
@@ -30,15 +30,15 @@ public sealed class FileMapping : IReadOnlyList<FileMove>
         foreach (var move in moves) Add(move.Source, move.Destination);
     }
 
-    /// <summary>Appends the move, unless this source is already mapped. Returns whether it was appended.</summary>
-    public bool Add(string source, string destination)
+    /// <summary>Appends the move, dropping an earlier identical one.</summary>
+    public void Add(string source, string destination)
     {
-        if (!_sources.Add(source)) return false;
+        _moves.RemoveAll(move => string.Equals(move.Source, source, StringComparison.OrdinalIgnoreCase)
+            && string.Equals(move.Destination, destination, StringComparison.OrdinalIgnoreCase));
         _moves.Add(new FileMove(source, destination));
-        return true;
     }
 
-    /// <summary>Appends every move of <paramref name="other"/> that this mapping does not already have.</summary>
+    /// <summary>Adds every move of <paramref name="other"/>, in its order.</summary>
     public void AddRange(IEnumerable<FileMove> other)
     {
         foreach (var move in other) Add(move.Source, move.Destination);

@@ -161,6 +161,28 @@ public class FomodWizardViewModel
         return allFound;
     }
 
+    /// <summary>What is selected, in the format <see cref="ApplyPreset"/> reads.</summary>
+    public FomodPreset Chosen()
+    {
+        var visible = VisibleStepIndices.ToHashSet();
+
+        return new FomodPreset
+        {
+            Steps = _config.InstallSteps.Select((step, index) => new FomodPresetStep
+            {
+                Name = step.Name,
+                Groups = !visible.Contains(index) ? [] : step.Groups.Select(group => new FomodPresetGroup
+                {
+                    Name = group.Name,
+                    Options = group.Plugins
+                        .Select((plugin, position) => new FomodPresetOption(position, plugin.Name))
+                        .Where(option => GetSelection(step, group).Contains(option.Name))
+                        .ToList(),
+                }).ToList(),
+            }).ToList(),
+        };
+    }
+
     /// <summary>The one at the position if the name agrees, else the only one with the name.</summary>
     private static T? Find<T>(IReadOnlyList<T> items, int position, string name, System.Func<T, string> nameOf)
         where T : class

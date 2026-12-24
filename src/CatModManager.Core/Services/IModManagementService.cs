@@ -8,6 +8,7 @@ namespace CatModManager.Core.Services;
 
 public interface IModManagementService
 {
+    /// <param name="copied">Receives the moves whose source was there, in the order they were copied.</param>
     Task<string> InstallModFromMappingAsync(
         string archivePath,
         string modName,
@@ -15,5 +16,6 @@ public interface IModManagementService
         FileMapping fileMapping,
         string? overrideTargetPath = null,
         IProgress<double>? progress = null,
-        CancellationToken ct = default);
+        CancellationToken ct = default,
+        ICollection<FileMove>? copied = null);
 }

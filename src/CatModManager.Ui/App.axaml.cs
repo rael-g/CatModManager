@@ -74,11 +74,13 @@ public partial class App : Application
         var log       = services.GetRequiredService<ILogService>();
         var session   = services.GetRequiredService<AppSessionState>();
 
+        vm.Installer.Recipes            = services.GetRequiredService<RecipeRecorder>();
         session.DescribeDownload        = downloads.Describe;
         session.ReadHasRunningDownloads = () => downloads.HasRunning;
         session.StopDownloads           = downloads.Shutdown;
         session.SessionChanged         += () => _ = Logged(downloads.GamesChanged(), log);
         _ = Logged(OpenToLinks(vm, downloads), log);
+        _ = services.GetRequiredService<ModOrigins>().HashOwedPackagesAsync();
 
         void Receive(string link) => _ = Logged(downloads.ReceiveLink(link), log);
 
@@ -178,6 +180,11 @@ public partial class App : Application
         services.AddSingleton<AppSessionState>();
         services.AddSingleton<IModManagerState>(sp =>
             new ModManagerStateAdapter(sp.GetRequiredService<AppSessionState>()));
+        services.AddSingleton<PackageHasher>();
+        services.AddSingleton<IModRecipeStore, SqliteModRecipeStore>();
+        services.AddSingleton<RecipeRecorder>();
+        services.AddSingleton<ModOrigins>();
+        services.AddSingleton<IModOrigins>(sp => sp.GetRequiredService<ModOrigins>());
         services.AddSingleton<IDownloadStore>(sp => new SqliteDownloadStore(sp.GetRequiredService<AppDatabase>()));
         services.AddSingleton<IDownloadHost, UiDownloadHost>();
         services.AddSingleton<DownloadService>(sp => new DownloadService(
@@ -189,7 +196,8 @@ public partial class App : Application
             sp.GetRequiredService<IDownloadHost>(),
             sp.GetRequiredService<ILogService>(),
             new SystemClock(),
-            new FileTransfer(DownloadClient())));
+            new FileTransfer(DownloadClient()),
+            sp.GetRequiredService<PackageHasher>()));
         services.AddSingleton<IDownloads>(sp => new DownloadsAdapter(sp.GetRequiredService<DownloadService>()));
         services.AddSingleton<PluginLoader>(sp => new PluginLoader(
             sp.GetRequiredService<ILogService>(),
@@ -200,7 +208,8 @@ public partial class App : Application
             sp.GetRequiredService<IArchiveExtractor>(),
             sp.GetRequiredService<ICatPathService>(),
             sp.GetRequiredService<SettingsStores>(),
-            sp.GetRequiredService<IDownloads>()));
+            sp.GetRequiredService<IDownloads>(),
+            sp.GetRequiredService<IModOrigins>()));
 
         services.AddSingleton<NuGetPluginService>();
         services.AddSingleton<PluginBrowserViewModel>();

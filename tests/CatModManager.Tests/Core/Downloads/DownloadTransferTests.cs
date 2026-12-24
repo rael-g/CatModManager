@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.Downloads;
@@ -191,12 +192,32 @@ public sealed class DownloadTransferTests : IDisposable
     }
 
     [Fact]
+    public async Task ATransferredFileIsNotReadAgainForItsHashes()
+    {
+        var packages = new PackageHasher(new AppDatabase(_paths));
+        var service = new DownloadService(_store, new UncontestedLock(), _games, DownloadFakes.Supports(), [_source],
+            _host, new MockLogService(), new SystemClock(), new FileTransfer(_http), packages);
+        service.GamesLoaded();
+        _server.At("a").Release();
+        await service.Enqueue([new DownloadRequest("fake", "a")]);
+        await service.WhenIdle();
+
+        var path = service.Item("a").FilePath!;
+        var written = File.GetLastWriteTimeUtc(path);
+        var bytes = File.ReadAllBytes(path);
+        File.WriteAllBytes(path, new byte[bytes.Length]);
+        File.SetLastWriteTimeUtc(path, written);
+
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytes)), (await packages.IdentifyAsync(path)).Sha256);
+    }
+
+    [Fact]
     public async Task InstallHandsOverTheChoicesTheNameAndTheFolder()
     {
-        var choices = new FomodPreset();
+        var choices = new InstallerChoices("fake", "what was chosen");
         _source.Folder = "/mods/Old";
         _server.At("a").Release();
-        await _service.Enqueue([new DownloadRequest("fake", "a") { Name = "Mine", FomodPreset = choices }]);
+        await _service.Enqueue([new DownloadRequest("fake", "a") { Name = "Mine", Choices = choices }]);
         await _service.WhenIdle();
 
         await _service.Install(_service.Item("a").Id);
@@ -204,7 +225,9 @@ public sealed class DownloadTransferTests : IDisposable
         var request = Assert.Single(_host.Installed);
         Assert.Equal(("Mine", "1.0", "Armour", "/mods/Old"),
                      (request.Name, request.Version, request.Group, request.FolderToUpdate));
-        Assert.NotNull(request.FomodPreset);
+        Assert.Equal(choices, request.Choices);
+        Assert.Equal(new ModOrigin("fake", "a"), request.Origin);
+        Assert.Equal(new ModOrigin("fake", "a"), _service.Describe(request.Path)!.Origin);
         Assert.Equal("Mine", _service.Describe(request.Path)!.Name);
     }
 

@@ -10,7 +10,7 @@ public sealed record DownloadRequest(string Source, string Reference)
     public string?      Name        { get; init; }
     public string?      Version     { get; init; }
     public string?      Group       { get; init; }
-    public FomodPreset? FomodPreset { get; init; }
+    public InstallerChoices? Choices { get; init; }
 
     /// <summary>A one-time permission to download. CMM never writes it to disk or to the log.</summary>
     public string? Grant { get; init; }

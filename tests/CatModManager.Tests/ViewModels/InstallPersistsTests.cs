@@ -68,7 +68,7 @@ public class InstallPersistsTests
         private readonly string _installed;
         public StubModManagement(string installed) => _installed = installed;
 
-        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default)
+        public Task<string> InstallModFromMappingAsync(string a, string n, string t, FileMapping m, string? o = null, IProgress<double>? p = null, CancellationToken ct = default, ICollection<FileMove>? copied = null)
             => Task.FromResult(_installed);
     }
 

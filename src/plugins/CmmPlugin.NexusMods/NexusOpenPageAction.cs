@@ -7,33 +7,32 @@ namespace CmmPlugin.NexusMods;
 
 /// <summary>
 /// Mod action: opens the mod's page on Nexus in the browser. Visible only for
-/// a mod that was tracked, which is what holds the game domain and the mod id the address needs.
+/// a mod that came from Nexus, which is what gives the game domain and the mod id the address needs.
 /// </summary>
 internal sealed class NexusOpenPageAction : IModAction
 {
-    private readonly NexusModTrackingService _tracking;
+    private readonly NexusInstalled          _installed;
     private readonly IPluginLogger           _log;
 
     public string Label => "Open on Nexus";
     public string Section => NexusModsPlugin.ActionSection;
 
-    public NexusOpenPageAction(NexusModTrackingService tracking, IPluginLogger log)
+    public NexusOpenPageAction(NexusInstalled installed, IPluginLogger log)
     {
-        _tracking = tracking;
-        _log      = log;
+        _installed = installed;
+        _log       = log;
     }
 
     public bool IsVisible(IReadOnlyList<IModInfo> mods)
-        => mods is [var mod] && _tracking.IsTracked(mod.ModRootPath);
+        => mods is [var mod] && _installed.Of(mod) != null;
 
     public Task<string?> ExecuteAsync(IReadOnlyList<IModInfo> mods)
     {
         var mod   = mods[0];
-        var entry = _tracking.GetEntry(mod.ModRootPath);
-        if (entry == null)
-            return Task.FromResult<string?>($"[Nexus] No tracking entry found for {mod.Name}.");
+        if (_installed.Of(mod) is not { } entry)
+            return Task.FromResult<string?>($"[Nexus] {mod.Name} did not come from Nexus.");
 
-        return Task.FromResult(NexusPage.Open(entry.GameDomain, entry.ModId, _log));
+        return Task.FromResult(NexusPage.Open(entry.Domain, entry.ModId, _log));
     }
 }
 

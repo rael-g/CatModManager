@@ -154,4 +154,18 @@ public class FomodPresetTests
 
         Assert.False(vm.ApplyPreset(new FomodPreset { Steps = [Chosen("", "Textures", 0, "2K")] }));
     }
+
+    [Fact]
+    public void WhatIsChosenIsReadBackByAnotherWizard()
+    {
+        var config = ThreeSteps();
+        var first = new FomodWizardViewModel(config);
+        first.TogglePlugin(config.InstallSteps[0], config.InstallSteps[0].Groups[0], config.InstallSteps[0].Groups[0].Plugins[1]);
+        first.TogglePlugin(config.InstallSteps[2], config.InstallSteps[2].Groups[0], config.InstallSteps[2].Groups[0].Plugins[1]);
+
+        var second = new FomodWizardViewModel(config);
+
+        Assert.True(second.ApplyPreset(FomodPreset.Parse(first.Chosen().ToChoices().Data)!));
+        Assert.Equal(["Curvy", "Red", "Green"], Selected(second, config));
+    }
 }

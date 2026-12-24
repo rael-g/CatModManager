@@ -26,14 +26,69 @@ public class ModManagementService : IModManagementService
     private static string Native(string path) =>
         path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
 
-    public async Task<string> InstallModFromMappingAsync(
+    private static string FromNoRoot(string path) => path.TrimStart('\\', '/');
+
+    /// <exception cref="InvalidDataException">The path leaves <paramref name="root"/>.</exception>
+    private static string Inside(string root, string relative)
+    {
+        // Mapping paths are archive paths, and archives separate with '\', which on Linux is a legal
+        // character in a file name. One written from the root would replace the folder when combined.
+        var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        var full = Path.TrimEndingDirectorySeparator(
+            Path.GetFullPath(Path.Combine(fullRoot, Native(relative).TrimStart(Path.DirectorySeparatorChar))));
+
+        if (full != fullRoot && !full.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new InvalidDataException($"'{relative}' leads outside the folder it belongs in.");
+
+        return full;
+    }
+
+    public Task<string> InstallModFromMappingAsync(
         string archivePath,
         string modName,
         string targetBaseDir,
         FileMapping fileMapping,
         string? overrideTargetPath = null,
         IProgress<double>? progress = null,
+        CancellationToken ct = default,
+        ICollection<FileMove>? copied = null) =>
+        CopyAsync(archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied);
+
+    /// <summary>
+    /// Installs a recorded result again, with no installer, as a new mod. The package has to hold
+    /// every source of it.
+    /// </summary>
+    /// <returns>The folder of the mod.</returns>
+    /// <exception cref="InvalidDataException">
+    /// A source is not in the package, or a move leaves its folder. No mod is left behind.
+    /// </exception>
+    public async Task<string> RepeatAsync(
+        string packagePath,
+        string modName,
+        string targetBaseDir,
+        IReadOnlyList<FileMove> result,
+        IProgress<double>? progress = null,
         CancellationToken ct = default)
+    {
+        var copied = new List<FileMove>();
+        var folder = await CopyAsync(packagePath, modName, targetBaseDir, result, null, progress, ct, copied);
+        if (copied.Count == result.Count) return folder;
+
+        _fileService.DeleteDirectory(folder, true);
+        var found = copied.Select(m => m.Source).ToHashSet();
+        var missing = result.Select(m => FromNoRoot(m.Source)).First(source => !found.Contains(source));
+        throw new InvalidDataException($"'{Path.GetFileName(packagePath)}' does not hold '{missing}'.");
+    }
+
+    private async Task<string> CopyAsync(
+        string archivePath,
+        string modName,
+        string targetBaseDir,
+        IReadOnlyList<FileMove> result,
+        string? overrideTargetPath,
+        IProgress<double>? progress,
+        CancellationToken ct,
+        ICollection<FileMove>? copied)
     {
         _fileService.CreateDirectory(targetBaseDir);
         string targetPath = overrideTargetPath ?? GetUniquePath(targetBaseDir, modName);
@@ -47,15 +102,13 @@ public class ModManagementService : IModManagementService
             if (!fromFolder)
                 await _extractor.ExtractAsync(archivePath, workspace.Path, progress, ct);
 
-            _fileService.CreateDirectory(targetPath);
-            foreach (var mapping in fileMapping)
-            {
-                // Mapping paths are archive paths, and archives separate with '\'. On Linux that is a
-                // legal character in a file name, so combining one unchanged looks for an entry
-                // literally called "MyMod\Data" — which exists nowhere, and skips silently.
-                string sourceInTemp = Path.Combine(sourceRoot, Native(mapping.Source));
-                string destInTarget = Path.Combine(targetPath, Native(mapping.Destination));
+            var moves = result
+                .Select(m => (Move: m, From: Inside(sourceRoot, m.Source), To: Inside(targetPath, m.Destination)))
+                .ToList();
 
+            _fileService.CreateDirectory(targetPath);
+            foreach (var (move, sourceInTemp, destInTarget) in moves)
+            {
                 if (File.Exists(sourceInTemp))
                 {
                     _fileService.CreateDirectory(Path.GetDirectoryName(destInTarget)!);
@@ -65,6 +118,9 @@ public class ModManagementService : IModManagementService
                 {
                     _fileService.CopyDirectory(sourceInTemp, destInTarget);
                 }
+                else continue;
+
+                copied?.Add(new FileMove(FromNoRoot(move.Source), FromNoRoot(move.Destination)));
             }
 
             _logService.Log($"Mod installed via mapping: {modName} → {targetPath}");

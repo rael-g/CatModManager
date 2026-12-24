@@ -25,6 +25,7 @@ public sealed class DownloadService : IDownloads
     private readonly ILogService _log;
     private readonly IClock _clock;
     private readonly FileTransfer _transfer;
+    private readonly PackageHasher? _packages;
 
     private readonly object _lock = new();
     private readonly List<Entry> _entries = [];
@@ -43,7 +44,7 @@ public sealed class DownloadService : IDownloads
     /// <param name="sources">Read on every use, so sources registered later are seen.</param>
     public DownloadService(IDownloadStore store, IDownloadLock ownership, IGameService games, IGameSupportService supports,
         IReadOnlyList<IDownloadSource> sources, IDownloadHost host, ILogService log, IClock clock,
-        FileTransfer transfer)
+        FileTransfer transfer, PackageHasher? packages = null)
     {
         _store = store;
         _ownership = ownership;
@@ -54,6 +55,7 @@ public sealed class DownloadService : IDownloads
         _log = log;
         _clock = clock;
         _transfer = transfer;
+        _packages = packages;
         _events = new EventRelay(log);
 
         if (ownership.TryTake()) TakeOver();
@@ -287,7 +289,7 @@ public sealed class DownloadService : IDownloads
             var source = Source(entry.Record.Source);
             request = Describe(entry.Record) with
             {
-                FomodPreset = entry.Record.Fomod,
+                Choices = entry.Record.Choices,
                 FolderToUpdate = source?.InstalledFolder(entry.Record.Reference),
             };
         }
@@ -522,7 +524,7 @@ public sealed class DownloadService : IDownloads
         record.Name = request.Name ?? record.Name;
         record.Version = request.Version ?? record.Version;
         record.Group = request.Group ?? record.Group;
-        record.Fomod = request.FomodPreset ?? record.Fomod;
+        record.Choices = request.Choices ?? record.Choices;
     }
 
     private void Requeue(Entry entry)
@@ -767,7 +769,7 @@ public sealed class DownloadService : IDownloads
 
         _events.Run();
 
-        await _transfer.DownloadAsync(ready.Url, part, percent =>
+        var hashes = await _transfer.DownloadAsync(ready.Url, part, percent =>
         {
             lock (_lock)
             {
@@ -788,6 +790,8 @@ public sealed class DownloadService : IDownloads
             }
 
             File.Move(part, destination, overwrite: true);
+            try { _packages?.Remember(destination, hashes); }
+            catch (Exception ex) { _log.LogError($"Could not keep the hashes of {Path.GetFileName(destination)}", ex); }
             entry.Attempt = null;
             entry.Progress = 100;
             entry.Record.State = DownloadState.Completed;
@@ -920,7 +924,7 @@ public sealed class DownloadService : IDownloads
         Name = record.Name.Length == 0 ? null : record.Name,
         Version = record.Version,
         Group = record.Group,
-        FomodPreset = record.Fomod,
+        Choices = record.Choices,
         Grant = grant,
     };
 
@@ -929,6 +933,7 @@ public sealed class DownloadService : IDownloads
         Name = record.Name.Length == 0 ? null : record.Name,
         Version = record.Version,
         Group = record.Group,
+        Origin = new ModOrigin(record.Source, record.Reference),
     };
 
     private static DownloadItem Snapshot(Entry entry)

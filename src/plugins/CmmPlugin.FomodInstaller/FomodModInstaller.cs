@@ -40,6 +40,8 @@ public class FomodModInstaller : IModInstaller
     private IArchiveExtractor ExtractorFor(string sourcePath) =>
         System.IO.Directory.Exists(sourcePath) ? new FolderArchiveExtractor() : _extractor;
 
+    public string Name => FomodPreset.Installer;
+
     public bool CanInstall(string archivePath) => FomodParser.IsFomod(archivePath, ExtractorFor(archivePath));
 
     public async Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx)
@@ -60,13 +62,14 @@ public class FomodModInstaller : IModInstaller
         var config = package.Config;
 
         FomodWizardViewModel? preselected = null;
-        if (ctx.FomodPreset != null)
+        if (ctx.Choices is { } chosen && FomodPreset.Parse(chosen) is { } preset)
         {
             preselected = new FomodWizardViewModel(config);
-            if (preselected.ApplyPreset(ctx.FomodPreset))
+            if (preselected.ApplyPreset(preset))
             {
                 _log.Log($"[FOMOD] Auto-installing '{config.ModuleName}' using collection preset.");
-                return InstallResult.Success(ApplyWrapperPrefix(preselected.BuildFileMapping(), config.WrapperPrefix));
+                return InstallResult.Success(ApplyWrapperPrefix(preselected.BuildFileMapping(), config.WrapperPrefix),
+                    preselected.Chosen().ToChoices().Data);
             }
             _log.Log($"[FOMOD] Not every choice of the collection was found in '{config.ModuleName}'.");
         }
@@ -87,7 +90,7 @@ public class FomodModInstaller : IModInstaller
         if (result != null && result.IsSuccess && !string.IsNullOrEmpty(config.WrapperPrefix))
             result = InstallResult.Success(result.Parts
                 .Select(p => p with { FileMapping = ApplyWrapperPrefix(p.FileMapping, config.WrapperPrefix) })
-                .ToList());
+                .ToList(), result.Choices);
 
         return result ?? InstallResult.Failure("Installation cancelled.");
     }

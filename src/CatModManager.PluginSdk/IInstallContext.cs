@@ -6,9 +6,9 @@ public interface IInstallContext
     IPluginLogger Log              { get; }
 
     /// <summary>
-    /// When non-null, the FOMOD installer should auto-apply these preset choices
-    /// and skip showing the wizard UI (used by Nexus Collection installs).
+    /// Choices made ahead of time for this installer, in its own format, or null. The installer
+    /// applies them and asks only for what they do not settle.
     /// </summary>
-    FomodPreset?  FomodPreset      { get; }
+    string?       Choices          { get; }
 }
 

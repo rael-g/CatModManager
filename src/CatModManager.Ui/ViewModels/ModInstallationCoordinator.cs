@@ -139,6 +139,9 @@ public partial class ModInstallationCoordinator : ObservableObject
     public Task InstallAsync(InstallRequest order) =>
         InstallAsync(order.Path, mountPointId: null, order);
 
+    /// <summary>Where each install records its recipe. Unset, nothing is recorded.</summary>
+    public RecipeRecorder? Recipes { get; set; }
+
     private async Task InstallAsync(string sourcePath, string? mountPointId, InstallRequest? order)
     {
         var config = _gameConfigProvider();
@@ -174,7 +177,8 @@ public partial class ModInstallationCoordinator : ObservableObject
     {
         string sourcePath = request.Path;
         var ctx = new SimpleInstallContext(_gameConfigProvider().ModsFolderPath!,
-            new LogServiceAdapter(_logService), request.FomodPreset);
+            new LogServiceAdapter(_logService),
+            request.Choices is { } chosen && chosen.Installer == installer.Name ? chosen.Data : null);
 
         InstallResult? result;
         try { result = await installer.InstallAsync(sourcePath, ctx); }
@@ -202,8 +206,12 @@ public partial class ModInstallationCoordinator : ObservableObject
         if (result.Parts.Count > 1) hint = default;
 
         foreach (var part in result.Parts)
+        {
+            var choices = part.Choices ?? result.Choices;
             await InstallOneAsync(request, part.Name ?? suggestedName, part.FileMapping,
-                                  part.MountPointId ?? mountPointId, hint);
+                                  part.MountPointId ?? mountPointId, hint,
+                                  choices == null ? null : new InstallerChoices(installer.Name, choices));
+        }
     }
 
     /// <summary>
@@ -215,9 +223,11 @@ public partial class ModInstallationCoordinator : ObservableObject
         string baseName,
         FileMapping mapping,
         string? mountPointId,
-        (bool Answered, string? Folder) hint)
+        (bool Answered, string? Folder) hint,
+        InstallerChoices? choices)
     {
         string sourcePath = request.Path;
+        long? gameId = _sessionState.ReadOpenGameId?.Invoke();
         var config  = _gameConfigProvider();
         var library = _libraryProvider();
         string targetBaseDir = config.ModsFolderPath!;
@@ -290,8 +300,19 @@ public partial class ModInstallationCoordinator : ObservableObject
                     mapping = await stage.TransformAsync(sourcePath, mapping, ctx);
             }
 
-            var installTask = _modManagementService.InstallModFromMappingAsync(
-                sourcePath, baseName, targetBaseDir, mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token);
+            var copied = new List<FileMove>();
+            RecipePackage? package = null;
+
+            async Task<string> IdentifyAndCopyAsync()
+            {
+                if (Recipes != null && !_fileService.DirectoryExists(sourcePath))
+                    package = await Recipes.IdentifyAsync(sourcePath, cts.Token);
+
+                return await _modManagementService.InstallModFromMappingAsync(sourcePath, baseName, targetBaseDir,
+                    mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token, copied);
+            }
+
+            var installTask = IdentifyAndCopyAsync();
 
             lock (_activeInstallTasks) _activeInstallTasks.Add(installTask);
             Exception? failure = null;
@@ -328,6 +349,15 @@ public partial class ModInstallationCoordinator : ObservableObject
             if (!string.IsNullOrEmpty(request.Group)) targetMod.Group = request.Group;
 
             targetMod.IsInstalling = false;
+
+            if (Recipes != null && gameId is { } game)
+                await RecordAsync(game, targetMod, new ModRecipe
+                {
+                    Package = package,
+                    Origin = request.Origin ?? _sessionState.DescribeDownload?.Invoke(sourcePath)?.Origin,
+                    Result = copied,
+                    Choices = choices,
+                });
             
             await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
                 library.UpdatePriorities();
@@ -347,6 +377,13 @@ public partial class ModInstallationCoordinator : ObservableObject
             IsInstalling = library.AllMods.Any(m => m.IsInstalling);
             cts.Dispose();
         }
+    }
+
+    /// <summary>The mod is installed by now, so failing to record how does not undo it.</summary>
+    private async Task RecordAsync(long gameId, Mod mod, ModRecipe recipe)
+    {
+        try { await Recipes!.RecordAsync(gameId, mod, recipe); }
+        catch (Exception ex) { _logService.LogError($"Could not record how '{mod.Name}' was installed", ex); }
     }
 
     /// <summary>
@@ -393,9 +430,9 @@ public partial class ModInstallationCoordinator : ObservableObject
         public string TargetFolder { get; }
         public string DestinationFolder => TargetFolder;
         public IPluginLogger Log { get; }
-        public FomodPreset? FomodPreset { get; }
-        public SimpleInstallContext(string target, IPluginLogger log, FomodPreset? preset) 
-        { TargetFolder = target; Log = log; FomodPreset = preset; }
+        public string? Choices { get; }
+        public SimpleInstallContext(string target, IPluginLogger log, string? choices) 
+        { TargetFolder = target; Log = log; Choices = choices; }
     }
 
     private class LogServiceAdapter(ILogService log) : IPluginLogger

@@ -89,6 +89,8 @@ public class PluginContributionTests
 
     private sealed class FakeInstaller : IModInstaller
     {
+        public string Name => "fake";
+
         public bool CanInstall(string archivePath) => false;
         public System.Threading.Tasks.Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx) =>
             throw new NotSupportedException();

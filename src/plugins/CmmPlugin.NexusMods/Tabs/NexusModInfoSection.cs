@@ -22,20 +22,20 @@ namespace CmmPlugin.NexusMods.Tabs;
 /// </summary>
 public class NexusModInfoSection : IInspectorSection
 {
-    private readonly NexusModTrackingService _tracking;
+    private readonly NexusInstalled          _installed;
     private readonly NexusApiService         _api;
     private readonly IModManagerState        _state;
     private readonly IPluginLogger           _log;
 
     private CancellationTokenSource? _inFlight;
 
-    public NexusModInfoSection(NexusModTrackingService tracking, NexusApiService api,
+    public NexusModInfoSection(NexusInstalled installed, NexusApiService api,
                                IModManagerState state, IPluginLogger log)
     {
-        _tracking = tracking;
-        _api      = api;
-        _state    = state;
-        _log      = log;
+        _installed = installed;
+        _api       = api;
+        _state     = state;
+        _log       = log;
     }
 
     public string SectionId => "nexus.modinfo";
@@ -43,7 +43,7 @@ public class NexusModInfoSection : IInspectorSection
     public int    Order     => 10;
 
     public bool IsVisible(IModInfo? selectedMod) =>
-        selectedMod != null && _tracking.GetEntry(selectedMod.ModRootPath) != null;
+        selectedMod != null && _installed.Of(selectedMod) != null;
 
     /// <summary>
     /// The block, empty, with the page's answer filled in when it arrives. The panel is returned
@@ -54,7 +54,7 @@ public class NexusModInfoSection : IInspectorSection
     {
         var panel = new StackPanel { Spacing = 8 };
 
-        var entry = mod == null ? null : _tracking.GetEntry(mod.ModRootPath);
+        var entry = mod == null ? null : _installed.Of(mod);
         if (entry == null) return panel;
 
         _inFlight?.Cancel();
@@ -64,11 +64,11 @@ public class NexusModInfoSection : IInspectorSection
         return panel;
     }
 
-    private async Task LoadAsync(StackPanel into, NexusTrackEntry entry, CancellationToken ct)
+    private async Task LoadAsync(StackPanel into, NexusInstalledMod entry, CancellationToken ct)
     {
         try
         {
-            int gameId = await _api.GetGameIdAsync(entry.GameDomain, ct);
+            int gameId = await _api.GetGameIdAsync(entry.Domain, ct);
             if (gameId == 0) return;
 
             var details = await _api.GetModPageInfoAsync(gameId, entry.ModId, ct);
@@ -77,7 +77,7 @@ public class NexusModInfoSection : IInspectorSection
             await Dispatcher.UIThread.InvokeAsync(() =>
             {
                 if (ct.IsCancellationRequested) return;
-                Show(into, details, entry.GameDomain, _log);
+                Show(into, details, entry.Domain, _log);
             });
         }
         catch (OperationCanceledException)
@@ -211,27 +211,22 @@ public class NexusModInfoSection : IInspectorSection
     }
 
     /// <summary>
-    /// Whether a requirement is here, read through the download record that ties a Nexus mod id to a
-    /// folder.
-    ///
-    /// It over-reports missing, and that is the accepted cost: a mod fetched through the browser and
-    /// installed by hand has no such record, so it reads as absent while sitting on disk. The mark
-    /// blocks nothing, so warning too often is cheap and warning too rarely would not be.
+    /// Whether a requirement is here, read through the origin that ties a Nexus mod id to a folder.
+    /// A mod whose origin CMM does not know reads as missing while sitting on disk.
     /// </summary>
     internal RequirementState StateOf(NexusModRequirement requirement)
     {
         if (requirement.ExternalRequirement || !int.TryParse(requirement.ModId, out int modId))
             return RequirementState.Unknown;
 
-        var entry = _tracking.GetEntryByModId(modId);
-        if (entry == null || string.IsNullOrEmpty(entry.ModFolderPath)) return RequirementState.Missing;
+        var folders = _installed.All().Where(m => m.ModId == modId).Select(m => m.Installed.ModFolder).ToList();
 
         bool enabled = _state.ActiveMods.Any(m =>
-            string.Equals(m.ModRootPath, entry.ModFolderPath, StringComparison.OrdinalIgnoreCase));
+            folders.Contains(m.ModRootPath, StringComparer.OrdinalIgnoreCase));
 
         if (enabled) return RequirementState.Present;
 
-        return System.IO.Directory.Exists(entry.ModFolderPath)
+        return folders.Any(System.IO.Directory.Exists)
             ? RequirementState.Disabled
             : RequirementState.Missing;
     }

@@ -19,7 +19,7 @@ public sealed class SqliteDownloadStore : IDownloadStore
         using var cmd  = conn.CreateCommand();
         cmd.CommandText = """
             SELECT id, game_id, position, source, reference, name, version, mod_group,
-                   file_path, state, message, fomod, added_at
+                   file_path, state, message, installer, added_at, choices
             FROM downloads ORDER BY position, id
             """;
 
@@ -41,7 +41,8 @@ public sealed class SqliteDownloadStore : IDownloadStore
             ("@group", (object?)record.Group ?? DBNull.Value),
             ("@path", record.FilePath), ("@state", record.State.ToString()),
             ("@message", (object?)record.Message ?? DBNull.Value),
-            ("@fomod", record.Fomod == null ? DBNull.Value : JsonSerializer.Serialize(record.Fomod)),
+            ("@installer", (object?)record.Choices?.Installer ?? DBNull.Value),
+            ("@choices", (object?)record.Choices?.Data ?? DBNull.Value),
             ("@added", record.AddedAt.ToString("O", CultureInfo.InvariantCulture)),
             ("@id", record.Id),
         };
@@ -50,9 +51,9 @@ public sealed class SqliteDownloadStore : IDownloadStore
         {
             Db.Execute(conn, null, """
                 INSERT INTO downloads (game_id, position, source, reference, name, version, mod_group,
-                                       file_path, state, message, fomod, added_at)
+                                       file_path, state, message, installer, choices, added_at)
                 VALUES (@game, @position, @source, @reference, @name, @version, @group,
-                        @path, @state, @message, @fomod, @added)
+                        @path, @state, @message, @installer, @choices, @added)
                 """, values);
             record.Id = Db.ScalarLong(conn, null, "SELECT last_insert_rowid()");
         }
@@ -61,7 +62,8 @@ public sealed class SqliteDownloadStore : IDownloadStore
             Db.Execute(conn, null, """
                 UPDATE downloads SET game_id = @game, position = @position, source = @source,
                     reference = @reference, name = @name, version = @version, mod_group = @group,
-                    file_path = @path, state = @state, message = @message, fomod = @fomod,
+                    file_path = @path, state = @state, message = @message, installer = @installer,
+                    choices = @choices,
                     added_at = @added
                 WHERE id = @id
                 """, values);
@@ -87,7 +89,9 @@ public sealed class SqliteDownloadStore : IDownloadStore
         FilePath  = reader.GetString(8),
         State     = Enum.Parse<DownloadState>(reader.GetString(9)),
         Message   = reader.IsDBNull(10) ? null : reader.GetString(10),
-        Fomod     = reader.IsDBNull(11) ? null : JsonSerializer.Deserialize<FomodPreset>(reader.GetString(11)),
+        Choices   = reader.IsDBNull(11) || reader.IsDBNull(13)
+            ? null
+            : new InstallerChoices(reader.GetString(11), reader.GetString(13)),
         AddedAt   = DateTime.Parse(reader.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
     };
 }

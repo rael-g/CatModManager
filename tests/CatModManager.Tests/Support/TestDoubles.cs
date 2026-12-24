@@ -81,7 +81,7 @@ public class MockModManagementService : IModManagementService
 
     public Task<string> InstallModFromMappingAsync(
         string archive, string name, string target, FileMapping map, string? only = null,
-        IProgress<double>? progress = null, CancellationToken ct = default)
+        IProgress<double>? progress = null, CancellationToken ct = default, ICollection<FileMove>? copied = null)
         => Task.FromResult(ResultPath ?? target);
 
 }
