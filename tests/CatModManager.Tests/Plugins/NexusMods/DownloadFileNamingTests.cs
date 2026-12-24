@@ -43,6 +43,14 @@ public class DownloadFileNamingTests
     }
 
     [Fact]
+    public void StripsWhatAWindowsDiskRejects_OnAnyOs()
+    {
+        string name = Name("Edition: 2 <final>?", "https://cdn/x/f.7z");
+
+        Assert.Equal("Edition_ 2 _final-3444-1.3-99.7z", name);
+    }
+
+    [Fact]
     public void FallsBackToTheUrlName_WhenTheApiGaveNoModName()
     {
         string name = Name("", "https://cdn.nexusmods.com/original-name.7z", modId: 0, fileId: 0, version: "");

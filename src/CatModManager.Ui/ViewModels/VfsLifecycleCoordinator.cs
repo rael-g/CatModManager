@@ -25,6 +25,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     private readonly Func<long>?          _currentGameId;
     private readonly Func<string>?        _overwriteRoot;
     private readonly Func<string>?        _profileName;
+    private readonly Func<long>?        _currentProfileId;
 
     /// <summary>
     /// Shows the user what the session left in the game folder and records what they answer. Wired by
@@ -37,8 +38,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Called when capturing put a file in a folder the mods list does not know about yet. Wired to
     /// whatever rescanning the mods folder does, which is what the user had to reach for by hand.
     ///
-    /// Given the folders captured into: they belong to the profile that is open, and a scan on its
-    /// own has no way to know that of a folder shared with every other profile.
+    /// Given the capture folders of the profile that is open, which are the ones its list may take
+    /// in: a scan on its own cannot tell them from those of every other profile. A capture for
+    /// another profile goes into that profile's list, not through here.
     /// </summary>
     public Func<IReadOnlyCollection<string>, Task>? ModsChangedOnDisk { get; set; }
 
@@ -46,7 +48,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
     /// <summary>The game and profile on screen, which is what Mount would put up.</summary>
     private MountOwner CurrentOwner =>
-        new(_currentGameId?.Invoke() ?? 0, _profileName?.Invoke() ?? "");
+        new(_currentGameId?.Invoke() ?? 0, _profileName?.Invoke() ?? "", _currentProfileId?.Invoke() ?? 0);
 
     /// <summary>
     /// Whether what is on screen is what is mounted.
@@ -55,7 +57,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// standing while this one is not, and the button has to offer Mount for this one rather than
     /// Unmount for that one.
     /// </summary>
-    public bool IsVfsMounted => _vfsOrchestrator.MountedOwners.Contains(CurrentOwner);
+    public bool IsVfsMounted => _vfsOrchestrator.MountedOwners.Any(IsOnScreen);
+
+    private bool IsOnScreen(MountOwner? owner) => owner?.Matches(CurrentOwner) == true;
 
     /// <summary>
     /// Says the mounted state may have changed. Called after mounting and unmounting, and by
@@ -85,7 +89,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         IFileDecisionMemory? decisions = null,
         Func<long>? currentGameId = null,
         Func<string>? overwriteRoot = null,
-        Func<string>? profileName = null)
+        Func<string>? profileName = null,
+        Func<long>? currentProfileId = null)
     {
         _vfsOrchestrator = vfsOrchestrator;
         _logService = logService;
@@ -96,6 +101,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         _currentGameId = currentGameId;
         _overwriteRoot = overwriteRoot;
         _profileName = profileName;
+        _currentProfileId = currentProfileId;
+        _vfsOrchestrator.OpenProfile = () => CurrentOwner;
     }
 
     /// <summary>
@@ -107,34 +114,51 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     public Func<string, Task<bool>>? ConfirmUnmountOnClose { get; set; }
 
     /// <summary>
+    /// Asked when the unmount on closing did not finish, with what was left behind. True closes
+    /// anyway; false keeps the window open. Not wired means the window closes.
+    /// </summary>
+    public Func<string, Task<bool>>? ConfirmCloseAfterFailedUnmount { get; set; }
+
+    /// <summary>Shows the user a problem they have to act on. Wired by the window.</summary>
+    public Func<string, string, Task>? Tell { get; set; }
+
+    /// <summary>
     /// Takes the mount down on the way out, if that is what the user says.
     ///
     /// What is left unanswered about the game folder is not reviewed here: the window is closing,
     /// and a question asked now is one asked into a disappearing app. It waits, which is what makes
-    /// it survive a session that ended badly as well.
+    /// it survive a session that ended badly as well. What the unmount captured by itself does
+    /// enter the list here, because no later start adopts it.
     /// </summary>
     /// <param name="whatIsMounted">The game and profile, named for the question.</param>
-    public async Task CloseOutAsync(string whatIsMounted)
+    /// <returns>False when the user chose to keep the window open.</returns>
+    public async Task<bool> CloseOutAsync(string whatIsMounted)
     {
-        if (ConfirmUnmountOnClose == null) return;
+        if (ConfirmUnmountOnClose == null) return true;
 
         // "Is anything mounted?" is asked inside the queue, after whatever is running has finished.
         // Asked outside it, a mount still deploying answers no, and the app walks out on it: the
         // window goes without asking anything, the mount finishes into a dead process, and the next
         // session finds the game folder full of files nobody took down.
-        await OneAtATimeAsync<object?>(async () =>
+        return await OneAtATimeAsync(async () =>
         {
-            if (!IsVfsMounted) return null;
-            if (!await ConfirmUnmountOnClose(whatIsMounted)) return null;
+            if (!IsVfsMounted) return true;
+            if (!await ConfirmUnmountOnClose(whatIsMounted)) return true;
 
+            var roots = await CaptureRootsBeforeUnmountingAsync();
             var res = await _vfsOrchestrator.UnmountAsync();
+            RefreshMountState();
             if (res.IsSuccess)
             {
-                RefreshMountState();
                 Ownership.Released();
+                try { await ListCapturedAsync(_vfsOrchestrator.CapturedWhileUnmounting, roots ?? await CaptureRootsAsync()); }
+                catch (Exception ex) { _logService.LogError("[VFS] Could not list what closing captured", ex); }
+                return true;
             }
-            else _logService.LogError($"[VFS] Could not unmount while closing: {res.ErrorMessage}");
-            return null;
+
+            _logService.LogError($"[VFS] Could not unmount while closing: {res.ErrorMessage}");
+            return ConfirmCloseAfterFailedUnmount == null
+                || await ConfirmCloseAfterFailedUnmount(res.ErrorMessage ?? "");
         });
     }
 
@@ -187,14 +211,28 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     });
 
     /// <summary>Takes the open game and profile down, whatever was relying on it.</summary>
-    public Task<OperationResult> UnmountAsync() => OneAtATimeAsync(async () =>
+    public async Task<OperationResult> UnmountAsync()
     {
-        if (!IsVfsMounted) return OperationResult.Success();
+        var res = await OneAtATimeAsync(async () =>
+        {
+            if (!IsVfsMounted) return OperationResult.Success();
 
-        var res = await UnmountNowAsync(CurrentOwner);
-        if (res.IsSuccess) Ownership.Released();
+            var down = await UnmountNowAsync(CurrentOwner);
+            if (down.IsSuccess) Ownership.Released();
+            return down;
+        });
+        if (res.IsSuccess) return res;
+
+        if (Tell == null)
+        {
+            StatusMessage = res.ErrorMessage ?? "";
+            return res;
+        }
+
+        StatusMessage = "Unmount did not finish.";
+        await Tell("Unmount did not finish", res.ErrorMessage ?? "");
         return res;
-    });
+    }
 
     /// <summary>
     /// Asks whether to take down a mount that belongs to something other than what is being
@@ -274,7 +312,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// they mean the same thing, because null is also how the unmount is told "all of them".
     /// </summary>
     private MountOwner? WhatElseIsMountedOwner() =>
-        _vfsOrchestrator.MountedOwners.FirstOrDefault(o => o != CurrentOwner);
+        _vfsOrchestrator.MountedOwners.FirstOrDefault(o => !IsOnScreen(o));
 
     /// <summary>
     /// Gives up a hold taken by <see cref="HoldForLaunchAsync"/>, and unmounts when that was the
@@ -291,12 +329,13 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     private async Task<OperationResult> UnmountNowAsync(MountOwner? only = null)
     {
         StatusMessage = "Unmounting...";
+        var roots = await CaptureRootsBeforeUnmountingAsync();
         var res = await _vfsOrchestrator.UnmountAsync(only);
+        RefreshMountState();
         if (res.IsSuccess)
         {
-            RefreshMountState();
             StatusMessage = "Unmounted successfully.";
-            await ReviewWhatAppearedAsync();
+            await ReviewAsync(roots);
         }
         return res;
     }
@@ -317,7 +356,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         StatusMessage = "Mounting Virtual File System...";
         _syncSessionState();
 
-        var owner = new MountOwner(_currentGameId?.Invoke() ?? 0, _profileName?.Invoke() ?? "");
+        var owner = CurrentOwner;
 
         var res = await _vfsOrchestrator.MountAsync(new MountOptions
         {
@@ -330,13 +369,14 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             GameId              = owner.GameId,
             OverwriteFolderPath = _overwriteRoot?.Invoke() ?? "",
             ProfileName         = owner.ProfileName,
+            ProfileId           = owner.ProfileId,
         });
 
-        if (res.IsSuccess)
-        {
-            RefreshMountState();
-            StatusMessage = "Mounted.";
-        }
+        RefreshMountState();
+
+        if (res.IsSuccess) StatusMessage = "Mounted.";
+        else if (IsVfsMounted) Ownership.TakenByTheUser();
+
         return res;
     }
 
@@ -344,33 +384,44 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Asks about what the session left and nobody had ruled on, then applies the answers. Silent
     /// when there is nothing left to ask, which is what a settled setup looks like.
     /// </summary>
-    public async Task ReviewWhatAppearedAsync()
+    public Task ReviewWhatAppearedAsync() => ReviewAsync(null);
+
+    private async Task ReviewAsync(Dictionary<string, CaptureTarget>? rootsBeforeUnmounting)
     {
         NameWhatWasEditedInPlace();
 
         if (ReviewAppearedFiles == null || _decisions == null) return;
 
-        long gameId = _currentGameId?.Invoke() ?? 0;
-        if (gameId == 0) return;
+        long onScreen = _currentGameId?.Invoke() ?? 0;
+        if (onScreen == 0 && !_vfsOrchestrator.PendingReview.Any(m => m.GameId != 0)) return;
 
-        var captureRoots = CaptureRoots();
+        var captureRoots = rootsBeforeUnmounting ?? await CaptureRootsAsync();
 
         int captured = _vfsOrchestrator.CapturedWhileUnmounting
-                     + await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
+                     + await _vfsOrchestrator.ApplyPendingAsync(onScreen, captureRoots);
 
         var pending = _vfsOrchestrator.PendingReview;
         if (pending.Count > 0)
         {
             foreach (var mount in pending)
+            {
+                long gameId = mount.GameId != 0 ? mount.GameId : onScreen;
+                if (gameId == 0) continue;
+
                 await ReviewAppearedFiles(new OverwriteReviewRequest(
                     mount.Appeared, mount.MountPoint, gameId, _decisions, mount.RewrittenGameFiles));
+            }
 
-            captured += await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
+            captured += await _vfsOrchestrator.ApplyPendingAsync(onScreen, captureRoots);
         }
 
-        if (captured > 0 && ModsChangedOnDisk != null)
-            await ModsChangedOnDisk(captureRoots.Values.Select(t => t.Root).ToList());
+        await ListCapturedAsync(captured, captureRoots);
     }
+
+    private Task ListCapturedAsync(int captured, Dictionary<string, CaptureTarget> captureRoots) =>
+        captured > 0 && ModsChangedOnDisk != null
+            ? ModsChangedOnDisk(captureRoots.Values.Select(t => t.Root).ToList())
+            : Task.CompletedTask;
 
     /// <summary>
     /// Says which mod is carrying an edit the game wrote through its deployed file.
@@ -405,11 +456,10 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     }
 
     /// <summary>
-    /// Where captures out of each mount point would go, worked out from the profile that is open
-    /// now. What a crashed session left is reviewed before anything is mounted, so nothing else has
-    /// resolved these yet.
+    /// Where captures out of each mount point would go for the profile that is open now, which is
+    /// what a mount that recorded no capture folder falls back to.
     /// </summary>
-    private Dictionary<string, CaptureTarget> CaptureRoots()
+    private async Task<Dictionary<string, CaptureTarget>> CaptureRootsAsync()
     {
         var roots  = new Dictionary<string, CaptureTarget>(StringComparer.Ordinal);
         var config = _gameConfigProvider();
@@ -419,10 +469,27 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         string profile = _profileName?.Invoke() ?? "Default";
 
+        var owner = CurrentOwner with { ProfileName = profile };
+
         foreach (var mp in config.EffectiveMountPoints)
-            roots[mp.ResolveAbsolute(config.BaseFolderPath)] =
-                new CaptureTarget(OverwriteFolder.PathFor(modsFolder, profile, mp.Id), mp.Id);
+            roots[mp.ResolveAbsolute(config.BaseFolderPath)] = new CaptureTarget(
+                await _vfsOrchestrator.CaptureFolderForAsync(modsFolder, owner, mp.Id), mp.Id);
 
         return roots;
+    }
+
+    /// <summary>
+    /// Asked while the mount still records its folders, which is what tells the open profile's own
+    /// folder apart once another profile's holding the plain name was renamed or deleted. Null when
+    /// it cannot be told, which does not stand in the way of the unmount.
+    /// </summary>
+    private async Task<Dictionary<string, CaptureTarget>?> CaptureRootsBeforeUnmountingAsync()
+    {
+        try { return await CaptureRootsAsync(); }
+        catch (Exception ex)
+        {
+            _logService.LogError("[VFS] Could not look up the capture folders", ex);
+            return null;
+        }
     }
 }

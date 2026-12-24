@@ -1,4 +1,5 @@
 using System.IO;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Models;
 
@@ -20,14 +21,27 @@ public static class OverwriteFolder
     public static string NameFor(string profile, string mountPointId) =>
         $"[overwrite] {Sanitize(profile)} — {Sanitize(mountPointId)}";
 
-    public static string PathFor(string modsFolder, string profile, string mountPointId) =>
-        Path.Combine(modsFolder, NameFor(profile, mountPointId));
+    /// <summary>
+    /// The capture folder for this profile and mount point. One created under an earlier, looser
+    /// spelling of the name is kept when it exists, so its captures are not split from new ones.
+    /// </summary>
+    public static string PathFor(string modsFolder, string profile, string mountPointId)
+    {
+        string legacy = LegacyPathFor(modsFolder, profile, mountPointId);
+        return Directory.Exists(legacy) ? legacy : Path.Combine(modsFolder, NameFor(profile, mountPointId));
+    }
+
+    internal static string LegacyPathFor(string modsFolder, string profile, string mountPointId) =>
+        Path.Combine(modsFolder,
+            $"[overwrite] {LegacySanitize(profile)} \u2014 {LegacySanitize(mountPointId)}");
 
     /// <summary>
     /// A name a filesystem will take. A profile is named by the user and a mount point id comes from
     /// a game definition, and neither is under any obligation to be a legal folder name.
     /// </summary>
-    private static string Sanitize(string part)
+    private static string Sanitize(string part) => PortableFileName.Clean(part);
+
+    private static string LegacySanitize(string part)
     {
         foreach (var c in Path.GetInvalidFileNameChars()) part = part.Replace(c, '_');
         return part;

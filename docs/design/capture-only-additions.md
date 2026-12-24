@@ -28,6 +28,19 @@ replaced it, or the game writing its own settings.
   is surveyed as before, and the log says so.
 - The migration only adds. An existing database keeps everything it holds.
 
+## Whose capture folder it is
+
+A capture folder belongs to one profile, by the profile's id, and so does a mount. Both are recorded,
+so renaming a profile, or two profiles with the same name, confuses nothing.
+
+A profile keeps the folder it has for a mount point, whatever its name. A new one takes the profile's
+name, and gains a number when that name belongs to another profile, of any game, or already exists on
+disk. Names that differ only in case are the same name.
+
+What earlier versions recorded has no owner. On upgrade the folder goes to the profile that lists it,
+when only one does. Otherwise the first profile to need it decides, by its list and then by its name,
+and the answer is recorded. A mount recorded without an id is matched by name.
+
 ## Accepted when
 
 Tests over real files show, for a normal unmount and for one recovered after a crash:
@@ -40,5 +53,6 @@ Tests over real files show, for a normal unmount and for one recovered after a c
 - a mount with no recorded names is surveyed as before.
 
 The test of the folder rule fails before the change. In the whole cycle, `game.ini` changed by the
-game needs no decision. Recording the names of 50,000 files adds less than a second to a mount.
+game needs no decision. Recording the names of 50,000 files costs less than a second of processor
+time.
 `eng/ci.sh` passes.

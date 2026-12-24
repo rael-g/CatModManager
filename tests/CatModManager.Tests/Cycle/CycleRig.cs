@@ -32,15 +32,19 @@ internal sealed class CycleRig
     public string Data { get; }
     public string Mods { get; }
     public string Capture { get; }
+    public string AppData => Path.Combine(_root, "app");
 
     public LogService Log { get; }
     public SqliteFileDecisionMemory Decisions { get; }
+    public SqliteProfileService Profiles { get; }
+    public SqliteGameService Games => new(_database);
+    public SqliteOverwriteRegistry Overwrites => new(_database);
     public VfsOrchestrationService Vfs { get; }
 
     private readonly string _root;
     private readonly AppDatabase _database;
 
-    public CycleRig(string root)
+    public CycleRig(string root, Func<IHardlinkStateStore, IFileSystemDriver>? driver = null)
     {
         _root = root;
         GamePath = Path.Combine(root, "game");
@@ -51,12 +55,16 @@ internal sealed class CycleRig
         _database = new AppDatabase(new Support.TempPathService(Path.Combine(root, "app")));
         Log = new LogService(Path.Combine(root, "cmm.log"));
         Decisions = new SqliteFileDecisionMemory(_database);
+        Profiles = new SqliteProfileService(_database);
+        var store = new SqliteHardlinkStateStore(_database);
         Vfs = new VfsOrchestrationService(
             new SimpleConflictResolver(Log),
-            new SqliteHardlinkStateStore(_database),
+            store,
             Log,
+            driverFactory: driver == null ? null : (_, _) => driver(store),
             dispositions: new DispositionApplier(Decisions, Log),
-            overwrites: new SqliteOverwriteRegistry(_database));
+            overwrites: new SqliteOverwriteRegistry(_database),
+            profiles: Profiles);
     }
 
     public async Task CreateGameAsync()
@@ -64,12 +72,16 @@ internal sealed class CycleRig
         var id = await new SqliteGameService(_database).SaveGameAsync(
             new Game { DisplayName = "Cycle Game", BaseDataPath = GamePath, ModsFolderPath = Mods });
         if (id != GameId) throw new InvalidOperationException($"The only game saved got the id {id}.");
+        await Profiles.SaveProfileAsync(new Profile { Name = Profile, GameId = GameId });
 
         Write(Path.Combine(GamePath, "Game.exe"), "the game");
         Write(Path.Combine(Data, Disputed), "original water");
         Write(Path.Combine(Data, "vanilla.esm"), "original content");
         Write(Path.Combine(Data, "game.ini"), "original settings");
     }
+
+    public Task<long> CreateOtherGameAsync() => new SqliteGameService(_database).SaveGameAsync(
+        new Game { DisplayName = "Other Game", BaseDataPath = Path.Combine(_root, "other game") });
 
     /// <summary>Installs as dropping a folder or an archive on the window does, with no layout asked.</summary>
     public async Task InstallModsAsync()
@@ -140,11 +152,19 @@ internal sealed class CycleRig
     }
 
     /// <summary>Leaves the standing mounts as a version that did not record their files would have.</summary>
-    public void ForgetWhatWasThere()
+    public void ForgetWhatWasThere() => RewriteMounts("existing_files = NULL");
+
+    /// <summary>Leaves the standing mounts as a version that did not record a capture folder would have.</summary>
+    public void ForgetWhereCapturesGo() => RewriteMounts("capture_root = ''");
+
+    /// <summary>Leaves the standing mounts as a version that did not record an owner would have.</summary>
+    public void ForgetWhoseItIs() => RewriteMounts("game_id = 0, profile_name = ''");
+
+    private void RewriteMounts(string assignment)
     {
         using var connection = _database.Open();
         using var command = connection.CreateCommand();
-        command.CommandText = "UPDATE mounts SET existing_files = NULL";
+        command.CommandText = "UPDATE mounts SET " + assignment;
         if (command.ExecuteNonQuery() == 0) throw new InvalidOperationException("Nothing is mounted.");
     }
 

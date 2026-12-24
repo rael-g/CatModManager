@@ -35,7 +35,10 @@ public class FakeOverwriteRegistry : IOverwriteRegistry
         Task.FromResult<IReadOnlyDictionary<string, string>>(
             _byGame.TryGetValue(gameId, out var folders) ? folders : new Dictionary<string, string>());
 
-    public Task RegisterAsync(long gameId, string folderPath, string mountPointId)
+    public Task<IReadOnlyList<(string Path, long ProfileId)>> OwnersAsync() =>
+        Task.FromResult<IReadOnlyList<(string Path, long ProfileId)>>([]);
+
+    public Task RegisterAsync(long gameId, string folderPath, string mountPointId, long profileId = 0)
     {
         if (!_byGame.TryGetValue(gameId, out var folders))
             _byGame[gameId] = folders = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -139,6 +142,7 @@ public class MockVfsOrchestrationService : IVfsOrchestrationService
     public MountOwner?      AdoptedOwner { get; set; }
 
     public IReadOnlyList<MountAftermath> PendingReview { get; set; } = [];
+    public Func<MountOwner>? OpenProfile { get; set; }
     public Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) => Task.FromResult(0);
     public int CapturedWhileUnmounting { get; set; }
     public IReadOnlyList<string> EditedInPlace { get; set; } = [];
@@ -212,6 +216,7 @@ public class NullHardlinkStateStore : IHardlinkStateStore
 {
     public virtual void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) { }
     public virtual IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => Array.Empty<HardlinkStateEntry>();
+    public virtual void Replace(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) { }
     public virtual void Clear(string? mountPoint) { }
     public virtual void BeginMount(string mountPoint, DateTime startedAtUtc) { }
     public virtual DateTime? MountStart(string mountPoint) => null;
@@ -246,6 +251,9 @@ public class MemoryHardlinkStateStore : IHardlinkStateStore
             _entries[mountPoint] = list = new List<HardlinkStateEntry>();
         list.AddRange(entries);
     }
+
+    public void Replace(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) =>
+        _entries[mountPoint] = entries.ToList();
 
     public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) =>
         mountPoint == null

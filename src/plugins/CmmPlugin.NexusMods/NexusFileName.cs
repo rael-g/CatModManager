@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
+using CatModManager.PluginSdk;
 
 namespace CmmPlugin.NexusMods;
 
@@ -38,9 +38,7 @@ internal static class NexusFileName
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
 
-        var cleaned = new string(value
-            .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)
-            .ToArray());
+        var cleaned = PortableFileName.Clean(value);
 
         return cleaned.Trim().Trim('.', '-', '_');
     }

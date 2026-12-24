@@ -106,6 +106,8 @@ public class HardlinkDriver : IFileSystemDriver
 
             if (stranded.Count > 0)
                 try { _store.Save(mountPoint, stranded); } catch { /* nothing better to try */ }
+            else if (_store.Load(mountPoint).Count == 0)
+                _store.Clear(mountPoint);
 
             if (ex is UnauthorizedAccessException)
                 throw new IOException(
@@ -194,6 +196,7 @@ public class HardlinkDriver : IFileSystemDriver
 
         var dirsToCheck = new HashSet<string>(PathComparer);
         var failed      = new List<HardlinkStateEntry>();
+        var reasons     = new List<UnrevertedFile>();
 
         var replaced = new HashSet<string>(PathComparer);
 
@@ -222,9 +225,10 @@ public class HardlinkDriver : IFileSystemDriver
                     TryClearHidden(e.DestPath);
                 }
             }
-            catch
+            catch (Exception ex)
             {
                 failed.Add(e);
+                reasons.Add(new UnrevertedFile(e.RelPath, ex.Message));
                 continue;
             }
 
@@ -257,15 +261,9 @@ public class HardlinkDriver : IFileSystemDriver
             return;
         }
 
-        if (_mountPoint != null)
-        {
-            _store.Clear(_mountPoint);
-            _store.Save(_mountPoint, failed);
-        }
+        if (_mountPoint != null) _store.Replace(_mountPoint, failed);
 
-        throw new IOException(
-            $"{failed.Count} of {entries.Count} file(s) could not be reverted; " +
-            $"first: '{failed[0].DestPath}'");
+        throw new UnrevertedFilesException(_mountPoint ?? "", entries.Count, reasons);
     }
 
     private static void CollectAncestors(string path, HashSet<string> into)
@@ -358,7 +356,11 @@ public class HardlinkDriver : IFileSystemDriver
         return Path.Combine(_backupRoot, rel);
     }
 
-    public void Dispose() => Unmount();
+    public void Dispose()
+    {
+        // Unmount on a driver with nothing mounted takes out every session the store knows.
+        if (_isMounted) Unmount();
+    }
 
     /// <param name="createdDirs">
     /// Destination directories already created. <see cref="Directory.CreateDirectory"/> is a syscall
