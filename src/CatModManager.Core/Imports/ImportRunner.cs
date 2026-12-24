@@ -225,7 +225,11 @@ public sealed class ImportRunner
         mod = mod with
         {
             Folder = same.Folder,
-            Mod = mod.Mod with { Parts = mod.Mod.Parts.Select(p => p with { Installed = true }).ToList() },
+            Mod = mod.Mod with
+            {
+                OfTheGame = true,
+                Parts = mod.Mod.Parts.Select(p => p with { Installed = true }).ToList(),
+            },
         };
         _store.Save(import.Id, mod);
         return mod;
@@ -379,7 +383,7 @@ public sealed class ImportRunner
 
         mine.IsEnabled = true;
         mine.MountPointId = wanted.MountPointId;
-        if (wanted.Groups.Count > 0) mine.SetGroups(wanted.Groups[0], wanted.Groups.Skip(1));
+        if (!wanted.OfTheGame && wanted.Groups.Count > 0) mine.SetGroups(wanted.Groups[0], wanted.Groups.Skip(1));
     }
 
     /// <summary>A mod some of whose packages never arrived is in no profile, and leaves the disk.</summary>

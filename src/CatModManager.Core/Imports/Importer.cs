@@ -189,7 +189,6 @@ public sealed class Importer(
             mod.IsEnabled = true;
             mod.IsPinned = row.Mod.Pinned;
             mod.MountPointId = row.Mod.MountPointId;
-            if (row.Mod.Groups.Count > 0) mod.SetGroups(row.Mod.Groups[0], row.Mod.Groups.Skip(1));
             enabled.Add(mod);
             mods[i] = new Planned(row with { Folder = mod.ModRootPath, Done = true }, existing);
         }

@@ -400,6 +400,30 @@ public sealed class ImportRunnerTests : IDisposable
         Assert.Equal(added.Id, (await _profiles.LoadProfileAsync(profile))!.Mods.Single().MountPointId);
     }
 
+    [Fact]
+    public async Task AModTheGameHasKeepsItsGroups()
+    {
+        var a = Package("a", _game.DownloadsFolderPath);
+        var first = await Import("first", Mod("a", a.Entry) with { Groups = ["Mine"] });
+
+        var second = await Import("second", Mod("a", a.Entry) with { Groups = ["Theirs"] });
+
+        Assert.Equal("Mine", (await _profiles.LoadProfileAsync(second))!.Mods.Single().Group);
+        Assert.Equal("Mine", (await _profiles.LoadProfileAsync(first))!.Mods.Single().Group);
+    }
+
+    [Fact]
+    public async Task AModAnotherImportInstalledKeepsItsGroups()
+    {
+        var missing = Package("m");
+        await Import("first", Mod("m", missing.Entry) with { Groups = ["Mine"] });
+        var second = await Import("second", Mod("m", missing.Entry) with { Groups = ["Theirs"] });
+
+        await Give("m", missing.Path);
+
+        Assert.Equal("Mine", (await _profiles.LoadProfileAsync(second))!.Mods.Single().Group);
+    }
+
     private sealed class Host(IProfileService profiles) : IImportHost
     {
         public bool Dies { get; set; }

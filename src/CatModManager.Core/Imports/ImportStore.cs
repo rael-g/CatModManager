@@ -23,6 +23,9 @@ public sealed record ImportMod
     public string Version { get; init; } = "";
     public IReadOnlyList<string> Groups { get; init; } = [];
     public bool Pinned { get; init; }
+
+    /// <summary>The game had it, so its groups, which are the game's, are left as they are.</summary>
+    public bool OfTheGame { get; init; }
     public string? MountPointId { get; init; }
 
     /// <summary>In the order they are installed. A mod the game already had has none.</summary>
