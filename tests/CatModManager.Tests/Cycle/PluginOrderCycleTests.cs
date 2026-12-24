@@ -411,6 +411,39 @@ public sealed class PluginOrderCycleTests : IDisposable
         Assert.Equal("c a b", Shown);
     }
 
+    [AvaloniaFact]
+    public async Task AChangeThatCannotBeWrittenChangesNothing()
+    {
+        await SetUpAsync();
+        await StartAsync();
+        await EnableEveryModAsync();
+        var stored = _data.AllOf(Open)["bethesda-tools"]["order"];
+        Directory.CreateDirectory(PluginsTxt);
+
+        Toggle("b.esp");
+
+        Assert.Equal("a b c", Shown);
+        Assert.Equal(stored, _data.AllOf(Open)["bethesda-tools"]["order"]);
+        Assert.Contains("could not be written", _tab.Status);
+    }
+
+    [AvaloniaFact]
+    public async Task APrefixThatIsNotThereWritesNothingAndWarnsOfNothing()
+    {
+        await SetUpAsync();
+        Directory.Delete(Path.Combine(Prefix, "drive_c"), true);
+        await StartAsync();
+        await EnableEveryModAsync();
+
+        Assert.True((await _app.Vfs.MountAsync()).IsSuccess);
+
+        Assert.Equal("Mounted.", _app.Vfs.StatusMessage);
+        Assert.False(Directory.Exists(Path.Combine(Prefix, "drive_c")));
+        Assert.Empty(_data.AllOf(Open));
+        Assert.Empty(_settings.Stored);
+        Assert.True((await _app.Vfs.UnmountAsync()).IsSuccess);
+    }
+
     private sealed class Fails : IVfsLifecycleHook
     {
         public Task OnBeforeMountAsync(MountInfo info) => throw new IOException("no");
