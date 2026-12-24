@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 namespace CmmPlugin.NexusMods;
 
 /// <summary>
-/// Manages nexus.db — owns the tracks and downloads tables for this plugin.
+/// Manages nexus.db: owns the settings and tracks tables for this plugin.
 /// </summary>
 public class NexusDatabase
 {
@@ -12,10 +12,12 @@ public class NexusDatabase
 
     public NexusDatabase(string appDataPath)
     {
-        _dbPath = Path.Combine(appDataPath, "nexus.db");
+        _dbPath = System.IO.Path.Combine(appDataPath, "nexus.db");
         Directory.CreateDirectory(appDataPath);
         Initialize();
     }
+
+    public string Path => _dbPath;
 
     public string? GetSetting(string key)
     {
@@ -63,19 +65,6 @@ public class NexusDatabase
                 version             TEXT    NOT NULL,
                 game_domain         TEXT    NOT NULL,
                 source_archive_path TEXT
-            );
-            CREATE TABLE IF NOT EXISTS downloads (
-                id           INTEGER PRIMARY KEY AUTOINCREMENT,
-                profile_name TEXT    NOT NULL,
-                mod_name     TEXT    NOT NULL,
-                file_name    TEXT    NOT NULL,
-                local_path   TEXT    NOT NULL,
-                mod_id       INTEGER NOT NULL,
-                file_id      INTEGER NOT NULL,
-                game_domain  TEXT    NOT NULL,
-                version      TEXT    NOT NULL,
-                category     TEXT    NOT NULL,
-                has_failed   INTEGER NOT NULL DEFAULT 0
             );
             """;
         cmd.ExecuteNonQuery();

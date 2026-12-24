@@ -1,0 +1,38 @@
+using System;
+
+namespace CatModManager.PluginSdk;
+
+public enum DownloadState
+{
+    Queued,
+    Running,
+    WaitingForUser,
+    Completed,
+    Failed,
+    Cancelled,
+    Interrupted,
+    Removed,
+}
+
+/// <summary>One entry of the download list, as it was when it was handed over.</summary>
+public sealed record DownloadItem(long Id, long GameId, string Source, string Reference)
+{
+    /// <summary>The reference while the file has no name yet.</summary>
+    public string Name { get; init; } = "";
+
+    public string?       FileName { get; init; }
+    public string?       Version  { get; init; }
+    public string?       Group    { get; init; }
+    public DownloadState State    { get; init; }
+
+    /// <summary>0 to 100. Stays at 0 while the size is unknown.</summary>
+    public double Progress { get; init; }
+
+    /// <summary>Why it failed, or the page it waits on.</summary>
+    public string? Message { get; init; }
+
+    /// <summary>Set only once the file is complete.</summary>
+    public string? FilePath { get; init; }
+
+    public DateTime AddedAt { get; init; }
+}

@@ -15,7 +15,7 @@ internal static class App
 {
     /// <summary>The application over the rig's database, as opening it and waiting for it leaves it.</summary>
     public static async Task<MainWindowViewModel> StartAsync(
-        CycleRig rig, IProfileService? profiles = null, IModScanner? scanner = null)
+        CycleRig rig, AppSessionState? session = null, IProfileService? profiles = null, IModScanner? scanner = null)
     {
         var files = new PhysicalFileService();
         var paths = new TempPathService(rig.AppData);
@@ -27,7 +27,7 @@ internal static class App
             new ModManagementService(files, rig.Log, new LibArchiveExtractor()), new LibArchiveExtractor(),
             processes, rig.Vfs, new GameLaunchService(processes, rig.Log), files, paths, rig.Log,
             new MockConfigService(), supports, new GameDiscoveryService(supports, []),
-            new FakeGlobalToolService(), new AppSessionState(), new MockPluginLoader(),
+            new FakeGlobalToolService(), session ?? new AppSessionState(), new MockPluginLoader(),
             fileDecisions: rig.Decisions, overwrites: rig.Overwrites);
         await app.InitialLoadTask;
 

@@ -36,8 +36,7 @@ public class NexusBrowseWindow : Window
     private const int PageSize = 20;
 
     private readonly NexusApiService      _api             = null!;
-    private readonly NexusDownloadService? _downloadService;
-    private readonly Func<string>?        _getDownloadsFolder;
+    private readonly IDownloads?          _downloads;
     /// <summary>Not readonly: picking a game by hand is what replaces a domain CMM could not supply.</summary>
     private string                        _gameDomain      = null!;
     private int                           _gameId;
@@ -69,15 +68,13 @@ public class NexusBrowseWindow : Window
     public NexusBrowseWindow(
         NexusApiService api,
         string gameDomain,
-        NexusDownloadService? downloadService = null,
-        Func<string>? getDownloadsFolder = null,
+        IDownloads? downloads = null,
         string? cmmGameId = null)
     {
         _api                = api;
         _gameDomain         = gameDomain;
         _gameId             = NexusApiService.GetGameId(gameDomain);
-        _downloadService    = downloadService;
-        _getDownloadsFolder = getDownloadsFolder;
+        _downloads          = downloads;
         _cmmGameId          = cmmGameId;
 
         Title                 = $"Browse Nexus Mods — {gameDomain}";
@@ -665,7 +662,7 @@ public class NexusBrowseWindow : Window
         };
         btnPanel.Children.Add(openBtn);
 
-        if (_downloadService != null)
+        if (_downloads != null)
         {
             var dlBtn = MakeBtn("⬇ Download", GreenBrush);
             dlBtn.Click += async (_, _) => await QueueBestFileAsync(mod, dlBtn);
@@ -761,7 +758,7 @@ public class NexusBrowseWindow : Window
         };
         btnPanel.Children.Add(openBtn);
 
-        if (_downloadService != null && _api.HasApiKey && !string.IsNullOrEmpty(col.DownloadLink))
+        if (_downloads != null && _api.HasApiKey)
         {
             var dlBtn = MakeBtn("⬇ Download", GreenBrush);
             dlBtn.Click += async (_, _) => await QueueCollectionAsync(col, dlBtn);
@@ -796,15 +793,8 @@ public class NexusBrowseWindow : Window
 
         try
         {
-            var url = await _api.GetCollectionDownloadUrlAsync(col.DownloadLink);
-            if (url == null)
-            {
-                SetStatus("Collection download failed — check your API key.");
-                return;
-            }
-
-            var folder = _getDownloadsFolder?.Invoke() ?? System.IO.Path.GetTempPath();
-            _downloadService!.QueueCollectionDownload(col.Name, col.Slug, col.Revision, url, folder);
+            await _downloads!.Enqueue([new DownloadRequest(NexusDownloadSource.SourceId,
+                NexusReference.Collection(_gameDomain, col.Slug, col.Revision)) { Name = col.Name }]);
 
             SetStatus($"Queued collection: {col.Name} — see the Downloads tab.");
         }
@@ -816,9 +806,7 @@ public class NexusBrowseWindow : Window
 
     /// <summary>
     /// Gives a button back after the call it was waiting on. Nothing here follows a download once it
-    /// is queued, so a button left saying "Queued" would keep saying it whatever became of the
-    /// download — including the Premium refusal, which drops the entry entirely. The Downloads tab is
-    /// what tracks a download; this button only starts one.
+    /// is queued, so this button only starts one.
     /// </summary>
     private static void Restore(Button btn, string label)
     {
@@ -846,10 +834,13 @@ public class NexusBrowseWindow : Window
                 return;
             }
 
-            var folder = _getDownloadsFolder?.Invoke() ?? System.IO.Path.GetTempPath();
-            _downloadService!.QueueDownloadDirect(
-                mod.GameDomain, mod.ModId, main.FileId,
-                mod.Name, folder, mod.Version, mod.CategoryName);
+            await _downloads!.Enqueue([new DownloadRequest(NexusDownloadSource.SourceId,
+                NexusReference.Mod(mod.GameDomain, mod.ModId, main.FileId))
+            {
+                Name = mod.Name,
+                Version = mod.Version.Length > 0 ? mod.Version : null,
+                Group = mod.CategoryName.Length > 0 ? mod.CategoryName : null
+            }]);
 
             SetStatus($"Queued: {mod.Name} — see the Downloads tab.");
         }

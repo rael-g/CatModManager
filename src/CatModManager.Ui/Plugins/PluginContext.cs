@@ -12,6 +12,7 @@ public class PluginContext : IPluginContext
     public IArchiveExtractor ArchiveExtractor { get; }
     public string           AppDataPath { get; }
     public IPluginSettings  Settings    { get; }
+    public IDownloads       Downloads   { get; }
 
     public PluginContext(
         IPluginLogger    log, 
@@ -20,7 +21,8 @@ public class PluginContext : IPluginContext
         IModManagerState state, 
         IArchiveExtractor extractor,
         ICatPathService  pathService,
-        IPluginSettings  settings)
+        IPluginSettings  settings,
+        IDownloads       downloads)
     {
         Log              = log;
         Events           = events;
@@ -29,5 +31,6 @@ public class PluginContext : IPluginContext
         ArchiveExtractor = extractor;
         AppDataPath      = pathService.BaseDataPath;
         Settings         = settings;
+        Downloads        = downloads;
     }
 }

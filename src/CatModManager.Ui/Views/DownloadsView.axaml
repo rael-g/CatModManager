@@ -1,0 +1,92 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CatModManager.Ui.ViewModels"
+             x:Class="CatModManager.Ui.Views.DownloadsView"
+             x:DataType="vm:DownloadsViewModel">
+
+    <Grid Background="{DynamicResource ContentBg}" RowDefinitions="Auto, Auto, Auto, *">
+
+        <Border Grid.Row="0" Background="{DynamicResource SidebarBg}" BorderBrush="{DynamicResource BorderColor}"
+                BorderThickness="0,0,0,1" IsVisible="{Binding StatusViews.Count}">
+            <ItemsControl ItemsSource="{Binding StatusViews}"/>
+        </Border>
+
+        <TextBlock Grid.Row="1" IsVisible="{Binding RunsElsewhere}" Margin="16,12,16,0" TextWrapping="Wrap"
+                   FontSize="12" Foreground="{DynamicResource StatusWarning}"
+                   Text="The downloads run in the CatModManager that is already open. Close it to manage them here."/>
+
+        <Border Grid.Row="2" IsVisible="{Binding ShowBatch}" BorderBrush="{DynamicResource BorderColor}"
+                BorderThickness="0,0,0,1" Padding="16,8">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                    <Button Classes="cmm-outline" FontSize="11" Content="{Binding PauseText}"
+                            Command="{Binding TogglePauseCommand}"/>
+                    <Button Classes="cmm-danger-outline" FontSize="11" Content="Cancel waiting"
+                            Command="{Binding CancelBatchCommand}"/>
+                </StackPanel>
+                <TextBlock Text="{Binding BatchText}" VerticalAlignment="Center" TextWrapping="Wrap"
+                           FontSize="12" Foreground="{DynamicResource TextMuted}"/>
+            </DockPanel>
+        </Border>
+
+        <TextBlock Grid.Row="3" IsVisible="{Binding IsEmpty}" Margin="16,24" VerticalAlignment="Top"
+                   FontSize="12" Foreground="{DynamicResource TextSubtle}" TextWrapping="Wrap"
+                   Text="{Binding EmptyText}"/>
+
+        <!-- The list scrolls by itself: inside a ScrollViewer it would build every row. -->
+        <ListBox Grid.Row="3" IsVisible="{Binding !IsEmpty}" ItemsSource="{Binding Rows}" Padding="16,12"
+                 Background="Transparent" BorderThickness="0"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.Styles>
+                <Style Selector="ListBoxItem">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                </Style>
+            </ListBox.Styles>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:DownloadRow">
+                    <Border Background="{DynamicResource SidebarHeaderBg}" BorderBrush="{DynamicResource BorderColor}"
+                            BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,8">
+                        <Grid ColumnDefinitions="*, Auto">
+                            <StackPanel Spacing="3">
+                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Details}" FontSize="10" TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextSubtle}"/>
+                                <TextBlock Text="{Binding StateText}" FontSize="11"
+                                           Foreground="{DynamicResource TextMuted}"/>
+                                <TextBlock Text="{Binding Failure}" FontSize="11" TextWrapping="Wrap"
+                                           IsVisible="{Binding Failure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           Foreground="{DynamicResource StatusDanger}"/>
+                                <TextBlock IsVisible="{Binding IsWaiting}" FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource StatusWarning}"
+                                           Text="Click download on the page that was opened. Open page shows it again."/>
+                                <ProgressBar IsVisible="{Binding IsRunning}" Value="{Binding Progress}"
+                                             Maximum="100" Height="4" MinHeight="4"/>
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0"
+                                        VerticalAlignment="Center">
+                                <Button Classes="cmm-primary" FontSize="11" Content="Install"
+                                        IsVisible="{Binding CanInstall}" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).InstallCommand}"/>
+                                <Button Classes="cmm-primary" FontSize="11" Content="Open page"
+                                        IsVisible="{Binding CanOpenPage}" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).RetryCommand}"/>
+                                <Button Classes="cmm-outline" FontSize="11" Content="Try again"
+                                        IsVisible="{Binding CanRetry}" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).RetryCommand}"/>
+                                <Button Classes="cmm-outline" FontSize="11" Content="Cancel"
+                                        IsVisible="{Binding CanCancel}" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).CancelCommand}"/>
+                                <Button Classes="cmm-subtle" FontSize="11" Content="Remove"
+                                        IsVisible="{Binding CanRemove}" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).RemoveCommand}"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </Grid>
+</UserControl>

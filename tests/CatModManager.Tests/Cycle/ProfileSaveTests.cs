@@ -152,23 +152,6 @@ public sealed class ProfileSaveTests : IDisposable
     }
 
     [AvaloniaFact]
-    public async Task AChangeMadeWhileTheSwitchIsBeingConfirmedStaysWhereItWasWhenTheAnswerIsNo()
-    {
-        await StartAsync();
-        _app.ProfileManager.ConfirmProfileChange = async _ =>
-        {
-            RemoveTheMod();
-            await _app.ProfileManager.SaveProfile();
-            return false;
-        };
-
-        Assert.False(await _app.ProfileManager.SwitchToAsync(_other));
-
-        Assert.Empty(await EnabledAsync(_shown));
-        Assert.Equal(["Fire"], await EnabledAsync(_other));
-    }
-
-    [AvaloniaFact]
     public async Task ClosingWaitsForTheSavesAlreadyAsked()
     {
         await StartAsync();
@@ -230,7 +213,7 @@ public sealed class ProfileSaveTests : IDisposable
         });
 
         _profiles = new GatedProfileService(_rig.Profiles);
-        _app = await App.StartAsync(_rig, _profiles);
+        _app = await App.StartAsync(_rig, profiles: _profiles);
         Assert.Equal(_shown, _app.ProfileManager.CurrentProfile?.Id);
     }
 

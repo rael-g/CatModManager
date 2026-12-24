@@ -29,7 +29,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
 
     private readonly SemaphoreSlim _lock = new(1, 1);
     private int _suppressionCount;
-    private ProfileSummary? _previousProfile;
     private bool _confirming;
     private OnScreen? _onScreen;
     private int _screensLeft;
@@ -91,13 +90,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
     /// </summary>
     public Func<string, Task<string?>>? RequestRename;
 
-    /// <summary>
-    /// Set by the View to confirm a profile switch. Receives the new profile name.
-    /// Return false to cancel. Only invoked when CheckHasActiveDownloads (set by a plugin) returns true.
-    /// </summary>
-    public Func<string, Task<bool>>? ConfirmProfileChange;
-
-
     [ObservableProperty]
     private ProfileSummary? _currentProfile;
 
@@ -154,19 +146,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
 
     private async Task<bool> ConfirmAndLoadAsync(ProfileSummary profile)
     {
-        if (ConfirmProfileChange != null)
-        {
-            bool ok = await ConfirmProfileChange(profile.Name);
-            if (!ok)
-            {
-                _confirming = true;
-                CurrentProfile     = _previousProfile;
-                ProfileDisplayName = _previousProfile?.Name;
-                _confirming = false;
-                return false;
-            }
-        }
-        _previousProfile = profile;
         await LoadProfileAsync(profile.Id);
         return true;
     }
@@ -414,7 +393,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
 
             CurrentProfile     = AvailableProfiles.FirstOrDefault(p => p.Id == keep);
             ProfileDisplayName = CurrentProfile?.Name;
-            _previousProfile   = CurrentProfile;
         }
     }
 
@@ -470,7 +448,6 @@ public partial class ProfileManagerViewModel : ViewModelBase
                               ?? new ProfileSummary(profileId, p.Name);
                 CurrentProfile     = summary;
                 ProfileDisplayName = p.Name;
-                _previousProfile   = summary;
                 _configService.Current.LastProfileId = profileId;
                 _configService.Save();
             }

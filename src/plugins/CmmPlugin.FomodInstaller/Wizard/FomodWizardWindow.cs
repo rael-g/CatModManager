@@ -49,14 +49,15 @@ public class FomodWizardWindow : Window
     public FomodWizardWindow(
         FomodModuleConfig config, IPluginLogger log, IArchiveExtractor extractor,
         string archivePath = "",
-        System.Collections.Generic.IReadOnlyDictionary<string, byte[]>? previews = null)
+        System.Collections.Generic.IReadOnlyDictionary<string, byte[]>? previews = null,
+        FomodWizardViewModel? preselected = null)
     {
         _log = log;
         _extractor = extractor;
         _archivePath = archivePath;
         _previewBytes = previews ?? new System.Collections.Generic.Dictionary<string, byte[]>();
         _wrapperPrefix = config.WrapperPrefix ?? string.Empty;
-        _vm = new FomodWizardViewModel(config);
+        _vm = preselected ?? new FomodWizardViewModel(config);
 
         Title = $"Install: {config.ModuleName}";
         Width = 640;
