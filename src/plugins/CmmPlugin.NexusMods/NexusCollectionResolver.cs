@@ -34,9 +34,6 @@ public record ResolvedCollection(IReadOnlyList<ResolvedCollectionMod> Mods, bool
 ///  1. GraphQL (v2, no API key) — modId + fileId + current names for every mod.
 ///  2. collection.json inside the collection archive (v1, needs the NXM key) — phase ordering and
 ///     FOMOD choices. Optional: if it can't be fetched or parsed, GraphQL curator order is used.
-///
-/// Extracted from NexusDownloadService: this is pure API/JSON work with no UI or transfer state,
-/// which makes it the one part of the collection flow that can be reasoned about on its own.
 /// </summary>
 public class NexusCollectionResolver
 {
@@ -162,17 +159,17 @@ public class NexusCollectionResolver
         if (choices == null || !string.Equals(choices.Type, "fomod", StringComparison.OrdinalIgnoreCase))
             return null;
 
-        var preset = new FomodPreset();
-        foreach (var option in choices.Options)
+        return new FomodPreset
         {
-            var group = new FomodPresetGroup { GroupName = option.Name };
-            foreach (var choice in option.Choices)
+            Steps = choices.Options.Select(step => new FomodPresetStep
             {
-                group.SelectedNames.Add(choice.Name);
-                group.SelectedIndices.Add(choice.Idx);
-            }
-            preset.Groups.Add(group);
-        }
-        return preset;
+                Name   = step.Name,
+                Groups = step.Groups.Select(group => new FomodPresetGroup
+                {
+                    Name    = group.Name,
+                    Options = group.Choices.Select(c => new FomodPresetOption(c.Idx, c.Name)).ToList()
+                }).ToList()
+            }).ToList()
+        };
     }
 }

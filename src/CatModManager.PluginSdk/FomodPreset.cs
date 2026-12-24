@@ -3,21 +3,27 @@ using System.Collections.Generic;
 namespace CatModManager.PluginSdk;
 
 /// <summary>
-/// Pre-selected FOMOD installer choices, typically sourced from a Nexus Collection manifest.
-/// Allows the installer to auto-apply selections without showing the wizard UI.
+/// Choices of a FOMOD installer made ahead of time. A step, a group and an option are found by
+/// position when the name there agrees, else by name when only one has it. When one cannot be found
+/// the user is asked, with the others already selected.
 /// </summary>
 public class FomodPreset
 {
+    public List<FomodPresetStep> Steps { get; set; } = new();
+}
+
+public class FomodPresetStep
+{
+    public string Name { get; set; } = string.Empty;
     public List<FomodPresetGroup> Groups { get; set; } = new();
 }
 
-/// <summary>Preset selections for one FOMOD group (identified by its name in ModuleConfig.xml).</summary>
 public class FomodPresetGroup
 {
-    public string       GroupName        { get; set; } = string.Empty;
-    /// <summary>Plugin names selected within this group (primary match).</summary>
-    public List<string> SelectedNames    { get; set; } = new();
-    /// <summary>Plugin indices selected within this group (fallback when names don't match).</summary>
-    public List<int>    SelectedIndices  { get; set; } = new();
+    public string Name { get; set; } = string.Empty;
+    /// <summary>The selected options. None empties the group, where its type allows that.</summary>
+    public List<FomodPresetOption> Options { get; set; } = new();
 }
 
+/// <param name="Index">Position of the option in its group.</param>
+public record FomodPresetOption(int Index, string Name);

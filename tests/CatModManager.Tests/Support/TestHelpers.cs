@@ -39,6 +39,6 @@ public class MockCatPathService : ICatPathService
 
 public class MockPluginLoader : CatModManager.Ui.Plugins.PluginLoader
 {
-    public MockPluginLoader() : base(null!, null!, null!, null!, null!, null!, null!, null!) { }
+    public MockPluginLoader() : base(null!, null!, null!, null!, null!, null!, null!, null!, null!) { }
     public override System.Threading.Tasks.Task ShutdownAllAsync() => System.Threading.Tasks.Task.CompletedTask;
 }

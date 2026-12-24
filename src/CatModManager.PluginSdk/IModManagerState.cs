@@ -40,7 +40,7 @@ public interface IModManagerState
     /// </summary>
     string?                 WinePrefixPath      { get; }
 
-    /// <summary>Nexus Mods game domain (e.g. "skyrimspecialedition"). Used by the NexusMods plugin for Browse.</summary>
+    /// <summary>The domain of the game on its mod site (e.g. "skyrimspecialedition"), from its definition.</summary>
     string?                 NexusDomain         { get; }
     string?                 CurrentProfileName  { get; }
 
@@ -213,38 +213,7 @@ public interface IModManagerState
     /// </summary>
     Task InstallModAsync(string path);
 
-    /// <summary>Requests CMM to install the given archive as a mod.</summary>
-    void RequestInstallMod(string archivePath);
-
-    /// <summary>
-    /// Requests CMM to install the given archive as a mod, supplying pre-selected FOMOD choices
-    /// so the installer can auto-apply them without showing the wizard UI.
-    /// </summary>
-    void RequestInstallMod(string archivePath, FomodPreset? fomodPreset);
-
-    /// <summary>
-    /// Answers, for the next install, which folder it belongs in. A path means overwrite that mod;
-    /// null means this is a new mod, however its name reads. Consumed (cleared) after use.
-    ///
-    /// Answering at all is what matters: without one, CMM falls back to matching the suggested name
-    /// against the installed mods, and one Nexus page's main and optional files are spelled the same.
-    /// A plugin that recognises the archive knows better and must say so either way.
-    /// </summary>
-    void SetInstallFolderHint(string? existingFolderPath);
-
-    /// <summary>
-    /// Registers a callback that returns true when there are active downloads in progress.
-    /// Used by CMM to warn the user before switching profiles mid-download.
-    /// </summary>
-    void SetActiveDownloadCheck(Func<bool> check);
-
-    /// <summary>
-    /// Registers a name for archives the plugin knows about, asked before the install dialog opens
-    /// and given the archive's path. Returning null leaves the file name standing.
-    ///
-    /// It is a suggestion: the user sees it in the dialog and can type over it, and what they type
-    /// is what the mod is called.
-    /// </summary>
-    void SetModNameSuggester(Func<string, string?> suggest);
+    /// <summary>Requests CMM to install what the request describes.</summary>
+    void RequestInstallMod(InstallRequest request);
 }
 

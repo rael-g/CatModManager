@@ -7,12 +7,14 @@ using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
+using CatModManager.Core.Services.Downloads;
 using CatModManager.Core.Vfs;
 using CatModManager.VirtualFileSystem;
 using CatModManager.PluginSdk;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.IO;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 
@@ -51,13 +53,13 @@ public partial class App : Application
     {
         var pathService = services.GetRequiredService<ICatPathService>();
         var uiHost      = services.GetRequiredService<UiExtensionHost>();
-        var eventBus    = services.GetRequiredService<IEventBus>();
 
         var loader         = services.GetRequiredService<PluginLoader>();
         var pluginBrowserVm = services.GetRequiredService<PluginBrowserViewModel>();
         pluginBrowserVm.SetPluginLoader(loader);
 
         CatModManager.Ui.Views.BuiltinUi.Register(uiHost, services.GetRequiredService<IModManagerState>(),
+            services.GetRequiredService<IDownloads>(),
             () => services.GetRequiredService<MainWindowViewModel>(),
             services.GetRequiredService<IPluginLogger>());
         loader.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins"));
@@ -68,16 +70,45 @@ public partial class App : Application
         foreach (var tab    in uiHost.WorkspaceTabs)           vm.WorkspaceTabs.Add(tab);
         foreach (var action in uiHost.SidebarActionsObservable) vm.SidebarActions.Add(action);
 
-        string? pendingNxm = Program.ConsumePendingNxmArg();
-        if (pendingNxm != null)
-            eventBus.Publish(new CatModManager.PluginSdk.NxmLinkEvent(pendingNxm));
+        var downloads = services.GetRequiredService<DownloadService>();
+        var log       = services.GetRequiredService<ILogService>();
+        var session   = services.GetRequiredService<AppSessionState>();
 
-        Program.NxmReceived += nxm =>
+        session.DescribeDownload        = downloads.Describe;
+        session.ReadHasRunningDownloads = () => downloads.HasRunning;
+        session.StopDownloads           = downloads.Shutdown;
+        session.SessionChanged         += () => _ = Logged(downloads.GamesChanged(), log);
+        _ = Logged(OpenToLinks(vm, downloads), log);
+
+        void Receive(string link) => _ = Logged(downloads.ReceiveLink(link), log);
+
+        if (Program.ConsumePendingLink() is { } pending) Receive(pending);
+
+        Program.LinkReceived += link =>
         {
-            eventBus.Publish(new CatModManager.PluginSdk.NxmLinkEvent(nxm));
+            Receive(link);
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
                 desktop.MainWindow?.Activate();
         };
+    }
+
+    private static HttpClient DownloadClient()
+    {
+        var client = new HttpClient();
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("CatModManager");
+        return client;
+    }
+
+    private static async Task OpenToLinks(MainWindowViewModel vm, DownloadService downloads)
+    {
+        try { await vm.InitialLoadTask; }
+        finally { downloads.GamesLoaded(); }
+    }
+
+    private static async Task Logged(Task work, ILogService log)
+    {
+        try { await work; }
+        catch (Exception ex) { log.LogError("The downloads failed", ex); }
     }
 
     private void ConfigureServices(IServiceCollection services)
@@ -147,6 +178,19 @@ public partial class App : Application
         services.AddSingleton<AppSessionState>();
         services.AddSingleton<IModManagerState>(sp =>
             new ModManagerStateAdapter(sp.GetRequiredService<AppSessionState>()));
+        services.AddSingleton<IDownloadStore>(sp => new SqliteDownloadStore(sp.GetRequiredService<AppDatabase>()));
+        services.AddSingleton<IDownloadHost, UiDownloadHost>();
+        services.AddSingleton<DownloadService>(sp => new DownloadService(
+            sp.GetRequiredService<IDownloadStore>(),
+            new FolderDownloadLock(sp.GetRequiredService<ICatPathService>().BaseDataPath),
+            sp.GetRequiredService<IGameService>(),
+            sp.GetRequiredService<IGameSupportService>(),
+            sp.GetRequiredService<UiExtensionHost>().DownloadSources,
+            sp.GetRequiredService<IDownloadHost>(),
+            sp.GetRequiredService<ILogService>(),
+            new SystemClock(),
+            new FileTransfer(DownloadClient())));
+        services.AddSingleton<IDownloads>(sp => new DownloadsAdapter(sp.GetRequiredService<DownloadService>()));
         services.AddSingleton<PluginLoader>(sp => new PluginLoader(
             sp.GetRequiredService<ILogService>(),
             sp.GetRequiredService<IPluginLogger>(),
@@ -155,7 +199,8 @@ public partial class App : Application
             sp.GetRequiredService<IModManagerState>(),
             sp.GetRequiredService<IArchiveExtractor>(),
             sp.GetRequiredService<ICatPathService>(),
-            sp.GetRequiredService<SettingsStores>()));
+            sp.GetRequiredService<SettingsStores>(),
+            sp.GetRequiredService<IDownloads>()));
 
         services.AddSingleton<NuGetPluginService>();
         services.AddSingleton<PluginBrowserViewModel>();

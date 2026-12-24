@@ -113,20 +113,10 @@ public partial class ModInstallationCoordinator : ObservableObject
     }
 
     /// <summary>
-    /// What to call this mod before the user says otherwise: a plugin's answer when it recognises the
-    /// archive, and the file's own name when none does.
-    /// </summary>
-    private string SuggestedName(string sourcePath)
-    {
-        string? suggested = _sessionState.SuggestModName?.Invoke(sourcePath);
-        return string.IsNullOrWhiteSpace(suggested) ? DeriveModName(sourcePath) : suggested;
-    }
-
-    /// <summary>
     /// The mod this install replaces, or null to make a new one.
     ///
-    /// A plugin that recognised the archive decides, because it knows the file's identity and the
-    /// name does not: one Nexus page spells its main file and its optional files the same, and
+    /// A request that says which folder it updates decides, because whoever made it knows the file
+    /// and the name does not: a main file and its optional files are often spelled the same, and
     /// matching on the name alone turns "install the optional patch" into "overwrite the mod".
     /// </summary>
     private static Mod? ExistingModFor(ModLibrary library, string baseName,
@@ -143,7 +133,13 @@ public partial class ModInstallationCoordinator : ObservableObject
             string.Equals(m.Name, baseName, StringComparison.OrdinalIgnoreCase));
     }
 
-    public async Task InstallModAtMountPointAsync(string sourcePath, string? mountPointId)
+    public Task InstallModAtMountPointAsync(string sourcePath, string? mountPointId) =>
+        InstallAsync(sourcePath, mountPointId, order: null);
+
+    public Task InstallAsync(InstallRequest order) =>
+        InstallAsync(order.Path, mountPointId: null, order);
+
+    private async Task InstallAsync(string sourcePath, string? mountPointId, InstallRequest? order)
     {
         var config = _gameConfigProvider();
 
@@ -154,13 +150,15 @@ public partial class ModInstallationCoordinator : ObservableObject
         }
 
         var chosenInstaller = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(sourcePath));
-        string suggestedName = SuggestedName(sourcePath);
-        var hint = _sessionState.ConsumeInstallFolderHint();
+        var request = order ?? _sessionState.DescribeDownload?.Invoke(sourcePath)
+                      ?? new InstallRequest(sourcePath);
+        string suggestedName = string.IsNullOrWhiteSpace(request.Name) ? DeriveModName(sourcePath) : request.Name;
+        (bool Answered, string? Folder) hint = order == null ? (false, null) : (true, order.FolderToUpdate);
 
         var installer = chosenInstaller ?? new LayoutModInstaller(
             AskInstallLayout, Entries, config.EffectiveMountPoints, mountPointId, suggestedName);
 
-        await InstallWithAsync(sourcePath, suggestedName, mountPointId, installer, hint);
+        await InstallWithAsync(request, suggestedName, mountPointId, installer, hint);
     }
 
     /// <summary>
@@ -168,14 +166,15 @@ public partial class ModInstallationCoordinator : ObservableObject
     /// hint names one mod, so it only applies when the installer returns exactly one part.
     /// </summary>
     private async Task InstallWithAsync(
-        string sourcePath,
+        InstallRequest request,
         string suggestedName,
         string? mountPointId,
         IModInstaller installer,
         (bool Answered, string? Folder) hint)
     {
+        string sourcePath = request.Path;
         var ctx = new SimpleInstallContext(_gameConfigProvider().ModsFolderPath!,
-            new LogServiceAdapter(_logService), _sessionState.ConsumePendingPreset());
+            new LogServiceAdapter(_logService), request.FomodPreset);
 
         InstallResult? result;
         try { result = await installer.InstallAsync(sourcePath, ctx); }
@@ -203,7 +202,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         if (result.Parts.Count > 1) hint = default;
 
         foreach (var part in result.Parts)
-            await InstallOneAsync(sourcePath, part.Name ?? suggestedName, part.FileMapping,
+            await InstallOneAsync(request, part.Name ?? suggestedName, part.FileMapping,
                                   part.MountPointId ?? mountPointId, hint);
     }
 
@@ -212,12 +211,13 @@ public partial class ModInstallationCoordinator : ObservableObject
     /// archive the user split into two roots comes through here twice.
     /// </summary>
     private async Task InstallOneAsync(
-        string sourcePath,
+        InstallRequest request,
         string baseName,
         FileMapping mapping,
         string? mountPointId,
         (bool Answered, string? Folder) hint)
     {
+        string sourcePath = request.Path;
         var config  = _gameConfigProvider();
         var library = _libraryProvider();
         string targetBaseDir = config.ModsFolderPath!;
@@ -323,6 +323,9 @@ public partial class ModInstallationCoordinator : ObservableObject
             targetMod.ModRootPath = installedPath;
 
             _sessionState.NotifyModInstalled(targetMod, sourcePath);
+
+            if (!string.IsNullOrEmpty(request.Version)) targetMod.Version = request.Version;
+            if (!string.IsNullOrEmpty(request.Group)) targetMod.Group = request.Group;
 
             targetMod.IsInstalling = false;
             

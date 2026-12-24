@@ -17,6 +17,7 @@ public interface IPluginRegistrar
     void RegisterSidebarAction(ISidebarAction action);
     void RegisterModAction(IModActionEntry action);
     void RegisterFolderTarget(IFolderTarget target);
+    void RegisterDownloadSource(IDownloadSource source);
 
     /// <summary>
     /// Replaces every folder previously registered under <paramref name="groupId"/>.

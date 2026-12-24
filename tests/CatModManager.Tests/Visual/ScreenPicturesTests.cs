@@ -8,7 +8,13 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
+using CatModManager.Ui;
+using CatModManager.Ui.ViewModels;
+using CatModManager.Ui.Views;
+using Microsoft.Extensions.DependencyInjection;
+using NSubstitute;
 using SkiaSharp;
 using Xunit;
 
@@ -51,6 +57,17 @@ public class ScreenPicturesTests
             await ScreenSession.ShowsAsync(session.Window, "Open");
             await CompareAsync("main-overrides", session.Window);
 
+            session.SelectTab("WorkspaceTabControl", "DOWNLOADS");
+            await CompareAsync("downloads-empty", session.Window);
+
+            ShowDownloads(session, EveryState());
+            await ScreenSession.ShowsAsync(session.Window, "Interrupted");
+            await CompareAsync("downloads-states", session.Window);
+
+            ShowDownloads(session, ABatchWaitingForAClick());
+            await ScreenSession.ShowsAsync(session.Window, "Waiting for your click");
+            await CompareAsync("downloads-batch", session.Window);
+
             session.SelectTab("WorkspaceTabControl", "MODS");
             await session.SelectModAsync(ScreenFixture.SelectedMod);
 
@@ -78,6 +95,56 @@ public class ScreenPicturesTests
 
         Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
     }
+
+    /// <summary>
+    /// Puts a list made by hand behind the screen: the real service would open pages in a browser.
+    /// </summary>
+    private static void ShowDownloads(ScreenSession session, FakeDownloads downloads)
+    {
+        var tab = session.Find<TabControl>("WorkspaceTabControl").Items.OfType<TabItem>()
+            .Single(t => t.Header as string == "DOWNLOADS");
+        var state = App.Services!.GetRequiredService<IModManagerState>();
+        var source = Substitute.For<IDownloadSource>();
+        source.Id.Returns("picture");
+        source.DisplayName.Returns("Picture Source");
+        source.CreateStatusView().Returns(new TextBlock { Text = "Picture Source: signed in", Margin = new(16, 10) });
+        downloads.SourceList.Add(source);
+
+        tab.Content = new DownloadsView
+        {
+            DataContext = new DownloadsViewModel(state, downloads, Substitute.For<IPluginLogger>())
+        };
+    }
+
+    private static long OpenGameId() =>
+        App.Services!.GetRequiredService<IModManagerState>().Games.Single(g => g.IsOpen).Id;
+
+    private static FakeDownloads EveryState()
+    {
+        var game = OpenGameId();
+        var downloads = new FakeDownloads();
+        downloads.Add(1, DownloadState.Completed, game, name: "Finished Textures");
+        downloads.Add(2, DownloadState.Failed, game, name: "Broken Meshes",
+            message: "The server sent nothing for 60 seconds.");
+        downloads.Add(3, DownloadState.Cancelled, game, name: "Unwanted Sounds");
+        downloads.Add(4, DownloadState.Interrupted, game, name: "Half Way Patch");
+        downloads.Add(5, DownloadState.Running, game, progress: 42, name: "Big Overhaul");
+        downloads.Add(6, DownloadState.WaitingForUser, game, message: "https://example.invalid/6",
+            name: "Clicked For Armour");
+        downloads.Add(7, DownloadState.Queued, game, name: "Next Weapons");
+        return downloads;
+    }
+
+    private static FakeDownloads ABatchWaitingForAClick()
+    {
+        var game = OpenGameId();
+        var downloads = new FakeDownloads();
+        downloads.Add(1, DownloadState.WaitingForUser, game, message: "https://example.invalid/1", name: "First Mod");
+        for (var id = 2; id <= 12; id++) downloads.Add(id, DownloadState.Queued, game);
+        return downloads;
+    }
+
+    private static App App => (App)Avalonia.Application.Current!;
 
     private static Task ExpandFilesAsync(ScreenSession session, string leaf) =>
         ScreenSession.UntilAsync(() =>

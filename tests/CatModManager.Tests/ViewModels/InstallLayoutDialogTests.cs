@@ -186,7 +186,7 @@ public class InstallLayoutDialogTests
     public async Task ThePluginsNameIsWhatTheDialogOffers()
     {
         await using var world = new InstallWorld();
-        world.Session.SetModNameSuggester(_ => "SkyrimSE Re-Engaged ENB");
+        world.Session.DescribeDownload = path => new InstallRequest(path) { Name = "SkyrimSE Re-Engaged ENB" };
 
         InstallLayoutRequest? seen = null;
         world.Answer = r => { seen = r; return new InstallLayoutChoice("", r.SuggestedName); };

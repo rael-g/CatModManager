@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Tests.Support;
+using CatModManager.Ui.Plugins;
 using Xunit;
 
 namespace CatModManager.Tests.Cycle;
@@ -90,6 +91,23 @@ public sealed class UnfinishedUnmountTests : IDisposable
 
         Assert.StartsWith(Said, told);
         Assert.True(screen.Coordinator.IsVfsMounted);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task DownloadsStopOnlyWhenTheWindowIsGoing(bool closeAnyway)
+    {
+        var (_, deployed) = await MountedAsync();
+        var stopped = false;
+        var session = new AppSessionState { StopDownloads = () => { stopped = true; return Task.CompletedTask; } };
+        var app = await App.StartAsync(new CycleRig(_root), session);
+        app.Vfs.ConfirmCloseAfterFailedUnmount = _ => Task.FromResult(closeAnyway);
+
+        using (new Stuck(deployed.Data))
+            Assert.Equal(closeAnyway, await app.Shutdown());
+
+        Assert.Equal(closeAnyway, stopped);
     }
 
     /// <summary>Two mount points up, each with one file in a folder of its own.</summary>

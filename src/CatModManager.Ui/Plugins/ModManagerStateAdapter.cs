@@ -142,18 +142,6 @@ public class ModManagerStateAdapter : IModManagerState
         else change();
     }
 
-    public void RequestInstallMod(string archivePath) =>
-        _state.RequestInstall(archivePath);
-
-    public void RequestInstallMod(string archivePath, FomodPreset? fomodPreset) =>
-        _state.RequestInstall(archivePath, fomodPreset);
-
-    public void SetInstallFolderHint(string? existingFolderPath) =>
-        _state.SetInstallFolderHint(existingFolderPath);
-
-    public void SetActiveDownloadCheck(Func<bool> check) =>
-        _state.SetActiveDownloadCheck(check);
-
-    public void SetModNameSuggester(Func<string, string?> suggest) =>
-        _state.SetModNameSuggester(suggest);
+    public void RequestInstallMod(InstallRequest request) =>
+        _state.RequestInstall(request);
 }
