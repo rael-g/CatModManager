@@ -228,9 +228,11 @@ public sealed class UpdatingModsTests : IDisposable
             return answers[^1].Task;
         };
 
-        var first = ArriveAsync(1, ("a", "1"));
-        var second = ArriveAsync(2, ("b", "2"));
-        var third = ArriveAsync(3, ("c", "3"));
+        await _games.SaveGameAsync(new Game { DisplayName = "Game" });
+
+        var first = Install(1, "a");
+        var second = Install(2, "b");
+        var third = Install(3, "c");
         await UntilAsync(() => answers.Count == 1);
         await first;
         Assert.Single(answers);
@@ -241,6 +243,10 @@ public sealed class UpdatingModsTests : IDisposable
         await third;
 
         Assert.Equal(["c=3"], Tree(Assert.Single(_library.AllMods).ModRootPath));
+
+        // Straight to the installer, so that the three reach the question in this order.
+        Task Install(int version, string name) =>
+            _installer.InstallAsync(new InstallRequest(Package(version, (name, version.ToString()))) { Name = "Mod" });
     }
 
     [AvaloniaFact]
