@@ -21,7 +21,7 @@ public sealed class GatedModManagementService(IModManagementService inner) : IMo
     public async Task<string> InstallModFromMappingAsync(
         string archivePath, string modName, string targetBaseDir, FileMapping fileMapping,
         string? overrideTargetPath = null, IProgress<double>? progress = null, CancellationToken ct = default,
-        ICollection<FileMove>? copied = null, bool keepSpelling = false)
+        ICollection<FileMove>? copied = null, OverMod? over = null)
     {
         _reached.TrySetResult();
         await _held.Task;

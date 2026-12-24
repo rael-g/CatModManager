@@ -100,9 +100,10 @@ public sealed class UpdatingModsTests : IDisposable
     [AvaloniaFact]
     public async Task AFailedUpdateDeletesNothing()
     {
-        var mod = await InstallVersionAsync(1, ("dropped", "d"), ("name", "a file"));
+        var mod = await InstallVersionAsync(1, ("dropped", "d"));
+        _host.RegisterPostInstallStage(new FailsMidway());
 
-        await UpdateAsync(mod, 2, ("added", "a"), ("name/inside", "a folder"));
+        await UpdateAsync(mod, 2, ("added", "a"));
 
         Assert.NotNull(_library.AllMods.Single().InstallError);
         Assert.Contains("dropped=d", Tree(mod));
@@ -326,6 +327,60 @@ public sealed class UpdatingModsTests : IDisposable
         Assert.Equal(["joined=j", "new=n", "old=o"], Tree(mod));
     }
 
+    [AvaloniaFact]
+    public async Task TheLogNamesEachEditedFileTheUpdateOverwrites()
+    {
+        var mod = await InstallVersionAsync(1, ("data/edited.ini", "packed"), ("plain.ini", "packed"));
+        Write(mod, "data/edited.ini", "edited by hand");
+
+        await UpdateAsync(mod, 2, ("data/edited.ini", "new"), ("plain.ini", "new"));
+
+        Assert.Equal(["data/", "data/edited.ini=new", "plain.ini=new"], Tree(mod));
+        Assert.Contains(_lines, line => line.Contains(
+            @"replaced 'data\edited.ini', which had been changed since it was installed."));
+        Assert.DoesNotContain(_lines, line => line.Contains("plain.ini"));
+    }
+
+    [AvaloniaFact]
+    public async Task AFileThatOnlyChangedCaseKeepsOneSpellingEvenWhenEdited()
+    {
+        var mod = await InstallVersionAsync(1, ("Meshes/Case.nif", "packed"), ("Meshes/gone.nif", "g"));
+        Write(mod, "Meshes/Case.nif", "edited by hand");
+        Write(mod, "Meshes/mine.txt", "mine");
+
+        await UpdateAsync(mod, 2, ("meshes/case.nif", "new"));
+
+        Assert.Equal(["meshes/", "meshes/case.nif=new", "meshes/mine.txt=mine"], Tree(mod));
+        Assert.Contains(_lines, line => line.Contains("which had been changed since it was installed."));
+    }
+
+    [AvaloniaFact]
+    public async Task AFileThatBecameAFolderAndAFolderThatBecameAFileAreReplaced()
+    {
+        var mod = await InstallVersionAsync(1, ("one", "a file"), ("two/deep/inside", "a folder"));
+
+        await UpdateAsync(mod, 2, ("first", "f"), ("one/inside", "now a folder"), ("two", "now a file"));
+
+        Assert.Null(_library.AllMods.Single().InstallError);
+        Assert.Equal(["first=f", "one/", "one/inside=now a folder", "two=now a file"], Tree(mod));
+    }
+
+    [AvaloniaTheory]
+    [InlineData("one", "one")]
+    [InlineData("two/mine", "two\\mine")]
+    [InlineData("two/deep/inside", "two\\deep\\inside")]
+    public async Task WhatStandsInTheWayAndIsTheUsersStopsTheUpdateBeforeItTouchesTheMod(string users, string named)
+    {
+        var mod = await InstallVersionAsync(1, ("one", "a file"), ("two/deep/inside", "a folder"), ("kept", "k"));
+        Write(mod, users, "edited or added by hand");
+        var before = Tree(mod);
+
+        await UpdateAsync(mod, 2, ("first", "f"), ("one/inside", "now a folder"), ("two", "now a file"));
+
+        Assert.Contains($"'{named}'", _library.AllMods.Single().InstallError);
+        Assert.Equal(before, Tree(mod));
+    }
+
     private void Answer(SameNameAnswer answer) =>
         _installer.AskSameName = question =>
         {
@@ -403,6 +458,13 @@ public sealed class UpdatingModsTests : IDisposable
                 new InstalledPart("Mod", new FileMapping([new FileMove("one", "")])),
                 new InstalledPart("Mod", new FileMapping([new FileMove("two", "")])),
             ]));
+    }
+
+    /// <summary>Adds a copy to a name no filesystem takes, after those that work.</summary>
+    private sealed class FailsMidway : IPostInstallStage
+    {
+        public Task<FileMapping> TransformAsync(string archivePath, FileMapping fileMapping, IInstallContext ctx) =>
+            Task.FromResult(new FileMapping([new FileMove("added", "added"), new FileMove("added", new string('x', 300))]));
     }
 
     private sealed class Cancels(ModLibrary library) : IPostInstallStage

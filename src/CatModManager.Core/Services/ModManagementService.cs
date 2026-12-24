@@ -52,9 +52,8 @@ public class ModManagementService : IModManagementService
         IProgress<double>? progress = null,
         CancellationToken ct = default,
         ICollection<FileMove>? copied = null,
-        bool keepSpelling = false) =>
-        CopyAsync(archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied,
-                  keepSpelling);
+        OverMod? over = null) =>
+        CopyAsync(archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied, over);
 
     /// <summary>
     /// Installs a recorded result again, with no installer, as a new mod. The package has to hold
@@ -87,7 +86,7 @@ public class ModManagementService : IModManagementService
             foreach (var (package, result) in packages)
             {
                 var copied = new List<FileMove>();
-                await CopyAsync(package, modName, targetBaseDir, result, folder, progress, ct, copied, false);
+                await CopyAsync(package, modName, targetBaseDir, result, folder, progress, ct, copied, null);
                 if (copied.Count == result.Count) continue;
 
                 var found = copied.Select(m => m.Source).ToHashSet();
@@ -113,7 +112,7 @@ public class ModManagementService : IModManagementService
         IProgress<double>? progress,
         CancellationToken ct,
         ICollection<FileMove>? copied,
-        bool keepSpelling)
+        OverMod? over)
     {
         _fileService.CreateDirectory(targetBaseDir);
         string targetPath = overrideTargetPath ?? GetUniquePath(targetBaseDir, modName);
@@ -131,17 +130,24 @@ public class ModManagementService : IModManagementService
                 .Select(m => (Move: m, From: Inside(sourceRoot, m.Source), To: Inside(targetPath, m.Destination)))
                 .ToList();
 
-            _fileService.CreateDirectory(targetPath);
-            string Spelled(string path) => keepSpelling ? AsSpelledIn(targetPath, path) : path;
+            var files = moves.SelectMany(move => FilesOf(move.From, move.To)).ToList();
+            var folders = moves.SelectMany(move => FoldersOf(move.From, move.To)).ToList();
 
-            foreach (var (move, sourceInTemp, destInTarget) in moves)
+            _fileService.CreateDirectory(targetPath);
+            var overwrite = over == null ? null : new ModOverwrite(targetPath, over, _logService);
+            overwrite?.MakeWay(files.Select(f => f.Destination).ToList(), folders);
+            string Destination(string path) => overwrite?.Destination(path) ?? path;
+
+            foreach (var folder in folders)
+                _fileService.CreateDirectory(Destination(folder));
+
+            foreach (var (file, planned) in files)
             {
-                foreach (var (file, destination) in FilesOf(sourceInTemp, destInTarget, Spelled))
-                {
-                    _fileService.CreateDirectory(Path.GetDirectoryName(destination)!);
-                    _fileService.CopyFile(file, destination, true);
-                    copied?.Add(new FileMove(Relative(sourceRoot, file), Relative(targetPath, destination)));
-                }
+                var destination = Destination(planned);
+                _fileService.CreateDirectory(Path.GetDirectoryName(destination)!);
+                overwrite?.Overwriting(destination);
+                _fileService.CopyFile(file, destination, true);
+                copied?.Add(new FileMove(Relative(sourceRoot, file), Relative(targetPath, destination)));
             }
 
             _logService.Log($"Mod installed via mapping: {modName} → {targetPath}");
@@ -157,43 +163,24 @@ public class ModManagementService : IModManagementService
     private static string Relative(string root, string path) =>
         Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '\\');
 
-    /// <summary>
-    /// Each file a move copies and where to, creating the folders of a moved folder. A source that
-    /// is not there has none.
-    /// </summary>
-    private IEnumerable<(string File, string Destination)> FilesOf(
-        string source, string destination, Func<string, string> spelled)
+    /// <summary>Each file a move copies and where to. A source that is not there has none.</summary>
+    private static IEnumerable<(string File, string Destination)> FilesOf(string source, string destination)
     {
-        if (File.Exists(source)) return [(source, spelled(destination))];
+        if (File.Exists(source)) return [(source, destination)];
         if (!Directory.Exists(source)) return [];
 
-        string Rebase(string path) => spelled(Path.Combine(destination, Path.GetRelativePath(source, path)));
-
-        _fileService.CreateDirectory(spelled(destination));
-        foreach (var folder in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
-            _fileService.CreateDirectory(Rebase(folder));
-
-        return Directory.GetFiles(source, "*", SearchOption.AllDirectories).Select(file => (file, Rebase(file)));
+        return Directory.GetFiles(source, "*", SearchOption.AllDirectories)
+            .Select(file => (file, Path.Combine(destination, Path.GetRelativePath(source, file))));
     }
 
-    /// <summary>
-    /// <paramref name="path"/>, with each part that differs only in case from what is in
-    /// <paramref name="root"/> spelled as it is there.
-    /// </summary>
-    private static string AsSpelledIn(string root, string path)
+    /// <summary>The folders a move makes even when they hold no file.</summary>
+    private static IEnumerable<string> FoldersOf(string source, string destination)
     {
-        var spelled = root;
-        foreach (var part in Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar))
-        {
-            var exact = Path.Combine(spelled, part);
-            spelled = part == "." ? spelled
-                : Path.Exists(exact) || !Directory.Exists(spelled) ? exact
-                : Directory.EnumerateFileSystemEntries(spelled)
-                      .Where(entry => string.Equals(Path.GetFileName(entry), part, StringComparison.OrdinalIgnoreCase))
-                      .Order(StringComparer.Ordinal)
-                      .FirstOrDefault() ?? exact;
-        }
-        return spelled;
+        if (!Directory.Exists(source)) return [];
+
+        return Directory.GetDirectories(source, "*", SearchOption.AllDirectories)
+            .Select(folder => Path.Combine(destination, Path.GetRelativePath(source, folder)))
+            .Prepend(destination);
     }
 
     /// <summary>

@@ -435,14 +435,19 @@ public partial class ModInstallationCoordinator : ObservableObject
             var copied = new List<FileMove>();
             InstallPackage? package = null;
 
+            IReadOnlyList<InstallData> previous = [];
+
             async Task<string> IdentifyAndCopyAsync()
             {
+                if (isUpdate && InstallData != null && gameId is { } open)
+                    previous = await InstallData.LoadAsync(open, targetMod.ModRootPath);
+
                 if (InstallData != null && !_fileService.DirectoryExists(sourcePath))
                     package = await InstallData.IdentifyAsync(sourcePath, cts.Token);
 
                 return await _modManagementService.InstallModFromMappingAsync(sourcePath, baseName, targetBaseDir,
                     mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token, copied,
-                    keepSpelling: way == InstallWay.Join);
+                    isUpdate ? new OverMod(targetMod.Name, previous, way == InstallWay.Update) : null);
             }
 
             var installTask = IdentifyAndCopyAsync();
@@ -472,7 +477,8 @@ public partial class ModInstallationCoordinator : ObservableObject
                 return;
             }
 
-            if (way == InstallWay.Update) await DeleteLeftoversAsync(targetMod, installedPath, targetBaseDir, gameId, copied);
+            if (way == InstallWay.Update)
+                await DeleteLeftoversAsync(targetMod, installedPath, targetBaseDir, previous, copied);
 
             targetMod.ModRootPath = installedPath;
             targetMod.AwaitsFirstInstall = false;
@@ -519,15 +525,13 @@ public partial class ModInstallationCoordinator : ObservableObject
 
     /// <summary>The new version is in place by now, so failing to clean up does not undo the update.</summary>
     private async Task DeleteLeftoversAsync(
-        Mod mod, string folder, string modsFolder, long? gameId, IReadOnlyList<FileMove> copied)
+        Mod mod, string folder, string modsFolder, IReadOnlyList<InstallData> previous,
+        IReadOnlyList<FileMove> copied)
     {
         if (!IsInside(folder, modsFolder)) return;
 
         try
         {
-            var previous = InstallData != null && gameId is { } game
-                ? await InstallData.LoadAsync(game, folder)
-                : [];
             await Task.Run(() => UpdateLeftovers.Delete(
                 mod.Name, folder, previous, copied.Select(move => move.Destination).ToList(), _logService));
         }

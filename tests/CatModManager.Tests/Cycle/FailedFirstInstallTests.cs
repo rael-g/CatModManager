@@ -75,7 +75,7 @@ public sealed class FailedFirstInstallTests : IDisposable
         public Task<string> InstallModFromMappingAsync(
             string archivePath, string modName, string targetBaseDir, FileMapping fileMapping,
             string? overrideTargetPath = null, IProgress<double>? progress = null, CancellationToken ct = default,
-            ICollection<FileMove>? copied = null, bool keepSpelling = false)
+            ICollection<FileMove>? copied = null, OverMod? over = null)
         {
             if (!_failed)
             {
@@ -84,7 +84,7 @@ public sealed class FailedFirstInstallTests : IDisposable
             }
 
             return inner.InstallModFromMappingAsync(
-                archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied, keepSpelling);
+                archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied, over);
         }
     }
 }
