@@ -114,6 +114,9 @@ public partial class ProfileManagerViewModel : ViewModelBase
     public string? CurrentProfileName => CurrentProfile?.Name;
 
 
+    /// <summary>The profile whose list is on screen, or null when the list is no profile's.</summary>
+    public long? ShownProfileId => _onScreen?.ProfileId;
+
     public bool IsAutoSaveSuppressed => _suppressionCount > 0;
 
     public IDisposable SuppressAutoSave() => new Suppressor(this);

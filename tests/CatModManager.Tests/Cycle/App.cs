@@ -14,7 +14,8 @@ namespace CatModManager.Tests.Cycle;
 internal static class App
 {
     /// <summary>The application over the rig's database, as opening it and waiting for it leaves it.</summary>
-    public static async Task<MainWindowViewModel> StartAsync(CycleRig rig, IProfileService? profiles = null)
+    public static async Task<MainWindowViewModel> StartAsync(
+        CycleRig rig, IProfileService? profiles = null, IModScanner? scanner = null)
     {
         var files = new PhysicalFileService();
         var paths = new TempPathService(rig.AppData);
@@ -22,7 +23,7 @@ internal static class App
         var processes = new ProcessService(rig.Log);
 
         var app = new MainWindowViewModel(
-            new LocalModScanner(files), profiles ?? rig.Profiles, rig.Games,
+            scanner ?? new LocalModScanner(files), profiles ?? rig.Profiles, rig.Games,
             new ModManagementService(files, rig.Log, new LibArchiveExtractor()), new LibArchiveExtractor(),
             processes, rig.Vfs, new GameLaunchService(processes, rig.Log), files, paths, rig.Log,
             new MockConfigService(), supports, new GameDiscoveryService(supports, []),

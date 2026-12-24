@@ -742,7 +742,8 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>
     /// Reads <paramref name="folder"/> and works out what would change, without changing anything.
-    /// Returns null when the folder is unusable.
+    /// Returns null when the folder is unusable. The result is for the game and profile open now:
+    /// <see cref="ApplyModFolderScan"/> discards it once either has changed.
     /// </summary>
     public async Task<ModReconcileResult?> ScanModsFolderAsync(
         string? folder, IReadOnlyCollection<string>? adopt = null)
@@ -756,14 +757,21 @@ public partial class MainWindowViewModel : ObservableObject
             return null;
         }
 
+        var startedFor = OpenNow;
         var scanned = (await _modScanner.ScanDirectoryAsync(folder)).ToList();
 
-        var overwrites = _overwrites != null && CurrentGameId > 0
-            ? await _overwrites.LoadAsync(CurrentGameId)
+        var overwrites = _overwrites != null && startedFor.GameId > 0
+            ? await _overwrites.LoadAsync(startedFor.GameId)
             : null;
 
-        return ModFolderReconciler.Reconcile(Library.AllMods.ToList(), scanned, overwrites, adopt);
+        return ModFolderReconciler.Reconcile(Library.AllMods.ToList(), scanned, overwrites, adopt)
+            with { StartedFor = startedFor };
     }
+
+    private (long GameId, long? ProfileId) OpenNow => (CurrentGameId, ProfileManager.ShownProfileId);
+
+    /// <summary>Whether the game or the profile changed since the scan began.</summary>
+    public bool IsStale(ModReconcileResult scan) => scan.StartedFor is { } startedFor && startedFor != OpenNow;
 
     /// <summary>
     /// Called right after the game folders were filled in for this profile — by picking the
@@ -797,6 +805,12 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>Commits the outcome of <see cref="ScanModsFolderAsync"/> to the list and the profile.</summary>
     public void ApplyModFolderScan(ModReconcileResult result)
     {
+        if (IsStale(result))
+        {
+            _logService.Log("Mods folder scan discarded: the game or the profile changed while it was pending.");
+            return;
+        }
+
         if (result.Added.Count == 0 && result.Removed.Count == 0)
         {
             // The scan still learned which rows are capture folders, and that is written onto rows
