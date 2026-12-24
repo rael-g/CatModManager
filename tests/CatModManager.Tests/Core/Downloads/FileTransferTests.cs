@@ -40,6 +40,20 @@ public sealed class FileTransferTests : IDisposable
         Assert.False(File.Exists(_part));
     }
 
+    [Fact]
+    public async Task AServerThatStopsSendingFailsTheTransfer()
+    {
+        _server.At("a");
+        var transfer = new FileTransfer(_http, silence: TimeSpan.FromMilliseconds(50));
+
+        var failure = await Assert.ThrowsAsync<IOException>(() => transfer
+            .DownloadAsync(_server.Url("a"), _part, _ => { }, CancellationToken.None)
+            .WaitAsync(TimeSpan.FromSeconds(5)));
+
+        Assert.Contains("nothing", failure.Message);
+        Assert.False(File.Exists(_part));
+    }
+
     [Theory]
     [InlineData("file:///etc/hostname")]
     [InlineData("ftp://127.0.0.1/a")]
