@@ -20,6 +20,7 @@ public class UiExtensionHost : IPluginRegistrar
     public ObservableCollection<ISidebarAction> SidebarActionsObservable { get; } = new();
     public ObservableCollection<IFolderTarget>  FolderTargets            { get; } = new();
 
+    private readonly List<IDownloadSource>    _downloadSources = new();
     private readonly List<IModInstaller>      _modInstallers  = new();
     private readonly List<IPostInstallStage>  _postInstallStages = new();
     private readonly List<IVfsLifecycleHook>  _vfsHooks       = new();
@@ -30,6 +31,7 @@ public class UiExtensionHost : IPluginRegistrar
     private readonly List<IModActionEntry>    _modActions     = new();
     private readonly List<(string Menu, IMenuEntry Entry)> _menuActions = new();
 
+    public IReadOnlyList<IDownloadSource>    DownloadSources    => _downloadSources;
     public IReadOnlyList<IModInstaller>      ModInstallers      => _modInstallers;
     public IReadOnlyList<IPostInstallStage>  PostInstallStages  => _postInstallStages;
     public IReadOnlyList<IVfsLifecycleHook>  VfsHooks           => _vfsHooks;
@@ -135,6 +137,12 @@ public class UiExtensionHost : IPluginRegistrar
     {
         _launchHooks.Add(hook);
         Note("launch hook");
+    }
+
+    public void RegisterDownloadSource(IDownloadSource source)
+    {
+        _downloadSources.Add(source);
+        Note("download source");
     }
 
     public void RegisterModAction(IModActionEntry action)

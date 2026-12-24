@@ -37,6 +37,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IProfileService          _profileService;
     private readonly AppSessionState          _sessionState;
     private readonly PluginLoader             _pluginLoader;
+    private readonly IGameSupportService      _gameSupports;
     private readonly UiExtensionHost?         _uiExtensionHost;
 
     public ProfileCoordinator         Profiles  { get; }
@@ -58,7 +59,8 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public PluginBrowserViewModel? PluginBrowser { get; }
 
-    public bool HasActiveDownloads => _sessionState.CheckHasActiveDownloads?.Invoke() ?? false;
+    public bool HasActiveDownloads => (_sessionState.CheckHasActiveDownloads?.Invoke() ?? false) ||
+                                      (_sessionState.ReadHasRunningDownloads?.Invoke() ?? false);
 
     public string AppDataPath => _pathService.BaseDataPath;
 
@@ -163,6 +165,7 @@ public partial class MainWindowViewModel : ObservableObject
         _configService        = configService;
         _profileService       = profileService;
         _sessionState         = sessionState;
+        _gameSupports         = gameSupportService;
         _pluginLoader         = pluginLoader;
         _uiExtensionHost      = uiExtensionHost;
         FileDecisions         = fileDecisions;
@@ -244,6 +247,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (GameManager.CurrentGame is not { Id: > 0 } game) return;
             Profiles.ApplyConfigToGame(game);
             _ = GameManager.SaveCurrentGameAsync();
+            PublishLibraryState();
         };
         GameConfig.Initialize();
 
@@ -288,6 +292,7 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState.ReadMountPoints  = () => GameConfig.EffectiveMountPoints
             .Select(mp => new MountPoint(mp.Id, mp.Name, mp.Path)).ToList();
         _sessionState.ReadIsMounted       = () => Vfs.IsVfsMounted;
+        _sessionState.ReadOpenGameId      = () => CurrentGameId is > 0 and var id ? id : null;
         _sessionState.SwitchGameAction    = GameManager.SwitchToAsync;
         _sessionState.SwitchProfileAction = ProfileManager.SwitchToAsync;
         _sessionState.MountAction         = () => SayWhyNot(Vfs.MountAsync());
@@ -367,11 +372,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>Keeps what plugins read about games, profiles and the mount in step with the screen.</summary>
     private void PublishTheLibrary()
     {
-        void Publish() => _sessionState.NotifyLibraryChanged(
-            GameManager.AvailableGames
-                .Select(g => new ManagedGame(g.Id, g.DisplayName, g.Id == GameManager.CurrentGame?.Id)).ToList(),
-            ProfileManager.AvailableProfiles
-                .Select(p => new GameProfile(p.Id, p.Name, p.Id == ProfileManager.CurrentProfile?.Id)).ToList());
+        void Publish() => PublishLibraryState();
 
         GameManager.AvailableGames.CollectionChanged       += (_, _) => Publish();
         ProfileManager.AvailableProfiles.CollectionChanged += (_, _) => Publish();
@@ -388,6 +389,13 @@ public partial class MainWindowViewModel : ObservableObject
             if (e.PropertyName == nameof(VfsLifecycleCoordinator.IsVfsMounted)) _sessionState.NotifyMountChanged();
         };
     }
+
+    private void PublishLibraryState() => _sessionState.NotifyLibraryChanged(
+        GameManager.AvailableGames
+            .Select(g => new ManagedGame(g.Id, g.DisplayName, g.Id == GameManager.CurrentGame?.Id,
+                _gameSupports.GetSupportById(g.GameSupportId)?.NexusDomain)).ToList(),
+        ProfileManager.AvailableProfiles
+            .Select(p => new GameProfile(p.Id, p.Name, p.Id == ProfileManager.CurrentProfile?.Id)).ToList());
 
     private async Task<bool> SayWhyNot(Task<OperationResult> doing)
     {
@@ -967,6 +975,7 @@ public partial class MainWindowViewModel : ObservableObject
         _logService.Log("Shutdown detected...");
         try
         {
+            if (_sessionState.StopDownloads is { } stop) await stop();
             await _pluginLoader.ShutdownAllAsync();
             Installer.CancelAll();
             await Installer.WaitForTasks();

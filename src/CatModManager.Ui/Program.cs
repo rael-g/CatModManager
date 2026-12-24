@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Services;
+using CatModManager.Core.Services.Downloads;
 using CatModManager.Ui.Services;
 
 namespace CatModManager.Ui;
@@ -20,16 +21,16 @@ sealed class Program
     private static readonly string LockPath = Path.Combine(Path.GetTempPath(), "CatModManager_IPC_v1.lock");
     private static FileStream? _instanceLock;
 
-    /// <summary>Fired on the UI thread when a new nxm:// URI arrives via the IPC pipe.</summary>
-    public static event Action<string>? NxmReceived;
+    /// <summary>Fired on the UI thread when a link arrives from a second instance.</summary>
+    public static event Action<string>? LinkReceived;
 
-    private static string? _pendingNxmArg;
+    private static string? _pendingLink;
 
-    /// <summary>Consumes the nxm:// argument captured at startup (returns it once, then null).</summary>
-    public static string? ConsumePendingNxmArg()
+    /// <summary>Consumes the link captured at startup (returns it once, then null).</summary>
+    public static string? ConsumePendingLink()
     {
-        var v = _pendingNxmArg;
-        _pendingNxmArg = null;
+        var v = _pendingLink;
+        _pendingLink = null;
         return v;
     }
 
@@ -38,24 +39,25 @@ sealed class Program
     {
         // Older registrations wrote Exec=… "%u", which hands us the URL wrapped in literal
         // quotes. Strip them so an app installed before that was fixed still works without
-        // the user having to re-register the nxm:// handler.
-        string? nxmArg = args
+        // the user having to re-register the handler.
+        string? link = args
             .Select(a => a.Trim('"', '\''))
-            .FirstOrDefault(a => a.StartsWith("nxm://", StringComparison.OrdinalIgnoreCase));
+            .FirstOrDefault(LinkText.IsLink);
+        string shown = link == null ? "none" : LinkText.Redacted(link);
 
         // Retried with backoff because an existing instance launched moments ago
-        // may not have its IPC pipe listening yet (e.g. two nxm:// clicks in a row).
-        if (!string.IsNullOrEmpty(nxmArg))
+        // may not have its IPC pipe listening yet (e.g. two clicks on links in a row).
+        if (!string.IsNullOrEmpty(link))
         {
             for (int attempt = 0; attempt < 6; attempt++)
             {
-                if (TrySendToExistingInstance(nxmArg))
+                if (TrySendToExistingInstance(link))
                     return;
                 if (attempt < 5) Thread.Sleep(300);
             }
         }
 
-        _pendingNxmArg = nxmArg;
+        _pendingLink = link;
 
         // NamedPipeServerStream on Linux silently unlinks and rebinds an existing
         // socket file at the same path instead of failing to bind, so without this
@@ -63,12 +65,12 @@ sealed class Program
         // leaving the original instance unreachable for the rest of its lifetime.
         if (TryAcquireInstanceLock())
         {
-            IpcLog($"acquired instance lock; serving IPC (nxm={nxmArg ?? "none"})");
+            IpcLog($"acquired instance lock; serving IPC (link={shown})");
             StartPipeServer();
         }
         else
         {
-            IpcLog($"lock held by another instance; watching for takeover (nxm={nxmArg ?? "none"})");
+            IpcLog($"lock held by another instance; watching for takeover (link={shown})");
             WatchForInstanceLock();
         }
 
@@ -134,7 +136,7 @@ sealed class Program
     /// Keeps trying to become the IPC server for as long as someone else holds the lock.
     ///
     /// Without this, ownership was decided once at startup and never revisited: when the holder
-    /// exited, every other running instance stayed silent forever, so each nxm:// click found
+    /// exited, every other running instance stayed silent forever, so each link click found
     /// nobody listening and opened yet another window. That is easy to hit with two CMMs around
     /// (a host one and one inside distrobox, which share /tmp and therefore share this lock).
     /// </summary>
@@ -158,7 +160,7 @@ sealed class Program
     }
 
     /// <summary>
-    /// Startup diagnostics for the nxm:// hand-off, written before DI (and therefore ILogService)
+    /// Startup diagnostics for the link hand-off, written before DI (and therefore ILogService)
     /// exists. Goes to a file because a process launched by xdg-open has nowhere to print: its
     /// stdout is the desktop session's, which nobody reads. Anything swallowed here leaves a
     /// hand-off failure with no trace at all.
@@ -185,7 +187,7 @@ sealed class Program
             client.Connect(ForwardTimeoutMs);
             using var writer = new StreamWriter(client) { AutoFlush = true };
             writer.WriteLine(message);
-            IpcLog($"forwarded to existing instance: {message}");
+            IpcLog($"forwarded to existing instance: {LinkText.Redacted(message)}");
             return true;
         }
         catch (Exception ex)
@@ -212,10 +214,10 @@ sealed class Program
                     using var reader = new StreamReader(server);
                     string? msg = reader.ReadLine();
 
-                    if (msg?.StartsWith("nxm://", StringComparison.OrdinalIgnoreCase) == true)
+                    if (msg != null && LinkText.IsLink(msg))
                     {
                         string captured = msg;
-                        Dispatcher.UIThread.InvokeAsync(() => NxmReceived?.Invoke(captured));
+                        Dispatcher.UIThread.InvokeAsync(() => LinkReceived?.Invoke(captured));
                     }
                 }
                 catch { /* pipe broken / app exiting — restart loop */ }
