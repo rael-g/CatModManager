@@ -46,7 +46,8 @@ Remove Mod uninstalls from the game, and its confirmation names the other profil
 
 A plugin can store data per profile in the application. It is copied when the profile is duplicated,
 deleted with it, and exported in a recipe. Before either, the plugin is asked to bring it up to date. For a
-recipe it is also given the enabled mods and may leave part of its data out.
+recipe it is also given the enabled mods and may leave part of its data out. The data of a plugin that is not
+loaded stays out of the recipe, and the window says so.
 
 The order and state of `.esp`, `.esm` and `.esl` files belong to the profile. `plugins.txt` belongs to the
 profile mounted last. BethesdaTools:
