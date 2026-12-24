@@ -29,16 +29,22 @@ public static class ModFolderReconciler
     /// between profiles, and a scan that took them all would show every profile's captures in
     /// whichever profile happens to be open. Only a mount that just captured has one to adopt.
     /// </param>
+    /// <param name="removeMissing">
+    /// False when the folder says nothing about which mods are gone: every row is kept, and the scan
+    /// only adds.
+    /// </param>
     public static ModReconcileResult Reconcile(
         IReadOnlyList<Mod> existing,
         IReadOnlyList<Mod> scanned,
         IReadOnlyDictionary<string, string>? overwrites = null,
-        IReadOnlyCollection<string>? adopt = null)
+        IReadOnlyCollection<string>? adopt = null,
+        bool removeMissing = true)
     {
         var onDisk = new HashSet<string>(scanned.Select(m => PathKey(m.ModRootPath)), StringComparer.Ordinal);
         var known  = new HashSet<string>(existing.Select(m => PathKey(m.ModRootPath)), StringComparer.Ordinal);
 
-        var removed = existing.Where(m => !m.IsInstalling && !onDisk.Contains(PathKey(m.ModRootPath))).ToList();
+        var removed = existing.Where(m => removeMissing && !m.IsInstalling
+                                          && !onDisk.Contains(PathKey(m.ModRootPath))).ToList();
 
         if (overwrites is { Count: > 0 })
             foreach (var mod in existing.Concat(scanned))
@@ -92,4 +98,7 @@ public readonly record struct ModReconcileResult(
     /// neither.
     /// </summary>
     public (long GameId, long? ProfileId)? StartedFor { get; init; }
+
+    /// <summary>Why nothing was removed, when the folder could not say what is gone.</summary>
+    public string? NothingRemovedBecause { get; init; }
 }
