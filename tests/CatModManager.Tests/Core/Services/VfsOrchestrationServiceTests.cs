@@ -59,6 +59,21 @@ public class VfsOrchestrationServiceTests
     }
 
     [Fact]
+    public async Task MountAsync_TellsTheHooksWhichProfileIsGoingUp()
+    {
+        var hook = new MockVfsHook();
+        var service = CreateService(new[] { hook });
+
+        await service.MountAsync(new MountOptions {
+            GameFolderPath = GameFolder,
+            ProfileId = 7,
+            MountPoints = new List<MountPointDef> { new MountPointDef("default", "Default", "") }
+        });
+
+        Assert.Equal(7, hook.ProfileId);
+    }
+
+    [Fact]
     public async Task UnmountAsync_CallsLifecycleHooks_AfterUnmount()
     {
         var hook = new MockVfsHook();
@@ -460,7 +475,13 @@ public class VfsOrchestrationServiceTests
     {
         public bool BeforeMountCalled { get; private set; }
         public bool AfterUnmountCalled { get; private set; }
-        public Task OnBeforeMountAsync(MountInfo info) { BeforeMountCalled = true; return Task.CompletedTask; }
+        public long ProfileId { get; private set; }
+        public Task OnBeforeMountAsync(MountInfo info)
+        {
+            BeforeMountCalled = true;
+            ProfileId = info.ProfileId;
+            return Task.CompletedTask;
+        }
         public Task OnAfterUnmountAsync(string gameFolder) { AfterUnmountCalled = true; return Task.CompletedTask; }
     }
 

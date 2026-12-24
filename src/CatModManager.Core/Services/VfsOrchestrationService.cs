@@ -431,6 +431,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         var mountInfo = new MountInfo
         {
             GameFolderPath     = options.GameFolderPath,
+            ProfileId          = options.ProfileId,
             ActiveMods         = options.ActiveMods.Cast<IModInfo>().ToList(),
             GameId             = options.GameDefinitionId,
             GameExecutablePath = options.GameExecutablePath
