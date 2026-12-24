@@ -159,13 +159,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
     private void Collect(MountAftermath aftermath)
     {
-        lock (_aftermath) _aftermath.Add(aftermath);
+        lock (_aftermath) _aftermath.Add(aftermath with { GameId = GameIdOf(aftermath.MountPoint) });
     }
 
     /// <summary>
     /// Which game a mount point was deployed for. Zero when nothing says — a mount point this
-    /// session did not deploy and whose row named no game — which leaves its answers unapplied
-    /// rather than applied against the wrong memory.
+    /// session did not deploy and whose row named no game.
     /// </summary>
     private long GameIdOf(string mountPoint) => OwnerOfDeployed(mountPoint)?.GameId ?? 0;
 
@@ -189,17 +188,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             _aftermath.Clear();
         }
 
-        var pending = new List<MountAftermath>();
+        var (pending, captured) = await ApplyToAsync(collected, 0, null);
 
-        CapturedWhileUnmounting = 0;
-
-        foreach (var group in collected.GroupBy(m => GameIdOf(m.MountPoint)))
-        {
-            var (stillPending, captured) = await ApplyToAsync([.. group], group.Key, null);
-            pending.AddRange(stillPending);
-            CapturedWhileUnmounting += captured;
-        }
-
+        CapturedWhileUnmounting = captured;
         PendingReview = pending;
     }
 
@@ -207,6 +198,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// Runs the memory over what is still pending, which is what turns answers just given in the
     /// review into files moved and deleted. What still has no answer stays pending.
     /// </summary>
+    /// <param name="gameId">
+    /// Whose decisions rule a mount that recorded no game. Any other is ruled by its own.
+    /// </param>
     /// <param name="captureRoots">
     /// Where captures out of each mount point go, by resolved mount point path, for a mount that
     /// recorded no capture folder of its own, or whose profile no longer exists.
@@ -224,22 +218,29 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         IReadOnlyList<MountAftermath> mounts, long gameId,
         IReadOnlyDictionary<string, CaptureTarget>? captureRoots)
     {
-        if (_dispositions == null || gameId == 0) return (mounts, 0);
+        if (_dispositions == null) return (mounts, 0);
 
         var pending    = new List<MountAftermath>();
         int capturedAll = 0;
 
         foreach (var mount in mounts)
         {
+            long ruling = mount.GameId != 0 ? mount.GameId : gameId;
+            if (ruling == 0)
+            {
+                pending.Add(mount);
+                continue;
+            }
+
             var (capture, unseenProfile) = await CaptureFolderOfAsync(mount.MountPoint, captureRoots);
 
             var outcome = await _dispositions.ApplyAsync(
-                gameId, mount.MountPoint, capture?.Root ?? "", mount.Appeared);
+                ruling, mount.MountPoint, capture?.Root ?? "", mount.Appeared);
 
             if (capture is { } into && outcome.Captured > 0)
             {
                 if (_overwrites != null)
-                    await _overwrites.RegisterAsync(gameId, into.Root, into.MountPointId);
+                    await _overwrites.RegisterAsync(ruling, into.Root, into.MountPointId);
 
                 if (unseenProfile is { } profileId)
                     await _profiles!.AddCaptureFolderAsync(profileId, into.Root, into.MountPointId);

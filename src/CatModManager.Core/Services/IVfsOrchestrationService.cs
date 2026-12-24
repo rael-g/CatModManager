@@ -37,6 +37,9 @@ public interface IVfsOrchestrationService
     /// Applies the memory to <see cref="PendingReview"/> again, for after the user has answered.
     /// What still has no answer stays pending.
     /// </summary>
+    /// <param name="gameId">
+    /// Whose decisions rule a mount that recorded no game. Any other is ruled by its own.
+    /// </param>
     /// <param name="captureRoots">
     /// Where captures out of each mount point go, by resolved mount point path, for a mount that
     /// recorded no capture folder of its own, or whose profile no longer exists. Any other keeps

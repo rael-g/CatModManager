@@ -78,6 +78,9 @@ internal sealed class CycleRig
         Write(Path.Combine(Data, "game.ini"), "original settings");
     }
 
+    public Task<long> CreateOtherGameAsync() => new SqliteGameService(_database).SaveGameAsync(
+        new Game { DisplayName = "Other Game", BaseDataPath = Path.Combine(_root, "other game") });
+
     /// <summary>Installs as dropping a folder or an archive on the window does, with no layout asked.</summary>
     public async Task InstallModsAsync()
     {
@@ -151,6 +154,9 @@ internal sealed class CycleRig
 
     /// <summary>Leaves the standing mounts as a version that did not record a capture folder would have.</summary>
     public void ForgetWhereCapturesGo() => RewriteMounts("capture_root = ''");
+
+    /// <summary>Leaves the standing mounts as a version that did not record an owner would have.</summary>
+    public void ForgetWhoseItIs() => RewriteMounts("game_id = 0, profile_name = ''");
 
     private void RewriteMounts(string assignment)
     {

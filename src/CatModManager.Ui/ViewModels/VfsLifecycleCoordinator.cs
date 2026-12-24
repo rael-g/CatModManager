@@ -352,22 +352,27 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         if (ReviewAppearedFiles == null || _decisions == null) return;
 
-        long gameId = _currentGameId?.Invoke() ?? 0;
-        if (gameId == 0) return;
+        long onScreen = _currentGameId?.Invoke() ?? 0;
+        if (onScreen == 0 && !_vfsOrchestrator.PendingReview.Any(m => m.GameId != 0)) return;
 
         var captureRoots = CaptureRoots();
 
         int captured = _vfsOrchestrator.CapturedWhileUnmounting
-                     + await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
+                     + await _vfsOrchestrator.ApplyPendingAsync(onScreen, captureRoots);
 
         var pending = _vfsOrchestrator.PendingReview;
         if (pending.Count > 0)
         {
             foreach (var mount in pending)
+            {
+                long gameId = mount.GameId != 0 ? mount.GameId : onScreen;
+                if (gameId == 0) continue;
+
                 await ReviewAppearedFiles(new OverwriteReviewRequest(
                     mount.Appeared, mount.MountPoint, gameId, _decisions, mount.RewrittenGameFiles));
+            }
 
-            captured += await _vfsOrchestrator.ApplyPendingAsync(gameId, captureRoots);
+            captured += await _vfsOrchestrator.ApplyPendingAsync(onScreen, captureRoots);
         }
 
         if (captured > 0 && ModsChangedOnDisk != null)
