@@ -462,6 +462,20 @@ public partial class ModInstallationCoordinator : ObservableObject
         OverMod? over = null;
         bool ModIsAsItWas() => isUpdate && over?.Written != true;
 
+        async Task CancelledAsync()
+        {
+            if (!isUpdate)
+            {
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
+                    library.AllMods.Remove(targetMod);
+                    library.NotifyChanged();
+                });
+            }
+            targetMod.IsInstalling = false;
+            if (ModIsAsItWas()) targetMod.InstallError = errorBefore;
+            StatusMessage = "Installation cancelled.";
+        }
+
         try
         {
             var progress = new Progress<double>(p => {
@@ -518,16 +532,7 @@ public partial class ModInstallationCoordinator : ObservableObject
 
             if (string.IsNullOrEmpty(installedPath))
             {
-                if (!isUpdate)
-                {
-                    await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => {
-                        library.AllMods.Remove(targetMod);
-                        library.NotifyChanged();
-                    });
-                }
-                targetMod.IsInstalling = false;
-                if (ModIsAsItWas()) targetMod.InstallError = errorBefore;
-                StatusMessage = "Installation cancelled.";
+                await CancelledAsync();
                 return;
             }
 
@@ -564,6 +569,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             _onModInstalled(targetMod, sourcePath);
             StatusMessage = $"Mod '{targetMod.Name}' installed.";
         }
+        catch (OperationCanceledException) when (!holdsInstallSlot) { await CancelledAsync(); }
         catch (Exception ex)
         {
             await FailAsync(targetMod, ex, "Installation error", ModIsAsItWas() ? errorBefore : ex.Message);
