@@ -18,6 +18,7 @@ public interface IPluginRegistrar
     void RegisterModAction(IModActionEntry action);
     void RegisterFolderTarget(IFolderTarget target);
     void RegisterDownloadSource(IDownloadSource source);
+    void RegisterRecipeReader(IRecipeReader reader);
 
     /// <summary>
     /// Replaces every folder previously registered under <paramref name="groupId"/>.
