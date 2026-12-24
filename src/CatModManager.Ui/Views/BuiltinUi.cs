@@ -18,7 +18,8 @@ public static class BuiltinUi
 {
     /// <param name="shell">Asked for only when an entry is shown or used, never while registering.</param>
     public static void Register(
-        IPluginRegistrar ui, IModManagerState state, Func<MainWindowViewModel> shell, IPluginLogger log)
+        IPluginRegistrar ui, IModManagerState state, IDownloads downloads, Func<MainWindowViewModel> shell,
+        IPluginLogger log)
     {
         var openFolder       = new OpenModFolderAction();
         var changeMountPoint = new ChangeMountPointAction(state, AskMountPointAsync);
@@ -27,7 +28,7 @@ public static class BuiltinUi
 
         new BuiltinMenus(state, shell, tools).Register(ui);
 
-        foreach (var tab in BuiltinWorkspaceTab.Create(state)) ui.RegisterWorkspaceTab(tab);
+        foreach (var tab in BuiltinWorkspaceTab.Create(state, downloads, log)) ui.RegisterWorkspaceTab(tab);
         foreach (var tab in BuiltinInspectorTab.Create(
                      new InfoTabViewModel(state, openFolder, changeMountPoint, remove),
                      new FilesTabViewModel(state, () => shell().ManageDecisions?.Invoke() ?? Task.CompletedTask, log),

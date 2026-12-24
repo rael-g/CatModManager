@@ -34,9 +34,12 @@ internal sealed class BuiltinWorkspaceTab : IWorkspaceTab
     /// A fresh set per call: the view each one caches belongs to one window, and a control cannot be
     /// in two.
     /// </summary>
-    public static IReadOnlyList<IWorkspaceTab> Create(IModManagerState state) =>
+    public static IReadOnlyList<IWorkspaceTab> Create(
+        IModManagerState state, IDownloads downloads, IPluginLogger log) =>
     [
         new BuiltinWorkspaceTab("cmm.mods",      "MODS",      () => new ModListView()),
         new BuiltinWorkspaceTab("cmm.overrides", "OVERRIDES", () => new OverridesView { DataContext = new OverridesViewModel(state) }),
+        new BuiltinWorkspaceTab("cmm.downloads", "DOWNLOADS",
+            () => new DownloadsView { DataContext = new DownloadsViewModel(state, downloads, log) }),
     ];
 }

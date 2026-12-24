@@ -32,7 +32,6 @@ public class NexusModsPlugin : ICmmPlugin
                     entry.Version, entry.GameDomain, entry.SourceArchivePath);
         };
 
-        ctx.Ui.RegisterInspectorTab(new NexusAccountTab(source));
         ctx.Ui.RegisterInspectorSection(new Tabs.NexusModInfoSection(tracking, api, ctx.State, ctx.Log));
         ctx.Ui.RegisterSidebarAction(new NexusBrowseSidebarAction(api, ctx.State, ctx.Downloads));
         ctx.Ui.RegisterModAction(new NexusCheckUpdateAction(tracking, api, ctx.Log));
