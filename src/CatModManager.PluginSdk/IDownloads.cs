@@ -43,6 +43,15 @@ public interface IDownloads
 
     bool IsPaused { get; }
 
+    /// <summary>Another CMM on the same data runs the downloads, and this one only lists them.</summary>
+    bool RunsElsewhere { get; }
+
+    /// <summary>
+    /// Raised on the UI thread when <see cref="IsPaused"/> or <see cref="RunsElsewhere"/> changes, and
+    /// when the list of the other CMM may have.
+    /// </summary>
+    event Action? StateChanged;
+
     /// <summary>Keeps queued items from starting. What runs or waits for the user goes on.</summary>
     void Pause();
 

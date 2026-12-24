@@ -70,6 +70,21 @@ public class DownloadListTests
     }
 
     [Fact]
+    public void PausingResumingAndCancellingTheBatchSayThatTheStateChanged()
+    {
+        var service = Service();
+        var states = new List<bool>();
+        service.StateChanged += () => states.Add(service.IsPaused);
+
+        service.Pause();
+        service.Resume();
+        service.Pause();
+        service.CancelBatch();
+
+        Assert.Equal([true, false, true, false], states);
+    }
+
+    [Fact]
     public async Task ARepeatedLinkStartsAnEndedItemAgainInItsPlaceAndLeavesAQueuedOneAlone()
     {
         _games.Add("game");

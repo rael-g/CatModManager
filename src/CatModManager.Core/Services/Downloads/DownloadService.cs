@@ -73,7 +73,11 @@ public sealed class DownloadService : IDownloads
 
     public IReadOnlyList<IDownloadSource> Sources => _sources.ToList();
 
+    public event Action? StateChanged;
+
     public bool IsPaused { get { lock (_lock) return _paused; } }
+
+    public bool RunsElsewhere => !_owned.Task.IsCompleted;
 
     public bool HasRunning
     {
@@ -214,6 +218,7 @@ public sealed class DownloadService : IDownloads
                 Stop(entry, DownloadState.Cancelled);
         }
 
+        _events.Add(() => StateChanged?.Invoke());
         Pump();
     }
 
@@ -259,6 +264,7 @@ public sealed class DownloadService : IDownloads
         if (!Owns()) return;
 
         lock (_lock) _paused = true;
+        NotifyState();
     }
 
     public void Resume()
@@ -266,6 +272,7 @@ public sealed class DownloadService : IDownloads
         if (!Owns()) return;
 
         lock (_lock) _paused = false;
+        NotifyState();
         Pump();
     }
 
@@ -340,6 +347,12 @@ public sealed class DownloadService : IDownloads
         _ownership.Release();
     }
 
+    private void NotifyState()
+    {
+        _events.Add(() => StateChanged?.Invoke());
+        _events.Run();
+    }
+
     private bool Owns()
     {
         if (_owned.Task.IsCompleted) return true;
@@ -362,15 +375,19 @@ public sealed class DownloadService : IDownloads
             _owned.SetResult();
         }
 
-        _events.Run();
+        NotifyState();
     }
 
     private async Task TakeOverWhenFreeAsync()
     {
         try
         {
-            do await _clock.Delay(TakeOverEvery, _closing.Token);
-            while (!_ownership.TryTake());
+            while (true)
+            {
+                await _clock.Delay(TakeOverEvery, _closing.Token);
+                if (_ownership.TryTake()) break;
+                NotifyState();
+            }
 
             TakeOver();
         }

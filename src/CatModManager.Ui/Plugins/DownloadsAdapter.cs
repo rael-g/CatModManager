@@ -16,14 +16,21 @@ public sealed class DownloadsAdapter : IDownloads
         _downloads = downloads;
         downloads.Changed += item => Raise(Changed, item);
         downloads.Completed += item => Raise(Completed, item);
+        downloads.StateChanged += () =>
+        {
+            if (Dispatcher.UIThread.CheckAccess()) StateChanged?.Invoke();
+            else Dispatcher.UIThread.Post(() => StateChanged?.Invoke());
+        };
     }
 
     public event Action<DownloadItem>? Changed;
     public event Action<DownloadItem>? Completed;
+    public event Action? StateChanged;
 
     public IReadOnlyList<DownloadItem> Items => _downloads.Items;
     public IReadOnlyList<IDownloadSource> Sources => _downloads.Sources;
     public bool IsPaused => _downloads.IsPaused;
+    public bool RunsElsewhere => _downloads.RunsElsewhere;
 
     public Task Enqueue(IReadOnlyList<DownloadRequest> requests, long? gameId = null) =>
         _downloads.Enqueue(requests, gameId);

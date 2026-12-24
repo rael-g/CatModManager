@@ -63,10 +63,13 @@ public sealed class TwoApplicationsTests : IDisposable
         Assert.Single(Directory.GetFiles(_folder, "*.part"));
         Assert.All(host.Told, message => Assert.Contains("already open", message));
         Assert.Equal(4, host.Told.Count);
+        Assert.Equal((false, true), (first.RunsElsewhere, second.RunsElsewhere));
+        var taken = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        second.StateChanged += () => { if (!second.RunsElsewhere) taken.TrySetResult(); };
 
         await first.Shutdown();
         clock.Tick();
-        await second.Owned.WaitAsync(TimeSpan.FromSeconds(10));
+        await taken.Task.WaitAsync(TimeSpan.FromSeconds(10));
 
         _server.At("a").Release();
         second.Retry(second.Item("a").Id);
