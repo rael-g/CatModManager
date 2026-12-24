@@ -67,9 +67,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private readonly List<MountAftermath> _aftermath = new();
 
     /// <summary>
-    /// Mount points found already standing when the app opened. They have no
-    /// <see cref="CatVirtualFileSystem"/> behind them — nothing in this process deployed them — so
-    /// taking them down is driven from what was recorded.
+    /// Mount points standing with no <see cref="CatVirtualFileSystem"/> behind them: found already
+    /// standing when the app opened, or left by a mount that failed and could not take everything
+    /// back out. Taking them down is driven from what was recorded.
     /// </summary>
     private readonly List<string> _adopted = new();
 
@@ -297,10 +297,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     }
 
     /// <summary>
-    /// Takes the links of mount points this instance did not deploy back out, and surveys what they
-    /// leave behind. Same work an unmount does, driven from what was recorded rather than from a
-    /// live <see cref="CatVirtualFileSystem"/> — which is all that separates a mount adopted from an
-    /// earlier session from one made in this one.
+    /// Takes the links of adopted mount points back out, and surveys what they leave behind. Same
+    /// work an unmount does, driven from what was recorded rather than from a live
+    /// <see cref="CatVirtualFileSystem"/>.
     /// </summary>
     private void RevertAdopted(IReadOnlyList<string> mountPoints)
     {
@@ -522,9 +521,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             }
             finally
             {
-                // A mount that failed and could not take everything back out is still standing.
-                if (mounted || _stateStore.Load(p.Target).Count > 0)
-                    RecordMount(p.Target, owner, alreadyThere);
+                bool stranded = !mounted && _stateStore.Load(p.Target).Count > 0;
+
+                if (mounted || stranded) RecordMount(p.Target, owner, alreadyThere);
+                if (stranded && !_adopted.Contains(p.Target)) _adopted.Add(p.Target);
             }
 
             deployment.Points.Add(p.Vfs);

@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Avalonia.Headless.XUnit;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.Tests.Support;
+using CatModManager.Ui.ViewModels;
 using CatModManager.VirtualFileSystem;
 using Xunit;
 
@@ -65,6 +67,36 @@ public sealed class InterruptedSessionTests : IDisposable
         Play(rig);
 
         await FinishAfterARestartAsync(before);
+    }
+
+    [AvaloniaFact]
+    public async Task AFailedMountThatIsStillStandingCanBeUnmountedWithoutARestart()
+    {
+        var rig = await AGameAsync();
+        var before = rig.Snapshot();
+        Stuck? stuck = null;
+        var failing = new CycleRig(_root, store => new FailsAfterDeploying(
+            store, BackupFolder.RootFor(rig.GamePath, CycleRig.MountPointId), Covered,
+            deployed => stuck = new Stuck(deployed)));
+        var library = new ModLibrary();
+        library.AllMods.Add(new Mod(
+            CycleRig.FolderModName, Path.Combine(rig.Mods, CycleRig.FolderModName), 0)
+            { IsEnabled = true });
+        var screen = new ScreenOf(failing, CycleRig.GameId, CycleRig.Profile, library);
+
+        try { Assert.False((await screen.Coordinator.MountAsync()).IsSuccess); }
+        finally { stuck?.Dispose(); }
+
+        Assert.True(failing.Vfs.IsMounted);
+        Assert.Equal([Owner], failing.Vfs.MountedOwners);
+        Assert.True(screen.Coordinator.IsVfsMounted);
+
+        var result = await screen.Coordinator.UnmountAsync();
+
+        Assert.True(result.IsSuccess, result.ErrorMessage);
+        Assert.False(failing.Vfs.IsMounted);
+        Assert.False(screen.Coordinator.IsVfsMounted);
+        Assert.Equal(before.Where(IsAFile), rig.Snapshot().Where(IsAFile));
     }
 
     [Fact]

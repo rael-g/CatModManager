@@ -334,11 +334,11 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             ProfileName         = owner.ProfileName,
         });
 
-        if (res.IsSuccess)
-        {
-            RefreshMountState();
-            StatusMessage = "Mounted.";
-        }
+        RefreshMountState();
+
+        if (res.IsSuccess) StatusMessage = "Mounted.";
+        else if (IsVfsMounted) Ownership.TakenByTheUser();
+
         return res;
     }
 
