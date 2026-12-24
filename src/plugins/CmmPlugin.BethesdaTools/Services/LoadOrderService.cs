@@ -62,6 +62,14 @@ public class LoadOrderService
         return unmanaged;
     }
 
+    public HashSet<string> Brought(IEnumerable<string> modFolders)
+    {
+        var brought = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var folder in modFolders.Where(_fileService.DirectoryExists))
+            brought.UnionWith(ScanForPlugins(folder));
+        return brought;
+    }
+
     /// <summary>
     /// Plugins the game itself brings, which the load order must not touch: anything in the Data
     /// folder that no active mod also provides, plus the game's declared masters.

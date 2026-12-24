@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using CatModManager.PluginSdk;
 using CmmPlugin.BethesdaTools.Models;
 
@@ -21,6 +22,7 @@ public sealed class PluginOrders(
 {
     private const string OrderKey = "order";
     private const string OwnersKey = "plugins-txt";
+    private const string LooseKey = "loose-before-mount";
 
     public sealed class StoredOrder
     {
@@ -37,6 +39,62 @@ public sealed class PluginOrders(
     public sealed class Owners
     {
         public List<Owner> All { get; set; } = [];
+    }
+
+    public sealed class Loose
+    {
+        public string Folder { get; set; } = "";
+        public List<string> Names { get; set; } = [];
+    }
+
+    public sealed class LooseFolders
+    {
+        public List<Loose> All { get; set; } = [];
+    }
+
+    /// <summary>
+    /// The stored value as a recipe takes it: an order names only what an enabled mod brings, or what
+    /// is in the Data folder and no mod of the game brings.
+    /// </summary>
+    public string? ForRecipe(string key, string value, IReadOnlyList<EnabledMod> enabled)
+    {
+        if (key != OrderKey) return value;
+
+        var order = JsonSerializer.Deserialize<StoredOrder>(value)!;
+        var data = GamePathResolver.GetDataFolder(state.DataFolderPath, state.GameExecutablePath);
+        var brought = files.Brought(enabled.Select(m => m.Folder));
+        var loose = files.Unmanaged(data, state.AllMods);
+
+        // A mod removed while mounted leaves its deployed file behind, which looks like a loose one.
+        if (settings.Get<LooseFolders>(LooseKey).All.FirstOrDefault(l => Same(l.Folder, data)) is { } before)
+            loose.IntersectWith(before.Names);
+
+        order.Plugins.RemoveAll(p => !brought.Contains(p.Name) && !loose.Contains(p.Name));
+        return order.Plugins.Count > 0 ? JsonSerializer.Serialize(order) : null;
+    }
+
+    /// <summary>Notes what is loose while the Data folder still has nothing deployed in it.</summary>
+    public void BeforeMount(string? executablePath, string? gameFolder)
+    {
+        if (detector.Detect(executablePath, gameFolder) == null) return;
+        if (GamePathResolver.GetDataFolder(gameFolder, executablePath) is not { } data) return;
+
+        var folders = Forget(data);
+        folders.All.Add(new Loose { Folder = data, Names = files.Unmanaged(data, state.AllMods).ToList() });
+        settings.Set(LooseKey, folders);
+    }
+
+    public void AfterUnmount(string gameFolder)
+    {
+        if (settings.Get<LooseFolders>(LooseKey).All.Any(l => Same(l.Folder, gameFolder)))
+            settings.Set(LooseKey, Forget(gameFolder));
+    }
+
+    private LooseFolders Forget(string folder)
+    {
+        var folders = settings.Get<LooseFolders>(LooseKey);
+        folders.All.RemoveAll(l => Same(l.Folder, folder));
+        return folders;
     }
 
     /// <summary>
@@ -156,5 +214,5 @@ public sealed class PluginOrders(
         settings.Set(OwnersKey, owners);
     }
 
-    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+    private static bool Same(string? a, string? b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 }
