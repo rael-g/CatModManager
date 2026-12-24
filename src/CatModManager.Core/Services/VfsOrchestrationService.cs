@@ -232,7 +232,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 continue;
             }
 
-            var (capture, unseenProfile) = await CaptureFolderOfAsync(mount.MountPoint, captureRoots);
+            var (capture, ownerId, unseenProfile) = await CaptureFolderOfAsync(mount.MountPoint, captureRoots);
 
             var outcome = await _dispositions.ApplyAsync(
                 ruling, mount.MountPoint, capture?.Root ?? "", mount.Appeared);
@@ -240,7 +240,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             if (capture is { } into && outcome.Captured > 0)
             {
                 if (_overwrites != null)
-                    await _overwrites.RegisterAsync(ruling, into.Root, into.MountPointId);
+                    await _overwrites.RegisterAsync(ruling, into.Root, into.MountPointId, ownerId);
 
                 if (unseenProfile is { } profileId)
                     await _profiles!.AddCaptureFolderAsync(profileId, into.Root, into.MountPointId);
@@ -260,29 +260,38 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
     /// <summary>
     /// Where captures out of a mount point go: what was recorded for the mount, unless its profile is
-    /// gone, else what was supplied. UnseenProfile is the profile the recorded folder has to be added
-    /// to here, because its list is not on screen.
+    /// gone, else what was supplied. OwnerId is the profile the folder is for, zero when that cannot
+    /// be told; UnseenProfile is set when the folder has to be added to that profile here, because
+    /// its list is not on screen.
     /// </summary>
-    private async Task<(CaptureTarget? Capture, long? UnseenProfile)> CaptureFolderOfAsync(
+    private async Task<(CaptureTarget? Capture, long OwnerId, long? UnseenProfile)> CaptureFolderOfAsync(
         string mountPoint, IReadOnlyDictionary<string, CaptureTarget>? supplied)
     {
         var recorded = _captureRoots.TryGetValue(mountPoint, out var held)
             ? held
             : _stateStore.CaptureTargetOf(mountPoint);
+        var deployedFor = OwnerOfDeployed(mountPoint);
 
         if (recorded is { } mine)
         {
             var target = new CaptureTarget(mine.Root, mine.MountPointId);
 
-            if (_profiles == null || OwnerOfDeployed(mountPoint) is not { } owner) return (target, null);
+            if (_profiles == null || deployedFor is not { } owner) return (target, 0, null);
 
-            var profile = (await _profiles.ListProfilesAsync(owner.GameId))
-                .FirstOrDefault(p => p.Name == owner.ProfileName);
+            var profile = (await _profiles.ListProfilesAsync(owner.GameId)).FirstOrDefault(
+                p => owner.ProfileId != 0 ? p.Id == owner.ProfileId : p.Name == owner.ProfileName);
 
-            if (profile != null) return (target, owner == OpenProfile?.Invoke() ? null : profile.Id);
+            if (profile != null)
+            {
+                bool onScreen = OpenProfile?.Invoke() is { } open && open.Matches(owner);
+                return (target, profile.Id, onScreen ? null : profile.Id);
+            }
         }
 
-        return supplied?.TryGetValue(mountPoint, out var fallback) == true ? (fallback, null) : (null, null);
+        if (supplied?.TryGetValue(mountPoint, out var fallback) != true) return (null, 0, null);
+
+        var shown = OpenProfile?.Invoke();
+        return (fallback, shown is { } s && s.GameId == deployedFor?.GameId ? s.ProfileId : 0, null);
     }
 
     public Task<string> CaptureFolderForAsync(string modsFolder, MountOwner owner, string mountPointId, bool unused = false) =>
@@ -372,11 +381,14 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         finally { _gate.Release(); }
     }
 
+    private static MountOwner OwnerOf(MountOptions options) =>
+        new(options.GameId, options.ProfileName, options.ProfileId);
+
     private async Task<OperationResult> MountCoreAsync(MountOptions options)
     {
-        var owner = new MountOwner(options.GameId, options.ProfileName);
+        var owner = OwnerOf(options);
 
-        if (MountedOwners.Contains(owner))
+        if (MountedOwners.Any(o => o?.Matches(owner) == true))
             return OperationResult.Failure("This game and profile are already mounted.");
 
         if (string.IsNullOrEmpty(options.GameFolderPath))
@@ -462,12 +474,11 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
             if (options.OverwriteFolderPath.Length > 0)
                 _captureRoots[targetPath] =
-                    (await CaptureFolderForAsync(options.OverwriteFolderPath,
-                                                 new MountOwner(options.GameId, options.ProfileName), mp.Id), mp.Id);
+                    (await CaptureFolderForAsync(options.OverwriteFolderPath, OwnerOf(options), mp.Id), mp.Id);
             else
                 _captureRoots.Remove(targetPath);
 
-            _ownerByMountPoint[targetPath] = new MountOwner(options.GameId, options.ProfileName);
+            _ownerByMountPoint[targetPath] = OwnerOf(options);
 
             _stateStore.RecordWorkingFolders(targetPath, workingFolders);
         }
@@ -568,7 +579,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         var going = only == null
             ? _deployments.ToList()
-            : _deployments.Where(d => d.Owner == only.Value).ToList();
+            : _deployments.Where(d => d.Owner.Matches(only.Value)).ToList();
 
         var adopted = AdoptedFor(only);
 
@@ -608,7 +619,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private List<string> AdoptedFor(MountOwner? only) =>
         only == null
             ? _adopted.ToList()
-            : _adopted.Where(mp => _stateStore.OwnerOf(mp) == only.Value).ToList();
+            : _adopted.Where(mp => _stateStore.OwnerOf(mp) is { } by && by.Matches(only.Value)).ToList();
 
     /// <summary>
     /// Gives every physical destination a single owner, so no two mount points deploy to the same

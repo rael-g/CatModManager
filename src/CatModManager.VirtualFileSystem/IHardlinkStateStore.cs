@@ -120,11 +120,20 @@ public interface IHardlinkStateStore
 }
 
 /// <summary>
-/// The game and profile a mount was deployed for. The profile is the name rather than the id: it is
-/// what the question about the mount shows, and a mount should still say what it said when it was
-/// made even if the profile has since been renamed.
+/// The game and profile a mount was deployed for. The id is which profile it is; the name is what
+/// the question about the mount shows, and it keeps saying what it said when the mount was made.
 /// </summary>
-public readonly record struct MountOwner(long GameId, string ProfileName);
+/// <param name="ProfileId">Zero when none was recorded.</param>
+public readonly record struct MountOwner(long GameId, string ProfileName, long ProfileId = 0)
+{
+    /// <summary>
+    /// Whether both are one profile: by id, or by name when either has no id. Not the record's
+    /// equality, which compares every field.
+    /// </summary>
+    public bool Matches(MountOwner other) =>
+        GameId == other.GameId
+        && (ProfileId != 0 && other.ProfileId != 0 ? ProfileId == other.ProfileId : ProfileName == other.ProfileName);
+}
 
 /// <param name="Identity">
 /// Which file was actually deployed, per <see cref="FileFacts.Identity"/>. Null when it could not be

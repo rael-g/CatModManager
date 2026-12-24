@@ -25,15 +25,31 @@ public class SqliteOverwriteRegistry : IOverwriteRegistry
         return (IReadOnlyDictionary<string, string>)folders;
     });
 
-    public Task RegisterAsync(long gameId, string folderPath, string mountPointId) => Task.Run(() =>
+    public Task<IReadOnlyList<(string Path, long ProfileId)>> OwnersAsync() => Task.Run(() =>
+    {
+        using var conn = _db.Open();
+        using var cmd  = conn.CreateCommand();
+        cmd.CommandText = "SELECT folder_path, profile_id FROM overwrite_folders WHERE profile_id <> 0";
+
+        var owners = new List<(string, long)>();
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read()) owners.Add((reader.GetString(0), reader.GetInt64(1)));
+
+        return (IReadOnlyList<(string Path, long ProfileId)>)owners;
+    });
+
+    public Task RegisterAsync(long gameId, string folderPath, string mountPointId, long profileId = 0) => Task.Run(() =>
     {
         using var conn = _db.Open();
         Db.Execute(conn, null, """
-            INSERT INTO overwrite_folders (game_id, folder_path, mount_point_id)
-            VALUES (@game, @path, @mount)
-            ON CONFLICT(game_id, folder_path) DO UPDATE SET mount_point_id = @mount
+            INSERT INTO overwrite_folders (game_id, folder_path, mount_point_id, profile_id)
+            VALUES (@game, @path, @mount, @profile)
+            ON CONFLICT(game_id, folder_path) DO UPDATE SET
+                mount_point_id = @mount,
+                profile_id     = CASE WHEN profile_id = 0 THEN @profile ELSE profile_id END
             """,
-            ("@game", gameId), ("@path", ModFolderReconciler.PathKey(folderPath)), ("@mount", mountPointId));
+            ("@game", gameId), ("@path", ModFolderReconciler.PathKey(folderPath)), ("@mount", mountPointId),
+            ("@profile", profileId));
     });
 
     public Task ForgetAsync(long gameId, string folderPath) => Task.Run(() =>

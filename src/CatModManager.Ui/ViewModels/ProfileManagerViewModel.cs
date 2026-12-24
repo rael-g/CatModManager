@@ -61,6 +61,9 @@ public partial class ProfileManagerViewModel : ViewModelBase
     /// </summary>
     public Func<Profile, Task>? PrepareCopy;
 
+    /// <summary>Told the id a duplicate was saved under.</summary>
+    public Func<Profile, long, Task>? CopySaved;
+
     /// <summary>
     /// Called before the open profile's row is deleted, to take with it what belonged to it alone.
     /// Runs while its mod list is still on screen, which is where that is known.
@@ -209,6 +212,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
         try
         {
             id = await _profileService.SaveProfileAsync(copy);
+            if (CopySaved != null) await CopySaved(copy, id);
             _logService.Log($"Profile '{source.Name}' duplicated as '{copy.Name}'.");
         }
         catch (Exception ex) { _logService.LogError("Could not duplicate the profile", ex); return; }

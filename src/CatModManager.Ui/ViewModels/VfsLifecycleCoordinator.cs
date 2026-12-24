@@ -25,6 +25,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     private readonly Func<long>?          _currentGameId;
     private readonly Func<string>?        _overwriteRoot;
     private readonly Func<string>?        _profileName;
+    private readonly Func<long>?        _currentProfileId;
 
     /// <summary>
     /// Shows the user what the session left in the game folder and records what they answer. Wired by
@@ -47,7 +48,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
     /// <summary>The game and profile on screen, which is what Mount would put up.</summary>
     private MountOwner CurrentOwner =>
-        new(_currentGameId?.Invoke() ?? 0, _profileName?.Invoke() ?? "");
+        new(_currentGameId?.Invoke() ?? 0, _profileName?.Invoke() ?? "", _currentProfileId?.Invoke() ?? 0);
 
     /// <summary>
     /// Whether what is on screen is what is mounted.
@@ -56,7 +57,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// standing while this one is not, and the button has to offer Mount for this one rather than
     /// Unmount for that one.
     /// </summary>
-    public bool IsVfsMounted => _vfsOrchestrator.MountedOwners.Contains(CurrentOwner);
+    public bool IsVfsMounted => _vfsOrchestrator.MountedOwners.Any(IsOnScreen);
+
+    private bool IsOnScreen(MountOwner? owner) => owner?.Matches(CurrentOwner) == true;
 
     /// <summary>
     /// Says the mounted state may have changed. Called after mounting and unmounting, and by
@@ -86,7 +89,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         IFileDecisionMemory? decisions = null,
         Func<long>? currentGameId = null,
         Func<string>? overwriteRoot = null,
-        Func<string>? profileName = null)
+        Func<string>? profileName = null,
+        Func<long>? currentProfileId = null)
     {
         _vfsOrchestrator = vfsOrchestrator;
         _logService = logService;
@@ -97,6 +101,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         _currentGameId = currentGameId;
         _overwriteRoot = overwriteRoot;
         _profileName = profileName;
+        _currentProfileId = currentProfileId;
         _vfsOrchestrator.OpenProfile = () => CurrentOwner;
     }
 
@@ -307,7 +312,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// they mean the same thing, because null is also how the unmount is told "all of them".
     /// </summary>
     private MountOwner? WhatElseIsMountedOwner() =>
-        _vfsOrchestrator.MountedOwners.FirstOrDefault(o => o != CurrentOwner);
+        _vfsOrchestrator.MountedOwners.FirstOrDefault(o => !IsOnScreen(o));
 
     /// <summary>
     /// Gives up a hold taken by <see cref="HoldForLaunchAsync"/>, and unmounts when that was the
@@ -351,7 +356,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         StatusMessage = "Mounting Virtual File System...";
         _syncSessionState();
 
-        var owner = new MountOwner(_currentGameId?.Invoke() ?? 0, _profileName?.Invoke() ?? "");
+        var owner = CurrentOwner;
 
         var res = await _vfsOrchestrator.MountAsync(new MountOptions
         {
@@ -364,6 +369,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
             GameId              = owner.GameId,
             OverwriteFolderPath = _overwriteRoot?.Invoke() ?? "",
             ProfileName         = owner.ProfileName,
+            ProfileId           = owner.ProfileId,
         });
 
         RefreshMountState();
@@ -463,7 +469,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         string profile = _profileName?.Invoke() ?? "Default";
 
-        var owner = new MountOwner(_currentGameId?.Invoke() ?? 0, profile);
+        var owner = CurrentOwner with { ProfileName = profile };
 
         foreach (var mp in config.EffectiveMountPoints)
             roots[mp.ResolveAbsolute(config.BaseFolderPath)] = new CaptureTarget(

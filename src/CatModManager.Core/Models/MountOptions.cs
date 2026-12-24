@@ -44,4 +44,7 @@ public class MountOptions
 
     /// <summary>Names the overwrite mod, which is one per profile as well as per mount point.</summary>
     public string ProfileName { get; set; } = "";
+
+    /// <summary>Id of the profile, or zero to know it by name alone.</summary>
+    public long ProfileId { get; set; }
 }

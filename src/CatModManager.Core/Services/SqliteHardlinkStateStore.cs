@@ -194,12 +194,13 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
             using var conn = _db.Open();
             using var cmd  = conn.CreateCommand();
             cmd.CommandText = """
-                UPDATE mounts SET game_id = @game, profile_name = @profile
+                UPDATE mounts SET game_id = @game, profile_name = @profile, profile_id = @id
                 WHERE mount_point = @mp
                 """;
             cmd.Parameters.AddWithValue("@mp", mountPoint);
             cmd.Parameters.AddWithValue("@game", owner.GameId);
             cmd.Parameters.AddWithValue("@profile", owner.ProfileName);
+            cmd.Parameters.AddWithValue("@id", owner.ProfileId);
             cmd.ExecuteNonQuery();
         }
         catch { }
@@ -211,7 +212,7 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
         {
             using var conn = _db.Open();
             using var cmd  = conn.CreateCommand();
-            cmd.CommandText = "SELECT game_id, profile_name FROM mounts WHERE mount_point = @mp";
+            cmd.CommandText = "SELECT game_id, profile_name, profile_id FROM mounts WHERE mount_point = @mp";
             cmd.Parameters.AddWithValue("@mp", mountPoint);
 
             using var reader = cmd.ExecuteReader();
@@ -219,7 +220,7 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
 
             long gameId = reader.GetInt64(0);
 
-            return gameId == 0 ? null : new MountOwner(gameId, reader.GetString(1));
+            return gameId == 0 ? null : new MountOwner(gameId, reader.GetString(1), reader.GetInt64(2));
         }
         catch { return null; }
     }

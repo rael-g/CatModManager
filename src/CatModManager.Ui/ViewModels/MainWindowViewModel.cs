@@ -181,7 +181,8 @@ public partial class MainWindowViewModel : ObservableObject
             fileDecisions,
             () => CurrentGameId,
             () => GameConfig.ModsFolderPath ?? "",
-            () => ProfileManager.CurrentProfileName ?? "Default")
+            () => ProfileManager.CurrentProfileName ?? "Default",
+            () => ProfileManager.CurrentProfile?.Id ?? 0)
         {
             ModsChangedOnDisk = RefreshAdopting,
         };
@@ -211,6 +212,7 @@ public partial class MainWindowViewModel : ObservableObject
         ProfileManager.BuildSaveData  = () => Profiles.BuildCurrentProfile(ProfileManager.CurrentProfileName ?? "Untitled");
         ProfileManager.IsVfsMounted   = () => Vfs.IsVfsMounted;
         ProfileManager.PrepareCopy    = CopyCaptureFoldersAsync;
+        ProfileManager.CopySaved      = RecordCaptureFoldersOfAsync;
         ProfileManager.DiscardWhatIsOnlyMine = () => RemoveModsAsync(Library.AllMods.Where(m => m.IsOverwrite).ToList());
         ProfileManager.CurrentGameId  = () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : null;
         ProfileManager.ProfileLoaded = async p =>
@@ -592,6 +594,14 @@ public partial class MainWindowViewModel : ObservableObject
             if (_overwrites != null && copy.GameId is { } gameId)
                 await _overwrites.RegisterAsync(gameId, path, mountPointId);
         }
+    }
+
+    private async Task RecordCaptureFoldersOfAsync(Profile copy, long profileId)
+    {
+        if (_overwrites == null || copy.GameId is not { } gameId) return;
+
+        foreach (var folder in copy.Mods.Where(m => m.IsOverwrite && !string.IsNullOrEmpty(m.ModRootPath)))
+            await _overwrites.RegisterAsync(gameId, folder.ModRootPath, folder.MountPointId ?? "", profileId);
     }
 
     /// <summary>

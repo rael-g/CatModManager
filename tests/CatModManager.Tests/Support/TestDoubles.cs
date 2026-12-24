@@ -35,7 +35,10 @@ public class FakeOverwriteRegistry : IOverwriteRegistry
         Task.FromResult<IReadOnlyDictionary<string, string>>(
             _byGame.TryGetValue(gameId, out var folders) ? folders : new Dictionary<string, string>());
 
-    public Task RegisterAsync(long gameId, string folderPath, string mountPointId)
+    public Task<IReadOnlyList<(string Path, long ProfileId)>> OwnersAsync() =>
+        Task.FromResult<IReadOnlyList<(string Path, long ProfileId)>>([]);
+
+    public Task RegisterAsync(long gameId, string folderPath, string mountPointId, long profileId = 0)
     {
         if (!_byGame.TryGetValue(gameId, out var folders))
             _byGame[gameId] = folders = new Dictionary<string, string>(StringComparer.Ordinal);

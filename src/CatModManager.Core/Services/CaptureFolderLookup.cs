@@ -9,8 +9,8 @@ using CatModManager.VirtualFileSystem;
 namespace CatModManager.Core.Services;
 
 /// <summary>
-/// Which folder a profile captures into at a mount point. A capture folder belongs to one profile:
-/// the one whose saved list holds it, or that a mount records it for.
+/// Which folder a profile captures into at a mount point. A capture folder belongs to one profile,
+/// by id. One nobody was recorded for goes to the first profile that needs it, and that is recorded.
 /// </summary>
 internal sealed class CaptureFolderLookup(
     IProfileService profiles, IOverwriteRegistry overwrites, IHardlinkStateStore store)
@@ -21,62 +21,98 @@ internal sealed class CaptureFolderLookup(
     /// <param name="unused">The folder must not be on disk either, because it is about to be written over.</param>
     public async Task<string> FindAsync(string modsFolder, MountOwner owner, string mountPointId, bool unused)
     {
-        var captures = await overwrites.LoadAsync(owner.GameId);
-        var held     = new List<string>();
-        var others   = new HashSet<string>(Names);
-        bool found   = false;
-
-        foreach (var summary in await profiles.ListProfilesAsync(owner.GameId))
-        {
-            var paths = (await profiles.LoadProfileAsync(summary.Id))?.Mods
-                .Select(m => ModFolderReconciler.PathKey(m.ModRootPath)) ?? [];
-
-            if (!found && summary.Name == owner.ProfileName)
-            {
-                found = true;
-                held.AddRange(paths);
-            }
-            else others.UnionWith(paths);
-        }
-
-        string? recorded = null;
-        var recordedForOthers = new HashSet<string>(Names);
-
-        foreach (var mountPoint in store.StartedMounts())
-        {
-            if (store.CaptureTargetOf(mountPoint) is not { } target) continue;
-            if (store.OwnerOf(mountPoint) is not { } by || by.GameId != owner.GameId) continue;
-
-            if (by != owner) recordedForOthers.Add(ModFolderReconciler.PathKey(target.Root));
-            else if (target.MountPointId == mountPointId) recorded = target.Root;
-        }
+        long me       = await IdOfAsync(owner);
+        var  library  = ModFolderReconciler.PathKey(modsFolder);
+        var  captures = (await overwrites.LoadAsync(owner.GameId))
+            .Where(c => c.Value == mountPointId && Path.GetDirectoryName(c.Key) == library)
+            .Select(c => c.Key)
+            .ToList();
+        var owners = (await overwrites.OwnersAsync()).ToLookup(o => o.Path, o => o.ProfileId, Names);
 
         var legacy   = OverwriteFolder.LegacyPathFor(modsFolder, owner.ProfileName, mountPointId);
         var portable = Path.Combine(modsFolder, OverwriteFolder.NameFor(owner.ProfileName, mountPointId));
         var spelled  = new HashSet<string>(
-            [ModFolderReconciler.PathKey(legacy), ModFolderReconciler.PathKey(portable)], Names);
+            [ModFolderReconciler.PathKey(legacy), ModFolderReconciler.PathKey(portable)], StringComparer.Ordinal);
 
-        var library = ModFolderReconciler.PathKey(modsFolder);
-        var mine = held
-            .Where(p => captures.TryGetValue(p, out var mp) && mp == mountPointId)
-            .Where(p => Path.GetDirectoryName(p) == library)
-            .ToList();
+        List<string>? listed = null;
+        async Task<List<string>> ListedByMeAsync() => listed ??= me == 0 ? [] : await PathsOfAsync(me);
 
-        // A list can hold another profile's folder, taken in by an earlier version's scan.
-        var kept = mine.Where(p => !others.Contains(p)).OrderByDescending(spelled.Contains).FirstOrDefault()
-                   ?? mine.FirstOrDefault(spelled.Contains);
-        if (kept != null) return kept;
+        var recordedMine = captures.Where(p => me != 0 && owners[p].Contains(me)).ToList();
+        if (recordedMine.Count > 0)
+        {
+            if (recordedMine.Count == 1) return recordedMine[0];
 
-        if (recorded != null && !others.Contains(ModFolderReconciler.PathKey(recorded))) return recorded;
+            var held = await ListedByMeAsync();
+            return recordedMine.OrderByDescending(held.Contains).ThenByDescending(spelled.Contains).First();
+        }
 
-        others.UnionWith(recordedForOthers);
-        bool Free(string path) =>
-            !others.Contains(ModFolderReconciler.PathKey(path)) && !(unused && Directory.Exists(path));
+        var mountedByOthers = new HashSet<string>(Names);
+        string? mountedByMe = null;
+        foreach (var mountPoint in store.StartedMounts())
+        {
+            if (store.CaptureTargetOf(mountPoint) is not { } target) continue;
+            if (store.OwnerOf(mountPoint) is not { } by) continue;
 
-        if (Directory.Exists(legacy) && Free(legacy)) return legacy;
+            if (!by.Matches(owner)) mountedByOthers.Add(ModFolderReconciler.PathKey(target.Root));
+            else if (target.MountPointId == mountPointId) mountedByMe = target.Root;
+        }
 
-        var candidate = portable;
-        for (int i = 1; !Free(candidate); i++) candidate = $"{portable} ({i})";
-        return candidate;
+        bool Anothers(string path) =>
+            owners[path].Any(id => id != me) || mountedByOthers.Contains(path);
+
+        if (mountedByMe != null && !Anothers(ModFolderReconciler.PathKey(mountedByMe))) return mountedByMe;
+
+        var ownerless = captures.Where(p => !owners[p].Any()).ToList();
+        if (ownerless.Count > 0)
+        {
+            var held = await ListedByMeAsync();
+            var kept = ownerless.Where(held.Contains).OrderByDescending(spelled.Contains).FirstOrDefault();
+            if (kept != null) return await ClaimAsync(kept);
+        }
+
+        var onDisk = Directory.Exists(modsFolder)
+            ? Directory.EnumerateDirectories(modsFolder).Select(ModFolderReconciler.PathKey).ToLookup(p => p, Names)
+            : Array.Empty<string>().ToLookup(p => p, Names);
+        HashSet<string>? listedByAnyone = null;
+
+        var candidate = Directory.Exists(legacy) ? legacy : portable;
+        for (int i = 0; ; candidate = i == 0 ? portable : $"{portable} ({i})", i++)
+        {
+            var key = ModFolderReconciler.PathKey(candidate);
+            if (Anothers(key)) continue;
+            if (!onDisk.Contains(key)) return candidate;
+            if (unused) continue;
+
+            // A folder under exactly this profile's name that nobody has: listing it failed.
+            if (!spelled.Contains(key) || !onDisk[key].Contains(key, StringComparer.Ordinal) || owners[key].Any())
+                continue;
+            listedByAnyone ??= await ListedByAnyoneAsync();
+            if (!listedByAnyone.Contains(key)) return await ClaimAsync(candidate);
+        }
+
+        async Task<string> ClaimAsync(string path)
+        {
+            if (me != 0) await overwrites.RegisterAsync(owner.GameId, path, mountPointId, me);
+            return path;
+        }
+    }
+
+    private async Task<long> IdOfAsync(MountOwner owner) =>
+        owner.ProfileId != 0
+            ? owner.ProfileId
+            : (await profiles.ListProfilesAsync(owner.GameId))
+                .FirstOrDefault(p => p.Name == owner.ProfileName)?.Id ?? 0;
+
+    private async Task<List<string>> PathsOfAsync(long profileId) =>
+        (await profiles.LoadProfileAsync(profileId))?.Mods
+            .Select(m => ModFolderReconciler.PathKey(m.ModRootPath))
+            .ToList() ?? [];
+
+    private async Task<HashSet<string>> ListedByAnyoneAsync()
+    {
+        var paths = new HashSet<string>(Names);
+        foreach (var summary in await profiles.ListAllProfilesAsync())
+            paths.UnionWith(await PathsOfAsync(summary.Id));
+        return paths;
     }
 }
