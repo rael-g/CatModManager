@@ -109,6 +109,15 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     public Func<string, Task<bool>>? ConfirmUnmountOnClose { get; set; }
 
     /// <summary>
+    /// Asked when the unmount on closing did not finish, with what was left behind. True closes
+    /// anyway; false keeps the window open. Not wired means the window closes.
+    /// </summary>
+    public Func<string, Task<bool>>? ConfirmCloseAfterFailedUnmount { get; set; }
+
+    /// <summary>Shows the user a problem they have to act on. Wired by the window.</summary>
+    public Func<string, string, Task>? Tell { get; set; }
+
+    /// <summary>
     /// Takes the mount down on the way out, if that is what the user says.
     ///
     /// What is left unanswered about the game folder is not reviewed here: the window is closing,
@@ -117,29 +126,33 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// enter the list here, because no later start adopts it.
     /// </summary>
     /// <param name="whatIsMounted">The game and profile, named for the question.</param>
-    public async Task CloseOutAsync(string whatIsMounted)
+    /// <returns>False when the user chose to keep the window open.</returns>
+    public async Task<bool> CloseOutAsync(string whatIsMounted)
     {
-        if (ConfirmUnmountOnClose == null) return;
+        if (ConfirmUnmountOnClose == null) return true;
 
         // "Is anything mounted?" is asked inside the queue, after whatever is running has finished.
         // Asked outside it, a mount still deploying answers no, and the app walks out on it: the
         // window goes without asking anything, the mount finishes into a dead process, and the next
         // session finds the game folder full of files nobody took down.
-        await OneAtATimeAsync<object?>(async () =>
+        return await OneAtATimeAsync(async () =>
         {
-            if (!IsVfsMounted) return null;
-            if (!await ConfirmUnmountOnClose(whatIsMounted)) return null;
+            if (!IsVfsMounted) return true;
+            if (!await ConfirmUnmountOnClose(whatIsMounted)) return true;
 
             var res = await _vfsOrchestrator.UnmountAsync();
+            RefreshMountState();
             if (res.IsSuccess)
             {
-                RefreshMountState();
                 Ownership.Released();
                 try { await ListCapturedAsync(_vfsOrchestrator.CapturedWhileUnmounting, CaptureRoots()); }
                 catch (Exception ex) { _logService.LogError("[VFS] Could not list what closing captured", ex); }
+                return true;
             }
-            else _logService.LogError($"[VFS] Could not unmount while closing: {res.ErrorMessage}");
-            return null;
+
+            _logService.LogError($"[VFS] Could not unmount while closing: {res.ErrorMessage}");
+            return ConfirmCloseAfterFailedUnmount == null
+                || await ConfirmCloseAfterFailedUnmount(res.ErrorMessage ?? "");
         });
     }
 
@@ -192,14 +205,28 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     });
 
     /// <summary>Takes the open game and profile down, whatever was relying on it.</summary>
-    public Task<OperationResult> UnmountAsync() => OneAtATimeAsync(async () =>
+    public async Task<OperationResult> UnmountAsync()
     {
-        if (!IsVfsMounted) return OperationResult.Success();
+        var res = await OneAtATimeAsync(async () =>
+        {
+            if (!IsVfsMounted) return OperationResult.Success();
 
-        var res = await UnmountNowAsync(CurrentOwner);
-        if (res.IsSuccess) Ownership.Released();
+            var down = await UnmountNowAsync(CurrentOwner);
+            if (down.IsSuccess) Ownership.Released();
+            return down;
+        });
+        if (res.IsSuccess) return res;
+
+        if (Tell == null)
+        {
+            StatusMessage = res.ErrorMessage ?? "";
+            return res;
+        }
+
+        StatusMessage = "Unmount did not finish.";
+        await Tell("Unmount did not finish", res.ErrorMessage ?? "");
         return res;
-    });
+    }
 
     /// <summary>
     /// Asks whether to take down a mount that belongs to something other than what is being
@@ -297,9 +324,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     {
         StatusMessage = "Unmounting...";
         var res = await _vfsOrchestrator.UnmountAsync(only);
+        RefreshMountState();
         if (res.IsSuccess)
         {
-            RefreshMountState();
             StatusMessage = "Unmounted successfully.";
             await ReviewWhatAppearedAsync();
         }

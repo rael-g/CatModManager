@@ -270,8 +270,7 @@ public class SaveBackupService
 
     private static string Sanitize(string label)
     {
-        var invalid = Path.GetInvalidFileNameChars().Concat(['_']).ToArray();
-        return string.Concat(label.Select(c => invalid.Contains(c) ? ' ' : c)).Trim();
+        return PortableFileName.Clean(label, ' ').Replace('_', ' ').Trim();
     }
 
     /// <summary>

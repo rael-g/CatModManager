@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
@@ -305,6 +306,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         if (mountPoints.Count == 0) return;
 
+        Exception? firstFailure = null;
+
         foreach (var mountPoint in mountPoints)
         {
             // Read before the revert, which clears the row they are read from.
@@ -316,7 +319,13 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             var since  = _stateStore.MountStart(mountPoint);
             var names  = _stateStore.ExistingFiles(mountPoint);
             var driver = FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log);
-            driver.Recover(mountPoint);
+            try { driver.Recover(mountPoint); }
+            catch (Exception ex)
+            {
+                _logService.LogError($"[VFS] Unmount of '{mountPoint}' failed", ex);
+                firstFailure ??= ex;
+                continue;
+            }
 
             foreach (var path in driver.RevertedPaths) _recoveredPaths.Add(path);
             _recoveredEdits.AddRange(driver.EditedInPlace);
@@ -333,6 +342,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
             _adopted.Remove(mountPoint);
         }
+
+        if (firstFailure != null) ExceptionDispatchInfo.Throw(firstFailure);
 
         EditedInPlace = [.. _recoveredEdits];
 
@@ -580,7 +591,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         catch (Exception ex)
         {
             _logService.LogError("Unmount failed", ex);
-            return OperationResult.Failure($"UNMOUNT ERROR: {ex.Message}", ex);
+            return OperationResult.Failure(UnmountFailure.Describe(ex), ex);
         }
     }
 
@@ -908,9 +919,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                         vfs.Dispose();
                         return true;
                     }
-                    catch (IOException) when (retries > 1)
+                    catch (UnrevertedFilesException ex) when (retries > 1)
                     {
-                        _logService.Log("[VFS] Files locked, retrying unmount...");
+                        _logService.Log($"[VFS] {ex.Files.Count} file(s) could not be put back yet " +
+                                        $"('{ex.Files[0].RelPath}': {ex.Files[0].Reason}). Trying again...");
                         await Task.Delay(1000);
                         retries--;
                     }

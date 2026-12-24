@@ -368,9 +368,7 @@ public class NexusDownloadService
     {
         if (string.IsNullOrWhiteSpace(value)) return string.Empty;
 
-        var cleaned = new string(value
-            .Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c)
-            .ToArray());
+        var cleaned = PortableFileName.Clean(value);
 
         return cleaned.Trim().Trim('.', '-', '_');
     }
