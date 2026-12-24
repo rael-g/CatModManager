@@ -91,7 +91,7 @@ public sealed class CollectionManifestReader
             Rules = rules,
             Plugins = Plugins(root),
             Extras = _extras.OrderBy(e => e.Key).Select(e => new CollectionExtra(e.Key, [.. e.Value])).ToList(),
-            Unread = root.EnumerateObject().Select(p => p.Name).Except(Known).ToList(),
+            Unread = root.EnumerateObject().Where(p => !IsEmpty(p.Value)).Select(p => p.Name).Except(Known).ToList(),
         };
     }
 
@@ -334,6 +334,15 @@ public sealed class CollectionManifestReader
 
     /// <summary>Never a link.</summary>
     private static DirectoryInfo? Child(DirectoryInfo parent, string name) => Named(Folders(parent), name);
+
+    private static bool IsEmpty(JsonElement value) => value.ValueKind switch
+    {
+        JsonValueKind.Null => true,
+        JsonValueKind.String => value.GetString()!.Length == 0,
+        JsonValueKind.Array => value.GetArrayLength() == 0,
+        JsonValueKind.Object => !value.EnumerateObject().Any(),
+        _ => false,
+    };
 
     private static bool IsLink(FileSystemInfo entry) =>
         entry.LinkTarget != null || entry.Attributes.HasFlag(FileAttributes.ReparsePoint);

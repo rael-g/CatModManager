@@ -166,6 +166,18 @@ public sealed class CollectionRecipeReaderTests : IDisposable
     }
 
     [Fact]
+    public void AnUnknownPartThatHoldsNothingIsNotListed()
+    {
+        Put("collection.json", """
+        { "info": { "domainName": "skyrim" }, "mods": [ {} ],
+          "a": null, "b": {}, "c": [], "d": "", "e": 0, "f": false }
+        """);
+
+        Assert.Equal(["The collection's 'e'", "The collection's 'f'"],
+                     Read()!.Recipe.NotApplied.Select(n => n.What));
+    }
+
+    [Fact]
     public void AFieldOfAnotherTypeCountsAsAbsentAndIsLogged()
     {
         Put("collection.json", """
