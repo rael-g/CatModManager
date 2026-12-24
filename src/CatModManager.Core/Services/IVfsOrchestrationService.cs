@@ -37,9 +37,8 @@ public interface IVfsOrchestrationService
     /// What still has no answer stays pending.
     /// </summary>
     /// <param name="captureRoots">
-    /// Where captures out of each mount point go, by resolved mount point path. Needed only for
-    /// pending this instance did not mount: what a crashed session left is reviewed before anything
-    /// is mounted, so the folders it would capture into have not been worked out yet.
+    /// Where captures out of each mount point go, by resolved mount point path, for a mount that
+    /// recorded no capture folder of its own. One that did keeps it, whatever is supplied.
     /// </param>
     /// <returns>
     /// How many files were moved into a capture folder. A capture folder holding its first file is

@@ -405,9 +405,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     }
 
     /// <summary>
-    /// Where captures out of each mount point would go, worked out from the profile that is open
-    /// now. What a crashed session left is reviewed before anything is mounted, so nothing else has
-    /// resolved these yet.
+    /// Where captures out of each mount point would go for the profile that is open now, which is
+    /// what a mount that recorded no capture folder falls back to.
     /// </summary>
     private Dictionary<string, CaptureTarget> CaptureRoots()
     {

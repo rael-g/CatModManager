@@ -201,9 +201,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// review into files moved and deleted. What still has no answer stays pending.
     /// </summary>
     /// <param name="captureRoots">
-    /// Where captures out of each mount point go, by resolved mount point path, for pending that
-    /// this instance did not mount — what a crashed session left is reviewed before anything is
-    /// mounted, so the folders it would capture into are not in hand yet.
+    /// Where captures out of each mount point go, by resolved mount point path, for a mount that
+    /// recorded no capture folder of its own. One that did keeps it, whatever is supplied.
     /// </param>
     /// <returns>How many files were moved into a capture folder.</returns>
     public async Task<int> ApplyPendingAsync(
@@ -233,7 +232,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 known   = true;
             }
 
-            if (captureRoots?.TryGetValue(mount.MountPoint, out var supplied) == true)
+            if (!known && captureRoots?.TryGetValue(mount.MountPoint, out var supplied) == true)
             {
                 capture = (supplied.Root, supplied.MountPointId);
                 known   = true;
