@@ -429,7 +429,7 @@ public sealed class ImportRunner
                 var copied = new List<FileMove>();
                 staged = await _mods.InstallModFromMappingAsync(part.Path!, mod.Mod.Name,
                     Path.Combine(workspace.Path, "mod"), new FileMapping(part.Answer!.Moves),
-                    overrideTargetPath: staged, copied: copied);
+                    overrideTargetPath: staged, copied: copied, over: Joining(mod, k));
                 if (part.Answer.Recorded) RequireAll(part.Answer.Moves, copied, part.Path!);
                 mod = With(mod, k, part with { Copied = copied });
             }
@@ -462,6 +462,19 @@ public sealed class ImportRunner
         }
 
         return mod;
+    }
+
+    /// <summary>
+    /// A recorded result is spelled as the export found it. What an installer planned takes the
+    /// spelling that is there, as a package joined by hand does.
+    /// </summary>
+    private static OverMod? Joining(StoredImportMod mod, int k)
+    {
+        var part = mod.Mod.Parts[k];
+        if (k == 0 || part.Answer!.Recorded) return null;
+
+        var before = mod.Mod.Parts.Take(k).Select(p => new InstallData { Result = p.Copied }).ToList();
+        return new OverMod(mod.Mod.Name, before, Update: false, Path.GetFileName(part.Path!));
     }
 
     /// <summary>

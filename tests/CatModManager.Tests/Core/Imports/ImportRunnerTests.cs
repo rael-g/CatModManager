@@ -598,6 +598,20 @@ public sealed class ImportRunnerTests : IDisposable
             store.SetPackageAsync(modId, position, package);
     }
 
+    [Fact]
+    public async Task APackageJoinedByItsInstallerKeepsTheSpellingThatIsThere()
+    {
+        var (main, patch) = (Package("main", _game.DownloadsFolderPath), Package("patch", _game.DownloadsFolderPath));
+        _host.Silent["patch"] = new FileMove("patch.txt", "data/patch.txt");
+
+        await Import("p", Mod("joined",
+            main.Entry with { Result = [new("main.txt", "Data/main.txt")] }, patch.Entry with { Result = null }));
+
+        var folder = Path.Combine(_game.ModsFolderPath, "joined");
+        Assert.Equal(["Data"], Directory.GetDirectories(folder).Select(Path.GetFileName));
+        Assert.Equal(2, Directory.GetFiles(Path.Combine(folder, "Data")).Length);
+    }
+
     private sealed class Host(IProfileService profiles) : IImportHost
     {
         public bool Dies { get; set; }
