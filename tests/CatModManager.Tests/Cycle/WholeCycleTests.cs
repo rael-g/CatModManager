@@ -99,19 +99,21 @@ public sealed class WholeCycleTests : IDisposable
         Assert.Contains(rig.Vfs.PendingReview.SelectMany(m => m.Appeared),
                         f => f.RelPath.EndsWith("first.sav", StringComparison.Ordinal));
 
+        Assert.DoesNotContain(rig.Vfs.PendingReview.SelectMany(m => m.Appeared),
+                              f => f.RelPath == "game.ini");
+
         await rig.Decisions.RememberAsync(CycleRig.GameId, "Saves", FileDisposition.Capture);
         await rig.Decisions.RememberAsync(CycleRig.GameId, "shader.cache", FileDisposition.Ignore);
-        await rig.Decisions.RememberAsync(CycleRig.GameId, "game.ini", FileDisposition.Ignore);
         await rig.Vfs.ApplyPendingAsync(CycleRig.GameId);
 
         Assert.Equal([], rig.Vfs.PendingReview.SelectMany(m => m.Appeared).Select(f => f.RelPath));
         Assert.False(rig.Vfs.IsMounted);
 
         var after = rig.Snapshot();
-        var leftByChoice = new[] { "Data/shader.cache", "Data/game.ini" };
+        var leftInTheGame = new[] { "Data/shader.cache", "Data/game.ini" };
         Assert.Equal(
-            before.Where(e => !leftByChoice.Contains(e.Key)),
-            after.Where(e => !leftByChoice.Contains(e.Key)));
+            before.Where(e => !leftInTheGame.Contains(e.Key)),
+            after.Where(e => !leftInTheGame.Contains(e.Key)));
         Assert.Equal("shaders", File.ReadAllText(Path.Combine(rig.Data, "shader.cache")));
         Assert.Equal("settings the player changed", File.ReadAllText(Path.Combine(rig.Data, "game.ini")));
 
