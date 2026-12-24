@@ -270,6 +270,7 @@ public partial class ModInstallationCoordinator : ObservableObject
                 // defines — KOTOR uses "override", Skyrim/Starfield "data"/"root" — so it would
                 // match no mount point at all and the mod would silently never mount.
                 MountPointId = mountPoint?.Id,
+                GameMountPointId = mountPoint?.Id,
                 Group = "Uncategorized"
             };
 

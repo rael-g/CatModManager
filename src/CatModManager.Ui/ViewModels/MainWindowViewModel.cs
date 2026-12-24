@@ -1086,12 +1086,14 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>
     /// Settles a mod that was just given another mount point. Naming the first one is stored as
-    /// null, the value the mount reads as "the default", so the mod follows whichever is first.
+    /// null, the value the mount reads as "the default", so the mod follows whichever is first,
+    /// unless the game remembers another for it and null would read as "no choice".
     /// </summary>
     private void OnModMountPointChanged(Mod mod)
     {
         var points = GameConfig.EffectiveMountPoints;
-        if (points.Count > 0 && string.Equals(mod.MountPointId, points[0].Id, StringComparison.OrdinalIgnoreCase))
+        if (points.Count > 0 && string.Equals(mod.MountPointId, points[0].Id, StringComparison.OrdinalIgnoreCase)
+            && !ProfileCoordinator.RemembersAnother(mod, points))
         {
             mod.MountPointId = null;
             return;
