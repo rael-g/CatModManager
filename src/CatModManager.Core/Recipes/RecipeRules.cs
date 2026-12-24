@@ -78,7 +78,6 @@ internal static class RecipeRules
             {
                 Require(IsText(file.Name, MaxNameLength) && file.Name.IndexOfAny(['/', '\\']) < 0
                         && file.Name is not ("." or ".."), $"a package of '{name}' has no file name");
-                CheckPath(file.Name, limits);
                 Require(file.Size is null or >= 0 && IsHex(file.Sha256, 64) && IsHex(file.Md5, 32),
                         $"the size or hash of '{file.Name}' is not valid");
             }
@@ -91,10 +90,7 @@ internal static class RecipeRules
                 Require(IsText(choices.Installer, MaxNameLength) && choices.Data != null,
                         $"the installer choices of '{name}' are not valid");
 
-            foreach (var move in package.Result ?? [])
-            {
-                CheckMove(move, limits);
-            }
+            foreach (var move in package.Result ?? []) CheckMove(move);
 
             if (package.LocalFile is { } local)
             {
@@ -111,31 +107,41 @@ internal static class RecipeRules
         }
     }
 
-    private static void CheckMove(FileMove move, RecipeLimits limits)
+    /// <summary>
+    /// A move only has to stay in its folders. A name the system does not take costs its mod the
+    /// result, not the whole recipe.
+    /// </summary>
+    private static void CheckMove(FileMove move)
     {
         Require(move.Source != null && move.Destination != null, "a file of a mod has no source or destination");
-        CheckPath(move.Source!, limits);
-        CheckPath(move.Destination!, limits);
+        CheckStays(move.Source!);
+        CheckStays(move.Destination!);
     }
 
     /// <summary>Accepts a path only when it stays in the folder it is relative to, whatever the separator.</summary>
-    public static void CheckPath(string path, RecipeLimits limits)
+    private static void CheckStays(string path)
     {
         var portable = path.Replace('\\', '/');
-        var segments = portable.Split('/');
         bool leaves = portable.StartsWith('/') || (portable.Length > 1 && portable[1] == ':')
-                      || segments.Contains("..");
+                      || portable.Split('/').Contains("..");
         Require(!leaves, $"'{path}' leads outside the folder it belongs in");
 
-        try { ModManagementService.Inside(Path.GetTempPath(), path); }
+        try { ModManagementService.Inside(Path.GetTempPath(), path.Replace('\0', '_')); }
         catch (Exception ex) when (ex is InvalidDataException or ArgumentException)
         {
             throw new RecipeException($"This recipe cannot be used: '{path}' is not a path.", ex);
         }
-
-        foreach (var segment in segments.Where(s => s is not ("" or ".")))
-            Require(IsName(segment, limits.WindowsNames), $"'{path}' is a name this system does not accept");
     }
+
+    /// <summary>Accepts a path that stays in its folder and that this system can write.</summary>
+    public static void CheckPath(string path, RecipeLimits limits)
+    {
+        CheckStays(path);
+        Require(Takes(path, limits.WindowsNames), $"'{path}' is a name this system does not accept");
+    }
+
+    public static bool Takes(string path, bool windows) =>
+        path.Replace('\\', '/').Split('/').Where(s => s is not ("" or ".")).All(s => IsName(s, windows));
 
     private static bool IsName(string name, bool windows)
     {

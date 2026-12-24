@@ -121,7 +121,6 @@ public sealed class RecipeArchiveTests : IDisposable
         { Json(Moves("/etc/passwd", "x")), "outside" },
         { Json(Moves("x", "\\\\\\\\server\\\\x")), "outside" },
         { Json(Moves("x", "C:\\\\x")), "outside" },
-        { Json(Moves("x", "a\\u0000b")), "not" },
         { $"{{\"format\":1,{Game},\"mountPoints\":[{{\"name\":\"n\",\"path\":\"../up\"}}]}}", "outside" },
         { $"{{\"format\":1,{Game},\"pluginData\":{{\"p\":null}}}}", "plugin data" },
     };
@@ -186,6 +185,17 @@ public sealed class RecipeArchiveTests : IDisposable
 
         RecipeArchive.Read(path, Limits);
         Assert.Throws<RecipeException>(() => RecipeArchive.Read(path, Limits with { WindowsNames = true }));
+    }
+
+    [Theory]
+    [InlineData("ab:c")]
+    [InlineData("CON.txt")]
+    [InlineData("a\\u0000b")]
+    public void ANameTheSystemDoesNotTakeInAResultDoesNotRefuseTheRecipe(string destination)
+    {
+        var path = Zip(("recipe.json", Json(Moves("x", destination) + "," + Moves("x", "fine"))));
+
+        Assert.Equal(2, RecipeArchive.Read(path, Limits with { WindowsNames = true }).Recipe.Mods.Count);
     }
 
     [Fact]

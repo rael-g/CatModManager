@@ -96,13 +96,14 @@ public static class RecipeArchive
         if (existed && Directory.EnumerateFileSystemEntries(folder).Any())
             throw new RecipeException($"'{folder}' is not empty.");
 
+        var wanted = read.Files.ToHashSet(StringComparer.Ordinal);
         Reading(path, limits, (zip, _) =>
         {
             try
             {
                 Directory.CreateDirectory(folder);
                 long total = 0;
-                foreach (var entry in zip.Entries.Where(e => read.Files.Contains(e.FullName.Replace('\\', '/'))))
+                foreach (var entry in zip.Entries.Where(e => wanted.Contains(e.FullName.Replace('\\', '/'))))
                 {
                     var target = Path.Combine(folder, entry.FullName.Replace('\\', '/'));
                     Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -158,9 +159,10 @@ public static class RecipeArchive
 
     private static void CheckLocalFiles(Recipe recipe, IReadOnlyList<string> files)
     {
+        var held = files.ToHashSet(StringComparer.Ordinal);
         var missing = recipe.Mods.SelectMany(m => m.Packages)
             .Select(p => p.LocalFile?.Replace('\\', '/'))
-            .FirstOrDefault(local => local != null && !files.Contains(local));
+            .FirstOrDefault(local => local != null && !held.Contains(local));
         RecipeRules.Require(missing == null, $"it does not hold '{missing}'");
     }
 

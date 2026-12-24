@@ -141,4 +141,71 @@ public sealed class ImportPlanTests
 
         Assert.Equal(same, refusal == null);
     }
+
+    [Fact]
+    public void AModWithANameTheSystemDoesNotTakeHasNoResultAndSaysWhy()
+    {
+        var recipe = Of(
+            Mod("bad", Package("a", "fine"), Package("b", "what?.txt")), Mod("case", new RecipePackageEntry
+            {
+                File = new("c.zip", Sha256: "c"),
+                Result = [new FileMove("a", "x.txt"), new FileMove("b", "X.txt")],
+            }));
+
+        var onWindows = ImportPlan.For(recipe, Target() with { WindowsNames = true }).Mods;
+        var elsewhere = ImportPlan.For(recipe, Target() with { WindowsNames = false }).Mods;
+
+        Assert.All(onWindows[0].Packages, p => Assert.Null(p.Entry.Result));
+        Assert.Contains("what?.txt", onWindows[0].NoResultBecause);
+        Assert.Equal(2, onWindows[1].Packages[0].Entry.Result!.Count);
+        Assert.Null(onWindows[1].NoResultBecause);
+        Assert.All(elsewhere, m => Assert.Null(m.NoResultBecause));
+    }
+
+    [Fact]
+    public void WithoutAHashOnOneSideTheSameOriginIsTheSamePackage()
+    {
+        static RecipePackageEntry Unhashed(string source) => new()
+        {
+            File = new("old.zip"),
+            Origin = new ModOrigin(source, "1"),
+        };
+        var recipe = Of(
+            Mod("gone here", Package("a", source: "nexus")), Mod("gone there", Unhashed("other")),
+            Mod("another origin", Package("b", source: "third")));
+        var target = Target(
+            Had(1, "x", Unhashed("nexus")), Had(2, "y", Package("c", source: "other")),
+            Had(3, "another origin", Unhashed("nexus") with { Origin = new ModOrigin("third", "2") }));
+
+        var plan = ImportPlan.For(recipe, target);
+
+        Assert.Equal([1L, 2, null], plan.Mods.Select(m => m.Existing));
+        Assert.Equal([SameModBy.Package, SameModBy.Package], plan.Mods.Take(2).Select(m => m.SameBy!.Value));
+    }
+
+    [Fact]
+    public void AHashMatchIsTakenBeforeAnOriginMatch()
+    {
+        var target = Target(
+            Had(1, "m", new RecipePackageEntry { Origin = new ModOrigin("nexus", "1"), Result = [new FileMove("a", "a")] }),
+            Had(2, "other", Package("a", source: "nexus")));
+
+        Assert.Equal(2, ImportPlan.For(Of(Mod("m", Package("a", source: "nexus"))), target).Mods[0].Existing);
+    }
+
+    [Fact]
+    public void AMountPointOutsideTheGameIsRecognisedByNameAndItsFolderShown()
+    {
+        var recipe = Of() with { MountPoints = [new("saves", null), new("Other", null)] };
+        var target = Target() with
+        {
+            MountPoints = [new MountPointDef("in", "Other", "Data"), new MountPointDef("s", "Saves", "/docs/saves")],
+        };
+
+        var plan = ImportPlan.For(recipe, target);
+
+        Assert.Equal(
+            [(MountPointAction.Use, "s", "/docs/saves"), (MountPointAction.ChooseFolder, null, null)],
+            plan.MountPoints.Select(m => (m.Action, m.Id, m.Folder)));
+    }
 }
