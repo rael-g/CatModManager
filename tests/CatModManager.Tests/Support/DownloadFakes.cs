@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
@@ -37,8 +38,11 @@ public sealed class FakeSource(string id = "fake") : IDownloadSource
 
     public bool? IsFor(string reference, ManagedGame game) => For(reference, game);
 
-    public Task<DownloadAnswer> ResolveAsync(DownloadRequest request)
+    public CancellationToken LastCancellation { get; private set; }
+
+    public Task<DownloadAnswer> ResolveAsync(DownloadRequest request, CancellationToken cancellation)
     {
+        LastCancellation = cancellation;
         lock (Resolved) Resolved.Add(request);
         return Answer(request);
     }

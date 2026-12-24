@@ -253,6 +253,26 @@ public class DownloadListTests
     }
 
     [Fact]
+    public async Task CancellingAnItemCancelsItsResolve()
+    {
+        _games.Add("game");
+        var asked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _source.Answer = _ =>
+        {
+            asked.SetResult();
+            return new TaskCompletionSource<DownloadAnswer>().Task;
+        };
+        var service = Service();
+        await service.Enqueue([Request("1")]);
+        await asked.Task;
+
+        service.Cancel(service.Item("1").Id);
+        await service.WhenIdle();
+
+        Assert.True(_source.LastCancellation.IsCancellationRequested);
+    }
+
+    [Fact]
     public async Task RemovingAnItemTakesItOffTheList()
     {
         _games.Add("game");

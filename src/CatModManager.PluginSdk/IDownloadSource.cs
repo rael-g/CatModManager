@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace CatModManager.PluginSdk;
@@ -20,8 +21,8 @@ public interface IDownloadSource
     /// <summary>Whether the file is for that game, or null when it cannot tell.</summary>
     bool? IsFor(string reference, ManagedGame game);
 
-    /// <summary>Called off the UI thread.</summary>
-    Task<DownloadAnswer> ResolveAsync(DownloadRequest request);
+    /// <summary>Called off the UI thread. Cancelled when the item is.</summary>
+    Task<DownloadAnswer> ResolveAsync(DownloadRequest request, CancellationToken cancellation);
 
     /// <summary>The folder of the mod this file updates, or null when it makes a new one.</summary>
     string? InstalledFolder(string reference);

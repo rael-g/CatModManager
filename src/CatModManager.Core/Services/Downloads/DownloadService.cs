@@ -564,7 +564,7 @@ public sealed class DownloadService : IDownloads
                 request = Request(entry.Record, grant);
             }
 
-            var answer = await Task.Run(() => source.ResolveAsync(request), CancellationToken.None).WaitAsync(ct);
+            var answer = await Task.Run(() => source.ResolveAsync(request, ct), ct).WaitAsync(ct);
 
             switch (answer)
             {
