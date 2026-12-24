@@ -35,6 +35,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
     private readonly IDispositionApplier? _dispositions;
     private readonly IOverwriteRegistry?  _overwrites;
+    private readonly IProfileService?     _profiles;
+
+    /// <inheritdoc/>
+    public Func<MountOwner>? OpenProfile { private get; set; }
 
     /// <summary>
     /// One mount: every mount point deployed at once for one game and profile.
@@ -85,12 +89,12 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private readonly Dictionary<string, (string Root, string MountPointId)> _captureRoots = new();
 
     /// <summary>
-    /// Which game each mount point was deployed for, by resolved target path.
+    /// Which game and profile each mount point was deployed for, by resolved target path.
     ///
     /// The answers about what a session left belong to the game whose folder it was — so with more
     /// than one deployment standing, a single current game is the wrong thing to apply them against.
     /// </summary>
-    private readonly Dictionary<string, long> _gameIdByMountPoint = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MountOwner> _ownerByMountPoint = new(StringComparer.Ordinal);
 
     public IReadOnlyList<MountAftermath> PendingReview { get; private set; } = [];
 
@@ -137,7 +141,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         Func<string?, string?, IFileSystemDriver>? driverFactory = null,
         IDispositionApplier? dispositions = null,
         IOverwriteRegistry?  overwrites = null,
-        IReadOnlyList<IDeployPathRewriter>? pathRewriters = null)
+        IReadOnlyList<IDeployPathRewriter>? pathRewriters = null,
+        IProfileService?     profiles = null)
     {
         _resolver        = resolver;
         _stateStore      = stateStore;
@@ -146,6 +151,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         _pathRewriters   = pathRewriters ?? [];
         _dispositions    = dispositions;
         _overwrites      = overwrites;
+        _profiles        = profiles;
         _driverFactory   = driverFactory
             ?? ((target, backupRoot) =>
                     FileSystemFactory.CreateDriver(stateStore, target, logService.Log, backupRoot));
@@ -161,9 +167,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// session did not deploy and whose row named no game — which leaves its answers unapplied
     /// rather than applied against the wrong memory.
     /// </summary>
-    private long GameIdOf(string mountPoint) =>
-        _gameIdByMountPoint.TryGetValue(mountPoint, out var id) ? id
-            : _stateStore.OwnerOf(mountPoint)?.GameId ?? 0;
+    private long GameIdOf(string mountPoint) => OwnerOfDeployed(mountPoint)?.GameId ?? 0;
+
+    private MountOwner? OwnerOfDeployed(string mountPoint) =>
+        _ownerByMountPoint.TryGetValue(mountPoint, out var owner) ? owner : _stateStore.OwnerOf(mountPoint);
 
     /// <summary>
     /// Carries out what the user decided in an earlier session, and leaves the rest for whoever can
@@ -202,7 +209,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// </summary>
     /// <param name="captureRoots">
     /// Where captures out of each mount point go, by resolved mount point path, for a mount that
-    /// recorded no capture folder of its own. One that did keeps it, whatever is supplied.
+    /// recorded no capture folder of its own, or whose profile no longer exists.
     /// </param>
     /// <returns>How many files were moved into a capture folder.</returns>
     public async Task<int> ApplyPendingAsync(
@@ -224,25 +231,19 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
         foreach (var mount in mounts)
         {
-            bool known = _captureRoots.TryGetValue(mount.MountPoint, out var capture);
-
-            if (!known && _stateStore.CaptureTargetOf(mount.MountPoint) is { } recorded)
-            {
-                capture = recorded;
-                known   = true;
-            }
-
-            if (!known && captureRoots?.TryGetValue(mount.MountPoint, out var supplied) == true)
-            {
-                capture = (supplied.Root, supplied.MountPointId);
-                known   = true;
-            }
+            var (capture, unseenProfile) = await CaptureFolderOfAsync(mount.MountPoint, captureRoots);
 
             var outcome = await _dispositions.ApplyAsync(
-                gameId, mount.MountPoint, known ? capture.Root : "", mount.Appeared);
+                gameId, mount.MountPoint, capture?.Root ?? "", mount.Appeared);
 
-            if (known && outcome.Captured > 0 && _overwrites != null)
-                await _overwrites.RegisterAsync(gameId, capture.Root, capture.MountPointId);
+            if (capture is { } into && outcome.Captured > 0)
+            {
+                if (_overwrites != null)
+                    await _overwrites.RegisterAsync(gameId, into.Root, into.MountPointId);
+
+                if (unseenProfile is { } profileId)
+                    await _profiles!.AddCaptureFolderAsync(profileId, into.Root, into.MountPointId);
+            }
 
             capturedAll += outcome.Captured;
 
@@ -255,6 +256,33 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         return (pending, capturedAll);
     }
 
+
+    /// <summary>
+    /// Where captures out of a mount point go: what was recorded for the mount, unless its profile is
+    /// gone, else what was supplied. UnseenProfile is the profile the recorded folder has to be added
+    /// to here, because its list is not on screen.
+    /// </summary>
+    private async Task<(CaptureTarget? Capture, long? UnseenProfile)> CaptureFolderOfAsync(
+        string mountPoint, IReadOnlyDictionary<string, CaptureTarget>? supplied)
+    {
+        var recorded = _captureRoots.TryGetValue(mountPoint, out var held)
+            ? held
+            : _stateStore.CaptureTargetOf(mountPoint);
+
+        if (recorded is { } mine)
+        {
+            var target = new CaptureTarget(mine.Root, mine.MountPointId);
+
+            if (_profiles == null || OwnerOfDeployed(mountPoint) is not { } owner) return (target, null);
+
+            var profile = (await _profiles.ListProfilesAsync(owner.GameId))
+                .FirstOrDefault(p => p.Name == owner.ProfileName);
+
+            if (profile != null) return (target, owner == OpenProfile?.Invoke() ? null : profile.Id);
+        }
+
+        return supplied?.TryGetValue(mountPoint, out var fallback) == true ? (fallback, null) : (null, null);
+    }
 
     public IReadOnlyList<string> AdoptExistingMounts()
     {
@@ -281,7 +309,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         {
             // Read before the revert, which clears the row they are read from.
             if (_stateStore.OwnerOf(mountPoint) is { } owner)
-                _gameIdByMountPoint[mountPoint] = owner.GameId;
+                _ownerByMountPoint[mountPoint] = owner;
             if (_stateStore.CaptureTargetOf(mountPoint) is { } capture)
                 _captureRoots[mountPoint] = capture;
 
@@ -421,8 +449,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             if (options.OverwriteFolderPath.Length > 0)
                 _captureRoots[targetPath] =
                     (OverwriteFolder.PathFor(options.OverwriteFolderPath, options.ProfileName, mp.Id), mp.Id);
+            else
+                _captureRoots.Remove(targetPath);
 
-            _gameIdByMountPoint[targetPath] = options.GameId;
+            _ownerByMountPoint[targetPath] = new MountOwner(options.GameId, options.ProfileName);
 
             _stateStore.RecordWorkingFolders(targetPath, workingFolders);
         }

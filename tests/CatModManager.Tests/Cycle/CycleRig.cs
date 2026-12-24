@@ -32,9 +32,11 @@ internal sealed class CycleRig
     public string Data { get; }
     public string Mods { get; }
     public string Capture { get; }
+    public string AppData => Path.Combine(_root, "app");
 
     public LogService Log { get; }
     public SqliteFileDecisionMemory Decisions { get; }
+    public SqliteProfileService Profiles { get; }
     public VfsOrchestrationService Vfs { get; }
 
     private readonly string _root;
@@ -51,6 +53,7 @@ internal sealed class CycleRig
         _database = new AppDatabase(new Support.TempPathService(Path.Combine(root, "app")));
         Log = new LogService(Path.Combine(root, "cmm.log"));
         Decisions = new SqliteFileDecisionMemory(_database);
+        Profiles = new SqliteProfileService(_database);
         var store = new SqliteHardlinkStateStore(_database);
         Vfs = new VfsOrchestrationService(
             new SimpleConflictResolver(Log),
@@ -58,7 +61,8 @@ internal sealed class CycleRig
             Log,
             driverFactory: driver == null ? null : (_, _) => driver(store),
             dispositions: new DispositionApplier(Decisions, Log),
-            overwrites: new SqliteOverwriteRegistry(_database));
+            overwrites: new SqliteOverwriteRegistry(_database),
+            profiles: Profiles);
     }
 
     public async Task CreateGameAsync()
@@ -66,6 +70,7 @@ internal sealed class CycleRig
         var id = await new SqliteGameService(_database).SaveGameAsync(
             new Game { DisplayName = "Cycle Game", BaseDataPath = GamePath, ModsFolderPath = Mods });
         if (id != GameId) throw new InvalidOperationException($"The only game saved got the id {id}.");
+        await Profiles.SaveProfileAsync(new Profile { Name = Profile, GameId = GameId });
 
         Write(Path.Combine(GamePath, "Game.exe"), "the game");
         Write(Path.Combine(Data, Disputed), "original water");

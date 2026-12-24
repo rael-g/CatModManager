@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
@@ -53,6 +54,42 @@ public class SqliteProfileService : IProfileService
         using var conn = _db.Open();
         Db.Execute(conn, null, "UPDATE profiles SET name = @n WHERE id = @p",
                    ("@n", newName), ("@p", profileId));
+    });
+
+    /// <inheritdoc/>
+    public Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId) => Task.Run(() =>
+    {
+        using var conn = _db.Open();
+        using var tx   = conn.BeginTransaction();
+
+        if (Db.ScalarLongOrNull(conn, tx, "SELECT game_id FROM profiles WHERE id = @p",
+                                ("@p", profileId)) is not long gameId) return;
+
+        var path = ModFolderReconciler.PathKey(folderPath);
+
+        Db.Execute(conn, tx, """
+            INSERT OR IGNORE INTO game_mods (game_id, mod_root_path, name, category, version)
+            VALUES (@g, @path, @name, @cat, @ver)
+            """,
+            ("@g", gameId), ("@path", path), ("@name", Path.GetFileName(path)),
+            ("@cat", Mod.NoGroup), ("@ver", new Mod().Version));
+
+        Db.Execute(conn, tx, """
+            INSERT INTO profile_entries (profile_id, position, game_mod_id,
+                                         is_enabled, priority, mount_point_id, is_pinned)
+            SELECT @p,
+                   (SELECT COALESCE(MIN(position), 1) - 1 FROM profile_entries WHERE profile_id = @p),
+                   m.id, 1,
+                   (SELECT COALESCE(MAX(priority), -1) + 1 FROM profile_entries WHERE profile_id = @p),
+                   @mount, 1
+            FROM game_mods m
+            WHERE m.game_id = @g AND m.mod_root_path = @path
+              AND m.id NOT IN (SELECT game_mod_id FROM profile_entries
+                               WHERE profile_id = @p AND game_mod_id IS NOT NULL)
+            """,
+            ("@p", profileId), ("@g", gameId), ("@path", path), ("@mount", mountPointId));
+
+        tx.Commit();
     });
 
     /// <inheritdoc/>

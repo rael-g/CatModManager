@@ -38,8 +38,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// whatever rescanning the mods folder does, which is what the user had to reach for by hand.
     ///
     /// Given the capture folders of the profile that is open, which are the ones its list may take
-    /// in: a scan on its own cannot tell them from those of every other profile. A mount of another
-    /// profile captures into a folder that is not among them.
+    /// in: a scan on its own cannot tell them from those of every other profile. A capture for
+    /// another profile goes into that profile's list, not through here.
     /// </summary>
     public Func<IReadOnlyCollection<string>, Task>? ModsChangedOnDisk { get; set; }
 
@@ -97,6 +97,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         _currentGameId = currentGameId;
         _overwriteRoot = overwriteRoot;
         _profileName = profileName;
+        _vfsOrchestrator.OpenProfile = () => CurrentOwner;
     }
 
     /// <summary>

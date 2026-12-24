@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
@@ -38,7 +39,8 @@ public interface IVfsOrchestrationService
     /// </summary>
     /// <param name="captureRoots">
     /// Where captures out of each mount point go, by resolved mount point path, for a mount that
-    /// recorded no capture folder of its own. One that did keeps it, whatever is supplied.
+    /// recorded no capture folder of its own, or whose profile no longer exists. Any other keeps
+    /// what it recorded, whatever is supplied.
     /// </param>
     /// <returns>
     /// How many files were moved into a capture folder. A capture folder holding its first file is
@@ -64,6 +66,13 @@ public interface IVfsOrchestrationService
     /// worth reinstalling can be named. Only where the platform can see it — Linux, via ctime.
     /// </summary>
     IReadOnlyList<string> EditedInPlace { get; }
+
+    /// <summary>
+    /// Says which game and profile are on screen. A capture into the folder of any other one is
+    /// added to that profile's saved list as it happens; the one on screen is left to whoever holds
+    /// its list. Unset means nothing is on screen.
+    /// </summary>
+    Func<MountOwner>? OpenProfile { set; }
 
     Task<OperationResult> MountAsync(MountOptions options);
     /// <param name="only">
