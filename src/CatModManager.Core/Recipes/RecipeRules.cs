@@ -41,6 +41,8 @@ internal static class RecipeRules
                     ? IsText(game.NexusDomain, MaxNameLength)
                     : IsText(game.Executable, MaxNameLength) && game.Executable.IndexOfAny(['/', '\\']) < 0),
                 "it does not say which game it is for");
+        Require(recipe.Instructions == null || recipe.Instructions.Length <= MaxTextLength,
+                "its instructions are too long");
         Require(recipe.Game!.Definition == null || IsText(recipe.Game.Definition, MaxNameLength),
                 "its game definition is not valid");
 

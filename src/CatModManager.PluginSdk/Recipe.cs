@@ -15,6 +15,12 @@ public sealed record Recipe
     public int Format { get; init; } = CurrentFormat;
     public RecipeGame Game { get; init; } = new(null, "");
 
+    /// <summary>
+    /// What whoever made the list has to say about the whole of it, shown before importing. Plain
+    /// text from a stranger: neither markup nor addresses in it are acted on.
+    /// </summary>
+    public string? Instructions { get; init; }
+
     /// <summary>In the order of the mod list: a mod overwrites the ones after it.</summary>
     public IReadOnlyList<RecipeMod> Mods { get; init; } = [];
 

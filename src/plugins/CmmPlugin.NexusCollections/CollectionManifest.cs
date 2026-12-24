@@ -8,6 +8,8 @@ public sealed record CollectionManifest
     /// <summary>The Nexus domain of the game.</summary>
     public string Domain { get; init; } = "";
 
+    public string? Instructions { get; init; }
+
     public IReadOnlyList<CollectionMod> Mods { get; init; } = [];
     public IReadOnlyList<CollectionRule> Rules { get; init; } = [];
 

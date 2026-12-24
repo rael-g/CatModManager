@@ -88,6 +88,7 @@ public sealed class CollectionManifestReader
         return new CollectionManifest
         {
             Domain = info is { } about ? Text(about, "domainName", "the information") ?? "" : "",
+            Instructions = info is { } notes ? Text(notes, "installInstructions", "the information") : null,
             Mods = mods,
             Rules = rules,
             Plugins = Plugins(root),

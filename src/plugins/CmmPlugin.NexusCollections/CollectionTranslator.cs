@@ -28,6 +28,7 @@ public static class CollectionTranslator
         var recipe = new Recipe
         {
             Game = game,
+            Instructions = Text(manifest.Instructions),
             Mods = mods,
             PluginData = PluginData(manifest.Plugins),
             NotApplied = manifest.Extras.Select(e => new RecipeNotApplied(Named(e.Kind),
@@ -44,13 +45,16 @@ public static class CollectionTranslator
 
     private static string Cut(string text, int max) => text.Length <= max ? text : text[..max];
 
+    private static string? Text(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null : Cut(text, MaxText);
+
     private static RecipeMod Mod(CollectionMod mod, int position, string domain,
         List<RecipeAttachment> files, Dictionary<string, string> bundled) => new()
     {
         Name = Name(mod, position),
         Version = Cut(mod.Version, MaxName),
         Optional = mod.Optional,
-        Instructions = string.IsNullOrWhiteSpace(mod.Instructions) ? null : Cut(mod.Instructions, MaxText),
+        Instructions = Text(mod.Instructions),
         Packages = [Package(mod, position, domain, files, bundled)],
     };
 

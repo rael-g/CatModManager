@@ -54,7 +54,8 @@ public sealed class CollectionRecipeReaderTests : IDisposable
     {
         Put("collection.json", $$"""
         {
-          "info": { "name": "c", "domainName": "skyrimspecialedition", "gameVersions": ["1"] },
+          "info": { "name": "c", "domainName": "skyrimspecialedition", "gameVersions": ["1"],
+                    "installInstructions": "Start a **new** game." },
           "collectionConfig": { "a": 1 },
           "tools": [ { "name": "t" } ],
           "mods": [
@@ -93,6 +94,7 @@ public sealed class CollectionRecipeReaderTests : IDisposable
         var reading = Read()!;
 
         Assert.Equal(new RecipeGame(null, "", "skyrimspecialedition"), reading.Recipe.Game);
+        Assert.Equal("Start a **new** game.", reading.Recipe.Instructions);
         var mods = reading.Recipe.Mods.Reverse().ToList();
         Assert.Equal(["bundled", "direct", "browse", "nexus", "manual"], mods.Select(m => m.Name));
         var packages = mods.ToDictionary(m => m.Name, m => Assert.Single(m.Packages));
