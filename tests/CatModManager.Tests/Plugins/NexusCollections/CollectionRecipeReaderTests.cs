@@ -212,6 +212,10 @@ public sealed class CollectionRecipeReaderTests : IDisposable
     [InlineData("[]")]
     [InlineData("{ \"mods\": 1 }")]
     [InlineData("not json")]
+    [InlineData("{ \"mods\": [ {} ] }")]
+    [InlineData("{ \"info\": 1, \"mods\": [ {} ] }")]
+    [InlineData("{ \"info\": {}, \"mods\": [ {} ] }")]
+    [InlineData("{ \"info\": { \"domainName\": \" \" }, \"mods\": [ {} ] }")]
     public void WhatIsNotACollectionIsLeftToOthers(string json)
     {
         Put("collection.json", json);
@@ -222,7 +226,7 @@ public sealed class CollectionRecipeReaderTests : IDisposable
     [Fact]
     public void ACollectionWithoutModsIsRefused()
     {
-        Put("collection.json", """{ "mods": [ 1 ] }""");
+        Put("collection.json", """{ "info": { "domainName": "skyrim" }, "mods": [ 1 ] }""");
 
         Assert.Contains("no mod", Assert.Throws<RecipeException>(Read).Message);
     }

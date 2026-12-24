@@ -36,7 +36,10 @@ public sealed class CollectionManifestReader
     {
         using var document = Open(folder);
         return document is { RootElement.ValueKind: JsonValueKind.Object }
-               && document.RootElement.TryGetProperty("mods", out var mods) && mods.ValueKind == JsonValueKind.Array;
+               && document.RootElement.TryGetProperty("mods", out var mods) && mods.ValueKind == JsonValueKind.Array
+               && document.RootElement.TryGetProperty("info", out var info) && info.ValueKind == JsonValueKind.Object
+               && info.TryGetProperty("domainName", out var domain) && domain.ValueKind == JsonValueKind.String
+               && !string.IsNullOrWhiteSpace(domain.GetString());
     }
 
     /// <param name="workFolder">Where the packages of the bundled mods are made.</param>
