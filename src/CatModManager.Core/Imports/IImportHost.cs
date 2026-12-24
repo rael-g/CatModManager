@@ -9,7 +9,22 @@ using CatModManager.PluginSdk;
 namespace CatModManager.Core.Imports;
 
 /// <summary>How an installer would install a package.</summary>
-public sealed record PlannedInstall(IReadOnlyList<FileMove> Moves, InstallerChoices? Choices);
+public sealed record PlannedInstall(IReadOnlyList<FileMove> Moves, InstallerChoices? Choices)
+{
+    /// <summary>What was left out, or anything else the user is to be told, or null.</summary>
+    public string? Note { get; init; }
+}
+
+/// <summary>A package of a mod of an import that needs an installer.</summary>
+public sealed record PlanRequest(long GameId, string Package, string ModName)
+{
+    public string? MountPointId { get; init; }
+
+    /// <summary>Applied first; only what they do not settle is asked.</summary>
+    public InstallerChoices? Choices { get; init; }
+
+    public bool MayAsk { get; init; }
+}
 
 /// <summary>What an import needs from the application around it.</summary>
 public interface IImportHost
@@ -21,9 +36,8 @@ public interface IImportHost
     Task EditProfileAsync(long profileId, Action<List<Mod>> edit);
 
     /// <summary>Has an installer say what to copy from a package that has no recorded result.</summary>
-    /// <param name="choices">Applied first; only what they do not settle is asked.</param>
     /// <returns>Null when the user has to be asked and may not be, or gave up.</returns>
-    Task<PlannedInstall?> PlanAsync(long gameId, string package, InstallerChoices? choices, bool mayAsk);
+    Task<PlannedInstall?> PlanAsync(PlanRequest request);
 }
 
 public static class StoredProfiles

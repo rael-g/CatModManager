@@ -129,7 +129,10 @@ public sealed class ImportRunnerTests : IDisposable
     /// <summary>The user points at the file of the item of a mod.</summary>
     private async Task<bool> Give(string mod, string file)
     {
-        var taken = await _runner.SupplyAsync(_downloads.Items.First(i => i.Name == mod && i.ForImport).Id, file);
+        var waiting = _downloads.Items.Where(i => i.Name == mod && i.ForImport).ToList();
+        var sha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file)));
+        var item = waiting.FirstOrDefault(i => i.Reference.Contains(sha256)) ?? waiting[0];
+        var taken = await _runner.SupplyAsync(item.Id, file);
         await Settled();
         return taken;
     }
@@ -250,7 +253,7 @@ public sealed class ImportRunnerTests : IDisposable
     {
         var (main, patch) = (Package("main"), Package("patch"));
         var profile = await Import("p", Mod("joined", main.Entry, patch.Entry));
-        Assert.Single(_downloads.Items);
+        Assert.Equal(2, _downloads.Items.Count);
 
         await Give("joined", main.Path);
         Assert.Equal("", await Enabled(profile));
@@ -263,18 +266,61 @@ public sealed class ImportRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task RemovingAnItemGivesUpOnTheModAndLeavesNoHalfOfIt()
+    public async Task NothingOfAModIsInTheGameUntilAllItsPackagesAreIn()
     {
-        var (main, patch) = (Package("main", _game.DownloadsFolderPath), Package("patch"));
+        var (main, patch) = (Package("main"), Package("patch"));
         var profile = await Import("p", Mod("joined", main.Entry, patch.Entry));
-        Assert.True(Directory.Exists(Path.Combine(_game.ModsFolderPath, "joined")));
+        await Give("joined", main.Path);
 
-        _downloads.Remove(_downloads.Items.Single().Id);
+        Assert.False(Directory.Exists(Path.Combine(_game.ModsFolderPath, "joined")));
+        Assert.Contains(_downloads.Items, i => i.Message == "Waits for the other packages of the mod.");
+
+        _downloads.Remove(_downloads.Items.First(i => i.State == DownloadState.WaitingForUser).Id);
         await Settled();
 
         Assert.False(Directory.Exists(Path.Combine(_game.ModsFolderPath, "joined")));
         Assert.Empty(new ImportStore(_database).LoadAll());
+        Assert.DoesNotContain(_downloads.Items, i => i.ForImport);
         Assert.Equal("", await Enabled(profile));
+    }
+
+    [Fact]
+    public async Task GivingUpNeverDeletesAModTheGameHas()
+    {
+        var missing = Package("m");
+        await Import("first", Mod("m", missing.Entry));
+        await Import("second", Mod("m", missing.Entry));
+        var second = new ImportStore(_database).LoadAll().Last().Id;
+        _host.DiesAfter = 1;
+        await Give("m", missing.Path);
+        _host.DiesAfter = null;
+
+        await _runner.GiveUpAsync([new ImportWant(second, 0, 0)]);
+
+        Assert.Equal("m.txt", Installed("m"));
+        Assert.Single(await _installData.LoadAsync(_game.Id, Path.Combine(_game.ModsFolderPath, "m")));
+    }
+
+    [Fact]
+    public async Task AnAnswerAlreadyGivenIsNotAskedAgain()
+    {
+        var (main, patch) = (Package("main", _game.DownloadsFolderPath), Package("patch", _game.DownloadsFolderPath));
+        _host.Answers = [new FileMove("main.txt", "a")];
+        _host.Refuses.Add("patch");
+        var profile = await Import("p", Mod("joined", main.Entry with { Result = null }, patch.Entry with { Result = null }));
+
+        await _downloads.Install(_downloads.Items.First(i => i.Reference.Contains(main.Entry.File!.Sha256!)).Id);
+        await Settled();
+        await _downloads.Install(_downloads.Items.First(i => i.Reference.Contains(patch.Entry.File!.Sha256!)).Id);
+        await Settled();
+        _host.Refuses.Clear();
+        _host.Answers = [new FileMove("patch.txt", "b")];
+        await _downloads.Install(_downloads.Items.First(i => i.Reference.Contains(patch.Entry.File!.Sha256!)).Id);
+        await Settled();
+
+        Assert.Equal(["main", "patch", "patch"], _host.Asked);
+        Assert.Equal("a b", Installed("joined"));
+        Assert.Equal("joined", await Enabled(profile));
     }
 
     [Fact]
@@ -427,12 +473,29 @@ public sealed class ImportRunnerTests : IDisposable
     private sealed class Host(IProfileService profiles) : IImportHost
     {
         public bool Dies { get; set; }
+
+        /// <summary>How many changes of a profile are still made before it dies.</summary>
+        public int? DiesAfter { get; set; }
         public IReadOnlyList<FileMove> Answers { get; set; } = [];
 
         public Task EditProfileAsync(long profileId, Action<List<Mod>> edit) =>
-            Dies ? throw new IOException("killed") : StoredProfiles.EditAsync(profiles, profileId, edit);
+            Dies || DiesAfter-- <= 0 ? throw new IOException("killed") : StoredProfiles.EditAsync(profiles, profileId, edit);
 
-        public Task<PlannedInstall?> PlanAsync(long gameId, string package, InstallerChoices? choices, bool mayAsk) =>
-            Task.FromResult(mayAsk ? new PlannedInstall(Answers, choices) : null);
+        /// <summary>What each package installs as; one not here has to ask.</summary>
+        public Dictionary<string, FileMove> Silent { get; } = [];
+        public List<string> Asked { get; } = [];
+
+        public Task<PlannedInstall?> PlanAsync(PlanRequest request)
+        {
+            var name = Path.GetFileNameWithoutExtension(request.Package);
+            if (Silent.TryGetValue(name, out var move))
+                return Task.FromResult<PlannedInstall?>(new([move], request.Choices));
+            if (!request.MayAsk) return Task.FromResult<PlannedInstall?>(null);
+
+            Asked.Add(name);
+            return Task.FromResult(Refuses.Contains(name) ? null : new PlannedInstall(Answers, request.Choices));
+        }
+
+        public HashSet<string> Refuses { get; } = [];
     }
 }

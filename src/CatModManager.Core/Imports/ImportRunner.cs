@@ -20,6 +20,8 @@ namespace CatModManager.Core.Imports;
 public sealed class ImportRunner
 {
     private const string NeedsAnswer = "Needs your answer to install.";
+    private const string NotTheFile = "This is not the file of the recipe.";
+    private const string WaitsForTheRest = "Waits for the other packages of the mod.";
 
     private readonly ImportStore _store;
     private readonly DownloadService _downloads;
@@ -87,16 +89,11 @@ public sealed class ImportRunner
         return true;
     }
 
-    /// <summary>Drops the mods these parts are of, with whatever was installed of them.</summary>
+    /// <summary>Stops bringing the mods these parts are of. What the game has stays.</summary>
     public Task GiveUpAsync(IReadOnlyList<ImportWant> wants) => InTurnAsync(async () =>
     {
-        var imports = _store.LoadAll().ToDictionary(i => i.Id);
         foreach (var (importId, position) in wants.Select(w => (w.ImportId, w.Mod)).Distinct())
         {
-            if (!imports.TryGetValue(importId, out var import)) continue;
-            if (import.Mods.FirstOrDefault(m => m.Position == position) is not { Done: false } mod) continue;
-
-            if (mod.Folder is { } folder) await DeleteHalfAsync(import.GameId, folder);
             _store.Remove(importId, position);
             _downloads.Discard(w => w.ImportId == importId && w.Mod == position);
         }
@@ -146,64 +143,146 @@ public sealed class ImportRunner
         IReadOnlyList<ImportWant> mayAsk)
     {
         var mod = mods[index];
-        if (mod.Folder == null) mod = await TakenFromTheGameAsync(import, game, mod);
+        if (mod.Folder == null) mod = await TakenFromTheGameAsync(import, game, mods, mod);
 
+        if (mod.Mod.OfTheGame)
+        {
+            if (Directory.Exists(mod.Folder)) await PlaceAsync(import, mods, mod);
+            else _log.Log($"'{mod.Mod.Name}' left the game before the import could enable it.");
+            return Finish(import, mod);
+        }
+
+        var waiting = new Dictionary<int, string>();
         for (var k = 0; k < mod.Mod.Parts.Count; k++)
         {
             var part = mod.Mod.Parts[k];
-            if (part.Installed) continue;
-
-            var want = new ImportWant(import.Id, mod.Position, k, part.Entry.Page?.Url);
-            var item = _downloads.Wanted.FirstOrDefault(w => w.Wants.Any(want.IsFor));
+            var want = Want(import, mod, k);
+            var item = Item(want);
             var path = new[] { part.Path, item?.FilePath }.FirstOrDefault(p => p != null && File.Exists(p));
 
             if (path == null)
             {
                 if (item == null || item.FilePath != null) Ask(game, mod.Mod, want, part.Entry);
-                return mod;
-            }
-
-            mod = With(mod, k, part with { Path = path });
-            _store.Save(import.Id, mod);
-
-            var (installed, why) = (false, (string?)null);
-            try
-            {
-                (mod, installed) = await InstallAsync(import, game, mod, k, path, mayAsk.Any(want.IsFor));
-                if (!installed) why = NeedsAnswer;
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                _log.LogError($"Could not install '{mod.Mod.Name}' of an import", ex);
-                why = ex.Message;
-            }
-
-            item = _downloads.Wanted.FirstOrDefault(w => w.Wants.Any(want.IsFor));
-            if (installed)
-            {
-                if (item != null) _downloads.Settle(item.Id, want);
+                waiting[k] = "";
                 continue;
             }
 
-            if (item == null)
+            try
             {
-                Ask(game, mod.Mod, want, part.Entry, path, why);
+                if (path != part.Path)
+                {
+                    var expected = part.Entry.File;
+                    var package = await _recorder.IdentifyAsync(path, CancellationToken.None);
+                    part = new ImportPart(part.Entry)
+                    {
+                        Path = path,
+                        Differs = expected is { Sha256: not null } or { Md5: not null }
+                                  && !expected.SameAs(package.Sha256, package.Md5),
+                    };
+                    mod = With(mod, k, part);
+                    _store.Save(import.Id, mod);
+                }
+
+                if (part.Answer != null) continue;
+
+                if (await AnswerForAsync(game, mod.Mod, part, mayAsk.Any(want.IsFor)) is { } answer)
+                {
+                    mod = With(mod, k, part with { Answer = answer });
+                    _store.Save(import.Id, mod);
+                }
+                else waiting[k] = NeedsAnswer;
             }
-            else _downloads.Say(item.Id, why);
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                waiting[k] = Failed(mod, ex);
+            }
+        }
+
+        if (waiting.Count == 0)
+        {
+            var reached = 0;
+            try
+            {
+                mod = await InstallAsync(import, game, mod, k => reached = k);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                waiting[reached] = Failed(mod, ex);
+                mod = _store.LoadAll().First(i => i.Id == import.Id).Mods.First(m => m.Position == mod.Position);
+            }
+        }
+
+        if (waiting.Count > 0)
+        {
+            Tell(game, import, mod, waiting);
             return mod;
         }
 
         await PlaceAsync(import, mods, mod);
+        return Finish(import, mod);
+    }
+
+    private static ImportWant Want(StoredImport import, StoredImportMod mod, int k) =>
+        new(import.Id, mod.Position, k, mod.Mod.Parts.ElementAtOrDefault(k)?.Entry.Page?.Url);
+
+    private WantedItem? Item(ImportWant want) => _downloads.Wanted.FirstOrDefault(w => w.Wants.Any(want.IsFor));
+
+    private string Failed(StoredImportMod mod, Exception ex)
+    {
+        _log.LogError($"Could not install '{mod.Mod.Name}' of an import", ex);
+        return ex.Message;
+    }
+
+    /// <summary>Says on the item of each package that is here why its mod is not yet in the game.</summary>
+    private void Tell(Game game, StoredImport import, StoredImportMod mod, IReadOnlyDictionary<int, string> waiting)
+    {
+        for (var k = 0; k < mod.Mod.Parts.Count; k++)
+        {
+            var part = mod.Mod.Parts[k];
+            if (part.Path == null || !File.Exists(part.Path)) continue;
+
+            var want = Want(import, mod, k);
+            var item = Item(want);
+            var why = waiting.GetValueOrDefault(k);
+            if (item == null && why == null) continue;
+
+            var message = Join(part.Differs ? NotTheFile : null, why ?? WaitsForTheRest);
+            if (item == null) Ask(game, mod.Mod, want, part.Entry, part.Path, message);
+            else _downloads.Say(item.Id, message);
+        }
+    }
+
+    private static string? Join(params string?[] sentences)
+    {
+        var joined = string.Join(" ", sentences.Where(s => !string.IsNullOrEmpty(s)));
+        return joined.Length == 0 ? null : joined;
+    }
+
+    private StoredImportMod Finish(StoredImport import, StoredImportMod mod)
+    {
+        for (var k = 0; k < mod.Mod.Parts.Count; k++)
+        {
+            var want = Want(import, mod, k);
+            if (Item(want) is not { } item) continue;
+
+            var part = mod.Mod.Parts[k];
+            _downloads.Settle(item.Id, want, Join(part.Differs ? NotTheFile : null, part.Answer?.Note));
+        }
+
         mod = mod with { Done = true };
         _store.Save(import.Id, mod);
         return mod;
     }
 
     /// <summary>Another import may have installed the same mod since this one was planned.</summary>
-    private async Task<StoredImportMod> TakenFromTheGameAsync(StoredImport import, Game game, StoredImportMod mod)
+    private async Task<StoredImportMod> TakenFromTheGameAsync(
+        StoredImport import, Game game, IReadOnlyList<StoredImportMod> mods, StoredImportMod mod)
     {
+        if (mod.Mod.OfTheGame) return mod;
+
+        var mine = mods.Select(m => m.Folder).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
         var had = new List<GameMod>();
-        foreach (var each in _recorder.ModsOf(game.Id))
+        foreach (var each in _recorder.ModsOf(game.Id).Where(m => !mine.Contains(m.Folder)))
             had.Add(new GameMod(each.Id, each.Name, each.Version,
                 RecipeInstallData.ToEntries(await _recorder.LoadAsync(game.Id, each.Folder)), each.Folder));
 
@@ -217,20 +296,11 @@ public sealed class ImportRunner
 
         foreach (var k in Enumerable.Range(0, mod.Mod.Parts.Count))
         {
-            var want = new ImportWant(import.Id, mod.Position, k);
-            if (_downloads.Wanted.FirstOrDefault(w => w.Wants.Any(want.IsFor)) is { } item)
-                _downloads.Settle(item.Id, want);
+            var want = Want(import, mod, k);
+            if (Item(want) is { } item) _downloads.Settle(item.Id, want);
         }
 
-        mod = mod with
-        {
-            Folder = same.Folder,
-            Mod = mod.Mod with
-            {
-                OfTheGame = true,
-                Parts = mod.Mod.Parts.Select(p => p with { Installed = true }).ToList(),
-            },
-        };
+        mod = mod with { Folder = same.Folder, Mod = mod.Mod with { OfTheGame = true, Parts = [] } };
         _store.Save(import.Id, mod);
         return mod;
     }
@@ -269,74 +339,76 @@ public sealed class ImportRunner
         entry.Page is { Text.Length: > 0 } page ? page.Text
         : entry.File is { } file ? $"Choose the file {file.Name}." : "Choose the file of this mod.";
 
-    private async Task<(StoredImportMod Mod, bool Installed)> InstallAsync(
-        StoredImport import, Game game, StoredImportMod mod, int k, string path, bool mayAsk)
+    /// <returns>Null when the installer of the package has to ask and may not, or the user gave up.</returns>
+    private async Task<ImportAnswer?> AnswerForAsync(Game game, ImportMod mod, ImportPart part, bool mayAsk)
     {
-        var entry = mod.Mod.Parts[k].Entry;
-        var modsFolder = game.ModsFolderPath;
-        Directory.CreateDirectory(modsFolder);
-        var package = await _recorder.IdentifyAsync(path, CancellationToken.None);
+        var entry = part.Entry;
+        if (!part.Differs && entry.Result != null) return new ImportAnswer(entry.Result, entry.Choices, true);
 
-        var expected = entry.File;
-        var asExpected = expected is null or { Sha256: null, Md5: null }
-                         || expected.SameAs(package.Sha256, package.Md5);
-
-        using var workspace = new TempWorkspace(modsFolder);
-        var source = path;
-        var moves = asExpected ? entry.Result : null;
-        var choices = entry.Choices;
-
-        if (asExpected && moves == null && entry.Contents != null)
+        if (!part.Differs && entry.Contents != null)
         {
-            var extracted = Path.Combine(workspace.Path, "package");
-            await _extractor.ExtractAsync(path, extracted, null, CancellationToken.None);
-            moves = RecipeContents.Resolve(entry.Contents, extracted).Result;
-            if (moves != null) source = extracted;
+            Directory.CreateDirectory(game.ModsFolderPath);
+            using var workspace = new TempWorkspace(game.ModsFolderPath);
+            await _extractor.ExtractAsync(part.Path!, workspace.Path, null, CancellationToken.None);
+            if (RecipeContents.Resolve(entry.Contents, workspace.Path).Result is { } found)
+                return new ImportAnswer(found, entry.Choices, true);
         }
 
-        var recorded = moves != null;
-        if (!recorded)
+        var plan = await _host.PlanAsync(new PlanRequest(game.Id, part.Path!, mod.Name)
         {
-            if (await _host.PlanAsync(game.Id, path, entry.Choices, mayAsk) is not { } plan) return (mod, false);
-            (moves, choices) = (plan.Moves, plan.Choices);
-        }
+            MountPointId = mod.MountPointId,
+            Choices = entry.Choices,
+            MayAsk = mayAsk,
+        });
+        return plan == null ? null : new ImportAnswer(plan.Moves, plan.Choices, false) { Note = plan.Note };
+    }
 
-        var copied = new List<FileMove>();
-        var mapping = new FileMapping(moves!);
-        var folder = mod.Folder;
+    /// <summary>
+    /// Puts all the packages together aside, and moves the folder into the game once every one of
+    /// them is in it.
+    /// </summary>
+    private async Task<StoredImportMod> InstallAsync(
+        StoredImport import, Game game, StoredImportMod mod, Action<int> reached)
+    {
+        Directory.CreateDirectory(game.ModsFolderPath);
 
-        if (k == 0 && (folder == null || !Directory.Exists(folder)))
+        if (mod.Folder == null || !Directory.Exists(mod.Folder))
         {
-            var staged = await _mods.InstallModFromMappingAsync(
-                source, mod.Mod.Name, Path.Combine(workspace.Path, "mod"), mapping, copied: copied);
-            if (recorded) RequireAll(moves!, copied, path);
+            using var workspace = new TempWorkspace(game.ModsFolderPath);
+            string? staged = null;
+            for (var k = 0; k < mod.Mod.Parts.Count; k++)
+            {
+                reached(k);
+                var part = mod.Mod.Parts[k];
+                var copied = new List<FileMove>();
+                staged = await _mods.InstallModFromMappingAsync(part.Path!, mod.Mod.Name,
+                    Path.Combine(workspace.Path, "mod"), new FileMapping(part.Answer!.Moves),
+                    overrideTargetPath: staged, copied: copied);
+                if (part.Answer.Recorded) RequireAll(part.Answer.Moves, copied, part.Path!);
+                mod = With(mod, k, part with { Copied = copied });
+            }
 
-            folder ??= Free(modsFolder, Path.GetFileName(staged));
+            var folder = Free(game.ModsFolderPath, Path.GetFileName(staged!));
             mod = mod with { Folder = folder };
             _store.Save(import.Id, mod);
-            Directory.Move(staged, folder);
+            Directory.Move(staged!, folder);
         }
-        else if (k > 0)
-        {
-            await _mods.InstallModFromMappingAsync(
-                source, mod.Mod.Name, modsFolder, mapping, overrideTargetPath: folder, copied: copied);
-            if (recorded) RequireAll(moves!, copied, path);
-        }
-        else copied.AddRange(mapping);
 
-        var row = new Mod(mod.Mod.Name, folder!, 0, version: mod.Mod.Version);
-        if ((await _recorder.LoadAsync(game.Id, folder!)).Count <= k)
+        var row = new Mod(mod.Mod.Name, mod.Folder!, 0, version: mod.Mod.Version);
+        var recorded = (await _recorder.LoadAsync(game.Id, mod.Folder!)).Count;
+        for (var k = recorded; k < mod.Mod.Parts.Count; k++)
+        {
+            var part = mod.Mod.Parts[k];
             await _recorder.RecordAsync(game.Id, row, new InstallData
             {
-                Package = package,
-                Origin = entry.Origin,
-                Result = copied,
-                Choices = choices,
+                Package = await _recorder.IdentifyAsync(part.Path!, CancellationToken.None),
+                Origin = part.Entry.Origin,
+                Result = part.Copied,
+                Choices = part.Answer!.Choices,
             }, join: k > 0);
+        }
 
-        mod = With(mod, k, mod.Mod.Parts[k] with { Installed = true });
-        _store.Save(import.Id, mod);
-        return (mod, true);
+        return mod;
     }
 
     private static void RequireAll(IReadOnlyList<FileMove> moves, IReadOnlyList<FileMove> copied, string package)
@@ -384,17 +456,5 @@ public sealed class ImportRunner
         mine.IsEnabled = true;
         mine.MountPointId = wanted.MountPointId;
         if (!wanted.OfTheGame && wanted.Groups.Count > 0) mine.SetGroups(wanted.Groups[0], wanted.Groups.Skip(1));
-    }
-
-    /// <summary>A mod some of whose packages never arrived is in no profile, and leaves the disk.</summary>
-    private async Task DeleteHalfAsync(long gameId, string folder)
-    {
-        if (await _games.LoadGameAsync(gameId) is not { } game) return;
-        if (!Path.GetFullPath(folder).StartsWith(
-                Path.GetFullPath(game.ModsFolderPath) + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            return;
-
-        if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
-        await _profiles.UninstallModAsync(gameId, folder);
     }
 }

@@ -130,13 +130,13 @@ public sealed class DownloadService : IDownloads
     }
 
     /// <summary>What waited for this item has it.</summary>
-    public void Settle(long itemId, ImportWant want)
+    public void Settle(long itemId, ImportWant want, string? note = null)
     {
         lock (_lock)
         {
             if (ById(itemId) is not { } entry || entry.Record.Wants.RemoveAll(want.IsFor) == 0) return;
 
-            if (entry.Record.Wants.Count == 0) entry.Record.Message = null;
+            if (entry.Record.Wants.Count == 0) entry.Record.Message = note;
             Publish(entry);
         }
 

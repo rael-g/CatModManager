@@ -13,7 +13,21 @@ public sealed record ImportPart(RecipePackageEntry Entry)
     /// <summary>The package, once it is on this machine.</summary>
     public string? Path { get; init; }
 
-    public bool Installed { get; init; }
+    /// <summary>That file is not the one of the recipe.</summary>
+    public bool Differs { get; init; }
+
+    /// <summary>What to copy from it, once nothing is left to ask.</summary>
+    public ImportAnswer? Answer { get; init; }
+
+    /// <summary>What was copied from it into the folder of the mod.</summary>
+    public IReadOnlyList<FileMove>? Copied { get; init; }
+}
+
+/// <param name="Recorded">It is the result the recipe recorded, so the package has to hold all of it.</param>
+public sealed record ImportAnswer(IReadOnlyList<FileMove> Moves, InstallerChoices? Choices, bool Recorded)
+{
+    /// <summary>What the user is to be told about it, or null.</summary>
+    public string? Note { get; init; }
 }
 
 /// <summary>A mod of an import, by what it is to become.</summary>
