@@ -40,7 +40,7 @@ internal sealed class CycleRig
     private readonly string _root;
     private readonly AppDatabase _database;
 
-    public CycleRig(string root)
+    public CycleRig(string root, Func<IHardlinkStateStore, IFileSystemDriver>? driver = null)
     {
         _root = root;
         GamePath = Path.Combine(root, "game");
@@ -51,10 +51,12 @@ internal sealed class CycleRig
         _database = new AppDatabase(new Support.TempPathService(Path.Combine(root, "app")));
         Log = new LogService(Path.Combine(root, "cmm.log"));
         Decisions = new SqliteFileDecisionMemory(_database);
+        var store = new SqliteHardlinkStateStore(_database);
         Vfs = new VfsOrchestrationService(
             new SimpleConflictResolver(Log),
-            new SqliteHardlinkStateStore(_database),
+            store,
             Log,
+            driverFactory: driver == null ? null : (_, _) => driver(store),
             dispositions: new DispositionApplier(Decisions, Log),
             overwrites: new SqliteOverwriteRegistry(_database));
     }

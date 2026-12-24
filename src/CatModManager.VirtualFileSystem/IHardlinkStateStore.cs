@@ -14,6 +14,13 @@ public interface IHardlinkStateStore
     /// <param name="mountPoint">null = load all entries (crash recovery).</param>
     IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint);
 
+    /// <summary>
+    /// Makes <paramref name="entries"/> all that is deployed at <paramref name="mountPoint"/>, and
+    /// keeps everything else recorded about the mount.
+    /// </summary>
+    void Replace(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries);
+
+    /// <summary>Forgets the mount along with its entries.</summary>
     /// <param name="mountPoint">null = delete all entries.</param>
     void Clear(string? mountPoint);
 

@@ -17,6 +17,30 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
         using var conn = _db.Open();
         using var tx   = conn.BeginTransaction();
 
+        Insert(conn, tx, mountPoint, entries);
+        tx.Commit();
+    }
+
+    public void Replace(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries)
+    {
+        using var conn = _db.Open();
+        using var tx   = conn.BeginTransaction();
+
+        using (var delete = conn.CreateCommand())
+        {
+            delete.Transaction = tx;
+            delete.CommandText = "DELETE FROM hardlink_entries WHERE mount_point = @mp";
+            delete.Parameters.AddWithValue("@mp", mountPoint);
+            delete.ExecuteNonQuery();
+        }
+
+        Insert(conn, tx, mountPoint, entries);
+        tx.Commit();
+    }
+
+    private static void Insert(
+        SqliteConnection conn, SqliteTransaction tx, string mountPoint, IReadOnlyList<HardlinkStateEntry> entries)
+    {
         using var cmd = conn.CreateCommand();
         cmd.Transaction = tx;
         cmd.CommandText = """
@@ -41,7 +65,6 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
             at.Value   = (object?)e.ChangedAt?.ToString("O") ?? DBNull.Value;
             cmd.ExecuteNonQuery();
         }
-        tx.Commit();
     }
 
     public IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint)

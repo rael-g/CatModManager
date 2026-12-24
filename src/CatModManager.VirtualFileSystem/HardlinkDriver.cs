@@ -257,11 +257,7 @@ public class HardlinkDriver : IFileSystemDriver
             return;
         }
 
-        if (_mountPoint != null)
-        {
-            _store.Clear(_mountPoint);
-            _store.Save(_mountPoint, failed);
-        }
+        if (_mountPoint != null) _store.Replace(_mountPoint, failed);
 
         throw new IOException(
             $"{failed.Count} of {entries.Count} file(s) could not be reverted; " +

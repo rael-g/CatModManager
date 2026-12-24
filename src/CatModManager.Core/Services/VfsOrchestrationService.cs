@@ -70,6 +70,15 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private readonly List<string> _adopted = new();
 
     /// <summary>
+    /// What has come down of the adopted mount points and is not surveyed yet. Outlives an unmount
+    /// that fails on a later one, which is when the record of those already down is gone from the
+    /// store.
+    /// </summary>
+    private readonly List<RevertedMount> _recovered      = new();
+    private readonly HashSet<string>     _recoveredPaths = new();
+    private readonly List<string>        _recoveredEdits = new();
+
+    /// <summary>
     /// Where captures out of each mounted target are kept, by resolved target path, along with the
     /// mount point the folder belongs to.
     /// </summary>
@@ -269,10 +278,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         if (mountPoints.Count == 0) return;
 
-        var reverted = new List<RevertedMount>();
-        var ours     = new HashSet<string>();
-        var edited   = new List<string>();
-
         foreach (var mountPoint in mountPoints)
         {
             // Read before the revert, which clears the row they are read from.
@@ -286,8 +291,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             var driver = FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log);
             driver.Recover(mountPoint);
 
-            foreach (var path in driver.RevertedPaths) ours.Add(path);
-            edited.AddRange(driver.EditedInPlace);
+            foreach (var path in driver.RevertedPaths) _recoveredPaths.Add(path);
+            _recoveredEdits.AddRange(driver.EditedInPlace);
 
             if (driver.RevertedPaths.Count == 0)
                 _logService.Log(
@@ -295,17 +300,21 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                     $"deployed there survived. What is in it cannot be told apart from what CMM put " +
                     $"there, so it is not surveyed.");
             else if (since != null)
-                reverted.Add(new RevertedMount(
+                _recovered.Add(new RevertedMount(
                     mountPoint, since.Value, driver.RewrittenGameFiles,
                     _stateStore.WorkingFolders(mountPoint), _stateStore.Unanswered(mountPoint), names));
 
             _adopted.Remove(mountPoint);
         }
 
-        EditedInPlace = edited;
+        EditedInPlace = [.. _recoveredEdits];
 
-        foreach (var aftermath in MountSurvey.Run(reverted, ours, _logService.Log))
+        foreach (var aftermath in MountSurvey.Run(_recovered, _recoveredPaths, _logService.Log))
             Collect(aftermath);
+
+        _recovered.Clear();
+        _recoveredPaths.Clear();
+        _recoveredEdits.Clear();
     }
 
     public async Task<OperationResult> MountAsync(MountOptions options)
@@ -475,21 +484,39 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     {
         foreach (var p in planned)
         {
-            await Task.Run(() => p.Vfs.MountPrepared(p.Target, p.Map));
+            bool mounted = false;
+            try
+            {
+                await Task.Run(() => p.Vfs.MountPrepared(p.Target, p.Map));
+                mounted = true;
+            }
+            finally
+            {
+                // A mount that failed and could not take everything back out is still standing.
+                if (mounted || _stateStore.Load(p.Target).Count > 0)
+                    RecordMount(p.Target, owner, alreadyThere);
+            }
+
             deployment.Points.Add(p.Vfs);
-
-            // After mounting, not before: the row these write into is the one the driver creates
-            // when the mount begins.
-            _stateStore.RecordOwner(p.Target, owner);
-
-            if (alreadyThere.TryGetValue(p.Target, out var names))
-                _stateStore.RecordExistingFiles(p.Target, names);
-
-            if (_captureRoots.TryGetValue(p.Target, out var capture))
-                _stateStore.RecordCaptureTarget(p.Target, capture.Root, capture.MountPointId);
 
             _logService.Log($"  [{p.Mp.Name}] → {p.Target} ({p.ModCount} mod(s), {p.Map.Count} file(s))");
         }
+    }
+
+    /// <summary>
+    /// Writes what only this service knows about a mount. Call after the driver has begun it: the
+    /// record these go into is the one the driver creates.
+    /// </summary>
+    private void RecordMount(
+        string target, MountOwner owner, IReadOnlyDictionary<string, IReadOnlyList<string>> alreadyThere)
+    {
+        _stateStore.RecordOwner(target, owner);
+
+        if (alreadyThere.TryGetValue(target, out var names))
+            _stateStore.RecordExistingFiles(target, names);
+
+        if (_captureRoots.TryGetValue(target, out var capture))
+            _stateStore.RecordCaptureTarget(target, capture.Root, capture.MountPointId);
     }
 
     private async Task<OperationResult> UnmountCoreAsync(MountOwner? only)
