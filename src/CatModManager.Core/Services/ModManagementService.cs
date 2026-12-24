@@ -26,6 +26,21 @@ public class ModManagementService : IModManagementService
     private static string Native(string path) =>
         path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
 
+    /// <exception cref="InvalidDataException">The path leaves <paramref name="root"/>.</exception>
+    private static string Inside(string root, string relative)
+    {
+        // Mapping paths are archive paths, and archives separate with '\', which on Linux is a legal
+        // character in a file name. One written from the root would replace the folder when combined.
+        var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
+        var full = Path.TrimEndingDirectorySeparator(
+            Path.GetFullPath(Path.Combine(fullRoot, Native(relative).TrimStart(Path.DirectorySeparatorChar))));
+
+        if (full != fullRoot && !full.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            throw new InvalidDataException($"'{relative}' leads outside the folder it belongs in.");
+
+        return full;
+    }
+
     public async Task<string> InstallModFromMappingAsync(
         string archivePath,
         string modName,
@@ -47,15 +62,13 @@ public class ModManagementService : IModManagementService
             if (!fromFolder)
                 await _extractor.ExtractAsync(archivePath, workspace.Path, progress, ct);
 
-            _fileService.CreateDirectory(targetPath);
-            foreach (var mapping in fileMapping)
-            {
-                // Mapping paths are archive paths, and archives separate with '\'. On Linux that is a
-                // legal character in a file name, so combining one unchanged looks for an entry
-                // literally called "MyMod\Data" — which exists nowhere, and skips silently.
-                string sourceInTemp = Path.Combine(sourceRoot, Native(mapping.Source));
-                string destInTarget = Path.Combine(targetPath, Native(mapping.Destination));
+            var moves = fileMapping
+                .Select(m => (From: Inside(sourceRoot, m.Source), To: Inside(targetPath, m.Destination)))
+                .ToList();
 
+            _fileService.CreateDirectory(targetPath);
+            foreach (var (sourceInTemp, destInTarget) in moves)
+            {
                 if (File.Exists(sourceInTemp))
                 {
                     _fileService.CreateDirectory(Path.GetDirectoryName(destInTarget)!);
