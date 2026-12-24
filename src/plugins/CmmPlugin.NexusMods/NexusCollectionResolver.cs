@@ -34,9 +34,6 @@ public record ResolvedCollection(IReadOnlyList<ResolvedCollectionMod> Mods, bool
 ///  1. GraphQL (v2, no API key) — modId + fileId + current names for every mod.
 ///  2. collection.json inside the collection archive (v1, needs the NXM key) — phase ordering and
 ///     FOMOD choices. Optional: if it can't be fetched or parsed, GraphQL curator order is used.
-///
-/// Extracted from NexusDownloadService: this is pure API/JSON work with no UI or transfer state,
-/// which makes it the one part of the collection flow that can be reasoned about on its own.
 /// </summary>
 public class NexusCollectionResolver
 {
