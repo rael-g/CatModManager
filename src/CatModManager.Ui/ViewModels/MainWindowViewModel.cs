@@ -842,9 +842,12 @@ public partial class MainWindowViewModel : ObservableObject
         if (await ScanModsFolderAsync(GameConfig.ModsFolderPath, adopt) is { } result)
             ApplyModFolderScan(result);
 
-        // The scan's own save is not awaited, and closing the application right after an unmount
-        // would leave the adopted folder out of the profile.
-        if (adopt != null) await ProfileManager.SaveProfile();
+        if (adopt == null) return;
+
+        // Whoever unmounted expects the adopted folder to be in the profile. Closing waits for it
+        // separately, with a limit: waiting here would hold the window on a save that hangs.
+        var saved = ProfileManager.SaveProfile();
+        if (!_closing) await saved;
     }
     [RelayCommand] private void ClearFocus() => RequestClearFocus?.Invoke();
     [RelayCommand] private void DeleteMountPoint(MountPointDef? mp) { if (mp != null) GameConfig.UserMountPoints.Remove(mp); }
@@ -1090,6 +1093,19 @@ public partial class MainWindowViewModel : ObservableObject
         return game ?? profile ?? "A game";
     }
 
+    private bool _closing;
+
+    private async Task WaitForSavesAsync()
+    {
+        var saves = ProfileManager.FinishSavesAsync();
+        if (await Task.WhenAny(saves, Task.Delay(SaveLimitOnClose)) != saves)
+            _logService.Log($"Closing without waiting any longer for a save that has not finished " +
+                            $"after {SaveLimitOnClose.TotalSeconds:0.##} seconds.");
+    }
+
+    /// <summary>How long closing waits for the saves already asked for before it gives up on them.</summary>
+    internal TimeSpan SaveLimitOnClose { get; set; } = TimeSpan.FromSeconds(10);
+
     /// <summary>
     /// Everything that has to happen before the window goes. Never throws: the caller is a window
     /// event handler, which is void, so an exception escaping here ends the process rather than
@@ -1101,7 +1117,14 @@ public partial class MainWindowViewModel : ObservableObject
         _logService.Log("Shutdown detected...");
         try
         {
-            if (!await Vfs.CloseOutAsync(WhatIsMounted())) return false;
+            _closing = true;
+            if (!await Vfs.CloseOutAsync(WhatIsMounted()))
+            {
+                _closing = false;
+                return false;
+            }
+
+            await WaitForSavesAsync();
             await _pluginLoader.ShutdownAllAsync();
             Installer.CancelAll();
             await Installer.WaitForTasks();

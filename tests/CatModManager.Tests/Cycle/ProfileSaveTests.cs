@@ -168,6 +168,48 @@ public sealed class ProfileSaveTests : IDisposable
         Assert.Equal(["Fire"], await EnabledAsync(_other));
     }
 
+    [AvaloniaFact]
+    public async Task ClosingWaitsForTheSavesAlreadyAsked()
+    {
+        await StartAsync();
+        Assert.Equal(TimeSpan.FromSeconds(10), _app.SaveLimitOnClose);
+
+        _profiles.HoldSaves();
+        var earlier = _app.ProfileManager.SaveProfile();
+        RemoveTheMod();
+        var closing = _app.Shutdown();
+        Assert.False(closing.IsCompleted, "Closing did not wait for the saves.");
+        _profiles.ReleaseSaves();
+        await Task.WhenAll(earlier, closing);
+
+        Assert.Empty(await EnabledAsync(_shown));
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ASaveThatHangsDoesNotTrapTheUser(bool withSomethingCaptured)
+    {
+        await StartAsync();
+        _app.SaveLimitOnClose = TimeSpan.FromMilliseconds(50);
+        if (withSomethingCaptured)
+        {
+            await _rig.Decisions.RememberAsync(CycleRig.GameId, "added.log", FileDisposition.Capture);
+            Assert.True((await _app.Vfs.MountAsync()).IsSuccess);
+            CycleRig.Write(Path.Combine(_rig.Data, "added.log"), "added by the game");
+        }
+
+        _profiles.HoldSaves();
+        var held = _app.ProfileManager.SaveProfile();
+
+        Assert.True(await _app.Shutdown().WaitAsync(TimeSpan.FromMinutes(1)));
+
+        Assert.False(File.Exists(Path.Combine(_rig.Data, "added.log")));
+        Assert.Contains("without waiting", File.ReadAllText(Path.Combine(_root, "cmm.log")));
+        _profiles.ReleaseSaves();
+        await held;
+    }
+
     private async Task StartAsync()
     {
         _rig = new CycleRig(_root);

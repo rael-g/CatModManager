@@ -379,7 +379,8 @@ public partial class ProfileManagerViewModel : ViewModelBase
         return _saves;
     }
 
-    private async Task FinishSavesAsync()
+    /// <returns>Done when nothing asked to be saved is still waiting.</returns>
+    public async Task FinishSavesAsync()
     {
         Task asked;
         do
