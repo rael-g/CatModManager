@@ -18,6 +18,7 @@ public static class ArchiveLayout
     public static FileMapping MappingForRoot(string rootPath, IEnumerable<string> entries)
     {
         var names = new FileMapping();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         string prefix = string.IsNullOrEmpty(rootPath) ? "" : rootPath.Replace('/', '\\') + "\\";
 
         foreach (string entry in entries)
@@ -31,7 +32,7 @@ public static class ArchiveLayout
                                   .FirstOrDefault() ?? "";
             if (head.Length == 0) continue;
 
-            names.Add(prefix + head, head);
+            if (seen.Add(head)) names.Add(prefix + head, head);
         }
 
         return names;

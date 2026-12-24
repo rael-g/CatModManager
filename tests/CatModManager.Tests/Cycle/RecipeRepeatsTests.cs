@@ -135,6 +135,31 @@ public sealed class RecipeRepeatsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task AFomodThatPutsOneFileInTwoPlaces()
+    {
+        var package = Package("twice",
+            ("fomod/ModuleConfig.xml", """
+                <config>
+                  <moduleName>Twice</moduleName>
+                  <requiredInstallFiles>
+                    <file source="shared.dds" destination="textures/shared.dds" />
+                    <file source="shared.dds" destination="meshes/shared.dds" />
+                  </requiredInstallFiles>
+                </config>
+                """),
+            ("shared.dds", "dds"));
+        _host.RegisterModInstaller(new FomodModInstaller(new SilentLogger(), new LibArchiveExtractor()));
+
+        await InstallAsync(new InstallRequest(package) { Choices = new FomodPreset().ToChoices() });
+
+        var recipe = Assert.Single(await EveryModRepeatsAsync(package));
+        Assert.Equal(2, recipe.Result!.Count);
+        var mod = _library.AllMods.Single().ModRootPath;
+        Assert.Equal("dds", File.ReadAllText(Path.Combine(mod, "textures", "shared.dds")));
+        Assert.Equal("dds", File.ReadAllText(Path.Combine(mod, "meshes", "shared.dds")));
+    }
+
+    [AvaloniaFact]
     public async Task APackageThatBecomesTwoModsWithChosenRoots()
     {
         var package = Package("pack", ("Wrapper/Main/a.esp", "a"), ("Wrapper/Extra/b.esp", "b"));

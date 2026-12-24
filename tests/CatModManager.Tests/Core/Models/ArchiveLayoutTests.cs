@@ -59,6 +59,14 @@ public class ArchiveLayoutTests
         Assert.Equal("a.esp", Assert.Single(mapping).Destination);
     }
 
+    [Fact]
+    public void AFolderSpelledInTwoCasesIsMappedOnceAsFirstWritten()
+    {
+        var mapping = ArchiveLayout.MappingForRoot("", [@"Data\a.esp", @"data\b.esp"]);
+
+        Assert.Equal(new FileMove("Data", "Data"), Assert.Single(mapping));
+    }
+
     private static string Destination(FileMapping mapping, string source) =>
         mapping.Single(m => m.Source == source).Destination;
 }

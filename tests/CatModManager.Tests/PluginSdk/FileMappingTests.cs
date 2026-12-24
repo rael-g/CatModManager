@@ -33,13 +33,22 @@ public class FileMappingTests
     }
 
     [Fact]
-    public void AddingASourceTwiceKeepsTheFirstAnswerAndSaysSo()
+    public void OneSourceMayGoToSeveralDestinations()
     {
         var mapping = new FileMapping();
         mapping.Add("Data", "Data");
+        mapping.Add("data", "Elsewhere");
 
-        Assert.False(mapping.Add("data", "Elsewhere"));
-        Assert.Equal("Data", Assert.Single(mapping).Destination);
+        Assert.Equal(["Data", "Elsewhere"], mapping.Select(m => m.Destination));
+    }
+
+    [Fact]
+    public void TheSameMoveAgainIsKeptOnceAtTheLaterPosition()
+    {
+        var mapping = new FileMapping([new FileMove("a", "x"), new FileMove("b", "x")]);
+        mapping.Add("A", "X");
+
+        Assert.Equal(["b", "A"], mapping.Select(m => m.Source));
     }
 
     [Fact]
