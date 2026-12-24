@@ -28,11 +28,11 @@ public sealed class RecipeBuilderTests : IDisposable
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 
     [Fact]
-    public void NoPathAndNoUserNameReachTheFileFromAnyField()
+    public void NoPathAndNoFolderOfTheMachineReachTheFileFromAnyField()
     {
         var source = Path.Combine(_root, "override");
         File.WriteAllText(source, "settings");
-        var tainted = $"{User} {Secret} {Windows}";
+        var tainted = $"{Secret} {Windows}";
         var entry = new RecipePackageEntry
         {
             File = new(Secret, 1, Secret, Windows),
@@ -47,7 +47,6 @@ public sealed class RecipeBuilderTests : IDisposable
             Definition = tainted,
             ExecutablePath = Home + "/games/" + User + ".exe",
             GameFolder = Home + "/games/it",
-            UserName = User,
             PrivateFolders = [Home, "/srv/elsewhere"],
             MountPoints =
             [
@@ -82,10 +81,10 @@ public sealed class RecipeBuilderTests : IDisposable
                 everything.AppendLine(file.FullName).AppendLine(reader.ReadToEnd());
             }
         var written = everything.ToString();
-        foreach (var forbidden in new[] { User, "/home", "Users", "/srv", "Private Things", Hidden })
+        foreach (var forbidden in new[] { "/home", "Users", "/srv", "Private Things", Hidden })
             Assert.DoesNotContain(forbidden, written, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Skyrim.esm", written);
-        Assert.Equal("files/0/plain.ini", Assert.Single(built.Attachments).Entry);
+        Assert.Equal(["files/1/zelda/save.dat", "files/0/plain.ini"], built.Attachments.Select(a => a.Entry));
         Assert.NotEmpty(built.Withheld);
     }
 
@@ -104,7 +103,6 @@ public sealed class RecipeBuilderTests : IDisposable
             Definition = "generic",
             ExecutablePath = "C:\\Games\\It\\It.exe",
             GameFolder = "/games/it",
-            UserName = "it-is-not-there",
             MountPoints = [new("data", "Data", "Data"), new("root", "Game Root", ""), new("docs", "Saves", "/games/docs")],
             Mods =
             [
@@ -126,4 +124,51 @@ public sealed class RecipeBuilderTests : IDisposable
         Assert.True(built.Recipe.Mods[0].Pinned);
         Assert.Empty(built.Withheld);
     }
+
+    [Fact]
+    public void ANameThatIsAlsoTheUserNameIsWrittenAsItIs()
+    {
+        var entry = new RecipePackageEntry
+        {
+            File = new("Max Payne textures.zip"),
+            Result = [new FileMove("textures/max/a.dds", "textures/max/a.dds")],
+        };
+        var profile = new ExportProfile
+        {
+            ExecutablePath = "/home/max/games/MaxPayne.exe",
+            GameFolder = "/home/max/games/it",
+            PrivateFolders = ["/home/max"],
+            MountPoints = [new("data", "Data", "Data")],
+            Mods = [new("Max", "1", ["Max"], false, true, null, [entry])],
+        };
+
+        var built = RecipeBuilder.Build(profile);
+
+        var mod = Assert.Single(built.Recipe.Mods);
+        Assert.Equal("Max", mod.Name);
+        Assert.Equal(["Max"], mod.Groups);
+        Assert.Equal("Max Payne textures.zip", mod.Packages[0].File!.Name);
+        Assert.Equal(entry.Result, mod.Packages[0].Result);
+        Assert.Empty(built.Withheld);
+    }
+
+    [Theory]
+    [InlineData("see /home/max/notes/readme.txt now", "see readme.txt now")]
+    [InlineData("from /home/max", "from ")]
+    [InlineData("C:\\Users\\max\\Desktop\\a.zip", "a.zip")]
+    [InlineData("C:\\Users\\max", "")]
+    [InlineData("/opt/games/kept/inside", "")]
+    [InlineData("/opt/games/kept/inside/file", "file")]
+    public void TextLosesThePathAndAFolderOfTheMachineLeavesNothing(string name, string written)
+    {
+        var profile = new ExportProfile
+        {
+            GameFolder = "/g",
+            PrivateFolders = ["/opt/games/kept/inside"],
+            Mods = [new(name, "1", [], false, true, null, [])],
+        };
+
+        Assert.Equal(written.Length > 0 ? written : "Mod", RecipeBuilder.Build(profile).Recipe.Mods[0].Name);
+    }
 }
+

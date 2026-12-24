@@ -21,8 +21,6 @@ public sealed record ExportProfile
     public string? Definition { get; init; }
     public string ExecutablePath { get; init; } = "";
     public string GameFolder { get; init; } = "";
-    public string UserName { get; init; } = "";
-
     /// <summary>Folders of this machine that must not be named, the home folder among them.</summary>
     public IReadOnlyList<string> PrivateFolders { get; init; } = [];
 
@@ -36,13 +34,13 @@ public sealed record ExportProfile
         new Dictionary<string, IReadOnlyDictionary<string, string>>();
 }
 
-/// <param name="Withheld">What was left out because it would have named this machine or its user.</param>
+/// <param name="Withheld">What was left out because it holds a path of this machine.</param>
 public sealed record BuiltRecipe(
     Recipe Recipe, IReadOnlyList<RecipeAttachment> Attachments, IReadOnlyList<string> Withheld);
 
 /// <summary>
-/// Builds the recipe of the enabled mods of a profile. No path of the machine and no user name gets
-/// into it; the contents of the override files are not looked into.
+/// Builds the recipe of the enabled mods of a profile. No absolute path and no folder of the machine
+/// gets into it; the contents of the override files are not looked into.
 /// </summary>
 public static class RecipeBuilder
 {
@@ -50,7 +48,7 @@ public static class RecipeBuilder
 
     public static BuiltRecipe Build(ExportProfile profile)
     {
-        var privacy = new RecipePrivacy(profile.UserName,
+        var privacy = new RecipePrivacy(
             profile.PrivateFolders.Append(profile.GameFolder)
                 .Concat(profile.MountPoints.Select(mp => mp.Path)
                     .Where(p => RecipeMountPath.InGame(new MountPointDef("", "", p), profile.GameFolder) == null)));
