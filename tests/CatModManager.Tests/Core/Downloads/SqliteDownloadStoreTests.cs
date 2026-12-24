@@ -32,6 +32,7 @@ public sealed class SqliteDownloadStoreTests : IDisposable
         var record = await NewRecordAsync();
         record.Version = "1.2";
         record.Choices = new InstallerChoices("fake", "what was chosen");
+        record.Wants = [new ImportWant(1, 2, 3, "https://example.test")];
         _store.Save(record);
         record.State = DownloadState.Completed;
         _store.Save(record);
@@ -41,6 +42,7 @@ public sealed class SqliteDownloadStoreTests : IDisposable
         Assert.Equal((record.Id, "1.2", DownloadState.Completed, record.AddedAt),
                      (loaded.Id, loaded.Version, loaded.State, loaded.AddedAt));
         Assert.Equal(record.Choices, loaded.Choices);
+        Assert.Equal(record.Wants, loaded.Wants);
     }
 
     [Fact]

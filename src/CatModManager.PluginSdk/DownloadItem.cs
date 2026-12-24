@@ -35,4 +35,10 @@ public sealed record DownloadItem(long Id, long GameId, string Source, string Re
     public string? FilePath { get; init; }
 
     public DateTime AddedAt { get; init; }
+
+    /// <summary>An import waits for the file: CMM installs it, not the user.</summary>
+    public bool ForImport { get; init; }
+
+    /// <summary>Where the user looks for the file of an import that no source can fetch, or null.</summary>
+    public string? Page { get; init; }
 }
