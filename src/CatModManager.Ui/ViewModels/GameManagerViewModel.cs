@@ -90,8 +90,8 @@ public partial class GameManagerViewModel : ViewModelBase
     /// </summary>
     public Func<Task>? GameAdded;
 
-    /// <summary>Guard, same as the profile one: a game cannot be swapped out from under a mount.</summary>
-    public Func<bool>? IsVfsMounted;
+    /// <summary>Whether anything of a game is deployed, under any of its profiles.</summary>
+    public Func<long, bool>? IsDeployed;
 
     public GameManagerViewModel(IGameService gameService, IProfileService profileService,
                                 ILogService logService)
@@ -166,7 +166,7 @@ public partial class GameManagerViewModel : ViewModelBase
     {
         if (CurrentGame is not { Id: > 0 } game) return;
 
-        if (IsVfsMounted?.Invoke() == true)
+        if (IsDeployed?.Invoke(game.Id) == true)
         {
             _logService.Log("ERROR: Cannot delete a game while it is mounted. Unmount first.");
             return;

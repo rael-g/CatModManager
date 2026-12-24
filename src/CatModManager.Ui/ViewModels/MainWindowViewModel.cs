@@ -204,7 +204,7 @@ public partial class MainWindowViewModel : ObservableObject
         };
         
         GameManager = new GameManagerViewModel(gameService, profileService, logService);
-        GameManager.IsVfsMounted = () => Vfs.IsVfsMounted;
+        GameManager.IsDeployed = gameId => _vfsOrchestrator.MountedOwners.Any(o => o?.GameId == gameId);
 
         ProfileManager = new ProfileManagerViewModel(profileService, configService, logService);
         ProfileManager.BuildSaveData  = () => Profiles.BuildCurrentProfile(ProfileManager.CurrentProfileName ?? "Untitled");

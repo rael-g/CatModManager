@@ -204,7 +204,7 @@ public sealed class InterruptedSessionTests : IDisposable
         Assert.False(new CycleRig(_root).Vfs.AdoptExistingMounts().Any());
     }
 
-    private sealed class FailsAfterDeploying(
+    internal sealed class FailsAfterDeploying(
         IHardlinkStateStore store, string backupRoot, string at, Action<string> then)
         : HardlinkDriver(store, null, backupRoot)
     {
