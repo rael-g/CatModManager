@@ -91,6 +91,7 @@ public class DownloadImportTests
 
         Assert.Equal([service.Item("a").Id], asked);
         Assert.Empty(_host.Installed);
+        Assert.Empty(_host.Told);
 
         service.Settle(service.Item("a").Id, Want(1));
 

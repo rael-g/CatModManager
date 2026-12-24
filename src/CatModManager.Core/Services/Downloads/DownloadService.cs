@@ -422,7 +422,7 @@ public sealed class DownloadService : IDownloads
 
     public async Task Install(long itemId)
     {
-        InstallRequest request;
+        InstallRequest? request = null;
         lock (_lock)
         {
             if (Current().FirstOrDefault(e => e.Record.Id == itemId) is not
@@ -431,15 +431,16 @@ public sealed class DownloadService : IDownloads
             if (entry.Record.Wants.Count > 0)
             {
                 _events.Add(() => AnswerRequested?.Invoke(itemId));
-                request = null!;
             }
-
-            var source = Source(entry.Record.Source);
-            request = Describe(entry.Record) with
+            else
             {
-                Choices = entry.Record.Choices,
-                FolderToUpdate = source?.InstalledFolder(entry.Record.Reference),
-            };
+                var source = Source(entry.Record.Source);
+                request = Describe(entry.Record) with
+                {
+                    Choices = entry.Record.Choices,
+                    FolderToUpdate = source?.InstalledFolder(entry.Record.Reference),
+                };
+            }
         }
 
         _events.Run();
