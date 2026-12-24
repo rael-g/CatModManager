@@ -319,6 +319,70 @@ public sealed class PluginOrderCycleTests : IDisposable
         Assert.Empty(_settings.Stored);
     }
 
+    private void PutByHand(params string[] plugins)
+    {
+        foreach (var plugin in plugins) CycleRig.Write(Path.Combine(_root, "game", "Data", plugin), plugin);
+    }
+
+    [AvaloniaFact]
+    public async Task APluginNoModProvidesStaysInTheFileAsItWas()
+    {
+        await SetUpAsync();
+        PutByHand("cc.esm", "hand.esp", "unlisted.esp");
+        Loot("*cc.esm", "*a.esp", "hand.esp", "*gone.esp", "*b.esp", "*c.esp");
+        await StartAsync();
+        await EnableEveryModAsync();
+        long first = Open;
+        Assert.Equal("a b c", Shown);
+
+        await MountAndUnmountAsync();
+        Assert.Equal("*cc.esm *a.esp hand.esp *b.esp *c.esp", File_);
+
+        await DuplicateAsync();
+        Drag("c.esp", "a.esp");
+        await MountAndUnmountAsync();
+        Assert.Equal("*cc.esm *c.esp *a.esp hand.esp *b.esp", File_);
+
+        await _app.ProfileManager.NewProfileCommand.ExecuteAsync(null);
+        await EnableEveryModAsync();
+        await MountAndUnmountAsync();
+        Assert.Equal("*cc.esm *a.esp hand.esp *b.esp *c.esp", File_);
+
+        Toggle("b.esp");
+        Assert.Equal("*cc.esm *a.esp hand.esp b.esp *c.esp", File_);
+
+        await SwitchAsync(first);
+        Assert.Equal("a b c", Shown);
+    }
+
+    [AvaloniaFact]
+    public async Task APluginNoModProvidesStaysInAFileOfEnabledPluginsOnly()
+    {
+        _folder = "Skyrim";
+        await SetUpAsync("TESV.exe");
+        PutByHand("cc.esm", "hand.esp", "unlisted.esp");
+        Loot("cc.esm", "a.esp", "hand.esp", "gone.esp", "b.esp", "c.esp");
+        await StartAsync();
+        await EnableEveryModAsync();
+
+        await MountAndUnmountAsync();
+        Assert.Equal("cc.esm a.esp hand.esp b.esp c.esp", File_);
+
+        await DuplicateAsync();
+        Drag("c.esp", "a.esp");
+        Toggle("a.esp");
+        await MountAndUnmountAsync();
+        Assert.Equal("cc.esm c.esp hand.esp b.esp", File_);
+
+        await _app.ProfileManager.NewProfileCommand.ExecuteAsync(null);
+        await EnableEveryModAsync();
+        await MountAndUnmountAsync();
+        Toggle("b.esp");
+        Assert.DoesNotContain("b.esp", File_);
+        Assert.Contains("hand.esp", File_);
+        Assert.DoesNotContain("unlisted.esp", File_);
+    }
+
     private sealed class Fails : IVfsLifecycleHook
     {
         public Task OnBeforeMountAsync(MountInfo info) => throw new IOException("no");

@@ -83,6 +83,37 @@ public static class PluginOrder
         return order.Select(p => moved.Contains(p.Name) ? moving[next++] : p).ToList();
     }
 
+    /// <summary>
+    /// The lines to write, with the plugins of <paramref name="names"/> as <paramref name="file"/> has
+    /// them: same state, after the plugin they followed or else before the one they preceded.
+    /// </summary>
+    public static List<PluginState> Keep(
+        IReadOnlyList<PluginState> written, IReadOnlyList<PluginState> file, IReadOnlySet<string> names)
+    {
+        var lines = written.Where(p => !names.Contains(p.Name)).ToList();
+        var before = file.DistinctBy(p => p.Name, Names).ToList();
+
+        for (int i = 0; i < before.Count; i++)
+        {
+            if (names.Contains(before[i].Name)) lines.Insert(PlaceFor(lines, before, i), before[i]);
+        }
+
+        return lines;
+    }
+
+    private static int PlaceFor(List<PluginState> lines, List<PluginState> file, int index)
+    {
+        if (index == 0) return 0;
+
+        for (int i = index - 1; i >= 0; i--)
+            if (IndexOf(lines, file[i].Name) is >= 0 and var previous) return previous + 1;
+
+        for (int i = index + 1; i < file.Count; i++)
+            if (IndexOf(lines, file[i].Name) is >= 0 and var next) return next;
+
+        return lines.Count;
+    }
+
     private static int IndexOf(List<PluginState> order, string name) =>
         order.FindIndex(p => Names.Equals(p.Name, name));
 }

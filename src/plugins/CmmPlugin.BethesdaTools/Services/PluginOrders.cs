@@ -7,7 +7,9 @@ using CmmPlugin.BethesdaTools.Models;
 namespace CmmPlugin.BethesdaTools.Services;
 
 /// <summary>A plugins.txt, how it is written and the plugins its game can see.</summary>
-public sealed record PluginsFile(string Path, bool StarFormat, IReadOnlySet<string> Installed);
+/// <param name="Unmanaged">The plugins no mod of the game provides, which stay as the file has them.</param>
+public sealed record PluginsFile(
+    string Path, bool StarFormat, IReadOnlySet<string> Installed, IReadOnlySet<string> Unmanaged);
 
 /// <summary>
 /// The plugin order of each profile, and which profile each plugins.txt belongs to: the one last
@@ -50,9 +52,9 @@ public sealed class PluginOrders(
         var path = paths.GetPluginsTextPath(game, executablePath, gameFolder, state.SteamAppId, state.WinePrefixPath);
         if (path == null) return (game, null);
 
-        var installed = files.Installed(
-            GamePathResolver.GetDataFolder(gameFolder, executablePath), mods, game);
-        return (game, new PluginsFile(path, game.UsesStarFormat, installed));
+        var data = GamePathResolver.GetDataFolder(gameFolder, executablePath);
+        var installed = files.Installed(data, mods, game);
+        return (game, new PluginsFile(path, game.UsesStarFormat, installed, files.Unmanaged(data, state.AllMods)));
     }
 
     /// <summary>The installed plugins of the profile, in its order.</summary>
@@ -104,7 +106,7 @@ public sealed class PluginOrders(
     private void TakeOver(PluginsFile file, long openProfileId)
     {
         if (OwnerOf(file) != null || state.Profiles.All(p => p.Id != openProfileId)) return;
-        if (files.Read(file.Path, file.StarFormat) is not { } found) return;
+        if (ReadManaged(file) is not { } found) return;
 
         foreach (var profile in state.Profiles.Where(p => Stored(p.Id).Count == 0))
             Store(profile.Id, found);
@@ -114,17 +116,21 @@ public sealed class PluginOrders(
 
     private void ReadBack(PluginsFile file, Owner owner)
     {
-        if (files.Read(file.Path, file.StarFormat) is not { } found) return;
+        if (ReadManaged(file) is not { } found) return;
 
         var stored = Stored(owner.ProfileId);
         var read = PluginOrder.ReadBack(stored, found, file.StarFormat, owner.Listed);
         if (!read.SequenceEqual(stored)) Store(owner.ProfileId, read);
     }
 
+    private List<PluginState>? ReadManaged(PluginsFile file) =>
+        files.Read(file.Path, file.StarFormat)?.Where(p => !file.Unmanaged.Contains(p.Name)).ToList();
+
     private bool Write(PluginsFile file, long profileId, List<PluginState> order)
     {
         var listed = Installed(file, order);
-        if (!files.Write(file.Path, listed, file.StarFormat)) return false;
+        if (files.Read(file.Path, file.StarFormat) is not { } current) return false;
+        if (!files.Write(file.Path, PluginOrder.Keep(listed, current, file.Unmanaged), file.StarFormat)) return false;
 
         Store(profileId, order);
         Own(file, profileId, listed.Select(p => p.Name));

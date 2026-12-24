@@ -34,6 +34,17 @@ public class PluginOrderTests
     public void ReadingBackAFileOfEnabledPluginsOnly(string order, string file, string expected) =>
         Assert.Equal(expected, Text(PluginOrder.ReadBack(Order(order), Order(file), false, ["a", "b", "c"])));
 
+    [Theory]
+    [InlineData("a b", "h a b", "h a b")]
+    [InlineData("b a", "h a b", "h b a")]
+    [InlineData("b a", "a h b", "b a h")]
+    [InlineData("b", "a h b", "h b")]
+    [InlineData("", "a -h", "-h")]
+    [InlineData("a b", "a h k b", "a h k b")]
+    public void KeepingWhatNoModProvidesPutsItByItsNeighbours(string written, string file, string expected) =>
+        Assert.Equal(expected, Text(PluginOrder.Keep(
+            Order(written), Order(file), new HashSet<string>(["h", "k"], StringComparer.OrdinalIgnoreCase))));
+
     [Fact]
     public void MergingKeepsWhatIsNotInstalledAndPlacesNewMastersAfterTheMasters()
     {

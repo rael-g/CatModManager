@@ -47,6 +47,22 @@ public class LoadOrderService
     }
 
     /// <summary>
+    /// The plugins in the Data folder that none of <paramref name="mods"/> provides: the game's, its
+    /// downloads and what the user put there by hand.
+    /// </summary>
+    public HashSet<string> Unmanaged(string? dataFolderPath, IEnumerable<IModInfo> mods)
+    {
+        var unmanaged = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (!string.IsNullOrEmpty(dataFolderPath))
+            unmanaged.UnionWith(ScanForPlugins(dataFolderPath));
+
+        foreach (var mod in mods.Where(m => _fileService.DirectoryExists(m.ModRootPath)))
+            unmanaged.ExceptWith(ScanForPlugins(mod.ModRootPath));
+
+        return unmanaged;
+    }
+
+    /// <summary>
     /// Plugins the game itself brings, which the load order must not touch: anything in the Data
     /// folder that no active mod also provides, plus the game's declared masters.
     /// </summary>
