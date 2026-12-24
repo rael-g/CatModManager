@@ -76,6 +76,7 @@ public sealed class DeleteProfileCapturesTests : IDisposable
         Assert.True(File.Exists(Path.Combine(stuck, "kept.log")));
         Assert.Equal([stuck], (await rig.Profiles.LoadProfileAsync(gone))!.Mods.Select(m => m.ModRootPath));
         Assert.Equal([stuck], app.Library.AllMods.Select(m => m.ModRootPath));
+        Assert.Equal(listed, Assert.Single(app.Library.AllMods).IsEnabled);
         Assert.Contains((stuck, gone), await rig.Overwrites.OwnersAsync());
         Assert.Contains(stuck, Assert.Single(told));
         Assert.Contains(stuck, app.StatusMessage);

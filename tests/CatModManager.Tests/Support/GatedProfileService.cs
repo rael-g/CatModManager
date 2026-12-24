@@ -32,7 +32,7 @@ public sealed class GatedProfileService(IProfileService inner) : IProfileService
     public Task<IReadOnlyList<ProfileSummary>> ListAllProfilesAsync() => inner.ListAllProfilesAsync();
     public Task DeleteProfileAsync(long profileId) => inner.DeleteProfileAsync(profileId);
     public Task RenameProfileAsync(long profileId, string newName) => inner.RenameProfileAsync(profileId, newName);
-    public Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId) =>
-        inner.AddCaptureFolderAsync(profileId, folderPath, mountPointId);
+    public Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId, bool enabled = true) =>
+        inner.AddCaptureFolderAsync(profileId, folderPath, mountPointId, enabled);
     public Task UninstallModAsync(long gameId, string modRootPath) => inner.UninstallModAsync(gameId, modRootPath);
 }

@@ -647,14 +647,17 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>Makes sure the profile lists the folder, and is recorded as its owner.</summary>
+    /// <summary>
+    /// Makes sure the profile lists the folder, and is recorded as its owner. One it did not list
+    /// enters disabled: it was not being deployed, and a failed deletion must not start deploying it.
+    /// </summary>
     private async Task KeepInTheListAsync(long profileId, string folder, string? mountPointId)
     {
         if (_overwrites == null) return;
 
         mountPointId ??= (await _overwrites.LoadAsync(CurrentGameId)).GetValueOrDefault(folder) ?? "";
         await _overwrites.RegisterAsync(CurrentGameId, folder, mountPointId, profileId);
-        await _profileService.AddCaptureFolderAsync(profileId, folder, mountPointId);
+        await _profileService.AddCaptureFolderAsync(profileId, folder, mountPointId, enabled: false);
     }
 
     private async Task TellWhatTheDeletionLeftAsync()
