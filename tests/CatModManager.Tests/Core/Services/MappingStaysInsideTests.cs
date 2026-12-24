@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Threading.Tasks;
@@ -56,8 +57,11 @@ public sealed class MappingStaysInsideTests : IDisposable
     {
         var mapping = new FileMapping([new FileMove(@"textures\a.dds", destination)]);
 
-        var folder = await _service.InstallModFromMappingAsync(Package(), "Mod", Mods, mapping);
+        var copied = new List<FileMove>();
+
+        var folder = await _service.InstallModFromMappingAsync(Package(), "Mod", Mods, mapping, copied: copied);
 
         Assert.True(File.Exists(Path.Combine(folder, "textures", "a.dds")));
+        Assert.Equal(new FileMove(@"textures\a.dds", destination[1..]), Assert.Single(copied));
     }
 }

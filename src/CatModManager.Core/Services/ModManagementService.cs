@@ -26,6 +26,8 @@ public class ModManagementService : IModManagementService
     private static string Native(string path) =>
         path.Replace('\\', Path.DirectorySeparatorChar).Replace('/', Path.DirectorySeparatorChar);
 
+    private static string FromNoRoot(string path) => path.TrimStart('\\', '/');
+
     /// <exception cref="InvalidDataException">The path leaves <paramref name="root"/>.</exception>
     private static string Inside(string root, string relative)
     {
@@ -73,7 +75,8 @@ public class ModManagementService : IModManagementService
         if (copied.Count == result.Count) return folder;
 
         _fileService.DeleteDirectory(folder, true);
-        var missing = result.Except(copied).First().Source;
+        var found = copied.Select(m => m.Source).ToHashSet();
+        var missing = result.Select(m => FromNoRoot(m.Source)).First(source => !found.Contains(source));
         throw new InvalidDataException($"'{Path.GetFileName(packagePath)}' does not hold '{missing}'.");
     }
 
@@ -117,7 +120,7 @@ public class ModManagementService : IModManagementService
                 }
                 else continue;
 
-                copied?.Add(move);
+                copied?.Add(new FileMove(FromNoRoot(move.Source), FromNoRoot(move.Destination)));
             }
 
             _logService.Log($"Mod installed via mapping: {modName} → {targetPath}");
