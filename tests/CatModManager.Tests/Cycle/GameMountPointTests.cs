@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
+using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
 using Microsoft.Data.Sqlite;
@@ -21,6 +24,7 @@ public sealed class GameMountPointTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "cmm-mountpoint-" + Path.GetRandomFileName());
     private CycleRig _rig = null!;
     private MainWindowViewModel _app = null!;
+    private Action _whileCopying = () => { };
     private long _first;
 
     public void Dispose()
@@ -33,7 +37,16 @@ public sealed class GameMountPointTests : IDisposable
     {
         _rig = new CycleRig(_root);
         await _rig.CreateGameAsync();
-        _app = await App.StartAsync(_rig);
+        var management = new SlowCopy(
+            new ModManagementService(new PhysicalFileService(), _rig.Log, new LibArchiveExtractor()),
+            async () =>
+            {
+                await _app.ProfileManager.FinishSavesAsync();
+                _whileCopying();
+            });
+        _app = await App.StartAsync(_rig, management: management);
+        var database = new AppDatabase(new TempPathService(_rig.AppData));
+        _app.Installer.Recipes = new RecipeRecorder(new SqliteModRecipeStore(database), new PackageHasher(database));
         _app.GameConfig.UserMountPoints.Add(new MountPointDef { Id = Root, Name = "Game Root", Path = "" });
         _first = _app.ProfileManager.CurrentProfile!.Id;
     }
@@ -153,6 +166,21 @@ public sealed class GameMountPointTests : IDisposable
         Assert.Equal(CycleRig.MountPointId, Mod("loader").MountPointId);
     }
 
+    [AvaloniaFact]
+    public async Task AFirstInstallWritesItsMountPointOverARowLeftFromBefore()
+    {
+        await StartAsync();
+        var folder = Path.Combine(_rig.Mods, "loader");
+        _whileCopying = () => Run($"INSERT INTO game_mods (game_id, mod_root_path, mount_point_id) " +
+                                  $"VALUES ({CycleRig.GameId}, '{folder}', '{CycleRig.MountPointId}')");
+
+        await InstallAsync("loader", Root);
+        Assert.Equal(folder, Mod("loader").ModRootPath);
+        await NewProfileAsync();
+
+        Assert.Equal(Root, Mod("loader").MountPointId);
+    }
+
     [Fact]
     public async Task TheUpgradeTakesTheMountPointFromTheOldestProfileThatNamesOne()
     {
@@ -201,5 +229,19 @@ public sealed class GameMountPointTests : IDisposable
             Assert.True(result.Success, result.Message);
         }
         Run(seed);
+    }
+
+    /// <summary>A copy that outlasts the save asked for when the install began, as a real one does.</summary>
+    private sealed class SlowCopy(IModManagementService inner, Func<Task> meanwhile) : IModManagementService
+    {
+        public async Task<string> InstallModFromMappingAsync(
+            string archivePath, string modName, string targetBaseDir, FileMapping fileMapping,
+            string? overrideTargetPath = null, IProgress<double>? progress = null, CancellationToken ct = default,
+            ICollection<FileMove>? copied = null)
+        {
+            await meanwhile();
+            return await inner.InstallModFromMappingAsync(
+                archivePath, modName, targetBaseDir, fileMapping, overrideTargetPath, progress, ct, copied);
+        }
     }
 }

@@ -180,7 +180,8 @@ public class SqliteProfileService : IProfileService
                 VALUES (@g, @path, @name, @cat, @ver, @mount)
                 ON CONFLICT(game_id, mod_root_path) DO UPDATE SET
                     name = excluded.name, category = excluded.category,
-                    version = excluded.version
+                    version = excluded.version,
+                    mount_point_id = COALESCE(excluded.mount_point_id, mount_point_id)
                 """,
                 ("@g", gameId), ("@path", m.ModRootPath!), ("@name", m.Name ?? ""),
                 ("@cat", m.Group ?? Mod.NoGroup), ("@ver", m.Version ?? "1.0.0"),
