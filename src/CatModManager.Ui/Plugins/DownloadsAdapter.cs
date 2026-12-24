@@ -22,6 +22,7 @@ public sealed class DownloadsAdapter : IDownloads
     public event Action<DownloadItem>? Completed;
 
     public IReadOnlyList<DownloadItem> Items => _downloads.Items;
+    public IReadOnlyList<IDownloadSource> Sources => _downloads.Sources;
     public bool IsPaused => _downloads.IsPaused;
 
     public Task Enqueue(IReadOnlyList<DownloadRequest> requests, long? gameId = null) =>

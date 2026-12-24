@@ -65,6 +65,8 @@ public sealed class DownloadService : IDownloads
         get { lock (_lock) return _entries.Select(Snapshot).ToList(); }
     }
 
+    public IReadOnlyList<IDownloadSource> Sources => _sources.ToList();
+
     public bool IsPaused { get { lock (_lock) return _paused; } }
 
     public bool HasRunning

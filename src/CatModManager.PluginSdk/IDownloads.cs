@@ -12,6 +12,9 @@ public interface IDownloads
 {
     IReadOnlyList<DownloadItem> Items { get; }
 
+    /// <summary>The registered sources.</summary>
+    IReadOnlyList<IDownloadSource> Sources { get; }
+
     /// <summary>Raised on the UI thread. A removed item arrives as <see cref="DownloadState.Removed"/>.</summary>
     event Action<DownloadItem>? Changed;
 
