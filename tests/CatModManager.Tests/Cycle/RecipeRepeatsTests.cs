@@ -223,6 +223,25 @@ public sealed class RecipeRepeatsTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task ACancelledInstallRecordsNothingAndACancelledUpdateKeepsTheRecipe()
+    {
+        await InstallAsync(new InstallRequest(Package("kept", ("a", "1"))) { Name = "Kept" });
+        var mod = _library.AllMods.Single();
+        var recorded = (await _recipes.LoadAsync(Game, mod.ModRootPath))!;
+        _host.RegisterPostInstallStage(new Then(mapping =>
+        {
+            _library.AllMods.Single(m => m.IsInstalling).CancelInstall();
+            return mapping;
+        }));
+
+        await InstallAsync(new InstallRequest(Package("update", ("a", "2"))) { FolderToUpdate = mod.ModRootPath });
+        await InstallAsync(new InstallRequest(Package("new", ("a", "3"))) { Name = "New" });
+
+        Assert.Same(mod, Assert.Single(_library.AllMods));
+        Assert.Equal(recorded.Package, (await _recipes.LoadAsync(Game, mod.ModRootPath))!.Package);
+    }
+
+    [AvaloniaFact]
     public async Task RepeatingWithAPackageThatLacksASourceLeavesNoMod()
     {
         var package = Package("short", ("a", "1"));
