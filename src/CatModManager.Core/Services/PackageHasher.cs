@@ -45,11 +45,11 @@ public sealed class PackageHasher
     public PackageHasher(AppDatabase db) => _db = db;
 
     /// <summary>Reads off the caller's thread.</summary>
-    public Task<RecipePackage> IdentifyAsync(string path, CancellationToken ct = default) => Task.Run(async () =>
+    public Task<InstallPackage> IdentifyAsync(string path, CancellationToken ct = default) => Task.Run(async () =>
     {
         var file = new FileInfo(path);
         var (name, size, modified) = (file.Name, file.Length, file.LastWriteTimeUtc.Ticks);
-        if (Known(name, size, modified) is { } known) return new RecipePackage(name, size, known.Sha256, known.Md5);
+        if (Known(name, size, modified) is { } known) return new InstallPackage(name, size, known.Sha256, known.Md5);
 
         using var hashes = new ContentHashes();
         await using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -62,7 +62,7 @@ public sealed class PackageHasher
 
         var computed = hashes.Finish();
         Keep(name, size, modified, computed);
-        return new RecipePackage(name, size, computed.Sha256, computed.Md5);
+        return new InstallPackage(name, size, computed.Sha256, computed.Md5);
     }, ct);
 
     /// <summary>Records the hashes of a file whose content the caller has just seen whole.</summary>

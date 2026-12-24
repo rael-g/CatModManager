@@ -8,13 +8,13 @@ namespace CatModManager.Core.Services;
 /// <summary>A package recorded by name only, and the folder it may still be in.</summary>
 public sealed record OwedPackage(long ModId, string DownloadsFolder, string FileName);
 
-/// <summary>The recipe of each mod of each game. It goes when the game forgets the mod.</summary>
-public interface IModRecipeStore
+/// <summary>The install data of each mod of each game. It goes when the game forgets the mod.</summary>
+public interface IInstallDataStore
 {
-    /// <summary>Replaces the recipe, adding the mod to the game when it is not there yet.</summary>
-    Task SaveAsync(long gameId, Mod mod, ModRecipe recipe);
+    /// <summary>Replaces the install data, adding the mod to the game when it is not there yet.</summary>
+    Task SaveAsync(long gameId, Mod mod, InstallData data);
 
-    Task<ModRecipe?> LoadAsync(long gameId, string modRootPath);
+    Task<InstallData?> LoadAsync(long gameId, string modRootPath);
 
     /// <inheritdoc cref="IModOrigins.From"/>
     IReadOnlyList<InstalledOrigin> OriginsOf(string source);
@@ -25,5 +25,5 @@ public interface IModRecipeStore
     /// <summary>The packages with a name and no hashes, of every game.</summary>
     IReadOnlyList<OwedPackage> PackagesWithoutHashes();
 
-    Task SetPackageAsync(long modId, RecipePackage package);
+    Task SetPackageAsync(long modId, InstallPackage package);
 }

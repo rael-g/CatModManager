@@ -145,8 +145,8 @@ public partial class ModInstallationCoordinator : ObservableObject
     public Task InstallAsync(InstallRequest order) =>
         InstallAsync(order.Path, mountPointId: null, order);
 
-    /// <summary>Where each install records its recipe. Unset, nothing is recorded.</summary>
-    public RecipeRecorder? Recipes { get; set; }
+    /// <summary>where each install records its install data. Unset, nothing is recorded.</summary>
+    public InstallDataRecorder? InstallData { get; set; }
 
     private async Task InstallAsync(string sourcePath, string? mountPointId, InstallRequest? order)
     {
@@ -329,12 +329,12 @@ public partial class ModInstallationCoordinator : ObservableObject
             }
 
             var copied = new List<FileMove>();
-            RecipePackage? package = null;
+            InstallPackage? package = null;
 
             async Task<string> IdentifyAndCopyAsync()
             {
-                if (Recipes != null && !_fileService.DirectoryExists(sourcePath))
-                    package = await Recipes.IdentifyAsync(sourcePath, cts.Token);
+                if (InstallData != null && !_fileService.DirectoryExists(sourcePath))
+                    package = await InstallData.IdentifyAsync(sourcePath, cts.Token);
 
                 return await _modManagementService.InstallModFromMappingAsync(sourcePath, baseName, targetBaseDir,
                     mapping, isUpdate ? targetMod.ModRootPath : null, progress, cts.Token, copied);
@@ -377,8 +377,8 @@ public partial class ModInstallationCoordinator : ObservableObject
 
             targetMod.IsInstalling = false;
 
-            if (Recipes != null && gameId is { } game)
-                await RecordAsync(game, targetMod, new ModRecipe
+            if (InstallData != null && gameId is { } game)
+                await RecordAsync(game, targetMod, new InstallData
                 {
                     Package = package,
                     Origin = request.Origin ?? _sessionState.DescribeDownload?.Invoke(sourcePath)?.Origin,
@@ -407,9 +407,9 @@ public partial class ModInstallationCoordinator : ObservableObject
     }
 
     /// <summary>The mod is installed by now, so failing to record how does not undo it.</summary>
-    private async Task RecordAsync(long gameId, Mod mod, ModRecipe recipe)
+    private async Task RecordAsync(long gameId, Mod mod, InstallData data)
     {
-        try { await Recipes!.RecordAsync(gameId, mod, recipe); }
+        try { await InstallData!.RecordAsync(gameId, mod, data); }
         catch (Exception ex) { _logService.LogError($"Could not record how '{mod.Name}' was installed", ex); }
     }
 

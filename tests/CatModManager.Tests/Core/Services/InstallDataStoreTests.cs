@@ -10,29 +10,29 @@ using Xunit;
 namespace CatModManager.Tests.Core.Services;
 
 [Integration]
-public sealed class ModRecipeStoreTests : IDisposable
+public sealed class InstallDataStoreTests : IDisposable
 {
     private const long Game = 1;
 
-    private readonly string _root = Path.Combine(Path.GetTempPath(), "cmm-recipes-" + Path.GetRandomFileName());
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "cmm-install-data-" + Path.GetRandomFileName());
     private readonly SqliteProfileService _profiles;
     private readonly SqliteGameService _games;
-    private readonly SqliteModRecipeStore _recipes;
+    private readonly SqliteInstallDataStore _store;
 
-    private static readonly ModRecipe Whole = new()
+    private static readonly InstallData Whole = new()
     {
-        Package = new RecipePackage("sword.7z", 12, "aa", "bb"),
+        Package = new InstallPackage("sword.7z", 12, "aa", "bb"),
         Origin = new ModOrigin("fake", "sword/1"),
         Result = [new FileMove(@"a\b.dds", "b.dds"), new FileMove("c", "")],
         Choices = new InstallerChoices("fomod", "{}"),
     };
 
-    public ModRecipeStoreTests()
+    public InstallDataStoreTests()
     {
         var database = new AppDatabase(new TempPathService(_root));
         _profiles = new SqliteProfileService(database);
         _games = new SqliteGameService(database);
-        _recipes = new SqliteModRecipeStore(database);
+        _store = new SqliteInstallDataStore(database);
     }
 
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
@@ -41,16 +41,16 @@ public sealed class ModRecipeStoreTests : IDisposable
     {
         await _games.SaveGameAsync(new Game { DisplayName = "Game" });
         var mod = new Mod("Sword", Path.Combine(_root, "mods", "Sword"), 0);
-        await _recipes.SaveAsync(Game, mod, Whole);
+        await _store.SaveAsync(Game, mod, Whole);
         return mod;
     }
 
     [Fact]
-    public async Task ARecipeComesBackAsItWasSaved()
+    public async Task InstallDataComesBackAsItWasSaved()
     {
         var mod = await AGameWithAModAsync();
 
-        var loaded = (await _recipes.LoadAsync(Game, mod.ModRootPath))!;
+        var loaded = (await _store.LoadAsync(Game, mod.ModRootPath))!;
 
         Assert.Equal(Whole.Package, loaded.Package);
         Assert.Equal(Whole.Origin, loaded.Origin);
@@ -59,7 +59,7 @@ public sealed class ModRecipeStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task SavingAProfileThatListsTheModKeepsTheRecipe()
+    public async Task SavingAProfileThatListsTheModKeepsTheInstallData()
     {
         var mod = await AGameWithAModAsync();
 
@@ -67,17 +67,17 @@ public sealed class ModRecipeStoreTests : IDisposable
         await _profiles.SaveProfileAsync(profile);
         await _profiles.SaveProfileAsync(profile);
 
-        Assert.NotNull(await _recipes.LoadAsync(Game, mod.ModRootPath));
+        Assert.NotNull(await _store.LoadAsync(Game, mod.ModRootPath));
     }
 
     [Fact]
-    public async Task UninstallingTheModDeletesItsRecipe()
+    public async Task UninstallingTheModDeletesItsInstallData()
     {
         var mod = await AGameWithAModAsync();
 
         await _profiles.UninstallModAsync(Game, mod.ModRootPath);
 
-        Assert.Null(await _recipes.LoadAsync(Game, mod.ModRootPath));
+        Assert.Null(await _store.LoadAsync(Game, mod.ModRootPath));
     }
 
     [Theory]
@@ -88,8 +88,8 @@ public sealed class ModRecipeStoreTests : IDisposable
     public void PackagesAreTheSameBySha256WhenBothHaveItAndByMd5Otherwise(
         string? sha, string? md5, string? otherSha, string? otherMd5, bool same)
     {
-        var one = new RecipePackage("a", 1, sha, md5);
+        var one = new InstallPackage("a", 1, sha, md5);
 
-        Assert.Equal(same, one.SameAs(new RecipePackage("b", 1, otherSha, otherMd5)));
+        Assert.Equal(same, one.SameAs(new InstallPackage("b", 1, otherSha, otherMd5)));
     }
 }

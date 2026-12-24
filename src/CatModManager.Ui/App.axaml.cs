@@ -74,7 +74,7 @@ public partial class App : Application
         var log       = services.GetRequiredService<ILogService>();
         var session   = services.GetRequiredService<AppSessionState>();
 
-        vm.Installer.Recipes            = services.GetRequiredService<RecipeRecorder>();
+        vm.Installer.InstallData            = services.GetRequiredService<InstallDataRecorder>();
         session.DescribeDownload        = downloads.Describe;
         session.ReadHasRunningDownloads = () => downloads.HasRunning;
         session.StopDownloads           = downloads.Shutdown;
@@ -181,8 +181,8 @@ public partial class App : Application
         services.AddSingleton<IModManagerState>(sp =>
             new ModManagerStateAdapter(sp.GetRequiredService<AppSessionState>()));
         services.AddSingleton<PackageHasher>();
-        services.AddSingleton<IModRecipeStore, SqliteModRecipeStore>();
-        services.AddSingleton<RecipeRecorder>();
+        services.AddSingleton<IInstallDataStore, SqliteInstallDataStore>();
+        services.AddSingleton<InstallDataRecorder>();
         services.AddSingleton<ModOrigins>();
         services.AddSingleton<IModOrigins>(sp => sp.GetRequiredService<ModOrigins>());
         services.AddSingleton<IDownloadStore>(sp => new SqliteDownloadStore(sp.GetRequiredService<AppDatabase>()));

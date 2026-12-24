@@ -22,7 +22,7 @@ namespace CatModManager.Tests.Cycle;
 /// wizard or the plugin that made it.
 /// </summary>
 [Integration]
-public sealed class RecipeRepeatsTests : IDisposable
+public sealed class InstallDataRepeatsTests : IDisposable
 {
     private const long Game = 1;
 
@@ -43,12 +43,12 @@ public sealed class RecipeRepeatsTests : IDisposable
     private readonly ModLibrary _library = new();
     private readonly ModManagementService _management;
     private readonly ModInstallationCoordinator _installer;
-    private readonly SqliteModRecipeStore _recipes;
+    private readonly SqliteInstallDataStore _store;
     private readonly SqliteGameService _games;
 
     private string Mods => Path.Combine(_root, "mods");
 
-    public RecipeRepeatsTests()
+    public InstallDataRepeatsTests()
     {
         Directory.CreateDirectory(Mods);
 
@@ -56,7 +56,7 @@ public sealed class RecipeRepeatsTests : IDisposable
         var files = new PhysicalFileService();
         var extractor = new LibArchiveExtractor();
         var database = new AppDatabase(new TempPathService(_root));
-        _recipes = new SqliteModRecipeStore(database);
+        _store = new SqliteInstallDataStore(database);
         _games = new SqliteGameService(database);
         _management = new ModManagementService(files, log, extractor);
         var supports = new GameSupportService(new TempPathService(_root), log);
@@ -68,7 +68,7 @@ public sealed class RecipeRepeatsTests : IDisposable
         _installer = new ModInstallationCoordinator(_management, new LocalModScanner(files), extractor, files, log,
             _session, _host, () => config, () => _library, (_, _) => { })
         {
-            Recipes = new RecipeRecorder(_recipes, new PackageHasher(database)),
+            InstallData = new InstallDataRecorder(_store, new PackageHasher(database)),
         };
     }
 
@@ -99,19 +99,19 @@ public sealed class RecipeRepeatsTests : IDisposable
             .Order(StringComparer.Ordinal)
             .ToArray();
 
-    /// <summary>Repeats every installed mod from its recipe and compares the two folders.</summary>
-    private async Task<List<ModRecipe>> EveryModRepeatsAsync(string package)
+    /// <summary>Repeats every installed mod from its install data and compares the two folders.</summary>
+    private async Task<List<InstallData>> EveryModRepeatsAsync(string package)
     {
-        var recipes = new List<ModRecipe>();
+        var records = new List<InstallData>();
         foreach (var mod in _library.AllMods.OrderBy(m => m.Name, StringComparer.Ordinal))
         {
-            var recipe = (await _recipes.LoadAsync(Game, mod.ModRootPath))!;
-            var again = await _management.RepeatAsync(package, mod.Name, Path.Combine(_root, "again"), recipe.Result!);
+            var data = (await _store.LoadAsync(Game, mod.ModRootPath))!;
+            var again = await _management.RepeatAsync(package, mod.Name, Path.Combine(_root, "again"), data.Result!);
 
             Assert.Equal(Tree(mod.ModRootPath), Tree(again));
-            recipes.Add(recipe);
+            records.Add(data);
         }
-        return recipes;
+        return records;
     }
 
     [AvaloniaFact]
@@ -128,10 +128,10 @@ public sealed class RecipeRepeatsTests : IDisposable
 
         await InstallAsync(new InstallRequest(package) { Choices = curvy.ToChoices() });
 
-        var recipe = Assert.Single(await EveryModRepeatsAsync(package));
+        var data = Assert.Single(await EveryModRepeatsAsync(package));
         Assert.Equal("curvy", File.ReadAllText(Path.Combine(_library.AllMods[0].ModRootPath, "meshes", "body.nif")));
-        Assert.Equal(FomodPreset.Installer, recipe.Choices!.Installer);
-        Assert.Equal("Curvy", FomodPreset.Parse(recipe.Choices.Data)!.Steps[0].Groups[0].Options.Single().Name);
+        Assert.Equal(FomodPreset.Installer, data.Choices!.Installer);
+        Assert.Equal("Curvy", FomodPreset.Parse(data.Choices.Data)!.Steps[0].Groups[0].Options.Single().Name);
     }
 
     [AvaloniaFact]
@@ -152,8 +152,8 @@ public sealed class RecipeRepeatsTests : IDisposable
 
         await InstallAsync(new InstallRequest(package) { Choices = new FomodPreset().ToChoices() });
 
-        var recipe = Assert.Single(await EveryModRepeatsAsync(package));
-        Assert.Equal(2, recipe.Result!.Count);
+        var data = Assert.Single(await EveryModRepeatsAsync(package));
+        Assert.Equal(2, data.Result!.Count);
         var mod = _library.AllMods.Single().ModRootPath;
         Assert.Equal("dds", File.ReadAllText(Path.Combine(mod, "textures", "shared.dds")));
         Assert.Equal("dds", File.ReadAllText(Path.Combine(mod, "meshes", "shared.dds")));
@@ -169,10 +169,10 @@ public sealed class RecipeRepeatsTests : IDisposable
 
         await InstallAsync(new InstallRequest(package));
 
-        var recipes = await EveryModRepeatsAsync(package);
-        Assert.Equal(2, recipes.Count);
-        Assert.Equal(recipes[0].Package, recipes[1].Package);
-        Assert.NotEqual(recipes[0].Result, recipes[1].Result);
+        var records = await EveryModRepeatsAsync(package);
+        Assert.Equal(2, records.Count);
+        Assert.Equal(records[0].Package, records[1].Package);
+        Assert.NotEqual(records[0].Result, records[1].Result);
     }
 
     [AvaloniaFact]
@@ -186,8 +186,8 @@ public sealed class RecipeRepeatsTests : IDisposable
 
         await InstallAsync(new InstallRequest(package));
 
-        var recipe = Assert.Single(await EveryModRepeatsAsync(package));
-        Assert.Equal([new FileMove("Wrapper", ""), new FileMove(@"Patch\a.esp", "a.esp")], recipe.Result);
+        var data = Assert.Single(await EveryModRepeatsAsync(package));
+        Assert.Equal([new FileMove("Wrapper", ""), new FileMove(@"Patch\a.esp", "a.esp")], data.Result);
         Assert.Equal("second", File.ReadAllText(Path.Combine(_library.AllMods[0].ModRootPath, "a.esp")));
     }
 
@@ -199,10 +199,10 @@ public sealed class RecipeRepeatsTests : IDisposable
 
         await InstallAsync(new InstallRequest(package) { Origin = new ModOrigin("fake", "plugin/1") });
 
-        var recipes = await EveryModRepeatsAsync(package);
+        var records = await EveryModRepeatsAsync(package);
         Assert.Equal([new InstallerChoices("splits", "shared"), new InstallerChoices("splits", "own")],
-                     recipes.Select(r => r.Choices));
-        Assert.All(recipes, r => Assert.Equal(new ModOrigin("fake", "plugin/1"), r.Origin));
+                     records.Select(r => r.Choices));
+        Assert.All(records, r => Assert.Equal(new ModOrigin("fake", "plugin/1"), r.Origin));
     }
 
     [AvaloniaFact]
@@ -225,34 +225,34 @@ public sealed class RecipeRepeatsTests : IDisposable
 
         await InstallAsync(new InstallRequest(folder));
 
-        var recipe = (await _recipes.LoadAsync(Game, _library.AllMods.Single().ModRootPath))!;
-        Assert.Null(recipe.Package);
-        Assert.NotEmpty(recipe.Result!);
+        var data = (await _store.LoadAsync(Game, _library.AllMods.Single().ModRootPath))!;
+        Assert.Null(data.Package);
+        Assert.NotEmpty(data.Result!);
     }
 
     [AvaloniaFact]
-    public async Task AFailedUpdateKeepsThePreviousRecipeAndAFailedInstallRecordsNone()
+    public async Task AFailedUpdateKeepsThePreviousInstallDataAndAFailedInstallRecordsNone()
     {
         var first = Package("first", ("a", "1"));
         await InstallAsync(new InstallRequest(first) { Name = "Mod" });
         var mod = _library.AllMods.Single();
-        var recorded = (await _recipes.LoadAsync(Game, mod.ModRootPath))!;
+        var recorded = (await _store.LoadAsync(Game, mod.ModRootPath))!;
         _host.RegisterPostInstallStage(new Then(_ => new FileMapping([new FileMove("a", "../../out")])));
 
         await InstallAsync(new InstallRequest(first) { FolderToUpdate = mod.ModRootPath });
         await InstallAsync(new InstallRequest(Package("second", ("a", "2"))) { Name = "Other" });
 
-        Assert.Equal(recorded.Result, (await _recipes.LoadAsync(Game, mod.ModRootPath))!.Result);
+        Assert.Equal(recorded.Result, (await _store.LoadAsync(Game, mod.ModRootPath))!.Result);
         var failed = _library.AllMods.Single(m => m.Name == "Other");
-        Assert.Null(await _recipes.LoadAsync(Game, failed.ModRootPath));
+        Assert.Null(await _store.LoadAsync(Game, failed.ModRootPath));
     }
 
     [AvaloniaFact]
-    public async Task ACancelledInstallRecordsNothingAndACancelledUpdateKeepsTheRecipe()
+    public async Task ACancelledInstallRecordsNothingAndACancelledUpdateKeepsTheInstallData()
     {
         await InstallAsync(new InstallRequest(Package("kept", ("a", "1"))) { Name = "Kept" });
         var mod = _library.AllMods.Single();
-        var recorded = (await _recipes.LoadAsync(Game, mod.ModRootPath))!;
+        var recorded = (await _store.LoadAsync(Game, mod.ModRootPath))!;
         _host.RegisterPostInstallStage(new Then(mapping =>
         {
             _library.AllMods.Single(m => m.IsInstalling).CancelInstall();
@@ -263,7 +263,7 @@ public sealed class RecipeRepeatsTests : IDisposable
         await InstallAsync(new InstallRequest(Package("new", ("a", "3"))) { Name = "New" });
 
         Assert.Same(mod, Assert.Single(_library.AllMods));
-        Assert.Equal(recorded.Package, (await _recipes.LoadAsync(Game, mod.ModRootPath))!.Package);
+        Assert.Equal(recorded.Package, (await _store.LoadAsync(Game, mod.ModRootPath))!.Package);
     }
 
     [AvaloniaFact]
