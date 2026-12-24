@@ -178,6 +178,8 @@ public partial class App : Application
         services.AddSingleton<AppSessionState>();
         services.AddSingleton<IModManagerState>(sp =>
             new ModManagerStateAdapter(sp.GetRequiredService<AppSessionState>()));
+        services.AddSingleton<PackageHasher>();
+        services.AddSingleton<IModRecipeStore, SqliteModRecipeStore>();
         services.AddSingleton<IDownloadStore>(sp => new SqliteDownloadStore(sp.GetRequiredService<AppDatabase>()));
         services.AddSingleton<IDownloadHost, UiDownloadHost>();
         services.AddSingleton<DownloadService>(sp => new DownloadService(
@@ -189,7 +191,8 @@ public partial class App : Application
             sp.GetRequiredService<IDownloadHost>(),
             sp.GetRequiredService<ILogService>(),
             new SystemClock(),
-            new FileTransfer(DownloadClient())));
+            new FileTransfer(DownloadClient()),
+            sp.GetRequiredService<PackageHasher>()));
         services.AddSingleton<IDownloads>(sp => new DownloadsAdapter(sp.GetRequiredService<DownloadService>()));
         services.AddSingleton<PluginLoader>(sp => new PluginLoader(
             sp.GetRequiredService<ILogService>(),

@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Services.Downloads;
@@ -27,6 +28,18 @@ public sealed class FileTransferTests : IDisposable
         await new FileTransfer(_http).DownloadAsync(_server.Url("a"), _part, _ => { }, CancellationToken.None);
 
         Assert.Equal("content", File.ReadAllText(_part));
+    }
+
+    [Fact]
+    public async Task TheHashesOfWhatWasWrittenComeBack()
+    {
+        _server.At("a").Release();
+
+        var hashes = await new FileTransfer(_http).DownloadAsync(_server.Url("a"), _part, _ => { }, CancellationToken.None);
+
+        var written = File.ReadAllBytes(_part);
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(written)), hashes.Sha256);
+        Assert.Equal(Convert.ToHexStringLower(MD5.HashData(written)), hashes.Md5);
     }
 
     [Fact]

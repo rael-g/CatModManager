@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Security.Cryptography;
 using System.Threading.Tasks;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.Downloads;
@@ -188,6 +189,26 @@ public sealed class DownloadTransferTests : IDisposable
         await _service.WhenIdle();
 
         Assert.Equal(["mod (2).zip", "mod.zip"], Files());
+    }
+
+    [Fact]
+    public async Task ATransferredFileIsNotReadAgainForItsHashes()
+    {
+        var packages = new PackageHasher(new AppDatabase(_paths));
+        var service = new DownloadService(_store, new UncontestedLock(), _games, DownloadFakes.Supports(), [_source],
+            _host, new MockLogService(), new SystemClock(), new FileTransfer(_http), packages);
+        service.GamesLoaded();
+        _server.At("a").Release();
+        await service.Enqueue([new DownloadRequest("fake", "a")]);
+        await service.WhenIdle();
+
+        var path = service.Item("a").FilePath!;
+        var written = File.GetLastWriteTimeUtc(path);
+        var bytes = File.ReadAllBytes(path);
+        File.WriteAllBytes(path, new byte[bytes.Length]);
+        File.SetLastWriteTimeUtc(path, written);
+
+        Assert.Equal(Convert.ToHexStringLower(SHA256.HashData(bytes)), (await packages.IdentifyAsync(path)).Sha256);
     }
 
     [Fact]
