@@ -12,8 +12,8 @@ public interface IPluginDataStore
     void Gather(long profileId);
 
     /// <summary>
-    /// <see cref="Gather"/>s, then lists everything stored for the profile, the JSON of each value by plugin id and key, whether or not
-    /// the plugin is here.
+    /// <see cref="Gather"/>s, then lists everything stored for the profile, the JSON of each value
+    /// by plugin id and key, whether or not the plugin is here.
     /// </summary>
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> AllOf(long profileId);
 }
