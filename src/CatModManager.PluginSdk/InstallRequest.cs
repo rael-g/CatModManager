@@ -4,6 +4,9 @@ namespace CatModManager.PluginSdk;
 /// <param name="Path">The archive or folder to install.</param>
 public sealed record InstallRequest(string Path)
 {
+    /// <summary>Null lets CMM ask the download list.</summary>
+    public ModOrigin? Origin { get; init; }
+
     /// <summary>Reaches only the installer it names.</summary>
     public InstallerChoices? Choices { get; init; }
 

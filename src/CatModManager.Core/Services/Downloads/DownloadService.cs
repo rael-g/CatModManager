@@ -933,6 +933,7 @@ public sealed class DownloadService : IDownloads
         Name = record.Name.Length == 0 ? null : record.Name,
         Version = record.Version,
         Group = record.Group,
+        Origin = new ModOrigin(record.Source, record.Reference),
     };
 
     private static DownloadItem Snapshot(Entry entry)

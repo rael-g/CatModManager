@@ -226,6 +226,8 @@ public sealed class DownloadTransferTests : IDisposable
         Assert.Equal(("Mine", "1.0", "Armour", "/mods/Old"),
                      (request.Name, request.Version, request.Group, request.FolderToUpdate));
         Assert.Equal(choices, request.Choices);
+        Assert.Equal(new ModOrigin("fake", "a"), request.Origin);
+        Assert.Equal(new ModOrigin("fake", "a"), _service.Describe(request.Path)!.Origin);
         Assert.Equal("Mine", _service.Describe(request.Path)!.Name);
     }
 
