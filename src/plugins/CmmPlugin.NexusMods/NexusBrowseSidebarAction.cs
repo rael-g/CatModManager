@@ -9,8 +9,7 @@ public class NexusBrowseSidebarAction : ISidebarAction
 {
     private readonly NexusApiService      _api;
     private readonly IModManagerState     _state;
-    private readonly NexusDownloadService? _downloadService;
-    private readonly Func<string>?        _getDownloadsFolder;
+    private readonly IDownloads?          _downloads;
 
     public string Label => "BROWSE NEXUS";
     public string Icon  => "⬡";
@@ -18,13 +17,11 @@ public class NexusBrowseSidebarAction : ISidebarAction
     public NexusBrowseSidebarAction(
         NexusApiService api,
         IModManagerState state,
-        NexusDownloadService? downloadService = null,
-        Func<string>? getDownloadsFolder = null)
+        IDownloads? downloads = null)
     {
         _api                = api;
         _state              = state;
-        _downloadService    = downloadService;
-        _getDownloadsFolder = getDownloadsFolder;
+        _downloads          = downloads;
     }
 
     public Task ExecuteAsync()
@@ -37,7 +34,7 @@ public class NexusBrowseSidebarAction : ISidebarAction
         var mainWindow = CmmWindow.Main;
 
         var window = new NexusBrowseWindow(
-            _api, gameDomain, _downloadService, _getDownloadsFolder, _state.GameId);
+            _api, gameDomain, _downloads, _state.GameId);
         if (mainWindow != null)
             window.Show(mainWindow);
         else

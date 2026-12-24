@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using CatModManager.PluginSdk;
 
@@ -12,21 +13,23 @@ namespace CmmPlugin.NexusMods;
 /// </summary>
 internal sealed class NexusReinstallAction : IModAction
 {
-    private readonly NexusModTrackingService                    _tracking;
-    private readonly Action<string, FomodPreset?>               _installCallback;
-    private readonly IPluginLogger                              _log;
+    private readonly NexusModTrackingService _tracking;
+    private readonly IDownloadSource         _source;
+    private readonly IDownloads              _downloads;
+    private readonly IModManagerState        _state;
+    private readonly IPluginLogger           _log;
 
     public string Label => "Reinstall (Nexus)";
     public string Section => NexusModsPlugin.ActionSection;
 
-    public NexusReinstallAction(
-        NexusModTrackingService tracking,
-        Action<string, FomodPreset?> installCallback,
-        IPluginLogger log)
+    public NexusReinstallAction(NexusModTrackingService tracking, IDownloadSource source,
+        IDownloads downloads, IModManagerState state, IPluginLogger log)
     {
-        _tracking        = tracking;
-        _installCallback = installCallback;
-        _log             = log;
+        _tracking  = tracking;
+        _source    = source;
+        _downloads = downloads;
+        _state     = state;
+        _log       = log;
     }
 
     public bool IsVisible(IReadOnlyList<IModInfo> mods)
@@ -40,12 +43,21 @@ internal sealed class NexusReinstallAction : IModAction
     {
         var mod   = mods[0];
         var entry = _tracking.GetEntry(mod.ModRootPath);
-        if (entry?.SourceArchivePath == null || !File.Exists(entry.SourceArchivePath))
+        if (entry?.SourceArchivePath is not { } archive || !File.Exists(archive))
             return Task.FromResult<string?>($"[Nexus] Archive not found for {mod.Name}.");
 
-        _log.Log($"[Nexus] Reinstalling {mod.Name} from {Path.GetFileName(entry.SourceArchivePath)}");
-        _installCallback(entry.SourceArchivePath, null);
+        _log.Log($"[Nexus] Reinstalling {mod.Name} from {Path.GetFileName(archive)}");
+
+        var listed = _downloads.Items.FirstOrDefault(i =>
+            string.Equals(i.FilePath, archive, StringComparison.OrdinalIgnoreCase));
+        _state.RequestInstallMod(new InstallRequest(archive)
+        {
+            FolderToUpdate = _source.InstalledFolder(
+                NexusReference.Mod(entry.GameDomain, entry.ModId, entry.FileId)),
+            Name = listed?.Name,
+            Version = listed?.Version,
+            Group = listed?.Group
+        });
         return Task.FromResult<string?>(null);
     }
 }
-

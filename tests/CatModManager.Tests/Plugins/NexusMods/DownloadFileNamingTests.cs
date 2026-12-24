@@ -10,15 +10,13 @@ namespace CatModManager.Tests.Plugins.NexusMods;
 /// </summary>
 public class DownloadFileNamingTests
 {
-    private static DownloadEntry Entry(string modName, int modId = 3444, int fileId = 99, string version = "1.3") =>
-        new() { ModName = modName, ModId = modId, FileId = fileId, Version = version };
+    private static string Name(string modName, string url, int modId = 3444, int fileId = 99, string version = "1.3") =>
+        NexusFileName.For(modName, modId, fileId, version, url);
 
     [Fact]
     public void UsesApiMetadata_InsteadOfAnOpaqueCdnName()
     {
-        string name = NexusDownloadService.BuildFileName(
-            Entry("StarUI HUD"),
-            "https://cdn.nexusmods.com/150cdeff-9d30-4a7f-95c3-22918ef8d281.7z");
+        string name = Name("StarUI HUD", "https://cdn.nexusmods.com/150cdeff-9d30-4a7f-95c3-22918ef8d281.7z");
 
         Assert.Equal("StarUI HUD-3444-1.3-99.7z", name);
     }
@@ -26,19 +24,19 @@ public class DownloadFileNamingTests
     [Fact]
     public void KeepsTheArchiveExtensionFromTheUrl()
     {
-        Assert.EndsWith(".rar", NexusDownloadService.BuildFileName(Entry("Some Mod"), "https://cdn/x/file.rar"));
+        Assert.EndsWith(".rar", Name("Some Mod", "https://cdn/x/file.rar"));
     }
 
     [Fact]
     public void FallsBackToZip_WhenTheUrlCarriesNoExtension()
     {
-        Assert.EndsWith(".zip", NexusDownloadService.BuildFileName(Entry("Some Mod"), "https://cdn/x/abcdef"));
+        Assert.EndsWith(".zip", Name("Some Mod", "https://cdn/x/abcdef"));
     }
 
     [Fact]
     public void StripsCharactersTheFilesystemRejects()
     {
-        string name = NexusDownloadService.BuildFileName(Entry("Bad/Name: v2"), "https://cdn/x/f.7z");
+        string name = Name("Bad/Name: v2", "https://cdn/x/f.7z");
 
         Assert.DoesNotContain('/', name);
         Assert.StartsWith("Bad_Name", name);
@@ -47,9 +45,7 @@ public class DownloadFileNamingTests
     [Fact]
     public void FallsBackToTheUrlName_WhenTheApiGaveNoModName()
     {
-        string name = NexusDownloadService.BuildFileName(
-            new DownloadEntry { ModName = "", ModId = 0, FileId = 0, Version = "" },
-            "https://cdn.nexusmods.com/original-name.7z");
+        string name = Name("", "https://cdn.nexusmods.com/original-name.7z", modId: 0, fileId: 0, version: "");
 
         Assert.Equal("original-name.7z", name);
     }
@@ -57,8 +53,8 @@ public class DownloadFileNamingTests
     [Fact]
     public void SameFileTwice_ProducesTheSamePath_SoRedownloadOverwrites()
     {
-        var a = NexusDownloadService.BuildFileName(Entry("Mod"), "https://cdn/x/aaa.7z");
-        var b = NexusDownloadService.BuildFileName(Entry("Mod"), "https://cdn/x/bbb.7z");
+        var a = Name("Mod", "https://cdn/x/aaa.7z");
+        var b = Name("Mod", "https://cdn/x/bbb.7z");
 
         Assert.Equal(a, b);
     }
@@ -66,8 +62,8 @@ public class DownloadFileNamingTests
     [Fact]
     public void VariantsOfOneModAtTheSameVersion_DoNotCollide()
     {
-        var a = NexusDownloadService.BuildFileName(Entry("Mod", fileId: 1), "https://cdn/x/a.7z");
-        var b = NexusDownloadService.BuildFileName(Entry("Mod", fileId: 2), "https://cdn/x/a.7z");
+        var a = Name("Mod", "https://cdn/x/a.7z", fileId: 1);
+        var b = Name("Mod", "https://cdn/x/a.7z", fileId: 2);
 
         Assert.NotEqual(a, b);
     }

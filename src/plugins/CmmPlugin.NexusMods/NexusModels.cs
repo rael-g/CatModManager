@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json.Serialization;
-using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace CmmPlugin.NexusMods;
 
@@ -186,101 +185,6 @@ public class NexusCollectionModSource
     [JsonPropertyName("fileId")]     public long   FileId     { get; set; }
     [JsonPropertyName("gameDomain")] public string GameDomain { get; set; } = string.Empty;
     [JsonPropertyName("fileSize")]   public long   FileSize   { get; set; }
-}
-
-public partial class DownloadEntry : ObservableObject
-{
-    [ObservableProperty]
-    private string _modName = string.Empty;
-
-    [ObservableProperty]
-    private string _fileName = string.Empty;
-
-    [ObservableProperty]
-    private double _progress;
-
-    [ObservableProperty]
-    private string _status = string.Empty;
-
-    [ObservableProperty]
-    private bool _isActive;
-
-    [ObservableProperty]
-    private bool _hasFailed;
-
-    /// <summary>
-    /// Stopped by the user rather than by an error. Kept apart from <see cref="HasFailed"/> because
-    /// the two read differently to the user, and both can be started again.
-    /// </summary>
-    [ObservableProperty]
-    private bool _isCancelled;
-
-    /// <summary>Settled in a state the user can start again from.</summary>
-    public bool CanRestart => (HasFailed || IsCancelled) && !IsActive;
-
-    /// <summary>
-    /// Queued or actively transferring — i.e. not yet settled. There is a real gap between the two:
-    /// an entry sits at "Queued" while it waits on the concurrency semaphore, with IsActive still
-    /// false, and during that window it must still count as in flight.
-    /// </summary>
-    public bool IsInFlight => IsActive || Status == QueuedStatus;
-
-    /// <summary>Status text for an entry waiting its turn. Also set by Retry when it re-queues.</summary>
-    public const string QueuedStatus = "Queued";
-
-    /// <summary>
-    /// Whether the name may be replaced by the one Nexus gives the file. False only where the
-    /// caller picked the name on purpose — a collection's pin, a row queued from Browse.
-    ///
-    /// On the entry rather than on the call that starts the transfer: a download that is started
-    /// again — retried, or re-sent by a second nxm:// link — must make the same choice as the first
-    /// attempt, and the site's own "Mod manager download" button is how a finished row gets re-run.
-    /// </summary>
-    public bool MayAdoptApiModName { get; set; } = true;
-
-    public string? LocalPath { get; set; }
-    public int ModId { get; set; }
-    public int FileId { get; set; }
-    public string GameDomain { get; set; } = string.Empty;
-    public string Version { get; set; } = string.Empty;
-    public string Category { get; set; } = "Uncategorized";
-
-    /// <summary>
-    /// The short-lived download token from the originating nxm:// link, if any. Kept on the entry
-    /// so Retry can re-send it — retrying without it makes Nexus refuse free-user downloads with
-    /// "premium required".
-    /// </summary>
-    public string? NxmKey { get; set; }
-
-    /// <summary>Expiry timestamp paired with <see cref="NxmKey"/>.</summary>
-    public string? NxmExpires { get; set; }
-
-    /// <summary>
-    /// The profile whose download list owns this entry.
-    ///
-    /// Needed because a transfer outlives a profile switch: the task holding this entry keeps
-    /// writing to disk, and when it finishes it has to update the row of the profile it was
-    /// started under, not whichever profile happens to be open by then.
-    /// </summary>
-    public string? OwnerProfile { get; set; }
-
-    /// <summary>
-    /// Cancellation for the attempt currently running. Call <see cref="ResetCancellation"/> before
-    /// starting another one: a source that has been cancelled stays cancelled, and reusing it makes
-    /// the next attempt die before it sends a byte.
-    /// </summary>
-    public CancellationTokenSource Cts { get; private set; } = new();
-
-    /// <summary>Gives the entry a fresh token so it can run again after being cancelled.</summary>
-    public void ResetCancellation()
-    {
-        var spent = Cts;
-        Cts = new CancellationTokenSource();
-        spent.Dispose();
-    }
-
-    /// <summary>When non-null, the FOMOD installer will auto-apply these choices without showing the wizard.</summary>
-    public CatModManager.PluginSdk.FomodPreset? FomodPreset { get; set; }
 }
 
 public class NexusCollectionGraphQlResponse

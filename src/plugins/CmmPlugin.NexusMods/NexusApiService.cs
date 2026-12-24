@@ -57,11 +57,11 @@ public class NexusApiService
         _db.SetSetting("domain:" + cmmGameId, domain);
     }
 
-    public NexusApiService(NexusDatabase db, IPluginLogger log)
+    public NexusApiService(NexusDatabase db, IPluginLogger log, HttpMessageHandler? handler = null)
     {
         _db = db;
         _log = log;
-        _http = new HttpClient();
+        _http = handler == null ? new HttpClient() : new HttpClient(handler);
         _http.DefaultRequestHeaders.Add("User-Agent", "CatModManager/1.0");
         _http.DefaultRequestHeaders.Add("Accept", "application/json");
         _http.DefaultRequestHeaders.Add("Application-Name", "CatModManager");
@@ -158,7 +158,7 @@ public class NexusApiService
 
     /// <summary>
     /// Downloads a URL to a byte array. Only use for small payloads (e.g. collection manifests).
-    /// For large files, prefer <see cref="DownloadToFileAsync"/>.
+    /// Files to install are transferred by CMM.
     /// </summary>
     public async Task<byte[]> GetBytesAsync(string url, CancellationToken ct = default)
     {
@@ -172,72 +172,6 @@ public class NexusApiService
         {
             _log.LogError("[NexusMods] GetBytesAsync failed", ex);
             return Array.Empty<byte>();
-        }
-    }
-
-    /// <summary>
-    /// Downloads a URL directly to a file on disk. Streams in 80KB chunks — no full-file MemoryStream.
-    /// Progress reports are throttled to ≥1% change to avoid flooding the UI thread.
-    /// Returns true on success; false (and deletes the partial file) on failure.
-    /// </summary>
-    public async Task<bool> DownloadToFileAsync(
-        string url,
-        string destPath,
-        IProgress<double>? progress = null,
-        CancellationToken ct = default)
-    {
-        string tempPath = destPath + ".tmp";
-        try
-        {
-            using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-
-            var totalBytes = response.Content.Headers.ContentLength;
-            using var contentStream = await response.Content.ReadAsStreamAsync(ct);
-
-            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(destPath)!);
-            
-            using (var fileStream = new System.IO.FileStream(tempPath, System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None, 81920, useAsync: true))
-            {
-                var buffer = new byte[81920];
-                long bytesRead = 0;
-                double lastReported = -1;
-                int read;
-
-                while ((read = await contentStream.ReadAsync(buffer, ct)) > 0)
-                {
-                    await fileStream.WriteAsync(buffer.AsMemory(0, read), ct);
-                    bytesRead += read;
-
-                    if (progress != null && totalBytes.HasValue && totalBytes.Value > 0)
-                    {
-                        double pct = (double)bytesRead / totalBytes.Value * 100.0;
-                        if (pct - lastReported >= 1.0)
-                        {
-                            progress.Report(pct);
-                            lastReported = pct;
-                        }
-                    }
-                }
-            }
-
-            if (System.IO.File.Exists(destPath))
-                System.IO.File.Delete(destPath);
-            
-            System.IO.File.Move(tempPath, destPath);
-
-            return true;
-        }
-        catch (OperationCanceledException)
-        {
-            try { if (System.IO.File.Exists(tempPath)) System.IO.File.Delete(tempPath); } catch { }
-            throw;
-        }
-        catch (Exception ex)
-        {
-            _log.LogError("[NexusMods] DownloadToFileAsync failed", ex);
-            try { if (System.IO.File.Exists(tempPath)) System.IO.File.Delete(tempPath); } catch { }
-            return false;
         }
     }
 
@@ -721,27 +655,6 @@ public class NexusApiService
             _log.LogError("[NexusMods] QueryCollectionsAsync failed", ex);
             return (new List<NexusBrowseCollection>(), 0);
         }
-    }
-
-    /// <summary>
-    /// Resolves a collection download URL from the relative path returned by GraphQL.
-    /// Requires an API key. Returns null on failure or if no key is set.
-    /// </summary>
-    public async Task<string?> GetCollectionDownloadUrlAsync(string downloadLinkPath, CancellationToken ct = default)
-    {
-        if (!HasApiKey || string.IsNullOrEmpty(downloadLinkPath)) return null;
-        try
-        {
-            var url = $"https://api.nexusmods.com{downloadLinkPath}";
-            using var req = new HttpRequestMessage(HttpMethod.Get, url);
-            req.Headers.Add("apikey", ApiKey);
-            req.Headers.TryAddWithoutValidation("User-Agent", "CatModManager/1.0");
-            var resp = await _http.SendAsync(req, ct);
-            if (!resp.IsSuccessStatusCode) return null;
-            var links = await resp.Content.ReadFromJsonAsync<List<NexusDownloadLink>>(cancellationToken: ct);
-            return links?.FirstOrDefault()?.URI;
-        }
-        catch { return null; }
     }
 
     /// <summary>
