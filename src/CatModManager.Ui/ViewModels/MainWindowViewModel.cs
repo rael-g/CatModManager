@@ -839,6 +839,8 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        // A save of the list half refilled would drop the missing mods, and their recipes, from the game.
+        using (Library.HoldSaves())
         using (Library.SuppressUpdates())
         {
             Library.AllMods.Clear();
