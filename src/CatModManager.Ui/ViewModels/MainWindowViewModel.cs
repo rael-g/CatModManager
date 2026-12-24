@@ -546,13 +546,6 @@ public partial class MainWindowViewModel : ObservableObject
         return names;
     }
 
-    /// <summary>
-    /// Takes mods off the list, off the disk and out of the game's inventory.
-    ///
-    /// Nothing on screen offers this for a capture folder: what is in it exists nowhere else, and the
-    /// way to get rid of one is to delete the profile it belongs to, or to empty it by hand.
-    /// </summary>
-    /// <returns>False when something went wrong, which is also logged and shown.</returns>
     private void DeleteModFiles(string path)
     {
         using var writes = Installer.Deployed?.Begin();
@@ -572,6 +565,13 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Takes mods off the list, off the disk and out of the game's inventory.
+    ///
+    /// Nothing on screen offers this for a capture folder: what is in it exists nowhere else, and the
+    /// way to get rid of one is to delete the profile it belongs to, or to empty it by hand.
+    /// </summary>
+    /// <returns>False when something went wrong, which is also logged and shown.</returns>
     public async Task<bool> RemoveModsAsync(IReadOnlyList<Mod> toRemove)
     {
         if (toRemove.Count == 0) return true;
