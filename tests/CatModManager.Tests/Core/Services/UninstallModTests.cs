@@ -12,10 +12,7 @@ namespace CatModManager.Tests.Core.Services;
 
 /// <summary>
 /// Uninstalling deletes the mod's folder from disk, so it is a change to the game's inventory and
-/// not an opinion of one profile. Routing it through a profile save could not express that: the
-/// prune there spares any row another profile still refers to, which is right for a mod merely
-/// dropped from a list and wrong for one whose files are gone. The row survived, and the next load
-/// handed it back to the profile it had just been deleted from.
+/// not an opinion of one profile, which is all that saving one can express.
 /// </summary>
 [Integration]
 public class UninstallModTests : IDisposable
@@ -115,8 +112,8 @@ public class UninstallModTests : IDisposable
 
     /// <summary>
     /// The mechanism the bug rode on, pinned so it cannot be mistaken for a fix later: simply saving
-    /// the profile without the mod does not remove it. The prune spares the row because Beta still
-    /// refers to it, and the tail of the next load hands it straight back. This is correct for a save
+    /// the profile without the mod does not remove it. The game keeps it, and the tail of the next
+    /// load hands it straight back. This is correct for a save
     /// — which is exactly why uninstall had to stop being one.
     /// </summary>
     [Fact]

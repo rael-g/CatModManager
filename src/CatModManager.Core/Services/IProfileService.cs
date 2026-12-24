@@ -50,12 +50,14 @@ public interface IProfileService
     Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId, bool enabled = true);
 
     /// <summary>
-    /// Drops a mod from the game's inventory, and so from every profile of that game.
-    ///
-    /// Saving a profile cannot express this. That path prunes only what no other profile still
-    /// refers to — correct for a mod the open profile merely stopped listing, and wrong for one the
-    /// user uninstalled, because uninstalling deletes the folder from disk. Another profile's
-    /// reference would keep the row alive pointing at nothing.
+    /// Drops from the game those of these mods, whose folders a scan of the profile's list found
+    /// gone, that no other profile has.
+    /// </summary>
+    Task ForgetGoneModsAsync(long gameId, long profileId, IReadOnlyCollection<string> modRootPaths);
+
+    /// <summary>
+    /// Drops a mod from the game's inventory, and so from every profile of that game. Saving a
+    /// profile never does this.
     ///
     /// Removing the inventory row is enough: profile_entries cascades from it.
     /// </summary>

@@ -34,5 +34,7 @@ public sealed class GatedProfileService(IProfileService inner) : IProfileService
     public Task RenameProfileAsync(long profileId, string newName) => inner.RenameProfileAsync(profileId, newName);
     public Task AddCaptureFolderAsync(long profileId, string folderPath, string mountPointId, bool enabled = true) =>
         inner.AddCaptureFolderAsync(profileId, folderPath, mountPointId, enabled);
+    public Task ForgetGoneModsAsync(long gameId, long profileId, IReadOnlyCollection<string> modRootPaths) =>
+        inner.ForgetGoneModsAsync(gameId, profileId, modRootPaths);
     public Task UninstallModAsync(long gameId, string modRootPath) => inner.UninstallModAsync(gameId, modRootPath);
 }
