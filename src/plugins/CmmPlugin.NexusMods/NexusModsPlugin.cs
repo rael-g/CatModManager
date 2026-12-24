@@ -39,6 +39,8 @@ public class NexusModsPlugin : ICmmPlugin
         ctx.Ui.RegisterModAction(new NexusOpenPageAction(tracking, ctx.Log));
         ctx.Ui.RegisterModAction(new NexusReinstallAction(tracking, source, ctx.Downloads, ctx.State, ctx.Log));
 
+        _ = NexusOldDownloads.AdoptOnceAsync(database.Path, ctx.Downloads, ctx.Settings, ctx.Log);
+
         ctx.Log.Log($"[{DisplayName}] Initialized — Nexus Mods integration ready.");
     }
 
