@@ -10,6 +10,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using CmmPlugin.BethesdaTools.Services;
 using CmmPlugin.BethesdaTools.Tabs;
+using CatModManager.Core.Models;
+using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
 using CatModManager.Ui;
@@ -95,6 +97,32 @@ public class ScreenPicturesTests
             settings.Close();
         }
 
+        Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
+    }
+
+    [AvaloniaFact]
+    public async Task TheRemoveModConfirmationLooksAsItDid()
+    {
+        await using var session = await ScreenSession.OpenAsync(withContent: true);
+        await ScreenSession.ShowsAsync(session.Window, ScreenFixture.SelectedMod);
+        var profiles = App.Services!.GetRequiredService<IProfileService>();
+        var vm = App.Services!.GetRequiredService<MainWindowViewModel>();
+        var mod = vm.Library.AllMods.Single(m => m.Name == ScreenFixture.SelectedMod);
+        foreach (var name in new[] { "Survival", "Test" })
+            await profiles.SaveProfileAsync(new Profile
+            {
+                Name = name,
+                GameId = OpenGameId(),
+                Mods = [new CatModManager.Core.Models.Mod(mod.Name, mod.ModRootPath, 0) { IsEnabled = true }],
+            });
+
+        var removing = App.Services!.GetRequiredService<IModManagerState>().RemoveModsAsync([mod]);
+        await ScreenSession.UntilAsync(() => session.Window.OwnedWindows.Count == 1, "the dialog is open");
+        var dialog = session.Window.OwnedWindows[0];
+        await CompareAsync("remove-mod", dialog);
+        dialog.Close();
+
+        Assert.False(await removing);
         Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
     }
 

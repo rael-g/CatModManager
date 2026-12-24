@@ -149,6 +149,11 @@ public partial class ProfileCoordinator : ObservableObject
     {
         foreach (var mod in mods)
         {
+            // Null on an enabled mod is the default. It is named when the game remembers another,
+            // or unticking the mod would later read as "no choice" and move it.
+            if (string.IsNullOrEmpty(mod.MountPointId) && mod.IsEnabled && RemembersAnother(mod, mountPoints))
+                mod.MountPointId = mountPoints[0].Id;
+
             if (string.IsNullOrEmpty(mod.MountPointId)) continue;
 
             bool exists = mountPoints.Any(mp =>
@@ -157,6 +162,11 @@ public partial class ProfileCoordinator : ObservableObject
             if (!exists) mod.MountPointId = null;
         }
     }
+
+    /// <summary>Whether the game remembers a mount point of its own for the mod, other than the default.</summary>
+    internal static bool RemembersAnother(Mod mod, IReadOnlyList<MountPointDef> mountPoints) =>
+        mountPoints.Skip(1).Any(mp =>
+            string.Equals(mp.Id, mod.GameMountPointId, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Remembers what to reopen next time: the game, and which of its profiles.</summary>
     public void SaveLastOpened(long? gameId, long? profileId)
