@@ -372,7 +372,11 @@ public sealed class ImportRunner
     {
         Directory.CreateDirectory(game.ModsFolderPath);
 
-        if (mod.Folder == null || !Directory.Exists(mod.Folder))
+        var packages = new List<InstallPackage>();
+        foreach (var part in mod.Mod.Parts)
+            packages.Add(await _recorder.IdentifyAsync(part.Path!, CancellationToken.None));
+
+        if (mod.Folder == null || !Directory.Exists(mod.Folder) || !await IsOursAsync(game, mod.Folder, packages))
         {
             using var workspace = new TempWorkspace(game.ModsFolderPath);
             string? staged = null;
@@ -401,7 +405,7 @@ public sealed class ImportRunner
             var part = mod.Mod.Parts[k];
             await _recorder.RecordAsync(game.Id, row, new InstallData
             {
-                Package = await _recorder.IdentifyAsync(part.Path!, CancellationToken.None),
+                Package = packages[k],
                 Origin = part.Entry.Origin,
                 Result = part.Copied,
                 Choices = part.Answer!.Choices,
@@ -409,6 +413,17 @@ public sealed class ImportRunner
         }
 
         return mod;
+    }
+
+    /// <summary>
+    /// A folder stored before a kill may since have been taken by another mod, which the install data
+    /// of another package tells.
+    /// </summary>
+    private async Task<bool> IsOursAsync(Game game, string folder, IReadOnlyList<InstallPackage> packages)
+    {
+        var data = await _recorder.LoadAsync(game.Id, folder);
+        return data.Count <= packages.Count
+               && data.Select((one, k) => one.Package?.Sha256 == packages[k].Sha256).All(same => same);
     }
 
     private static void RequireAll(IReadOnlyList<FileMove> moves, IReadOnlyList<FileMove> copied, string package)

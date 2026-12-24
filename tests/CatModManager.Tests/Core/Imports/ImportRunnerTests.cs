@@ -470,6 +470,22 @@ public sealed class ImportRunnerTests : IDisposable
         Assert.Equal("Mine", (await _profiles.LoadProfileAsync(second))!.Mods.Single().Group);
     }
 
+    [Fact]
+    public async Task AFolderAnotherModTookSinceAKillIsNotTakenForTheImports()
+    {
+        var (other, missing) = (Package("other", _game.DownloadsFolderPath), Package("m"));
+        await Import("first", Mod("other", other.Entry));
+        var profile = await Import("second", Mod("m", missing.Entry));
+        var store = new ImportStore(_database);
+        var import = store.LoadAll().Single();
+        store.Save(import.Id, import.Mods[0] with { Folder = Path.Combine(_game.ModsFolderPath, "other") });
+
+        await Give("m", missing.Path);
+
+        Assert.Equal("m", await Enabled(profile));
+        Assert.Equal(("other.txt", "m.txt"), (Installed("other"), Installed("m")));
+    }
+
     private sealed class Host(IProfileService profiles) : IImportHost
     {
         public bool Dies { get; set; }
