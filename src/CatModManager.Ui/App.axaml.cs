@@ -200,11 +200,18 @@ public partial class App : Application
         services.AddSingleton<IInstallDataStore, SqliteInstallDataStore>();
         services.AddSingleton<InstallDataRecorder>();
         services.AddSingleton<DeployedFiles>();
+        services.AddSingleton(sp => new WaitingDownloads(
+            sp.GetRequiredService<AppDatabase>(),
+            () => sp.GetRequiredService<DownloadService>().Wanted,
+            () => sp.GetRequiredService<DownloadService>().Items));
         services.AddSingleton(sp => new RecipeExporter(
             sp.GetRequiredService<IInstallDataStore>(),
             sp.GetRequiredService<IPluginDataStore>(),
             () => sp.GetRequiredService<UiExtensionHost>().DownloadSources,
-            sp.GetRequiredService<ILogService>()));
+            sp.GetRequiredService<ILogService>())
+        {
+            Waiting = profileId => sp.GetRequiredService<WaitingDownloads>().Of(profileId),
+        });
         services.AddSingleton<IRecipeExport, RecipeExportAdapter>();
         services.AddSingleton<ModOrigins>();
         services.AddSingleton<IModOrigins>(sp => sp.GetRequiredService<ModOrigins>());
