@@ -555,7 +555,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// <returns>False when something went wrong, which is also logged and shown.</returns>
     private void DeleteModFiles(string path)
     {
-        var writes = Installer.Deployed?.Begin();
+        using var writes = Installer.Deployed?.Begin();
         IEnumerable<string> files =
             !_fileService.DirectoryExists(path) ? [path]
             : new DirectoryInfo(path).LinkTarget != null ? []

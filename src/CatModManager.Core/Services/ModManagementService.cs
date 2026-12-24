@@ -139,7 +139,7 @@ public class ModManagementService : IModManagementService
             var folders = moves.SelectMany(move => FoldersOf(move.From, move.To)).ToList();
 
             _fileService.CreateDirectory(targetPath);
-            var writes = over == null ? null : _deployed?.Begin();
+            using var writes = over == null ? null : _deployed?.Begin();
             var overwrite = over == null ? null : new ModOverwrite(targetPath, over, _logService, writes);
             overwrite?.MakeWay(files.Select(f => f.Destination).ToList(), folders);
             string Destination(string path) => overwrite?.Destination(path) ?? path;

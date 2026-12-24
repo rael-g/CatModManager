@@ -7,13 +7,13 @@ namespace CatModManager.Core.Services;
 
 /// <summary>
 /// Says that what happens to a file of a mod is the application's own doing, so that unmounting
-/// does not report it as written to by the game.
+/// does not report it as written to by the game. Disposing it, when the operation ends, records them all.
 /// </summary>
-public interface IOwnWrites
+public interface IOwnWrites : IDisposable
 {
     /// <summary>
     /// Around one write, rename or deletion of the file at <paramref name="path"/>. Disposing
-    /// records the deployed link to it as it is now.
+    /// takes note of the deployed link to it as it is now.
     /// </summary>
     IDisposable? Writing(string path);
 }
@@ -33,20 +33,27 @@ public sealed class DeployedFiles(IHardlinkStateStore store)
 
     private sealed class Writes(IHardlinkStateStore store, ILookup<string, HardlinkStateEntry> links) : IOwnWrites
     {
+        private readonly Dictionary<string, DateTime> _changed = [];
+
         public IDisposable? Writing(string path) =>
             FileFacts.Identity(path) is { } identity && links.Contains(identity)
-                ? new Restamp(store, links[identity])
+                ? new Restamp(_changed, links[identity])
                 : null;
+
+        public void Dispose()
+        {
+            if (_changed.Count > 0) store.Restamp(_changed);
+        }
     }
 
-    private sealed class Restamp(IHardlinkStateStore store, IEnumerable<HardlinkStateEntry> links) : IDisposable
+    private sealed class Restamp(Dictionary<string, DateTime> changedAt, IEnumerable<HardlinkStateEntry> links) : IDisposable
     {
         public void Dispose()
         {
             foreach (var link in links)
                 if (FileFacts.ChangedAtUtc(link.DestPath) is { } changed
                     && FileFacts.Identity(link.DestPath) == link.Identity)
-                    store.Restamp(link.DestPath, changed);
+                    changedAt[link.DestPath] = changed;
         }
     }
 }

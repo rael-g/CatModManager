@@ -586,9 +586,13 @@ public partial class ModInstallationCoordinator : ObservableObject
 
         try
         {
-            await Task.Run(() => UpdateLeftovers.Delete(
-                mod.Name, folder, previous, copied.Select(move => move.Destination).ToList(), _logService,
-                Deployed?.Begin()));
+            await Task.Run(() =>
+            {
+                using var writes = Deployed?.Begin();
+                UpdateLeftovers.Delete(
+                    mod.Name, folder, previous, copied.Select(move => move.Destination).ToList(), _logService,
+                    writes);
+            });
         }
         catch (Exception ex) { _logService.LogError($"Could not delete what '{mod.Name}' no longer brings", ex); }
     }
