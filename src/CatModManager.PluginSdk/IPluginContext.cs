@@ -9,6 +9,7 @@ public interface IPluginContext
     IModManagerState State       { get; }
     IArchiveExtractor ArchiveExtractor { get; }
     IPluginSettings  Settings    { get; }
+    IPluginProfileData ProfileData { get; }
     IDownloads       Downloads   { get; }
     IModOrigins      Origins     { get; }
     /// <summary>CMM's persistent data directory. Plugins may store data in sub-folders here.</summary>

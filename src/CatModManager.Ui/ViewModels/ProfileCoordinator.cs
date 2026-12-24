@@ -103,6 +103,7 @@ public partial class ProfileCoordinator : ObservableObject
         return new Profile
         {
             Name = profileName,
+            CopiedFrom = _appliedProfileId,
             // A first install still running has no installed folder yet: its ModRootPath is still the
             // source archive, and only becomes the real folder once the install finishes. Persisting
             // it means that after closing or crashing mid-install it comes back looking installed
@@ -111,8 +112,11 @@ public partial class ProfileCoordinator : ObservableObject
         };
     }
 
+    private long _appliedProfileId;
+
     public void ApplyLoadedProfile(Profile profile)
     {
+        _appliedProfileId = profile.Id;
         var config = _gameConfigProvider();
         var library = _libraryProvider();
 

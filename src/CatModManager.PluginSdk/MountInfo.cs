@@ -5,7 +5,20 @@ namespace CatModManager.PluginSdk;
 /// <summary>Snapshot of VFS mount parameters, passed to IVfsLifecycleHook.</summary>
 public sealed class MountInfo
 {
+    private readonly List<string> _warnings = [];
+
+    public IReadOnlyList<string> Warnings => _warnings;
+
+    /// <summary>
+    /// Says what a hook could not do, in a sentence for the user. The mount goes on, and CMM logs it
+    /// and keeps it in the status of the mount.
+    /// </summary>
+    public void Warn(string warning) => _warnings.Add(warning);
+
     public string? GameFolderPath { get; init; }
+
+    /// <summary>The profile being mounted, or zero when the mount is for none.</summary>
+    public long ProfileId { get; init; }
     public IReadOnlyList<IModInfo> ActiveMods { get; init; } = [];
 
     /// <summary>

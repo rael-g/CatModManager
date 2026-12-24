@@ -21,9 +21,20 @@ public class SqliteProfileService : IProfileService
 {
     private readonly AppDatabase _db;
 
-    public SqliteProfileService(AppDatabase db) => _db = db;
+    private readonly IPluginDataStore? _pluginData;
 
-    public Task<long> SaveProfileAsync(Profile profile) => Task.Run(() => Save(profile));
+    public SqliteProfileService(AppDatabase db, IPluginDataStore? pluginData = null)
+    {
+        _db = db;
+        _pluginData = pluginData;
+    }
+
+    public Task<long> SaveProfileAsync(Profile profile)
+    {
+        if (profile.Id == 0 && profile.CopiedFrom != 0) _pluginData?.Gather(profile.CopiedFrom);
+
+        return Task.Run(() => Save(profile));
+    }
 
     public Task<Profile?> LoadProfileAsync(long profileId) => Task.Run(() => Load(profileId));
 
@@ -124,6 +135,11 @@ public class SqliteProfileService : IProfileService
                 ("@g", (object?)profile.GameId ?? DBNull.Value), ("@name", profile.Name));
 
             profile.Id = Db.ScalarLong(conn, tx, "SELECT last_insert_rowid()");
+
+            Db.Execute(conn, tx, """
+                INSERT INTO plugin_profile_data (profile_id, plugin_id, key, value)
+                SELECT @id, plugin_id, key, value FROM plugin_profile_data WHERE profile_id = @from
+                """, ("@id", profile.Id), ("@from", profile.CopiedFrom));
         }
         else if (Db.Execute(conn, tx, "UPDATE profiles SET game_id = @g, name = @name WHERE id = @id",
                      ("@id", profile.Id), ("@g", (object?)profile.GameId ?? DBNull.Value),

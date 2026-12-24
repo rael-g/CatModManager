@@ -14,6 +14,7 @@ public class PluginContext : IPluginContext
     public IPluginSettings  Settings    { get; }
     public IDownloads       Downloads   { get; }
     public IModOrigins      Origins     { get; }
+    public IPluginProfileData ProfileData { get; }
 
     public PluginContext(
         IPluginLogger    log, 
@@ -24,7 +25,8 @@ public class PluginContext : IPluginContext
         ICatPathService  pathService,
         IPluginSettings  settings,
         IDownloads       downloads,
-        IModOrigins      origins)
+        IModOrigins      origins,
+        IPluginProfileData profileData)
     {
         Log              = log;
         Events           = events;
@@ -35,5 +37,6 @@ public class PluginContext : IPluginContext
         Settings         = settings;
         Downloads        = downloads;
         Origins          = origins;
+        ProfileData      = profileData;
     }
 }

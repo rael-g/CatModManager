@@ -8,6 +8,8 @@ using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
+using CmmPlugin.BethesdaTools.Services;
+using CmmPlugin.BethesdaTools.Tabs;
 using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
 using CatModManager.Ui;
@@ -94,6 +96,53 @@ public class ScreenPicturesTests
         }
 
         Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
+    }
+
+    [AvaloniaFact]
+    public async Task ThePluginsTabLooksAsItDid()
+    {
+        var files = Substitute.For<IFileService>();
+        files.FileExists(Path.Combine("game", "SkyrimSE.exe")).Returns(true);
+        files.DirectoryExists("mod").Returns(true);
+        files.GetFiles("mod", "*").Returns(
+            [.. new[] { "Unofficial Patch.esm", "Better Cities.esp", "Water.esp", "Lights.esl" }
+                .Select(n => Path.Combine("mod", n))]);
+        var state = Substitute.For<IModManagerState>();
+        state.DataFolderPath.Returns("game");
+        state.GameExecutablePath.Returns(Path.Combine("game", "SkyrimSE.exe"));
+        state.WinePrefixPath.Returns("prefix");
+        var mod = Mod("mod");
+        state.ActiveMods.Returns([mod]);
+        state.Profiles.Returns([new GameProfile(1, "Default", true)]);
+        files.DirectoryExists(Path.Combine("prefix", "drive_c", "users")).Returns(true);
+        files.GetDirectories(Path.Combine("prefix", "drive_c", "users"))
+            .Returns([Path.Combine("prefix", "drive_c", "users", "steamuser")]);
+        var log = new SilentLogger();
+        var orders = new PluginOrders(new LoadOrderService(log, files), new BethesdaDetector(files),
+            new GamePathResolver(files, log), new NoProfileData(), new MemoryPluginSettings(), state);
+        var tab = new PluginsTabViewModel(orders, state);
+        var window = new Window { Width = 420, Height = 320, Content = new PluginsTabControl(tab) };
+        window.Show();
+
+        await CompareAsync("plugins-tab", window);
+
+        window.Close();
+        Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
+    }
+
+    private static IModInfo Mod(string folder)
+    {
+        var mod = Substitute.For<IModInfo>();
+        mod.ModRootPath.Returns(folder);
+        mod.IsEnabled.Returns(true);
+        return mod;
+    }
+
+    private sealed class NoProfileData : IPluginProfileData
+    {
+        public T Get<T>(long profileId, string key) where T : class, new() => new();
+        public void Set<T>(long profileId, string key, T value) where T : class { }
+        public event Action<long>? Gathering { add { } remove { } }
     }
 
     /// <summary>

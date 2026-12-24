@@ -54,6 +54,9 @@ public class Profile
     /// </summary>
     public long? GameId { get; set; }
 
+    /// <summary>The profile whose plugin data a profile saved for the first time starts with, or zero.</summary>
+    public long CopiedFrom { get; set; }
+
     public string Name { get; set; } = "Default";
 
     public List<Mod> Mods { get; set; } = new();

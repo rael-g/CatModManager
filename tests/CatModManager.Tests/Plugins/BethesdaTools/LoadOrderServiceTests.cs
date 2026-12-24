@@ -42,6 +42,17 @@ public class LoadOrderServiceTests
         return dir;
     }
 
+    private List<PluginState> Entries { get; set; } = [];
+
+    /// <summary>What the tab shows for a profile that takes the order of the file.</summary>
+    private void Refresh(string? dataFolderPath, string? pluginsTextPath, IEnumerable<IModInfo>? mods,
+                         BethesdaGame? game = null)
+    {
+        var installed = _service.Installed(dataFolderPath, mods, game);
+        var order = pluginsTextPath == null ? [] : _service.Read(pluginsTextPath, game?.UsesStarFormat ?? true)!;
+        Entries = PluginOrder.Merge(order, installed).Where(p => installed.Contains(p.Name)).ToList();
+    }
+
     [Fact]
     public void Refresh_MergesDiscoveredAndOrderedPlugins()
     {
@@ -55,18 +66,18 @@ public class LoadOrderServiceTests
             "BetaMod.esm"
         });
 
-        _service.Refresh(null, pluginsTxt, new[] { mod });
+        Refresh(null, pluginsTxt, new[] { mod });
 
-        Assert.Equal(3, _service.Entries.Count);
+        Assert.Equal(3, Entries.Count);
 
-        Assert.Equal("AlphaMod.esm", _service.Entries[0].FileName);
-        Assert.True(_service.Entries[0].IsEnabled);
+        Assert.Equal("AlphaMod.esm", Entries[0].Name);
+        Assert.True(Entries[0].Enabled);
 
-        Assert.Equal("BetaMod.esm", _service.Entries[1].FileName);
-        Assert.False(_service.Entries[1].IsEnabled);
+        Assert.Equal("BetaMod.esm", Entries[1].Name);
+        Assert.False(Entries[1].Enabled);
 
-        Assert.Equal("NewMod.esp", _service.Entries[2].FileName);
-        Assert.True(_service.Entries[2].IsEnabled);
+        Assert.Equal("NewMod.esp", Entries[2].Name);
+        Assert.True(Entries[2].Enabled);
     }
 
     [Fact]
@@ -80,9 +91,9 @@ public class LoadOrderServiceTests
             new HashSet<string>(StringComparer.OrdinalIgnoreCase)
             { "Starfield.esm", "Constellation.esm" });   // deliberately stale
 
-        _service.Refresh(dataDir, null, null, starfield);
+        Refresh(dataDir, null, null, starfield);
 
-        Assert.Empty(_service.Entries);
+        Assert.Empty(Entries);
     }
 
     [Fact]
@@ -91,10 +102,10 @@ public class LoadOrderServiceTests
         string dataDir = GameData("Starfield.esm", "SFBGS050.esm", "CoolMod.esp");
         var mod = Mod("Cool", enabled: true, "CoolMod.esp");
 
-        _service.Refresh(dataDir, null, new[] { mod });
+        Refresh(dataDir, null, new[] { mod });
 
-        Assert.Single(_service.Entries);
-        Assert.Equal("CoolMod.esp", _service.Entries[0].FileName);
+        Assert.Single(Entries);
+        Assert.Equal("CoolMod.esp", Entries[0].Name);
     }
 
     [Fact]
@@ -104,10 +115,10 @@ public class LoadOrderServiceTests
             new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "Starfield.esm" });
         var mod = Mod("Weird", enabled: true, "Starfield.esm", "CoolMod.esp");
 
-        _service.Refresh(null, null, new[] { mod }, starfield);
+        Refresh(null, null, new[] { mod }, starfield);
 
-        Assert.Single(_service.Entries);
-        Assert.Equal("CoolMod.esp", _service.Entries[0].FileName);
+        Assert.Single(Entries);
+        Assert.Equal("CoolMod.esp", Entries[0].Name);
     }
 
     /// <summary>
@@ -123,10 +134,10 @@ public class LoadOrderServiceTests
 
         var mod = Mod("Pack", enabled: true, "Old.esm", "ExistingMod.esp", "BrandNew.esm");
 
-        _service.Refresh(null, pluginsTxt, new[] { mod });
+        Refresh(null, pluginsTxt, new[] { mod });
 
         Assert.Equal(["Old.esm", "BrandNew.esm", "ExistingMod.esp"],
-                     _service.Entries.Select(e => e.FileName));
+                     Entries.Select(e => e.Name));
     }
 
     /// <summary>
@@ -143,11 +154,11 @@ public class LoadOrderServiceTests
 
         var mod = Mod("Pack", enabled: true, "Disabled.esp", "Regular.esp", "Master.esm", "Another.esp");
 
-        _service.Refresh(null, pluginsTxt, new[] { mod });
+        Refresh(null, pluginsTxt, new[] { mod });
 
         Assert.Equal(["Disabled.esp", "Regular.esp", "Master.esm", "Another.esp"],
-                     _service.Entries.Select(e => e.FileName));
-        Assert.False(_service.Entries[0].IsEnabled);
+                     Entries.Select(e => e.Name));
+        Assert.False(Entries[0].Enabled);
     }
 
     [Fact]
@@ -155,10 +166,10 @@ public class LoadOrderServiceTests
     {
         var mod = ModWithSubfolder("Nested", "Data", "Nested.esp");
 
-        _service.Refresh(null, null, new[] { mod });
+        Refresh(null, null, new[] { mod });
 
-        Assert.Single(_service.Entries);
-        Assert.Equal("Nested.esp", _service.Entries[0].FileName);
+        Assert.Single(Entries);
+        Assert.Equal("Nested.esp", Entries[0].Name);
     }
 
     [Fact]
@@ -172,51 +183,41 @@ public class LoadOrderServiceTests
         _fileService.DirectoryExists(modRoot).Returns(true);
         _fileService.GetFiles(modRoot, "*").Returns(new[] { Path.Combine(modRoot, "Mod1Plugin.esp") });
 
-        _service.Refresh(null, null, new[] { mod1 });
+        Refresh(null, null, new[] { mod1 });
 
-        Assert.Single(_service.Entries);
-        Assert.Equal("Mod1Plugin.esp", _service.Entries[0].FileName);
+        Assert.Single(Entries);
+        Assert.Equal("Mod1Plugin.esp", Entries[0].Name);
     }
 
     [Fact]
-    public void Save_WritesCorrectFormat_Star()
+    public void Refresh_ReadsEveryLineOfAnUnstarredFileAsEnabled()
     {
-        string pluginsTxt = "C:\\AppData\\plugins.txt";
-        _service.Entries.Add(new EspEntry("A.esp", true, 0));
-        _service.Entries.Add(new EspEntry("B.esp", false, 1));
+        string pluginsTxt = Path.Combine("AppData", "plugins.txt");
+        _fileService.FileExists(pluginsTxt).Returns(true);
+        _fileService.ReadAllLines(pluginsTxt).Returns(new[] { "A.esp" });
+        var mod = Mod("Pack", enabled: true, "A.esp");
 
-        _service.Save(pluginsTxt, true);
+        Refresh(null, pluginsTxt, new[] { mod }, new BethesdaGame("Oblivion", UsesStarFormat: false));
 
-        _fileService.Received().WriteAllLines(pluginsTxt, Arg.Is<string[]>(lines => 
+        Assert.True(Assert.Single(Entries).Enabled);
+    }
+
+    [Fact]
+    public void Write_MarksTheEnabledOnesInTheStarFormat()
+    {
+        _service.Write("plugins.txt", [new("A.esp", true), new("B.esp", false)], true);
+
+        _fileService.Received().WriteAllLines("plugins.txt", Arg.Is<string[]>(lines =>
             lines[0] == "*A.esp" && lines[1] == "B.esp"));
     }
 
     [Fact]
-    public void Save_OmitsDisabledEntries_NoStar()
+    public void Write_OmitsDisabledEntries_NoStar()
     {
-        string pluginsTxt = "C:\\AppData\\plugins.txt";
-        _service.Entries.Add(new EspEntry("A.esp", true, 0));
-        _service.Entries.Add(new EspEntry("B.esp", false, 1));
-        _service.Entries.Add(new EspEntry("C.esp", true, 2));
+        _service.Write("plugins.txt", [new("A.esp", true), new("B.esp", false), new("C.esp", true)], false);
 
-        _service.Save(pluginsTxt, false);
-
-        _fileService.Received().WriteAllLines(pluginsTxt, Arg.Is<string[]>(lines =>
+        _fileService.Received().WriteAllLines("plugins.txt", Arg.Is<string[]>(lines =>
             lines.Length == 2 && lines[0] == "A.esp" && lines[1] == "C.esp"));
-    }
-
-    [Fact]
-    public void RecalculateOrder_UpdatesIndices()
-    {
-        var e1 = new EspEntry("A.esp", true, 99);
-        var e2 = new EspEntry("B.esp", true, 99);
-        _service.Entries.Add(e1);
-        _service.Entries.Add(e2);
-
-        _service.RecalculateOrder();
-
-        Assert.Equal(0, e1.LoadOrder);
-        Assert.Equal(1, e2.LoadOrder);
     }
 
     /// <summary>A managed mod that ships its plugin one level down, in a subfolder of the given name.</summary>
@@ -254,9 +255,9 @@ public class LoadOrderServiceTests
 
         string gameData = GameData("Skyrim.esm", "Folkvangr.esp");
 
-        _service.Refresh(gameData, null, new[] { mod });
+        Refresh(gameData, null, new[] { mod });
 
-        Assert.Contains(_service.Entries, e => e.FileName == "Folkvangr.esp");
-        Assert.DoesNotContain(_service.Entries, e => e.FileName == "Skyrim.esm");
+        Assert.Contains(Entries, e => e.Name == "Folkvangr.esp");
+        Assert.DoesNotContain(Entries, e => e.Name == "Skyrim.esm");
     }
 }

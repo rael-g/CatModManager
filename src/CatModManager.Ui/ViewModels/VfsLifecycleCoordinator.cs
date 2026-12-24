@@ -247,13 +247,15 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// </summary>
     public Task<MountHold> HoldForLaunchAsync() => OneAtATimeAsync(async () =>
     {
+        IReadOnlyList<string>? warnings = null;
         if (!IsVfsMounted)
         {
             var res = await MountNowAsync();
             if (!res.IsSuccess) return MountHold.Failed(res);
+            warnings = res.Warnings;
         }
 
-        return MountHold.Taken(Ownership.HeldForALaunch());
+        return MountHold.Taken(Ownership.HeldForALaunch()) with { Warnings = warnings };
     });
 
     /// <summary>
@@ -374,7 +376,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
 
         RefreshMountState();
 
-        if (res.IsSuccess) StatusMessage = "Mounted.";
+        if (res.IsSuccess) StatusMessage = string.Join(' ', res.Warnings.Prepend("Mounted."));
         else if (IsVfsMounted) Ownership.TakenByTheUser();
 
         return res;

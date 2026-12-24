@@ -7,8 +7,8 @@ namespace CmmPlugin.BethesdaTools.Hooks;
 /// <summary>
 /// What the engine has to be told before it starts, and nothing else.
 ///
-/// The load order is not written here. It is the user's file — LOOT writes it too — and it is saved
-/// when he presses Save in the PLUGINS tab, which is the only moment he asked for it.
+/// The load order is not written here: LOOT writes that file too, and CMM writes it before a mount
+/// and when the user changes the order.
 /// </summary>
 public class BethesdaLaunchHook : IGameLaunchHook
 {

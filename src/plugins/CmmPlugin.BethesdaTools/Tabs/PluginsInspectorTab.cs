@@ -16,6 +16,8 @@ public class PluginsInspectorTab : IInspectorTab
 
     public PluginsInspectorTab(PluginsTabViewModel vm) => _vm = vm;
 
+    public PluginsTabViewModel ViewModel => _vm;
+
     public bool IsVisible(IModInfo? selectedMod) => true;
 
     public object CreateView(IModInfo? mod)
