@@ -37,6 +37,9 @@ public sealed class InstalledFiles
     /// </summary>
     public bool AllRecorded { get; }
 
+    /// <summary>One for each name, as the last install that brought it left it.</summary>
+    public IReadOnlyCollection<InstalledFile> Recorded => _ignoringCase.Values;
+
     public string Relative(string path) =>
         Path.GetRelativePath(_modFolder, path).Replace(Path.DirectorySeparatorChar, '\\');
 
