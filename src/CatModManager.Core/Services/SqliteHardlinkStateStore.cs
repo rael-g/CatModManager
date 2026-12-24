@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using CatModManager.VirtualFileSystem;
 using Microsoft.Data.Sqlite;
 
@@ -109,7 +110,7 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
             using var cmd  = conn.CreateCommand();
             cmd.CommandText = """
                 INSERT INTO mounts (mount_point, started_at) VALUES (@mp, @at)
-                ON CONFLICT(mount_point) DO UPDATE SET started_at = @at
+                ON CONFLICT(mount_point) DO UPDATE SET started_at = @at, existing_files = NULL
                 """;
             cmd.Parameters.AddWithValue("@mp", mountPoint);
             cmd.Parameters.AddWithValue("@at", startedAtUtc.ToString("O"));
@@ -131,6 +132,34 @@ public class SqliteHardlinkStateStore : IHardlinkStateStore
                 && DateTime.TryParse(s, null, System.Globalization.DateTimeStyles.RoundtripKind, out var at)
                 ? at
                 : null;
+        }
+        catch { return null; }
+    }
+
+    public void RecordExistingFiles(string mountPoint, IReadOnlyList<string> names)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = "UPDATE mounts SET existing_files = @names WHERE mount_point = @mp";
+            cmd.Parameters.AddWithValue("@mp", mountPoint);
+            cmd.Parameters.AddWithValue("@names", JsonSerializer.Serialize(names));
+            cmd.ExecuteNonQuery();
+        }
+        catch { }
+    }
+
+    public IReadOnlyList<string>? ExistingFiles(string mountPoint)
+    {
+        try
+        {
+            using var conn = _db.Open();
+            using var cmd  = conn.CreateCommand();
+            cmd.CommandText = "SELECT existing_files FROM mounts WHERE mount_point = @mp";
+            cmd.Parameters.AddWithValue("@mp", mountPoint);
+
+            return cmd.ExecuteScalar() is string json ? JsonSerializer.Deserialize<string[]>(json) : null;
         }
         catch { return null; }
     }

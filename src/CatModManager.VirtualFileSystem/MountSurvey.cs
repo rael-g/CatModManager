@@ -15,12 +15,17 @@ namespace CatModManager.VirtualFileSystem;
 /// What earlier sessions found here and nobody answered. Carried forward so a row left blank is
 /// asked about again instead of quietly becoming a file of the game.
 /// </param>
+/// <param name="AlreadyThere">
+/// What the mount point held before the mount, relative to it, none of which this mount added. Null
+/// when it was not recorded, which leaves only <paramref name="Since"/> to tell by.
+/// </param>
 public sealed record RevertedMount(
     string MountPoint,
     DateTime Since,
     int RewrittenGameFiles,
     IReadOnlyList<string>? Ours = null,
-    IReadOnlyList<AppearedFile>? StillUnanswered = null);
+    IReadOnlyList<AppearedFile>? StillUnanswered = null,
+    IReadOnlyList<string>? AlreadyThere = null);
 
 /// <summary>
 /// Works out what a session left in the folders it was deployed into, across every mount point at
@@ -51,6 +56,16 @@ public static class MountSurvey
 
         var spokenFor = new HashSet<string>(ours, HardlinkDriver.PathComparer);
         var results   = new List<MountAftermath>();
+
+        foreach (var mount in mounts)
+        {
+            if (mount.AlreadyThere == null)
+                log?.Invoke($"[VFS] What '{mount.MountPoint}' held before the mount was not recorded, so " +
+                            $"a file changed during the session is reported as if it were new.");
+
+            foreach (var name in mount.AlreadyThere ?? [])
+                spokenFor.Add(Path.Combine(mount.MountPoint, name));
+        }
 
         foreach (var mount in deepestFirst)
         {

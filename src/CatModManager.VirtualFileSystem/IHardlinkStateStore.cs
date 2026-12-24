@@ -28,6 +28,17 @@ public interface IHardlinkStateStore
     DateTime? MountStart(string mountPoint);
 
     /// <summary>
+    /// The files <paramref name="mountPoint"/> held before anything was deployed into it, relative to
+    /// it. Call once the mount has begun: a mount that was never begun keeps nothing, and beginning
+    /// it again forgets them.
+    /// </summary>
+    void RecordExistingFiles(string mountPoint, IReadOnlyList<string> names);
+
+    /// <inheritdoc cref="RecordExistingFiles"/>
+    /// <returns>Null when nothing was recorded, which is not the same as a folder that was empty.</returns>
+    IReadOnlyList<string>? ExistingFiles(string mountPoint);
+
+    /// <summary>
     /// Which game and profile the mount at <paramref name="mountPoint"/> was deployed for.
     ///
     /// Recorded apart from <see cref="BeginMount"/> because the driver that begins a mount knows

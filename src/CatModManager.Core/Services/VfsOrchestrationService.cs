@@ -282,6 +282,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 _captureRoots[mountPoint] = capture;
 
             var since  = _stateStore.MountStart(mountPoint);
+            var names  = _stateStore.ExistingFiles(mountPoint);
             var driver = FileSystemFactory.CreateCrashRecoveryDriver(_stateStore, _logService.Log);
             driver.Recover(mountPoint);
 
@@ -296,7 +297,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             else if (since != null)
                 reverted.Add(new RevertedMount(
                     mountPoint, since.Value, driver.RewrittenGameFiles,
-                    _stateStore.WorkingFolders(mountPoint), _stateStore.Unanswered(mountPoint)));
+                    _stateStore.WorkingFolders(mountPoint), _stateStore.Unanswered(mountPoint), names));
 
             _adopted.Remove(mountPoint);
         }
@@ -343,8 +344,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             var planned = await PlanAsync(options);
             await Task.Run(() => Settle(planned, options));
 
+            var alreadyThere = await Task.Run(() => NamesAlreadyThere(planned, options));
+
             _deployments.Add(deployment);
-            await DeployAsync(planned, deployment, owner);
+            await DeployAsync(planned, alreadyThere, deployment, owner);
 
             _logService.Log("Mounted.");
             return OperationResult.Success();
@@ -386,11 +389,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         var planned     = new List<PlannedMount>();
         var mountPoints = options.MountPoints;
 
-        var workingFolders = options.WorkingFolders
-            .Append(BackupFolder.RootOf(options.GameFolderPath))
-            .Where(p => !string.IsNullOrWhiteSpace(p))
-            .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)))
-            .ToList();
+        var workingFolders = WorkingFoldersOf(options);
 
         foreach (var mp in mountPoints)
         {
@@ -423,6 +422,40 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         return planned;
     }
 
+    private static List<string> WorkingFoldersOf(MountOptions options) =>
+        options.WorkingFolders
+            .Append(BackupFolder.RootOf(options.GameFolderPath))
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .Select(p => Path.TrimEndingDirectorySeparator(Path.GetFullPath(p)))
+            .ToList();
+
+    /// <summary>
+    /// What each planned mount point holds, by target path. A mount point that cannot be listed is
+    /// left out, and the failure logged.
+    /// </summary>
+    private Dictionary<string, IReadOnlyList<string>> NamesAlreadyThere(
+        List<PlannedMount> planned, MountOptions options)
+    {
+        var workingFolders = WorkingFoldersOf(options);
+        var deployed = _stateStore.Load(null)
+            .SelectMany(e => new[] { e.DestPath, e.BackupPath })
+            .OfType<string>()
+            .ToList();
+
+        var names = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
+
+        foreach (var p in planned)
+        {
+            try { names[p.Target] = MountScan.Names(p.Target, deployed, workingFolders); }
+            catch (Exception ex)
+            {
+                _logService.LogError($"[VFS] Could not list '{p.Target}' before mounting", ex);
+            }
+        }
+
+        return names;
+    }
+
     /// <summary>Decides the fights inside the plan: case collisions, overlaps, and finally the plugins' renames.</summary>
     private void Settle(List<PlannedMount> planned, MountOptions options)
     {
@@ -436,7 +469,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     }
 
     /// <summary>Puts the settled plan on disk, one mount point at a time, recording each as it lands.</summary>
-    private async Task DeployAsync(List<PlannedMount> planned, Deployment deployment, MountOwner owner)
+    private async Task DeployAsync(
+        List<PlannedMount> planned, IReadOnlyDictionary<string, IReadOnlyList<string>> alreadyThere,
+        Deployment deployment, MountOwner owner)
     {
         foreach (var p in planned)
         {
@@ -446,6 +481,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             // After mounting, not before: the row these write into is the one the driver creates
             // when the mount begins.
             _stateStore.RecordOwner(p.Target, owner);
+
+            if (alreadyThere.TryGetValue(p.Target, out var names))
+                _stateStore.RecordExistingFiles(p.Target, names);
 
             if (_captureRoots.TryGetValue(p.Target, out var capture))
                 _stateStore.RecordCaptureTarget(p.Target, capture.Root, capture.MountPointId);
@@ -772,8 +810,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// Pooled because mount points nest: a game root and its Data folder are two of them over one
     /// tree, and a survey run per mount point reports the other's links as somebody's leftovers.
     /// </summary>
-    private readonly List<CatVirtualFileSystem>   _cameDown          = new();
-    private readonly Dictionary<string, DateTime> _cameDownStartedAt = new(StringComparer.Ordinal);
+    private readonly List<CatVirtualFileSystem>      _cameDown         = new();
+    private readonly Dictionary<string, MountRecord> _cameDownRecorded = new(StringComparer.Ordinal);
+
+    private sealed record MountRecord(DateTime Since, IReadOnlyList<string>? AlreadyThere);
 
     /// <summary>
     /// Takes one deployment's links out, mount point by mount point, and leaves what came down for
@@ -787,14 +827,15 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         Exception? firstFailure = null;
 
         // Read before the first revert: clearing a mount point's entries also drops the record of
-        // when it started, and the survey needs that instant to tell what the session left from what
-        // was already there.
+        // when it started and what it held, and the survey needs both to tell what the session added
+        // from what was already there.
         foreach (var vfs in deployment.Points)
         {
             var mp = vfs.MountPoint;
             if (mp == null) continue;
             var since = _stateStore.MountStart(mp);
-            if (since != null) _cameDownStartedAt[mp] = since.Value;
+            if (since != null)
+                _cameDownRecorded[mp] = new MountRecord(since.Value, _stateStore.ExistingFiles(mp));
         }
 
         foreach (var vfs in deployment.Points)
@@ -848,10 +889,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// </summary>
     private void SurveyWhatCameDown()
     {
-        if (_cameDown.Count > 0) SurveyReverted(_cameDown, _cameDownStartedAt);
+        if (_cameDown.Count > 0) SurveyReverted(_cameDown, _cameDownRecorded);
 
         _cameDown.Clear();
-        _cameDownStartedAt.Clear();
+        _cameDownRecorded.Clear();
     }
 
     /// <summary>
@@ -859,7 +900,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// them took out so no mount point's links are mistaken for somebody else's files.
     /// </summary>
     private void SurveyReverted(
-        IReadOnlyList<CatVirtualFileSystem> reverted, IReadOnlyDictionary<string, DateTime> startedAt)
+        IReadOnlyList<CatVirtualFileSystem> reverted, IReadOnlyDictionary<string, MountRecord> recorded)
     {
         var mounts = new List<RevertedMount>();
         var ours   = new HashSet<string>();
@@ -871,10 +912,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             edited.AddRange(vfs.Driver.EditedInPlace);
 
             var mp = vfs.Driver.RevertedMountPoint ?? vfs.MountPoint;
-            if (mp != null && startedAt.TryGetValue(mp, out var since))
+            if (mp != null && recorded.TryGetValue(mp, out var record))
                 mounts.Add(new RevertedMount(
-                    mp, since, vfs.Driver.RewrittenGameFiles,
-                    _stateStore.WorkingFolders(mp), _stateStore.Unanswered(mp)));
+                    mp, record.Since, vfs.Driver.RewrittenGameFiles,
+                    _stateStore.WorkingFolders(mp), _stateStore.Unanswered(mp), record.AlreadyThere));
         }
 
         EditedInPlace = edited;
