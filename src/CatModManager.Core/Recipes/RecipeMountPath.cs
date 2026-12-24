@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using CatModManager.Core.Models;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Recipes;
 

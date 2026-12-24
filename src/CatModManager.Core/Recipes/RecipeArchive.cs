@@ -5,12 +5,9 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Recipes;
-
-/// <param name="Entry">Where it goes in the zip, under <c>files/</c> or <c>local/</c>.</param>
-/// <param name="Path">The file on disk.</param>
-public sealed record RecipeAttachment(string Entry, string Path);
 
 /// <param name="Files">The entries other than recipe.json.</param>
 public sealed record ReadRecipe(Recipe Recipe, IReadOnlyList<string> Files, long UnpackedBytes);
@@ -23,7 +20,7 @@ public static class RecipeArchive
 {
     public const string JsonEntry = "recipe.json";
     public const string OverridesFolder = "files/";
-    public const string LocalFolder = "local/";
+    public const string LocalFolder = RecipeAttachment.LocalFolder;
 
     private const int UnixTypeMask = 0xF000;
     private const int UnixFile = 0x8000;
