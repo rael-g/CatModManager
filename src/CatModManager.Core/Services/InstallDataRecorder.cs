@@ -15,6 +15,8 @@ public sealed class InstallDataRecorder(IInstallDataStore store, PackageHasher p
     public Task<InstallPackage> IdentifyAsync(string packagePath, CancellationToken ct) =>
         packages.IdentifyAsync(packagePath, ct);
 
+    public IReadOnlyList<StoredMod> ModsOf(long gameId) => store.ModsOf(gameId);
+
     public Task<IReadOnlyList<InstallData>> LoadAsync(long gameId, string modRootPath) =>
         store.LoadAsync(gameId, modRootPath);
 

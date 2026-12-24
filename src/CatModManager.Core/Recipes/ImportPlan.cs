@@ -84,6 +84,9 @@ public sealed record PlannedMod(
 {
     /// <summary>Why the mod of the recipe was taken as one with no result, or null.</summary>
     public string? NoResultBecause { get; init; }
+
+    /// <summary>The folder of the mod the game has, when it is enabled.</summary>
+    public string? ExistingFolder { get; init; }
 }
 
 public enum MountPointAction { Use, Create, ChooseFolder }
@@ -123,7 +126,8 @@ public sealed record ImportPlan(
             var (mod, why) = each;
             PlannedMod planned;
             if (matches.TryGetValue(i, out var match))
-                planned = new(mod, ModAction.Enable, match.Mod.Name, match.Mod.Id, match.By, []);
+                planned = new PlannedMod(mod, ModAction.Enable, match.Mod.Name, match.Mod.Id, match.By, [])
+                    { ExistingFolder = match.Mod.Folder };
             else if (!wanted.Contains(i))
                 planned = new(mod, ModAction.LeaveOut, mod.Name, null, null, []);
             else
@@ -140,6 +144,11 @@ public sealed record ImportPlan(
             recipe.MountPoints.Select(mp => Place(mp, target)).ToList(),
             recipe.PluginData.Keys.Except(target.Plugins, StringComparer.Ordinal).ToList());
     }
+
+    /// <summary>The mod of the game that is this one, or null.</summary>
+    internal static GameMod? SameAmong(RecipeMod wanted, IReadOnlyList<GameMod> mods) =>
+        Matches([wanted], new ImportTarget { Mods = mods }, new HashSet<int> { 0 })
+            .TryGetValue(0, out var match) ? match.Mod : null;
 
     private static (RecipeMod Mod, string? Why) Usable(RecipeMod mod, bool windows)
     {
