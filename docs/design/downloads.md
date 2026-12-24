@@ -12,14 +12,15 @@ as a question first.
 - `IPluginRegistrar.RegisterDownloadSource(IDownloadSource)`.
 - `IPluginContext.Downloads` is `IDownloads`: the items of every game, an event for each change,
   `Enqueue(requests, gameId?)`, `Cancel`, `Retry`, `Remove`, `Install`, `ReceiveLink(uri)`, an event
-  when a file is complete, and `Adopt` for what a plugin already had on disk.
+  when a file is complete, `Adopt` for what a plugin already had on disk, `Pause`, `Resume` and
+  `CancelBatch` for the queue, and `Sources`, the registered sources.
 - `DownloadRequest`: the id of the source, a `Reference` that names the file inside it, and
   optionally a name, a version, a group, the FOMOD choices, and a one-time `Grant`. A grant is never
   written to disk or to the log.
 - `IDownloadSource`: `Id`, `DisplayName`, the link schemes it reads, and
   - `Read(link)`: the request the link stands for, or null when it is not one of its own;
   - `IsFor(reference, game)`: whether the file is for that game, or null when it cannot tell;
-  - `ResolveAsync(request)`: one of the answers below;
+  - `ResolveAsync(request, cancellation)`: one of the answers below;
   - `InstalledFolder(reference)`: the mod this file updates, or null for a new one;
   - `CreateStatusView()`: what it shows about the account, or null.
 - The answers: `Ready` (URL, file name, name, version, group), `NeedsUser` (the page to open),
@@ -43,19 +44,26 @@ all, the same message. A link that arrives before the games are loaded waits for
 **Transfer.** Three at a time, the rest in order. It writes beside the destination and takes the
 final name only when complete, so a file with a final name is a whole file. The file goes to the
 downloads folder of its game. The name a source gives is reduced to a file name the disk accepts. If
-the name is taken by another item, it gains a number. Only `http` and `https`.
+the name is taken by another item, it gains a number. Only `http` and `https`. A name
+taken on disk by a file no item owns gains a number too. A server that sends nothing for 60 seconds
+fails the transfer and frees its place.
 
 **The user has to click.** After `NeedsUser` the application opens that page and the item waits. The
-other queued items of that source stay queued until it is claimed, cancelled or skipped: one page at a
-time. The claim is a link whose request has the same reference, and its grant is used at once. A
-batch can be paused, resumed and cancelled. A link with another reference is an ordinary download.
+other queued items of that source stay queued until it is claimed or cancelled: one page at a time.
+`Retry` on a waiting item opens its page again. The claim is a link whose request has the same reference, and its grant is used at once. A
+batch can be paused, resumed and cancelled. A link the user has just clicked is held neither by the
+pause nor by an open page. A link with another reference is an ordinary download.
+
+**Two applications on the same data.** The downloads belong to the one that holds a lock on the data
+folder. The other shows the list, starts, changes and cleans nothing, and says that the downloads run
+in the CMM that is already open. It takes over when that one closes.
 
 **`Expands`** replaces the item by the requests it expands to, keeping their order. A request for a
 source that is not installed becomes an item that failed, naming the source.
 
 **Ending.** Failed, cancelled and interrupted items stay and can be tried again. Closing the
-application with something running asks, as it does today, and what was running comes back as
-interrupted. Removing an item takes it off the list and leaves the file on disk.
+application with something running asks, as it does today, and what was running, queued or waiting
+comes back as interrupted. Removing an item takes it off the list and leaves the file on disk.
 
 **Install.** Gives the installer the item's FOMOD choices, its name and the folder to update. The mod
 gets the item's version and group. An archive installed by hand from a file the list knows gets the
