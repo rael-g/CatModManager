@@ -60,13 +60,18 @@ in the CMM that is already open. It takes over when that one closes.
 **`Expands`** replaces the item by the requests it expands to, keeping their order. A request for a
 source that is not installed becomes an item that failed, naming the source.
 
+**Changing game or profile** asks nothing: the list is per game and what runs goes on.
+
 **Ending.** Failed, cancelled and interrupted items stay and can be tried again. Closing the
 application with something running asks, as it does today, and what was running, queued or waiting
 comes back as interrupted. Removing an item takes it off the list and leaves the file on disk.
 
 **Install.** Gives the installer the item's FOMOD choices, its name and the folder to update. The mod
 gets the item's version and group. An archive installed by hand from a file the list knows gets the
-same name, version and group. The choices are kept with the item across restarts.
+same name, version and group. The choices are kept with the item across restarts. A FOMOD
+choice is found by the position of its step, group and option when the names agree, and otherwise by
+name when only one has it. If one cannot be found, the wizard opens with those that were. A group the
+author left empty stays empty where the installer allows it.
 
 **Source missing.** Its items stay, what is on disk installs, and trying again names what is missing.
 
@@ -118,7 +123,8 @@ Tests with a fake source and a local server, no network:
 - a source missing at the next start;
 - a grant reaches neither the database nor the log;
 - recorded Nexus answers give the same names, versions and groups as today, for a paid and a free
-  account; a recorded collection gives the right order and choices;
+  account; a recorded collection gives the right order and choices, and its mods take the name and
+  version the collection gives them, before and after a restart;
 - an existing `nexus.db` appears in the list, once, and is unchanged;
 - no file of the application or the SDK on the way of a download names Nexus or `nxm`;
 - the DOWNLOADS screen has its picture, and the inspector pictures lose the tab.
