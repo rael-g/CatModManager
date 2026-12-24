@@ -58,7 +58,7 @@ public sealed class PluginOrderCycleTests : IDisposable
     }
 
     /// <summary>The application with the plugin, as opening it does.</summary>
-    private async Task StartAsync()
+    private async Task StartAsync(IGameLaunchService? launcher = null)
     {
         _host = new UiExtensionHost();
         _rig = new CycleRig(_root, hooks: _host.VfsHooks);
@@ -74,7 +74,7 @@ public sealed class PluginOrderCycleTests : IDisposable
         new BethesdaToolsPlugin().Initialize(context);
         _tab = _host.InspectorTabs.OfType<PluginsInspectorTab>().Single().ViewModel;
 
-        _app = await App.StartAsync(_rig, session);
+        _app = await App.StartAsync(_rig, session, launcher: launcher);
     }
 
     private async Task EnableEveryModAsync()
@@ -409,6 +409,27 @@ public sealed class PluginOrderCycleTests : IDisposable
         await DuplicateAsync();
 
         Assert.Equal("c a b", Shown);
+    }
+
+    [AvaloniaFact]
+    public async Task LaunchingKeepsSayingThatTheFileWasNotWritten()
+    {
+        await SetUpAsync();
+        var whilePlaying = "";
+        var launcher = Substitute.For<IGameLaunchService>();
+        await StartAsync(launcher);
+        launcher.LaunchGameAsync(default, default, default, default!).ReturnsForAnyArgs(_ =>
+        {
+            whilePlaying = _app.StatusMessage;
+            return Task.FromResult(OperationResult<bool>.Success(true));
+        });
+        await EnableEveryModAsync();
+        Directory.CreateDirectory(PluginsTxt);
+
+        await _app.LaunchGameCommand.ExecuteAsync(null);
+
+        Assert.StartsWith("Launching game... plugins.txt was not written", whilePlaying);
+        Assert.StartsWith("Game closed \u2014 unmounted. plugins.txt was not written", _app.StatusMessage);
     }
 
     [AvaloniaFact]

@@ -434,16 +434,18 @@ public partial class MainWindowViewModel : ObservableObject
         var hold = await Vfs.HoldForLaunchAsync();
         if (!hold.IsSuccess) { StatusMessage = $"Mount failed: {hold.ErrorMessage}"; return; }
 
-        StatusMessage = "Launching game...";
+        string warned = string.Concat((hold.Warnings ?? []).Select(w => " " + w));
+        void Say(string status) => StatusMessage = status + warned;
+
+        Say("Launching game...");
         try
         {
             // Built here so the reports land back on this thread: the sighting is made by whichever
             // thread is doing the polling.
-            var phase = new Progress<LaunchPhase>(p => StatusMessage = p switch
+            var phase = new Progress<LaunchPhase>(p =>
             {
-                LaunchPhase.LookingForTheGame => "Launched — looking for the game...",
-                LaunchPhase.Playing           => "Playing. Mounted until the game closes.",
-                _                             => StatusMessage
+                if (p == LaunchPhase.LookingForTheGame) Say("Launched \u2014 looking for the game...");
+                else if (p == LaunchPhase.Playing) Say("Playing. Mounted until the game closes.");
             });
 
             var activeMods = Library.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).ToList();
@@ -452,18 +454,19 @@ public partial class MainWindowViewModel : ObservableObject
             if (!result.IsSuccess)
             {
                 await Vfs.ReleaseAfterLaunchAsync(hold);
-                StatusMessage = $"Launch failed: {result.ErrorMessage}";
+                Say($"Launch failed: {result.ErrorMessage}");
                 return;
             }
 
             if (result.Value)
             {
-                StatusMessage = "Game closed.";
+                Say("Game closed.");
                 await UnmountAfterPlaying(hold);
+                if (StatusMessage?.EndsWith(warned, StringComparison.Ordinal) == false) Say(StatusMessage);
             }
             else
             {
-                StatusMessage = "Launched, but the game was never seen running — still mounted. Press LAUNCH to look again.";
+                Say("Launched, but the game was never seen running \u2014 still mounted. Press LAUNCH to look again.");
                 _logService.Log("Launch could not be confirmed; leaving the mount in place.");
             }
         }
@@ -474,7 +477,7 @@ public partial class MainWindowViewModel : ObservableObject
             await Vfs.ReleaseAfterLaunchAsync(hold);
             _logService.Log("Gave up looking for the game; a newer launch took over.");
         }
-        catch (Exception ex) { _logService.LogError("Launch failed", ex); StatusMessage = $"Launch error: {ex.Message}"; }
+        catch (Exception ex) { _logService.LogError("Launch failed", ex); Say($"Launch error: {ex.Message}"); }
     }
 
     /// <summary>
