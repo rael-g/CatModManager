@@ -37,6 +37,10 @@ internal static class App
         app.Vfs.ConfirmSwitchingMount = _ => Task.FromResult(true);
         app.Vfs.ReviewAppearedFiles = _ => Task.CompletedTask;
 
+        // Drains the saves that setting up queued: one still waiting when a test switches profile
+        // writes the old list under the new one.
+        await app.ProfileManager.SaveProfile();
+
         return app;
     }
 }

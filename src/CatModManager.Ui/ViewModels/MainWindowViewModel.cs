@@ -213,7 +213,7 @@ public partial class MainWindowViewModel : ObservableObject
         ProfileManager.IsVfsMounted   = () => Vfs.IsVfsMounted;
         ProfileManager.PrepareCopy    = CopyCaptureFoldersAsync;
         ProfileManager.CopySaved      = RecordCaptureFoldersOfAsync;
-        ProfileManager.DiscardWhatIsOnlyMine = () => RemoveModsAsync(Library.AllMods.Where(m => m.IsOverwrite).ToList());
+        ProfileManager.DiscardWhatIsOnlyMine = DiscardOwnCaptureFoldersAsync;
         ProfileManager.CurrentGameId  = () => GameManager.CurrentGame is { Id: > 0 } g ? g.Id : null;
         ProfileManager.ProfileLoaded = async p =>
         {
@@ -508,9 +508,8 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>
     /// Takes mods off the list, off the disk and out of the game's inventory.
     ///
-    /// A capture folder goes the same way as any other, and nothing on screen offers to: what is in
-    /// it exists nowhere else, and the way to get rid of one is to delete the profile it belongs to,
-    /// or to empty it by hand.
+    /// Nothing on screen offers this for a capture folder: what is in it exists nowhere else, and the
+    /// way to get rid of one is to delete the profile it belongs to, or to empty it by hand.
     /// </summary>
     /// <returns>False when something went wrong, which is also logged and shown.</returns>
     public async Task<bool> RemoveModsAsync(IReadOnlyList<Mod> toRemove)
@@ -557,6 +556,87 @@ public partial class MainWindowViewModel : ObservableObject
             StatusMessage = $"ERROR: {ex.Message}";
             return false;
         }
+    }
+
+    /// <summary>
+    /// Takes off the disk the capture folders that are the open profile's alone: those recorded as
+    /// its own, listed or not, and those nobody owns that no other profile lists. One that cannot
+    /// be deleted stays recorded as this profile's, so its captures are never handed to another.
+    /// </summary>
+    private async Task DiscardOwnCaptureFoldersAsync()
+    {
+        if (ProfileManager.CurrentProfile?.Id is not { } profileId) return;
+
+        var recorded = _overwrites == null ? [] : await _overwrites.OwnersAsync();
+        var owners = recorded.ToLookup(o => o.Path, o => o.ProfileId, StringComparer.OrdinalIgnoreCase);
+        var shown = Library.AllMods.Where(m => m.IsOverwrite && !string.IsNullOrEmpty(m.ModRootPath))
+            .ToLookup(m => ModFolderReconciler.PathKey(m.ModRootPath), StringComparer.OrdinalIgnoreCase);
+
+        var folders = shown.Select(g => g.Key)
+            .Union(owners.Where(g => g.Contains(profileId)).Select(g => g.Key), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var gameIds = GameManager.AvailableGames.Select(g => g.Id).Append(CurrentGameId).Distinct().ToList();
+        HashSet<string>? listedElsewhere = null;
+
+        foreach (var folder in folders)
+        {
+            if (owners[folder].Any(id => id != profileId)) continue;
+            if (!owners[folder].Any()
+                && (listedElsewhere ??= await ListedByOtherProfilesAsync(profileId)).Contains(folder)) continue;
+
+            if (!await TryDeleteCaptureFolderAsync(folder))
+            {
+                if (_overwrites != null && shown[folder].FirstOrDefault()?.MountPointId is { } mountPointId)
+                    await _overwrites.RegisterAsync(CurrentGameId, folder, mountPointId, profileId);
+                continue;
+            }
+
+            foreach (var gameId in gameIds)
+            {
+                await _profileService.UninstallModAsync(gameId, folder);
+                if (_overwrites != null) await _overwrites.ForgetAsync(gameId, folder);
+            }
+
+            foreach (var mod in shown[folder]) Library.AllMods.Remove(mod);
+        }
+
+        Library.UpdatePriorities();
+        Library.NotifyChanged();
+    }
+
+    /// <returns>False when the folder is still on disk, which is also logged.</returns>
+    private async Task<bool> TryDeleteCaptureFolderAsync(string folder)
+    {
+        if (!_fileService.DirectoryExists(folder)) return true;
+
+        if (!IsInsideModsFolder(folder))
+        {
+            _logService.Log($"Kept '{folder}': it is outside the mods folder.");
+            return false;
+        }
+
+        try
+        {
+            await Task.Run(() => _fileService.DeleteDirectory(folder, true));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logService.LogError($"Could not delete the capture folder '{folder}'", ex);
+            return false;
+        }
+    }
+
+    private async Task<HashSet<string>> ListedByOtherProfilesAsync(long profileId)
+    {
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var summary in await _profileService.ListAllProfilesAsync())
+        {
+            if (summary.Id == profileId || await _profileService.LoadProfileAsync(summary.Id) is not { } profile)
+                continue;
+            paths.UnionWith(profile.Mods.Select(m => ModFolderReconciler.PathKey(m.ModRootPath)));
+        }
+        return paths;
     }
 
     /// <summary>
