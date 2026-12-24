@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
@@ -308,11 +307,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// work an unmount does, driven from what was recorded rather than from a live
     /// <see cref="CatVirtualFileSystem"/>.
     /// </summary>
-    private void RevertAdopted(IReadOnlyList<string> mountPoints)
+    private void RevertAdopted(IReadOnlyList<string> mountPoints, List<Exception> failures)
     {
         if (mountPoints.Count == 0) return;
-
-        Exception? firstFailure = null;
 
         foreach (var mountPoint in mountPoints)
         {
@@ -329,7 +326,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             catch (Exception ex)
             {
                 _logService.LogError($"[VFS] Unmount of '{mountPoint}' failed", ex);
-                firstFailure ??= ex;
+                failures.Add(ex);
                 continue;
             }
 
@@ -349,7 +346,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             _adopted.Remove(mountPoint);
         }
 
-        if (firstFailure != null) ExceptionDispatchInfo.Throw(firstFailure);
+        if (failures.Count > 0) return;
 
         EditedInPlace = [.. _recoveredEdits];
 
@@ -409,7 +406,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         {
             _logService.LogError("Mount failed", ex);
 
-            try { await RevertAsync(deployment); }
+            try { await RevertAsync(deployment, []); }
             catch (Exception cleanupEx) { _logService.LogError("Rollback after failed mount", cleanupEx); }
 
             return OperationResult.Failure($"MOUNT ERROR: {ex.Message}", ex);
@@ -581,8 +578,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         {
             var folders = going.Select(d => d.GameFolderPath).ToList();
 
-            foreach (var deployment in going) await RevertAsync(deployment);
-            RevertAdopted(adopted);
+            var failures = new List<Exception>();
+            foreach (var deployment in going) await RevertAsync(deployment, failures);
+            RevertAdopted(adopted, failures);
+            if (failures.Count > 0) throw new AggregateException(failures);
 
             SurveyWhatCameDown();
             _logService.Log("Unmounted.");
@@ -895,11 +894,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     /// the survey. Mount points that could not be reverted stay in the deployment: forgetting them
     /// is what once made a failed unmount look like a successful one.
     /// </summary>
-    /// <exception cref="IOException">When any mount point could not be reverted.</exception>
-    private async Task RevertAsync(Deployment deployment)
+    /// <param name="failures">Receives what stopped each mount point that stayed.</param>
+    private async Task RevertAsync(Deployment deployment, List<Exception> failures)
     {
         var stillMounted = new List<CatVirtualFileSystem>();
-        Exception? firstFailure = null;
 
         // Read before the first revert: clearing a mount point's entries also drops the record of
         // when it started and what it held, and the survey needs both to tell what the session added
@@ -936,7 +934,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                     catch (Exception ex)
                     {
                         _logService.LogError("[VFS] Unmount failed", ex);
-                        firstFailure ??= ex;
+                        failures.Add(ex);
                         return false;
                     }
                 }
@@ -950,10 +948,6 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         deployment.Points.AddRange(stillMounted);
 
         if (stillMounted.Count == 0) _deployments.Remove(deployment);
-        else
-            throw new IOException(
-                $"{stillMounted.Count} mount point(s) could not be reverted: {firstFailure?.Message}",
-                firstFailure);
     }
 
     /// <summary>
@@ -961,7 +955,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     ///
     /// Nothing is asked while a mount point is still deployed: its files are sitting in a folder
     /// about to be walked, and there is no answer worth giving about a folder half of which has not
-    /// been put back yet. That is what the revert throwing guarantees — it never gets here.
+    /// been put back yet, which is why a failed unmount stops before getting here.
     /// </summary>
     private void SurveyWhatCameDown()
     {

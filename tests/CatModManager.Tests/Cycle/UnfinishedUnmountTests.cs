@@ -49,6 +49,30 @@ public sealed class UnfinishedUnmountTests : IDisposable
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public async Task EveryMountPointWithStuckFilesIsNamed(bool adopted)
+    {
+        var (mountedBy, deployed) = await MountedAsync();
+        var rig = adopted ? new CycleRig(_root) : mountedBy;
+        if (adopted) rig.Vfs.AdoptExistingMounts();
+
+        using (new Stuck(deployed.Data))
+        using (new Stuck(deployed.Extra))
+        {
+            var result = await rig.Vfs.UnmountAsync();
+
+            Assert.False(result.IsSuccess);
+            Assert.Contains(InData, result.ErrorMessage);
+            Assert.Contains(InExtra, result.ErrorMessage);
+            Assert.DoesNotContain('\u2014', result.ErrorMessage!);
+        }
+
+        Assert.True((await rig.Vfs.UnmountAsync()).IsSuccess);
+        Assert.False(File.Exists(deployed.Data) || File.Exists(deployed.Extra));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task ClosingSaysWhatIsLeftAndTheUserDecides(bool closeAnyway)
     {
         var (rig, deployed) = await MountedAsync();

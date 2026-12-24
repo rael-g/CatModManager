@@ -14,7 +14,7 @@ public sealed record UnrevertedFile(string RelPath, string Reason);
 /// </summary>
 public sealed class UnrevertedFilesException(string mountPoint, int total, IReadOnlyList<UnrevertedFile> files)
     : IOException($"{files.Count} of {total} file(s) in '{mountPoint}' could not be put back; " +
-                  $"first: '{files[0].RelPath}' — {files[0].Reason}")
+                  $"first: '{files[0].RelPath}' ({files[0].Reason})")
 {
     public string MountPoint { get; } = mountPoint;
     public int Total { get; } = total;
