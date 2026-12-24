@@ -80,6 +80,13 @@ public sealed class FakeDownloadHost : IDownloadHost
     }
 }
 
+public sealed class UncontestedLock : IDownloadLock
+{
+    public bool TryTake() => true;
+
+    public void Release() { }
+}
+
 public sealed class MemoryDownloadStore : IDownloadStore
 {
     private long _next = 1;

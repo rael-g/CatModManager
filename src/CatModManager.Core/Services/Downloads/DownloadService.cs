@@ -13,8 +13,11 @@ namespace CatModManager.Core.Services.Downloads;
 public sealed class DownloadService : IDownloads
 {
     private const int TransfersAtOnce = 3;
+    private const string RunningElsewhere = "The downloads run in the CatModManager that is already open.";
+    private static readonly TimeSpan TakeOverEvery = TimeSpan.FromSeconds(2);
 
     private readonly IDownloadStore _store;
+    private readonly IDownloadLock _ownership;
     private readonly IGameService _games;
     private readonly IGameSupportService _supports;
     private readonly IReadOnlyList<IDownloadSource> _sources;
@@ -24,7 +27,9 @@ public sealed class DownloadService : IDownloads
     private readonly FileTransfer _transfer;
 
     private readonly object _lock = new();
-    private readonly List<Entry> _entries;
+    private readonly List<Entry> _entries = [];
+    private readonly TaskCompletionSource _owned = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly CancellationTokenSource _closing = new();
     private readonly HashSet<string> _resolving = new(StringComparer.Ordinal);
     private readonly TransferSlots _slots = new(TransfersAtOnce);
     private readonly EventRelay _events;
@@ -36,11 +41,12 @@ public sealed class DownloadService : IDownloads
     private bool _closed;
 
     /// <param name="sources">Read on every use, so sources registered later are seen.</param>
-    public DownloadService(IDownloadStore store, IGameService games, IGameSupportService supports,
+    public DownloadService(IDownloadStore store, IDownloadLock ownership, IGameService games, IGameSupportService supports,
         IReadOnlyList<IDownloadSource> sources, IDownloadHost host, ILogService log, IClock clock,
         FileTransfer transfer)
     {
         _store = store;
+        _ownership = ownership;
         _games = games;
         _supports = supports;
         _sources = sources;
@@ -49,9 +55,9 @@ public sealed class DownloadService : IDownloads
         _clock = clock;
         _transfer = transfer;
         _events = new EventRelay(log);
-        _entries = store.Load().Select(r => new Entry(r)).ToList();
 
-        foreach (var entry in _entries.Where(e => !e.Ended)) Interrupt(entry);
+        if (ownership.TryTake()) TakeOver();
+        else _ = TakeOverWhenFreeAsync();
     }
 
     /// <summary>Raised on whichever thread made the change.</summary>
@@ -62,7 +68,7 @@ public sealed class DownloadService : IDownloads
 
     public IReadOnlyList<DownloadItem> Items
     {
-        get { lock (_lock) return _entries.Select(Snapshot).ToList(); }
+        get { lock (_lock) return Current().Select(Snapshot).ToList(); }
     }
 
     public IReadOnlyList<IDownloadSource> Sources => _sources.ToList();
@@ -78,6 +84,10 @@ public sealed class DownloadService : IDownloads
     public void GamesLoaded() => _gamesLoaded.TrySetResult();
 
     /// <summary>Completes when nothing is being resolved or transferred.</summary>
+    /// <summary>Completes once the downloads belong to this service.</summary>
+    internal Task Owned => _owned.Task;
+
+    /// <summary>Completes when nothing is being resolved or transferred.</summary>
     internal Task WhenIdle()
     {
         lock (_lock)
@@ -88,7 +98,10 @@ public sealed class DownloadService : IDownloads
         }
     }
 
-    public Task Enqueue(IReadOnlyList<DownloadRequest> requests, long? gameId = null) => InTurn(async () =>
+    public Task Enqueue(IReadOnlyList<DownloadRequest> requests, long? gameId = null) =>
+        Owns() ? InTurn(() => EnqueueAsync(requests, gameId)) : Task.CompletedTask;
+
+    private async Task EnqueueAsync(IReadOnlyList<DownloadRequest> requests, long? gameId)
     {
         if (gameId == null) await _gamesLoaded.Task;
         var games = await LoadGames();
@@ -110,12 +123,14 @@ public sealed class DownloadService : IDownloads
         }
 
         Pump();
-    });
+    }
 
     /// <summary>Whether a source reads the link.</summary>
     public bool Reads(string link) => ReadLink(link) != null;
 
-    public Task ReceiveLink(string uri) => InTurn(async () =>
+    public Task ReceiveLink(string uri) => Owns() ? InTurn(() => ReceiveAsync(uri)) : Task.CompletedTask;
+
+    private async Task ReceiveAsync(string uri)
     {
         await _gamesLoaded.Task;
 
@@ -139,9 +154,16 @@ public sealed class DownloadService : IDownloads
 
         lock (_lock) Add(game.Game.Id, request, fromLink: true);
         Pump();
-    });
+    }
 
-    public Task Adopt(IReadOnlyList<AdoptedDownload> files) => InTurn(async () =>
+    /// <summary>Waits until the downloads are this application's, so that nothing is lost.</summary>
+    public async Task Adopt(IReadOnlyList<AdoptedDownload> files)
+    {
+        await _owned.Task;
+        await InTurn(() => AdoptAsync(files));
+    }
+
+    private async Task AdoptAsync(IReadOnlyList<AdoptedDownload> files)
     {
         var games = await LoadGames();
 
@@ -169,10 +191,12 @@ public sealed class DownloadService : IDownloads
         }
 
         _events.Run();
-    });
+    }
 
     public void Cancel(long itemId)
     {
+        if (!Owns()) return;
+
         lock (_lock)
         {
             if (ById(itemId) is not { Ended: false } entry) return;
@@ -184,6 +208,8 @@ public sealed class DownloadService : IDownloads
 
     public void CancelBatch()
     {
+        if (!Owns()) return;
+
         lock (_lock)
         {
             _paused = false;
@@ -196,6 +222,8 @@ public sealed class DownloadService : IDownloads
 
     public void Retry(long itemId)
     {
+        if (!Owns()) return;
+
         Entry? waiting = null;
         lock (_lock)
         {
@@ -216,6 +244,8 @@ public sealed class DownloadService : IDownloads
 
     public void Remove(long itemId)
     {
+        if (!Owns()) return;
+
         lock (_lock)
         {
             if (ById(itemId) is not { } entry) return;
@@ -229,11 +259,15 @@ public sealed class DownloadService : IDownloads
 
     public void Pause()
     {
+        if (!Owns()) return;
+
         lock (_lock) _paused = true;
     }
 
     public void Resume()
     {
+        if (!Owns()) return;
+
         lock (_lock) _paused = false;
         Pump();
     }
@@ -243,7 +277,8 @@ public sealed class DownloadService : IDownloads
         InstallRequest request;
         lock (_lock)
         {
-            if (ById(itemId) is not { Record.State: DownloadState.Completed } entry) return;
+            if (Current().FirstOrDefault(e => e.Record.Id == itemId) is not
+                { Record.State: DownloadState.Completed } entry) return;
 
             var source = Source(entry.Record.Source);
             request = Describe(entry.Record) with
@@ -267,7 +302,7 @@ public sealed class DownloadService : IDownloads
     {
         lock (_lock)
         {
-            var entry = _entries.FirstOrDefault(e =>
+            var entry = Current().FirstOrDefault(e =>
                 e.Record.State == DownloadState.Completed && SamePath(e.Record.FilePath, path));
             return entry == null ? null : Describe(entry.Record) with { Path = path };
         }
@@ -276,6 +311,8 @@ public sealed class DownloadService : IDownloads
     /// <summary>Drops the items of games that no longer exist.</summary>
     public async Task GamesChanged()
     {
+        if (!_owned.Task.IsCompleted) return;
+
         var ids = (await _games.ListGamesAsync()).Select(g => g.Id).ToHashSet();
 
         lock (_lock)
@@ -292,16 +329,56 @@ public sealed class DownloadService : IDownloads
     }
 
     /// <summary>Stops everything. What had not ended comes back as interrupted.</summary>
-    public Task Shutdown()
+    public async Task Shutdown()
     {
         lock (_lock)
         {
             _closed = true;
+            _closing.Cancel();
             foreach (var entry in _entries.Where(e => !e.Ended).ToList()) Stop(entry, DownloadState.Interrupted);
         }
 
         _events.Run();
-        return WhenIdle();
+        await WhenIdle();
+        _ownership.Release();
+    }
+
+    private bool Owns()
+    {
+        if (_owned.Task.IsCompleted) return true;
+
+        _host.Tell(RunningElsewhere);
+        return false;
+    }
+
+    /// <summary>The list as it is, which is the other application's while this one does not own it.</summary>
+    private IEnumerable<Entry> Current() =>
+        _owned.Task.IsCompleted ? _entries : _store.Load().Select(r => new Entry(r));
+
+    private void TakeOver()
+    {
+        lock (_lock)
+        {
+            _entries.AddRange(_store.Load().Select(r => new Entry(r)));
+            foreach (var entry in _entries.Where(e => !e.Ended)) Interrupt(entry);
+            foreach (var entry in _entries) Notify(entry);
+            _owned.SetResult();
+        }
+
+        _events.Run();
+    }
+
+    private async Task TakeOverWhenFreeAsync()
+    {
+        try
+        {
+            do await _clock.Delay(TakeOverEvery, _closing.Token);
+            while (!_ownership.TryTake());
+
+            TakeOver();
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { _log.LogError("Could not take over the downloads", ex); }
     }
 
     private Task InTurn(Func<Task> work)

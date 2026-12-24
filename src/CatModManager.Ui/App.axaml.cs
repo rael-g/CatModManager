@@ -187,6 +187,7 @@ public partial class App : Application
         services.AddSingleton<IDownloadHost, UiDownloadHost>();
         services.AddSingleton<DownloadService>(sp => new DownloadService(
             sp.GetRequiredService<IDownloadStore>(),
+            new FolderDownloadLock(sp.GetRequiredService<ICatPathService>().BaseDataPath),
             sp.GetRequiredService<IGameService>(),
             sp.GetRequiredService<IGameSupportService>(),
             sp.GetRequiredService<UiExtensionHost>().DownloadSources,

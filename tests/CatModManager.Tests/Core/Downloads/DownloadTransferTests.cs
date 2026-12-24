@@ -35,7 +35,7 @@ public sealed class DownloadTransferTests : IDisposable
 
     private DownloadService Start()
     {
-        var service = new DownloadService(_store, _games, DownloadFakes.Supports(), [_source], _host,
+        var service = new DownloadService(_store, new UncontestedLock(), _games, DownloadFakes.Supports(), [_source], _host,
             new MockLogService(), new SystemClock(), new FileTransfer(_http));
         service.GamesLoaded();
         return service;

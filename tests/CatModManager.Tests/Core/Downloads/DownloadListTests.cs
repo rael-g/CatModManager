@@ -24,7 +24,7 @@ public class DownloadListTests
 
     private DownloadService Service(bool loaded = true)
     {
-        var service = new DownloadService(_store, _games, DownloadFakes.Supports(), _sources, _host, _log,
+        var service = new DownloadService(_store, new UncontestedLock(), _games, DownloadFakes.Supports(), _sources, _host, _log,
             new SystemClock(), new FileTransfer(new HttpClient()));
         if (loaded) service.GamesLoaded();
         return service;
