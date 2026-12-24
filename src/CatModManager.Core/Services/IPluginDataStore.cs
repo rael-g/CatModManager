@@ -3,6 +3,10 @@ using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Services;
 
+/// <param name="Failed">The plugins with a value left out because trimming it threw.</param>
+public sealed record RecipePluginData(
+    IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> Values, IReadOnlyList<string> Failed);
+
 /// <summary>The data every plugin keeps per profile.</summary>
 public interface IPluginDataStore
 {
@@ -16,4 +20,10 @@ public interface IPluginDataStore
     /// by plugin id and key, whether or not the plugin is here.
     /// </summary>
     IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> AllOf(long profileId);
+
+    /// <summary>
+    /// <see cref="AllOf"/>, each value as its plugin has it go into a recipe that holds
+    /// <paramref name="enabled"/>.
+    /// </summary>
+    RecipePluginData ForRecipe(long profileId, IReadOnlyList<EnabledMod> enabled);
 }

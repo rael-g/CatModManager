@@ -250,6 +250,7 @@ public class ScreenPicturesTests
         public T Get<T>(long profileId, string key) where T : class, new() => new();
         public void Set<T>(long profileId, string key, T value) where T : class { }
         public event Action<long>? Gathering { add { } remove { } }
+        public void ForRecipes(RecipeValueFilter filter) { }
     }
 
     /// <summary>

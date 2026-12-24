@@ -117,6 +117,21 @@ public sealed class ExportRecipeTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task PluginDataThatCannotBeTrimmedIsLeftOutAndNamed()
+    {
+        await StartAsync();
+        var data = _rig.PluginData.For("careless");
+        data.Set(_app.ProfileManager.CurrentProfile!.Id, "names", new List<string> { "sleeper" });
+        data.ForRecipes((_, _, _) => throw new InvalidOperationException("cannot tell"));
+
+        var draft = await ExamineAsync();
+        await draft.SaveAsync(Saved, [], default);
+
+        Assert.Contains("data of the plugin 'careless'", draft.Report.Withheld);
+        Assert.DoesNotContain("sleeper", Text(Saved));
+    }
+
+    [AvaloniaFact]
     public async Task NoAbsolutePathIsInTheFileAndAModNamedLikeTheUserKeepsItsName()
     {
         await StartAsync();

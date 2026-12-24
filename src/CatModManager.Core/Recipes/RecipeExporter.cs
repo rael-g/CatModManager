@@ -47,7 +47,8 @@ public sealed class RecipeExporter(
     public async Task<IExportDraft> ExamineAsync(ProfileSnapshot profile, CancellationToken cancellation)
     {
         // Plugins are asked for their data on the thread that asked for the export.
-        var data = pluginData.AllOf(profile.ProfileId);
+        var data = pluginData.ForRecipe(profile.ProfileId,
+            profile.Mods.Where(m => m.Enabled).Select(m => new EnabledMod(m.Name, m.Folder)).ToList());
         var waiting = Waiting(profile.ProfileId);
 
         return await Task.Run<IExportDraft>(async () =>
@@ -102,14 +103,14 @@ public sealed class RecipeExporter(
     {
         private readonly RecipeExporter _exporter;
         private readonly ProfileSnapshot _profile;
-        private readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> _pluginData;
+        private readonly RecipePluginData _pluginData;
         private readonly IReadOnlyList<string> _waiting;
         private readonly List<Examined> _mods;
         private readonly List<Captured> _captured;
 
         public Draft(
             RecipeExporter exporter, ProfileSnapshot profile,
-            IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> pluginData,
+            RecipePluginData pluginData,
             IReadOnlyList<string> waiting, List<Examined> mods, List<Captured> captured)
         {
             _exporter = exporter;
@@ -229,7 +230,8 @@ public sealed class RecipeExporter(
                                                RecipeInstallData.ToEntries(examined[m])))
                     .ToList(),
                 Overrides = overrides,
-                PluginData = _pluginData,
+                PluginData = _pluginData.Values,
+                PluginDataFailed = _pluginData.Failed,
             });
         }
 
