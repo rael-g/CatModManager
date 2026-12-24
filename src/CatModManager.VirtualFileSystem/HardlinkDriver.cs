@@ -106,6 +106,8 @@ public class HardlinkDriver : IFileSystemDriver
 
             if (stranded.Count > 0)
                 try { _store.Save(mountPoint, stranded); } catch { /* nothing better to try */ }
+            else if (_store.Load(mountPoint).Count == 0)
+                _store.Clear(mountPoint);
 
             if (ex is UnauthorizedAccessException)
                 throw new IOException(

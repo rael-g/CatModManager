@@ -68,6 +68,21 @@ public sealed class InterruptedSessionTests : IDisposable
     }
 
     [Fact]
+    public async Task AFailedMountThatWasRolledBackLeavesNothingStanding()
+    {
+        var rig = await AGameAsync();
+        var before = rig.Snapshot();
+        var failing = new CycleRig(_root, store => new FailsAfterDeploying(
+            store, BackupFolder.RootFor(rig.GamePath, CycleRig.MountPointId), Covered, _ => { }));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => failing.MountAsync(winner: CycleRig.FolderModName));
+
+        Assert.Equal(before.Where(IsAFile), rig.Snapshot().Where(IsAFile));
+        Assert.False(failing.Vfs.IsMounted);
+        Assert.Empty(new CycleRig(_root).Vfs.AdoptExistingMounts());
+    }
+
+    [Fact]
     public async Task AMountPointThatCameDownIsStillReviewedWhenAnotherNeededASecondTry()
     {
         var rig = await AGameAsync();
@@ -107,6 +122,8 @@ public sealed class InterruptedSessionTests : IDisposable
             [rig.Data, extra],
             second.Vfs.PendingReview.Select(m => m.MountPoint).Order(StringComparer.Ordinal));
     }
+
+    private static bool IsAFile(KeyValuePair<string, string> entry) => entry.Value != "folder";
 
     private async Task<CycleRig> AGameAsync()
     {
