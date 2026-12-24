@@ -28,6 +28,7 @@ public class PluginLoader
     private readonly IDownloads         _downloads;
     private readonly IModOrigins        _origins;
     private readonly IPluginDataStore   _profileData;
+    private readonly IRecipeExport      _recipeExport;
 
     private readonly List<ICmmPlugin> _loaded = new();
 
@@ -44,7 +45,8 @@ public class PluginLoader
         SettingsStores     settings,
         IDownloads         downloads,
         IModOrigins        origins,
-        IPluginDataStore   profileData)
+        IPluginDataStore   profileData,
+        IRecipeExport      recipeExport)
     {
         _log             = log;
         _pluginLogger    = pluginLogger;
@@ -57,6 +59,7 @@ public class PluginLoader
         _downloads       = downloads;
         _origins         = origins;
         _profileData     = profileData;
+        _recipeExport    = recipeExport;
     }
 
     public void LoadFrom(string pluginsDirectory)
@@ -97,7 +100,8 @@ public class PluginLoader
                 {
                     var context = new PluginContext(
                         _pluginLogger, _events, _ui, _state, _extractor, _pathService, _settings.For(plugin.Id), _downloads, _origins,
-                        _profileData.For(plugin.Id));
+                        _profileData.For(plugin.Id),
+                        _recipeExport);
 
                     var host = _ui as UiExtensionHost;
                     if (host != null) host.AttributingTo = plugin.Id;

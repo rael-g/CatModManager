@@ -5,6 +5,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Threading;
 using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Recipes;
@@ -25,6 +26,8 @@ public static class RecipeArchive
     private const int UnixTypeMask = 0xF000;
     private const int UnixFile = 0x8000;
     private const int UnixDirectory = 0x4000;
+    private const int FirstZipYear = 1980;
+    private const int LastZipYear = 2107;
 
     private static readonly JsonSerializerOptions Json = new()
     {
@@ -34,9 +37,10 @@ public static class RecipeArchive
         WriteIndented = true,
     };
 
-    /// <summary>Writes the whole file or none of it.</summary>
+    /// <summary>Writes the whole file or none of it. Cancelled, it writes none.</summary>
     /// <exception cref="RecipeException">The recipe or an attachment could not be read back.</exception>
-    public static void Write(string path, Recipe recipe, IReadOnlyList<RecipeAttachment>? attachments = null)
+    public static void Write(string path, Recipe recipe, IReadOnlyList<RecipeAttachment>? attachments = null,
+        CancellationToken cancellation = default)
     {
         attachments ??= [];
         var limits = new RecipeLimits(long.MaxValue);
@@ -54,8 +58,9 @@ public static class RecipeArchive
                     JsonSerializer.Serialize(json, recipe, Json);
 
                 foreach (var attachment in attachments)
-                    zip.CreateEntryFromFile(attachment.Path, attachment.Entry.Replace('\\', '/'));
+                    Add(zip, attachment, cancellation);
             }
+            cancellation.ThrowIfCancellationRequested();
             File.Move(partial, path, overwrite: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -65,6 +70,23 @@ public static class RecipeArchive
         finally
         {
             if (File.Exists(partial)) File.Delete(partial);
+        }
+    }
+
+    private static void Add(ZipArchive zip, RecipeAttachment attachment, CancellationToken cancellation)
+    {
+        using var from = File.OpenRead(attachment.Path);
+        var entry = zip.CreateEntry(attachment.Entry.Replace('\\', '/'));
+        var written = File.GetLastWriteTime(attachment.Path);
+        if (written.Year is >= FirstZipYear and <= LastZipYear) entry.LastWriteTime = written;
+
+        using var to = entry.Open();
+        var buffer = new byte[1 << 16];
+        int read;
+        while ((read = from.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            cancellation.ThrowIfCancellationRequested();
+            to.Write(buffer, 0, read);
         }
     }
 

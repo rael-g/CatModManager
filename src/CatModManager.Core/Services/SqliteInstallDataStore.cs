@@ -130,6 +130,18 @@ public sealed class SqliteInstallDataStore : IInstallDataStore
         return origins;
     }
 
+    public Task SetOriginAsync(long gameId, string modRootPath, string md5, ModOrigin origin) => Task.Run(() =>
+    {
+        using var conn = _db.Open();
+        Db.Execute(conn, null, """
+            UPDATE mod_install_data SET source = @source, reference = @reference
+            WHERE source IS NULL AND package_md5 = @md5 COLLATE NOCASE AND game_mod_id IN
+                (SELECT id FROM game_mods WHERE game_id = @g AND mod_root_path = @path)
+            """,
+            ("@g", gameId), ("@path", modRootPath), ("@md5", md5),
+            ("@source", origin.Source), ("@reference", origin.Reference));
+    });
+
     public Task AdoptAsync(IReadOnlyList<AdoptedOrigin> origins) => Task.Run(() =>
     {
         using var conn = _db.Open();

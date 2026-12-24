@@ -5,21 +5,16 @@ using System.Linq;
 using System.Threading;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
+using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Recipes;
 
-/// <summary>How a mod folder differs from what its installs left, by path with '/'.</summary>
-public sealed record HandChanges(
-    IReadOnlyList<string> Added, IReadOnlyList<string> Missing, IReadOnlyList<string> Modified)
-{
-    public bool Any => Added.Count + Missing.Count + Modified.Count > 0;
-}
-
+/// <summary>Tells how a mod folder differs from what its installs left.</summary>
 public static class ChangedByHand
 {
     /// <param name="packages">The install data of the mod.</param>
     /// <returns>Null when it cannot tell: the folder is not there, or an install was not stamped.</returns>
-    public static HandChanges? Of(
+    public static FileChanges? Of(
         string modFolder, IReadOnlyList<InstallData> packages, CancellationToken cancellation = default)
     {
         if (!Directory.Exists(modFolder)) return null;
@@ -40,7 +35,7 @@ public static class ChangedByHand
         }
 
         var missing = installed.Recorded.Where(left => !there.Contains(left)).Select(left => Shown(left.Path));
-        return new HandChanges(Sorted(added), Sorted(missing), Sorted(modified));
+        return new FileChanges(Sorted(added), Sorted(missing), Sorted(modified));
     }
 
     /// <summary>Every file and link. A link to a folder is not entered.</summary>

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using CatModManager.Core.Recipes;
 using CatModManager.PluginSdk;
 
 namespace CatModManager.Ui.Plugins;
@@ -84,6 +85,9 @@ public sealed class AppSessionState
     public Func<Task<bool>>?       UnmountAction       { get; set; }
     public Func<Task>?             LaunchAction        { get; set; }
     public Func<string, Task>?     InstallModAction    { get; set; }
+
+    /// <summary>Wired by MainWindowViewModel. Null when no game is open.</summary>
+    public Func<ProfileSnapshot?>? ReadProfileSnapshot { get; set; }
 
     /// <summary>Wired by MainWindowViewModel to re-read the mods folder.</summary>
     public Func<Task>? RescanModsAction { get; set; }

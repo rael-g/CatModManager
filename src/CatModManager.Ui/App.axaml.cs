@@ -5,6 +5,7 @@ using CatModManager.Ui.ViewModels;
 using CatModManager.Ui.Views;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
+using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
 using CatModManager.Core.Services.Downloads;
@@ -199,6 +200,12 @@ public partial class App : Application
         services.AddSingleton<IInstallDataStore, SqliteInstallDataStore>();
         services.AddSingleton<InstallDataRecorder>();
         services.AddSingleton<DeployedFiles>();
+        services.AddSingleton(sp => new RecipeExporter(
+            sp.GetRequiredService<IInstallDataStore>(),
+            sp.GetRequiredService<IPluginDataStore>(),
+            () => sp.GetRequiredService<UiExtensionHost>().DownloadSources,
+            sp.GetRequiredService<ILogService>()));
+        services.AddSingleton<IRecipeExport, RecipeExportAdapter>();
         services.AddSingleton<ModOrigins>();
         services.AddSingleton<IModOrigins>(sp => sp.GetRequiredService<ModOrigins>());
         services.AddSingleton<IDownloadStore>(sp => new SqliteDownloadStore(sp.GetRequiredService<AppDatabase>()));
@@ -226,7 +233,8 @@ public partial class App : Application
             sp.GetRequiredService<SettingsStores>(),
             sp.GetRequiredService<IDownloads>(),
             sp.GetRequiredService<IModOrigins>(),
-            sp.GetRequiredService<IPluginDataStore>()));
+            sp.GetRequiredService<IPluginDataStore>(),
+            sp.GetRequiredService<IRecipeExport>()));
 
         services.AddSingleton<NuGetPluginService>();
         services.AddSingleton<PluginBrowserViewModel>();
