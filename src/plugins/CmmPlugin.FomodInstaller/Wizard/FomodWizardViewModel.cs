@@ -116,43 +116,60 @@ public class FomodWizardViewModel
     }
 
     /// <summary>
-    /// Replaces the default selections with those of the preset. False, with the defaults
-    /// untouched, when the preset does not fit this installer.
+    /// Selects what the preset chose. False when something could not be found, with what was
+    /// found selected all the same.
     /// </summary>
     public bool ApplyPreset(FomodPreset preset)
     {
-        if (preset.Steps.Count > _config.InstallSteps.Count) return false;
-
-        var chosen = new Dictionary<string, HashSet<string>>();
+        var allFound = true;
 
         for (int s = 0; s < preset.Steps.Count; s++)
         {
-            var step = _config.InstallSteps[s];
-            var presetStep = preset.Steps[s];
-            if (!SameName(presetStep.Name, step.Name) || presetStep.Groups.Count > step.Groups.Count) return false;
-
-            for (int g = 0; g < presetStep.Groups.Count; g++)
+            var chosenStep = preset.Steps[s];
+            if (chosenStep.Groups.Count == 0) continue;
+            if (Find(_config.InstallSteps, s, chosenStep.Name, x => x.Name) is not { } step)
             {
-                var group = step.Groups[g];
-                var presetGroup = presetStep.Groups[g];
-                if (!SameName(presetGroup.Name, group.Name)) return false;
+                allFound = false;
+                continue;
+            }
 
-                if (presetGroup.Options.Any(o =>
-                        o.Index < 0 || o.Index >= group.Plugins.Count || !SameName(o.Name, group.Plugins[o.Index].Name)))
-                    return false;
+            for (int g = 0; g < chosenStep.Groups.Count; g++)
+            {
+                var chosenGroup = chosenStep.Groups[g];
+                if (Find(step.Groups, g, chosenGroup.Name, x => x.Name) is not { } group)
+                {
+                    allFound = false;
+                    continue;
+                }
 
-                if (presetGroup.Options.Count > 0)
-                    chosen[GroupKey(step, group)] = presetGroup.Options.Select(o => group.Plugins[o.Index].Name).ToHashSet();
+                var set = new HashSet<string>();
+                foreach (var option in chosenGroup.Options)
+                {
+                    if (Find(group.Plugins, option.Index, option.Name, x => x.Name) is { } plugin) set.Add(plugin.Name);
+                    else allFound = false;
+                }
+
+                if (set.Count > 0)
+                    Selections[GroupKey(step, group)] = set;
             }
         }
 
-        foreach (var (key, set) in chosen)
-            Selections[key] = set;
-        return true;
+        _currentStepIndex = VisibleStepIndices.FirstOrDefault();
+        return allFound;
     }
 
-    private static bool SameName(string a, string b) =>
-        string.Equals(a.Trim(), b.Trim(), System.StringComparison.OrdinalIgnoreCase);
+    /// <summary>The one at the position if the name agrees, else the only one with the name.</summary>
+    private static T? Find<T>(IReadOnlyList<T> items, int position, string name, System.Func<T, string> nameOf)
+        where T : class
+    {
+        bool Named(T item) =>
+            string.Equals(nameOf(item).Trim(), name.Trim(), System.StringComparison.OrdinalIgnoreCase);
+
+        if (position >= 0 && position < items.Count && Named(items[position])) return items[position];
+
+        var named = items.Where(Named).Take(2).ToList();
+        return named.Count == 1 ? named[0] : null;
+    }
 
     public HashSet<string> GetSelection(FomodInstallStep step, FomodGroup group)
     {

@@ -59,15 +59,16 @@ public class FomodModInstaller : IModInstaller
 
         var config = package.Config;
 
+        FomodWizardViewModel? preselected = null;
         if (ctx.FomodPreset != null)
         {
-            var vm = new FomodWizardViewModel(config);
-            if (vm.ApplyPreset(ctx.FomodPreset))
+            preselected = new FomodWizardViewModel(config);
+            if (preselected.ApplyPreset(ctx.FomodPreset))
             {
                 _log.Log($"[FOMOD] Auto-installing '{config.ModuleName}' using collection preset.");
-                return InstallResult.Success(ApplyWrapperPrefix(vm.BuildFileMapping(), config.WrapperPrefix));
+                return InstallResult.Success(ApplyWrapperPrefix(preselected.BuildFileMapping(), config.WrapperPrefix));
             }
-            _log.Log($"[FOMOD] The collection preset does not match '{config.ModuleName}'.");
+            _log.Log($"[FOMOD] Not every choice of the collection was found in '{config.ModuleName}'.");
         }
 
         _log.Log($"[FOMOD] Launching wizard for: {config.ModuleName}");
@@ -78,7 +79,7 @@ public class FomodModInstaller : IModInstaller
         {
             var mainWindow = CmmWindow.Main;
 
-            var wizard = new FomodWizardWindow(config, _log, extractor, archivePath, package.Previews);
+            var wizard = new FomodWizardWindow(config, _log, extractor, archivePath, package.Previews, preselected);
             result = await wizard.ShowDialog<InstallResult?>(mainWindow!)
                      ?? InstallResult.Failure("Installation cancelled by user.");
         });

@@ -3,9 +3,9 @@ using System.Collections.Generic;
 namespace CatModManager.PluginSdk;
 
 /// <summary>
-/// Choices of a FOMOD installer made ahead of time. A step, a group and an option are identified by
-/// position, and the names are what the installer checks them against: if any disagrees, the
-/// choices are not those of this installer and the user is asked.
+/// Choices of a FOMOD installer made ahead of time. A step, a group and an option are found by
+/// position when the name there agrees, else by name when only one has it. When one cannot be found
+/// the user is asked, with the others already selected.
 /// </summary>
 public class FomodPreset
 {

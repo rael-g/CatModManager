@@ -50,18 +50,69 @@ public class FomodPresetTests
         Assert.Equal(["4K", "2K"], Selected(vm, config));
     }
 
-    public static TheoryData<string, string, int, string> Disagreements => new()
+    private static FomodModuleConfig ThreeSteps() => new()
     {
-        { "Other step", "Textures", 1, "4K" },
-        { "", "Meshes", 1, "4K" },
-        { "", "Textures", 0, "4K" },
-        { "", "Textures", 2, "4K" },
-        { "", "Textures", -1, "4K" },
+        InstallSteps =
+        {
+            Step("Body", "Shape", "Slim", "Curvy"),
+            Step("Hair", "Colour", "Red", "Black"),
+            Step("Eyes", "Colour", "Blue", "Green"),
+        }
     };
 
+    [Fact]
+    public void AStepLeftOutOfThePresetDoesNotShiftTheOthers()
+    {
+        var config = ThreeSteps();
+        var vm = new FomodWizardViewModel(config);
+
+        var matched = vm.ApplyPreset(new FomodPreset
+        {
+            Steps = [Chosen("Body", "Shape", 1, "Curvy"), Chosen("Eyes", "Colour", 1, "Green")]
+        });
+
+        Assert.True(matched);
+        Assert.Equal(["Curvy", "Red", "Green"], Selected(vm, config));
+    }
+
+    [Fact]
+    public void StepsInAnotherOrderAndOptionsMovedAreFoundByName()
+    {
+        var config = ThreeSteps();
+        var vm = new FomodWizardViewModel(config);
+
+        var matched = vm.ApplyPreset(new FomodPreset
+        {
+            Steps =
+            [
+                Chosen("Eyes", "colour", 0, "Green"),
+                Chosen("Hair", "Colour", 1, "Black"),
+                Chosen("Body", "Shape", 7, "Curvy"),
+            ]
+        });
+
+        Assert.True(matched);
+        Assert.Equal(["Curvy", "Black", "Green"], Selected(vm, config));
+    }
+
+    [Fact]
+    public void AnAmbiguousNameIsNotGuessed()
+    {
+        var config = TwoStepsWithGroupsOfTheSameName();
+        config.InstallSteps.Insert(0, Step("Intro", "Welcome", "Ok"));
+        var vm = new FomodWizardViewModel(config);
+
+        var matched = vm.ApplyPreset(new FomodPreset { Steps = [Chosen("", "Textures", 1, "4K")] });
+
+        Assert.False(matched);
+        Assert.Equal(["Ok", "2K", "2K"], Selected(vm, config));
+    }
+
     [Theory]
-    [MemberData(nameof(Disagreements))]
-    public void APresetThatDisagreesInAnythingChoosesNothing(string step, string group, int index, string option)
+    [InlineData("Other step", "Textures", 1, "4K")]
+    [InlineData("", "Meshes", 1, "4K")]
+    [InlineData("", "Textures", 1, "8K")]
+    public void WhatWasFoundStaysSelectedWhenTheRestIsNot(string step, string group, int index, string option)
     {
         var config = TwoStepsWithGroupsOfTheSameName();
         var vm = new FomodWizardViewModel(config);
@@ -72,11 +123,11 @@ public class FomodPresetTests
         });
 
         Assert.False(matched);
-        Assert.Equal(["2K", "2K"], Selected(vm, config));
+        Assert.Equal(["4K", "2K"], Selected(vm, config));
     }
 
     [Fact]
-    public void APresetWithMoreStepsThanTheInstallerDoesNotMatch()
+    public void APresetForAnotherInstallerDoesNotMatch()
     {
         var vm = new FomodWizardViewModel(new FomodModuleConfig());
 
