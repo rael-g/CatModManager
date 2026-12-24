@@ -45,7 +45,8 @@ public class LoadOrderService
 
         var official   = GameOwned(dataPlugins, mods, game);
         var discovered = Discover(dataPlugins, mods, official);
-        var merged     = Merge(discovered, ReadPluginsText(pluginsTextPath));
+        var merged     = Merge(discovered,
+                                 ReadPluginsText(pluginsTextPath, game?.UsesStarFormat ?? true));
 
         Rebuild(merged);
 
@@ -83,7 +84,8 @@ public class LoadOrderService
     }
 
     /// <summary>The order and enabled state the user already has on disk. Empty when there is no file yet.</summary>
-    private List<(string FileName, bool IsEnabled)> ReadPluginsText(string? pluginsTextPath)
+    private List<(string FileName, bool IsEnabled)> ReadPluginsText(
+        string? pluginsTextPath, bool useStarFormat)
     {
         var ordered = new List<(string FileName, bool IsEnabled)>();
         if (string.IsNullOrEmpty(pluginsTextPath) || !_fileService.FileExists(pluginsTextPath))
@@ -94,8 +96,9 @@ public class LoadOrderService
             string trimmed = line.Trim();
             if (string.IsNullOrEmpty(trimmed) || trimmed.StartsWith('#')) continue;
 
-            bool enabled = trimmed.StartsWith('*');
-            string name = enabled ? trimmed[1..] : trimmed;
+            bool starred = trimmed.StartsWith('*');
+            bool enabled = starred || !useStarFormat;
+            string name = starred ? trimmed[1..] : trimmed;
 
             if (_pluginExtensions.Contains(Path.GetExtension(name)))
                 ordered.Add((name, enabled));

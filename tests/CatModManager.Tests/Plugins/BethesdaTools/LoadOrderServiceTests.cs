@@ -179,6 +179,19 @@ public class LoadOrderServiceTests
     }
 
     [Fact]
+    public void Refresh_ReadsEveryLineOfAnUnstarredFileAsEnabled()
+    {
+        string pluginsTxt = Path.Combine("AppData", "plugins.txt");
+        _fileService.FileExists(pluginsTxt).Returns(true);
+        _fileService.ReadAllLines(pluginsTxt).Returns(new[] { "A.esp" });
+        var mod = Mod("Pack", enabled: true, "A.esp");
+
+        _service.Refresh(null, pluginsTxt, new[] { mod }, new BethesdaGame("Oblivion", UsesStarFormat: false));
+
+        Assert.True(Assert.Single(_service.Entries).IsEnabled);
+    }
+
+    [Fact]
     public void Save_WritesCorrectFormat_Star()
     {
         string pluginsTxt = "C:\\AppData\\plugins.txt";
