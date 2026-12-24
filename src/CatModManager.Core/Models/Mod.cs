@@ -200,6 +200,12 @@ public class Mod : ObservableObject, IModInfo
         set => SetProperty(ref _mountPointId, value); 
     }
 
+    /// <summary>
+    /// The mount point the game remembers for the mod, which a profile that chose none uses. Null is
+    /// the default. Written when the mod is first recorded for the game, and never after.
+    /// </summary>
+    public string? GameMountPointId { get; set; }
+
     private string? _mountPointDisplayName;
     public string? MountPointDisplayName 
     { 

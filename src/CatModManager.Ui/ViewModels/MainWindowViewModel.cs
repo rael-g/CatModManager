@@ -434,16 +434,18 @@ public partial class MainWindowViewModel : ObservableObject
         var hold = await Vfs.HoldForLaunchAsync();
         if (!hold.IsSuccess) { StatusMessage = $"Mount failed: {hold.ErrorMessage}"; return; }
 
-        StatusMessage = "Launching game...";
+        string warned = string.Concat((hold.Warnings ?? []).Select(w => " " + w));
+        void Say(string status) => StatusMessage = status + warned;
+
+        Say("Launching game...");
         try
         {
             // Built here so the reports land back on this thread: the sighting is made by whichever
             // thread is doing the polling.
-            var phase = new Progress<LaunchPhase>(p => StatusMessage = p switch
+            var phase = new Progress<LaunchPhase>(p =>
             {
-                LaunchPhase.LookingForTheGame => "Launched — looking for the game...",
-                LaunchPhase.Playing           => "Playing. Mounted until the game closes.",
-                _                             => StatusMessage
+                if (p == LaunchPhase.LookingForTheGame) Say("Launched \u2014 looking for the game...");
+                else if (p == LaunchPhase.Playing) Say("Playing. Mounted until the game closes.");
             });
 
             var activeMods = Library.AllMods.Where(m => m.IsEnabled && m.IsUsable && !m.IsInstalling).ToList();
@@ -452,18 +454,19 @@ public partial class MainWindowViewModel : ObservableObject
             if (!result.IsSuccess)
             {
                 await Vfs.ReleaseAfterLaunchAsync(hold);
-                StatusMessage = $"Launch failed: {result.ErrorMessage}";
+                Say($"Launch failed: {result.ErrorMessage}");
                 return;
             }
 
             if (result.Value)
             {
-                StatusMessage = "Game closed.";
+                Say("Game closed.");
                 await UnmountAfterPlaying(hold);
+                if (StatusMessage?.EndsWith(warned, StringComparison.Ordinal) == false) Say(StatusMessage);
             }
             else
             {
-                StatusMessage = "Launched, but the game was never seen running — still mounted. Press LAUNCH to look again.";
+                Say("Launched, but the game was never seen running \u2014 still mounted. Press LAUNCH to look again.");
                 _logService.Log("Launch could not be confirmed; leaving the mount in place.");
             }
         }
@@ -474,7 +477,7 @@ public partial class MainWindowViewModel : ObservableObject
             await Vfs.ReleaseAfterLaunchAsync(hold);
             _logService.Log("Gave up looking for the game; a newer launch took over.");
         }
-        catch (Exception ex) { _logService.LogError("Launch failed", ex); StatusMessage = $"Launch error: {ex.Message}"; }
+        catch (Exception ex) { _logService.LogError("Launch failed", ex); Say($"Launch error: {ex.Message}"); }
     }
 
     /// <summary>
@@ -499,10 +502,11 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand] private async Task AddMod(string? path = null) => await Installer.InstallModAtMountPointAsync(path ?? "", null);
 
     /// <summary>
-    /// Asks whether the named mods should be uninstalled. Wired by the host, which owns the window a
-    /// dialog needs. Unset, nothing is asked.
+    /// Asks whether the named mods should be uninstalled, given the other profiles of the game where
+    /// any of them is enabled. Wired by the host, which owns the window a dialog needs. Unset,
+    /// nothing is removed.
     /// </summary>
-    public Func<IReadOnlyList<Mod>, Task<bool>>? ConfirmModRemoval;
+    public Func<IReadOnlyList<Mod>, IReadOnlyList<string>, Task<bool>>? ConfirmModRemoval;
 
     private readonly List<(string Title, string Detail)> _leftByDeletion = [];
 
@@ -518,9 +522,28 @@ public partial class MainWindowViewModel : ObservableObject
             return false;
         }
 
-        if (ConfirmModRemoval == null || !await ConfirmModRemoval(toRemove)) return false;
+        if (ConfirmModRemoval == null
+            || !await ConfirmModRemoval(toRemove, await OtherProfilesEnablingAsync(toRemove))) return false;
 
         return await RemoveModsAsync(toRemove);
+    }
+
+    private async Task<IReadOnlyList<string>> OtherProfilesEnablingAsync(IReadOnlyList<Mod> mods)
+    {
+        if (GameManager.CurrentGame is not { Id: > 0 } game) return [];
+
+        await ProfileManager.FinishSavesAsync();
+        var paths = mods.Select(m => ModFolderReconciler.PathKey(m.ModRootPath)).ToHashSet(StringComparer.Ordinal);
+        var names = new List<string>();
+        foreach (var summary in await _profileService.ListProfilesAsync(game.Id))
+        {
+            if (summary.Id == ProfileManager.ShownProfileId
+                || await _profileService.LoadProfileAsync(summary.Id) is not { } profile) continue;
+
+            if (profile.Mods.Any(m => m.IsEnabled && paths.Contains(ModFolderReconciler.PathKey(m.ModRootPath))))
+                names.Add(summary.Name);
+        }
+        return names;
     }
 
     /// <summary>
@@ -1095,12 +1118,14 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>
     /// Settles a mod that was just given another mount point. Naming the first one is stored as
-    /// null, the value the mount reads as "the default", so the mod follows whichever is first.
+    /// null, the value the mount reads as "the default", so the mod follows whichever is first,
+    /// unless the game remembers another for it and null would read as "no choice".
     /// </summary>
     private void OnModMountPointChanged(Mod mod)
     {
         var points = GameConfig.EffectiveMountPoints;
-        if (points.Count > 0 && string.Equals(mod.MountPointId, points[0].Id, StringComparison.OrdinalIgnoreCase))
+        if (points.Count > 0 && string.Equals(mod.MountPointId, points[0].Id, StringComparison.OrdinalIgnoreCase)
+            && !ProfileCoordinator.RemembersAnother(mod, points))
         {
             mod.MountPointId = null;
             return;

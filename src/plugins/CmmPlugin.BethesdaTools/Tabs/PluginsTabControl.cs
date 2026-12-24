@@ -112,7 +112,6 @@ public class PluginsTabControl : UserControl
     private Panel BuildButtonBar()
     {
         var btnRefresh = CmmControls.Button("↺ Refresh", () => _vm.Refresh());
-        var btnSave = CmmControls.Button("💾 Save", () => _vm.Save(), CmmButtonKind.Primary);
         var btnSort = CmmControls.Button("ESM first", () => _vm.SortMastersFirst());
         var btnEnableAll = CmmControls.Button("Enable all", () => _vm.EnableAll());
         var btnDisableAll = CmmControls.Button("Disable all", () => _vm.DisableAll());
@@ -124,7 +123,6 @@ public class PluginsTabControl : UserControl
             Margin = new Thickness(4)
         };
         bar.Children.Add(btnRefresh);
-        bar.Children.Add(btnSave);
         bar.Children.Add(btnSort);
         bar.Children.Add(btnEnableAll);
         bar.Children.Add(btnDisableAll);

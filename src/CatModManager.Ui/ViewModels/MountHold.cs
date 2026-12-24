@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using CatModManager.Core.Models;
 
 namespace CatModManager.Ui.ViewModels;
@@ -11,6 +12,9 @@ namespace CatModManager.Ui.ViewModels;
 /// </summary>
 public readonly record struct MountHold(bool IsSuccess, long Token, string? ErrorMessage)
 {
+    /// <summary>What the mount this launch made could not do; null when it made none.</summary>
+    public IReadOnlyList<string>? Warnings { get; init; }
+
     public static MountHold Taken(long token) => new(true, token, null);
 
     public static MountHold Failed(OperationResult result) => new(false, 0, result.ErrorMessage);

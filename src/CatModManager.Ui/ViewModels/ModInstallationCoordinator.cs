@@ -298,10 +298,14 @@ public partial class ModInstallationCoordinator : ObservableObject
                     if (chosen == InstallWay.New)
                     {
                         _sessionState.NotifyModInstalled(mod, request.Path);
-                        foreach (var failed in library.AllMods.Where(m => IsFailedFirstInstall(m) && m.Name == baseName).ToList())
-                            library.AllMods.Remove(failed);
-                        library.InsertNewMod(mod);
-                        library.NotifyChanged();
+                        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                        {
+                            foreach (var failed in library.AllMods
+                                         .Where(m => IsFailedFirstInstall(m) && m.Name == baseName).ToList())
+                                library.AllMods.Remove(failed);
+                            library.InsertNewMod(mod);
+                            library.NotifyChanged();
+                        });
                     }
                     else
                     {
@@ -383,6 +387,7 @@ public partial class ModInstallationCoordinator : ObservableObject
             // defines (KOTOR uses "override", Skyrim/Starfield "data"/"root"), so it would
             // match no mount point at all and the mod would silently never mount.
             MountPointId = mountPoint?.Id,
+            GameMountPointId = mountPoint?.Id,
             Group = "Uncategorized"
         };
 

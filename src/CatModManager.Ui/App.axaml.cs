@@ -181,6 +181,7 @@ public partial class App : Application
         services.AddSingleton<IModManagerState>(sp =>
             new ModManagerStateAdapter(sp.GetRequiredService<AppSessionState>()));
         services.AddSingleton<PackageHasher>();
+        services.AddSingleton<IPluginDataStore, SqlitePluginDataStore>();
         services.AddSingleton<IInstallDataStore, SqliteInstallDataStore>();
         services.AddSingleton<InstallDataRecorder>();
         services.AddSingleton<ModOrigins>();
@@ -209,7 +210,8 @@ public partial class App : Application
             sp.GetRequiredService<ICatPathService>(),
             sp.GetRequiredService<SettingsStores>(),
             sp.GetRequiredService<IDownloads>(),
-            sp.GetRequiredService<IModOrigins>()));
+            sp.GetRequiredService<IModOrigins>(),
+            sp.GetRequiredService<IPluginDataStore>()));
 
         services.AddSingleton<NuGetPluginService>();
         services.AddSingleton<PluginBrowserViewModel>();

@@ -103,6 +103,7 @@ public partial class ProfileCoordinator : ObservableObject
         return new Profile
         {
             Name = profileName,
+            CopiedFrom = _appliedProfileId,
             // A first install that has not succeeded has no installed folder: its ModRootPath is still
             // the source archive. Persisting it means that it comes back looking installed while
             // pointing at the downloaded archive, and removing it then deletes that archive.
@@ -110,8 +111,11 @@ public partial class ProfileCoordinator : ObservableObject
         };
     }
 
+    private long _appliedProfileId;
+
     public void ApplyLoadedProfile(Profile profile)
     {
+        _appliedProfileId = profile.Id;
         var config = _gameConfigProvider();
         var library = _libraryProvider();
 
@@ -144,6 +148,11 @@ public partial class ProfileCoordinator : ObservableObject
     {
         foreach (var mod in mods)
         {
+            // Null on an enabled mod is the default. It is named when the game remembers another,
+            // or unticking the mod would later read as "no choice" and move it.
+            if (string.IsNullOrEmpty(mod.MountPointId) && mod.IsEnabled && RemembersAnother(mod, mountPoints))
+                mod.MountPointId = mountPoints[0].Id;
+
             if (string.IsNullOrEmpty(mod.MountPointId)) continue;
 
             bool exists = mountPoints.Any(mp =>
@@ -152,6 +161,11 @@ public partial class ProfileCoordinator : ObservableObject
             if (!exists) mod.MountPointId = null;
         }
     }
+
+    /// <summary>Whether the game remembers a mount point of its own for the mod, other than the default.</summary>
+    internal static bool RemembersAnother(Mod mod, IReadOnlyList<MountPointDef> mountPoints) =>
+        mountPoints.Skip(1).Any(mp =>
+            string.Equals(mp.Id, mod.GameMountPointId, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Remembers what to reopen next time: the game, and which of its profiles.</summary>
     public void SaveLastOpened(long? gameId, long? profileId)

@@ -21,9 +21,20 @@ public class SqliteProfileService : IProfileService
 {
     private readonly AppDatabase _db;
 
-    public SqliteProfileService(AppDatabase db) => _db = db;
+    private readonly IPluginDataStore? _pluginData;
 
-    public Task<long> SaveProfileAsync(Profile profile) => Task.Run(() => Save(profile));
+    public SqliteProfileService(AppDatabase db, IPluginDataStore? pluginData = null)
+    {
+        _db = db;
+        _pluginData = pluginData;
+    }
+
+    public Task<long> SaveProfileAsync(Profile profile)
+    {
+        if (profile.Id == 0 && profile.CopiedFrom != 0) _pluginData?.Gather(profile.CopiedFrom);
+
+        return Task.Run(() => Save(profile));
+    }
 
     public Task<Profile?> LoadProfileAsync(long profileId) => Task.Run(() => Load(profileId));
 
@@ -140,6 +151,11 @@ public class SqliteProfileService : IProfileService
                 ("@g", (object?)profile.GameId ?? DBNull.Value), ("@name", profile.Name));
 
             profile.Id = Db.ScalarLong(conn, tx, "SELECT last_insert_rowid()");
+
+            Db.Execute(conn, tx, """
+                INSERT INTO plugin_profile_data (profile_id, plugin_id, key, value)
+                SELECT @id, plugin_id, key, value FROM plugin_profile_data WHERE profile_id = @from
+                """, ("@id", profile.Id), ("@from", profile.CopiedFrom));
         }
         else if (Db.Execute(conn, tx, "UPDATE profiles SET game_id = @g, name = @name WHERE id = @id",
                      ("@id", profile.Id), ("@g", (object?)profile.GameId ?? DBNull.Value),
@@ -177,14 +193,16 @@ public class SqliteProfileService : IProfileService
         foreach (var m in installed)
         {
             Db.Execute(conn, tx, """
-                INSERT INTO game_mods (game_id, mod_root_path, name, category, version)
-                VALUES (@g, @path, @name, @cat, @ver)
+                INSERT INTO game_mods (game_id, mod_root_path, name, category, version, mount_point_id)
+                VALUES (@g, @path, @name, @cat, @ver, @mount)
                 ON CONFLICT(game_id, mod_root_path) DO UPDATE SET
                     name = excluded.name, category = excluded.category,
-                    version = excluded.version
+                    version = excluded.version,
+                    mount_point_id = COALESCE(excluded.mount_point_id, mount_point_id)
                 """,
                 ("@g", gameId), ("@path", m.ModRootPath!), ("@name", m.Name ?? ""),
-                ("@cat", m.Group ?? Mod.NoGroup), ("@ver", m.Version ?? "1.0.0"));
+                ("@cat", m.Group ?? Mod.NoGroup), ("@ver", m.Version ?? "1.0.0"),
+                ("@mount", (object?)m.GameMountPointId ?? DBNull.Value));
 
             SaveGroups(conn, tx, gameId, m);
         }
@@ -282,7 +300,7 @@ public class SqliteProfileService : IProfileService
                 SELECT e.game_mod_id, e.is_enabled, e.priority, e.mount_point_id,
                        m.name, m.mod_root_path,
                        COALESCE(m.category, 'Uncategorized'), COALESCE(m.version, '1.0.0'),
-                       e.is_pinned
+                       e.is_pinned, m.mount_point_id
                 FROM profile_entries e
                 JOIN game_mods m ON m.id = e.game_mod_id
                 WHERE e.profile_id = @p
@@ -300,10 +318,13 @@ public class SqliteProfileService : IProfileService
                     ModRootPath  = reader.GetString(5),
                     IsEnabled    = reader.GetInt32(1) != 0,
                     Priority     = reader.GetInt32(2),
-                    MountPointId = reader.IsDBNull(3) ? null : reader.GetString(3),
+                    GameMountPointId = reader.IsDBNull(9) ? null : reader.GetString(9),
                     Version      = reader.GetString(7),
                     IsPinned     = reader.GetInt32(8) != 0,
                 };
+                mod.MountPointId = !reader.IsDBNull(3) ? reader.GetString(3)
+                                 : mod.IsEnabled ? null
+                                 : mod.GameMountPointId;
                 mod.SetGroups(reader.GetString(6), extras.GetValueOrDefault(reader.GetInt64(0), []));
                 profile.Mods.Add(mod);
             }
@@ -318,7 +339,7 @@ public class SqliteProfileService : IProfileService
             // capture folder that way hands one profile the files another profile kept — and they
             // deploy above every mod, so accepting is the game running on someone else's answers.
             cmd.CommandText = """
-                SELECT id, name, mod_root_path, category, version
+                SELECT id, name, mod_root_path, category, version, mount_point_id
                 FROM game_mods
                 WHERE game_id = @g
                   AND mod_root_path NOT IN (SELECT folder_path FROM overwrite_folders
@@ -338,7 +359,9 @@ public class SqliteProfileService : IProfileService
                     Version     = reader.GetString(4),
                     IsEnabled   = false,
                     Priority    = profile.Mods.Count,
+                    GameMountPointId = reader.IsDBNull(5) ? null : reader.GetString(5),
                 };
+                mod.MountPointId = mod.GameMountPointId;
                 mod.SetGroups(reader.GetString(3), extras.GetValueOrDefault(reader.GetInt64(0), []));
                 profile.Mods.Add(mod);
             }

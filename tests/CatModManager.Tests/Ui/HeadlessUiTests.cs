@@ -205,7 +205,7 @@ public class HeadlessUiTests
         var mod   = new CatModManager.Core.Models.Mod("Alpha", "/mods/alpha", 0, "Cat");
         vm.Library.AllMods.Clear();
         vm.Library.AllMods.Add(mod);
-        vm.ConfirmModRemoval = _ => System.Threading.Tasks.Task.FromResult(false);
+        vm.ConfirmModRemoval = (_, _) => System.Threading.Tasks.Task.FromResult(false);
 
         var removed = state.RemoveModsAsync([mod]);
 
@@ -225,7 +225,7 @@ public class HeadlessUiTests
         vm.Library.AllMods.Clear();
         vm.Library.AllMods.Add(mod);
         var asked = false;
-        vm.ConfirmModRemoval = _ => { asked = true; return System.Threading.Tasks.Task.FromResult(true); };
+        vm.ConfirmModRemoval = (_, _) => { asked = true; return System.Threading.Tasks.Task.FromResult(true); };
 
         Assert.False(state.RemoveModsAsync([mod]).Result);
         Assert.False(asked);
