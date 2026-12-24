@@ -126,6 +126,27 @@ public class FomodPresetTests
         Assert.Equal(["4K", "2K"], Selected(vm, config));
     }
 
+    [Theory]
+    [InlineData(GroupType.SelectAny, true)]
+    [InlineData(GroupType.SelectAtMostOne, true)]
+    [InlineData(GroupType.SelectExactlyOne, false)]
+    [InlineData(GroupType.SelectAtLeastOne, false)]
+    public void AGroupWithNothingChosenStaysEmptyOnlyWhereThatIsAllowed(GroupType type, bool allowed)
+    {
+        var config = new FomodModuleConfig { InstallSteps = { Step("Body", "Shape", "Slim", "Curvy") } };
+        config.InstallSteps[0].Groups[0].Type = type;
+        config.InstallSteps[0].Groups[0].Plugins[0].IsDefault = true;
+        var vm = new FomodWizardViewModel(config);
+
+        var matched = vm.ApplyPreset(new FomodPreset
+        {
+            Steps = [new() { Name = "Body", Groups = [new() { Name = "Shape" }] }]
+        });
+
+        Assert.Equal(allowed, matched);
+        Assert.Equal(allowed ? 0 : 1, vm.GetSelection(config.InstallSteps[0], config.InstallSteps[0].Groups[0]).Count);
+    }
+
     [Fact]
     public void APresetForAnotherInstallerDoesNotMatch()
     {

@@ -21,7 +21,7 @@ public class FomodPresetStep
 public class FomodPresetGroup
 {
     public string Name { get; set; } = string.Empty;
-    /// <summary>The selected options. None leaves the group with the installer's defaults.</summary>
+    /// <summary>The selected options. None empties the group, where its type allows that.</summary>
     public List<FomodPresetOption> Options { get; set; } = new();
 }
 

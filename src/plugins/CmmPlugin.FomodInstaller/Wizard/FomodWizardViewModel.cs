@@ -149,7 +149,10 @@ public class FomodWizardViewModel
                     else allFound = false;
                 }
 
-                if (set.Count > 0)
+                if (chosenGroup.Options.Count == 0 &&
+                    group.Type is not (GroupType.SelectAny or GroupType.SelectAtMostOne))
+                    allFound = false;
+                else if (set.Count > 0 || chosenGroup.Options.Count == 0)
                     Selections[GroupKey(step, group)] = set;
             }
         }
