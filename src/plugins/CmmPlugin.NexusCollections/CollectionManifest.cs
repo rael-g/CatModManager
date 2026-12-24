@@ -23,6 +23,7 @@ public sealed record CollectionManifest
 public sealed record CollectionMod(string Name, string Version, CollectionSource Source)
 {
     public bool Optional { get; init; }
+    public string? Instructions { get; init; }
     public FomodPreset? Choices { get; init; }
 
     /// <summary>The files the mod folder ends up with, when the collection lists them.</summary>
@@ -33,17 +34,20 @@ public abstract record CollectionSource
 {
     private CollectionSource() { }
 
-    /// <param name="Domain">"" for the game of the collection.</param>
-    public sealed record NexusFile(string Domain, int ModId, long FileId) : CollectionSource
-    {
-        public long? Size { get; init; }
-        public string? Md5 { get; init; }
-        public string? FileName { get; init; }
-    }
+    public string? FileName { get; init; }
+    public long? Size { get; init; }
+    public string? Md5 { get; init; }
 
-    /// <summary>The package comes inside the collection.</summary>
-    /// <param name="Path">Where it was extracted.</param>
-    public sealed record Bundled(string FileName, string Path) : CollectionSource;
+    /// <param name="Domain">"" for the game of the collection.</param>
+    public sealed record NexusFile(string Domain, int ModId, long FileId) : CollectionSource;
+
+    /// <summary>A package made from what the collection holds.</summary>
+    /// <param name="Path">The package on disk.</param>
+    public sealed record Bundled(string Path) : CollectionSource
+    {
+        public string? Sha256 { get; init; }
+        public IReadOnlyList<FileMove>? Result { get; init; }
+    }
 
     /// <summary>A page, or instructions, for the user to follow.</summary>
     public sealed record Elsewhere(string? Url, string Instructions) : CollectionSource;
@@ -54,7 +58,10 @@ public sealed record CollectionRule(int Mod, bool Before, int Other);
 
 public sealed record CollectionPlugin(string Name, bool Enabled);
 
-public enum ExtraKind { LootRules, IniTweaks, Tools, BinaryPatches, FileOverrides }
+public enum ExtraKind
+{
+    LootRules, IniTweaks, Tools, BinaryPatches, FileOverrides, ModTypes, ConflictRules, ProvidesRules, UnknownRules,
+}
 
 /// <summary>Something a collection asks for that CMM does not do.</summary>
 /// <param name="Mods">The positions of the mods it is for.</param>
