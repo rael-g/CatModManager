@@ -1,8 +1,7 @@
 # Downloads belong to the application
 
 The application owns downloads: the list, the transfer, the retries, the file and the install. A
-plugin only teaches it to download from one place, which is a source. Two deliveries: the downloads,
-with Nexus as the first source, and then the collections in a plugin of their own.
+plugin only teaches it to download from one place, which is a source. Nexus is the first.
 
 ## The contract
 
@@ -93,12 +92,10 @@ A collection is a reference that `Expands`; the browser window queues it that wa
 belongs to no game is left out and logged. The same file in several profiles becomes one item.
 `nexus.db` is only read.
 
-## Second delivery: collections
+## Collections
 
-`CmmPlugin.NexusCollections`, named experimental where the user reads it, is a source with its own id
-that reads the collection links and `Expands` into requests for `nexus`, in the order of the phases
-and with the FOMOD choices. What it needs of the Nexus API it brings. Without the Nexus plugin the
-items say that it is missing. The Nexus plugin no longer mentions collections.
+They stay in the Nexus plugin, as a reference that `Expands`, until the last delivery of
+`mod-lists.md` moves them to a plugin of their own.
 
 ## Not in this design
 
