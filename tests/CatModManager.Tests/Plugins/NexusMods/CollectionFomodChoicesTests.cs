@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Text.Json;
+using CatModManager.PluginSdk;
 using CmmPlugin.NexusMods;
 using Xunit;
 
@@ -13,7 +14,8 @@ public class CollectionFomodChoicesTests
           "options": [
             { "name": "Body", "groups": [
               { "name": "Shape", "choices": [ { "name": "Slim", "idx": 1 } ] }
-            ] }
+            ] },
+            { "name": "Hair", "groups": [] }
           ]
         }
         """;
@@ -23,10 +25,11 @@ public class CollectionFomodChoicesTests
     {
         var choices = JsonSerializer.Deserialize<NexusCollectionFomodChoices>(Published);
 
-        var group = NexusCollectionResolver.ToFomodPreset(choices)!.Groups.Single();
+        var preset = NexusCollectionResolver.ToFomodPreset(choices)!;
 
-        Assert.Equal("Shape", group.GroupName);
-        Assert.Equal(["Slim"], group.SelectedNames);
-        Assert.Equal([1], group.SelectedIndices);
+        Assert.Equal(["Body", "Hair"], preset.Steps.Select(s => s.Name));
+        var group = preset.Steps[0].Groups.Single();
+        Assert.Equal("Shape", group.Name);
+        Assert.Equal([new FomodPresetOption(1, "Slim")], group.Options);
     }
 }

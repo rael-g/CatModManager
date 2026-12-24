@@ -162,17 +162,17 @@ public class NexusCollectionResolver
         if (choices == null || !string.Equals(choices.Type, "fomod", StringComparison.OrdinalIgnoreCase))
             return null;
 
-        var preset = new FomodPreset();
-        foreach (var chosen in choices.Options.SelectMany(step => step.Groups))
+        return new FomodPreset
         {
-            var group = new FomodPresetGroup { GroupName = chosen.Name };
-            foreach (var choice in chosen.Choices)
+            Steps = choices.Options.Select(step => new FomodPresetStep
             {
-                group.SelectedNames.Add(choice.Name);
-                group.SelectedIndices.Add(choice.Idx);
-            }
-            preset.Groups.Add(group);
-        }
-        return preset;
+                Name   = step.Name,
+                Groups = step.Groups.Select(group => new FomodPresetGroup
+                {
+                    Name    = group.Name,
+                    Options = group.Choices.Select(c => new FomodPresetOption(c.Idx, c.Name)).ToList()
+                }).ToList()
+            }).ToList()
+        };
     }
 }

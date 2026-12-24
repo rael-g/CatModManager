@@ -61,10 +61,13 @@ public class FomodModInstaller : IModInstaller
 
         if (ctx.FomodPreset != null)
         {
-            _log.Log($"[FOMOD] Auto-installing '{config.ModuleName}' using collection preset.");
             var vm = new FomodWizardViewModel(config);
-            vm.ApplyPreset(ctx.FomodPreset);
-            return InstallResult.Success(ApplyWrapperPrefix(vm.BuildFileMapping(), config.WrapperPrefix));
+            if (vm.ApplyPreset(ctx.FomodPreset))
+            {
+                _log.Log($"[FOMOD] Auto-installing '{config.ModuleName}' using collection preset.");
+                return InstallResult.Success(ApplyWrapperPrefix(vm.BuildFileMapping(), config.WrapperPrefix));
+            }
+            _log.Log($"[FOMOD] The collection preset does not match '{config.ModuleName}'.");
         }
 
         _log.Log($"[FOMOD] Launching wizard for: {config.ModuleName}");

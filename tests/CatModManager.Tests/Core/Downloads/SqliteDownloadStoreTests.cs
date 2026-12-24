@@ -31,7 +31,7 @@ public sealed class SqliteDownloadStoreTests : IDisposable
     {
         var record = await NewRecordAsync();
         record.Version = "1.2";
-        record.Fomod = new FomodPreset { Groups = { new FomodPresetGroup { GroupName = "Body", SelectedNames = { "Slim" } } } };
+        record.Fomod = new FomodPreset { Steps = { new() { Name = "Look", Groups = { new() { Name = "Body", Options = { new(1, "Slim") } } } } } };
         _store.Save(record);
         record.State = DownloadState.Completed;
         _store.Save(record);
@@ -40,7 +40,7 @@ public sealed class SqliteDownloadStoreTests : IDisposable
 
         Assert.Equal((record.Id, "1.2", DownloadState.Completed, record.AddedAt),
                      (loaded.Id, loaded.Version, loaded.State, loaded.AddedAt));
-        Assert.Equal("Slim", loaded.Fomod!.Groups[0].SelectedNames[0]);
+        Assert.Equal(new FomodPresetOption(1, "Slim"), loaded.Fomod!.Steps[0].Groups[0].Options[0]);
     }
 
     [Fact]

@@ -1,0 +1,85 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using CatModManager.PluginSdk;
+using CmmPlugin.FomodInstaller.Models;
+using CmmPlugin.FomodInstaller.Wizard;
+using Xunit;
+
+namespace CatModManager.Tests.Plugins.FomodInstaller;
+
+public class FomodPresetTests
+{
+    private static FomodInstallStep Step(string name, string group, params string[] options) => new()
+    {
+        Name = name,
+        Groups = { new FomodGroup
+        {
+            Name = group,
+            Type = GroupType.SelectExactlyOne,
+            Plugins = options.Select(o => new FomodPlugin { Name = o }).ToList()
+        } }
+    };
+
+    private static FomodModuleConfig TwoStepsWithGroupsOfTheSameName() => new()
+    {
+        InstallSteps = { Step("", "Textures", "2K", "4K"), Step("", "Textures", "2K", "4K") }
+    };
+
+    private static FomodPresetStep Chosen(string step, string group, int index, string option) => new()
+    {
+        Name = step,
+        Groups = [new() { Name = group, Options = [new(index, option)] }]
+    };
+
+    private static IEnumerable<string> Selected(FomodWizardViewModel vm, FomodModuleConfig config) =>
+        config.InstallSteps.Select(s => vm.GetSelection(s, s.Groups[0]).Single());
+
+    [Fact]
+    public void GroupsOfTheSameNameAreToldApartByPosition()
+    {
+        var config = TwoStepsWithGroupsOfTheSameName();
+        var vm = new FomodWizardViewModel(config);
+
+        var matched = vm.ApplyPreset(new FomodPreset
+        {
+            Steps = [Chosen("", "Textures", 1, "4K"), Chosen("", "textures", 0, "2K")]
+        });
+
+        Assert.True(matched);
+        Assert.Equal(["4K", "2K"], Selected(vm, config));
+    }
+
+    public static TheoryData<string, string, int, string> Disagreements => new()
+    {
+        { "Other step", "Textures", 1, "4K" },
+        { "", "Meshes", 1, "4K" },
+        { "", "Textures", 0, "4K" },
+        { "", "Textures", 2, "4K" },
+        { "", "Textures", -1, "4K" },
+    };
+
+    [Theory]
+    [MemberData(nameof(Disagreements))]
+    public void APresetThatDisagreesInAnythingChoosesNothing(string step, string group, int index, string option)
+    {
+        var config = TwoStepsWithGroupsOfTheSameName();
+        var vm = new FomodWizardViewModel(config);
+
+        var matched = vm.ApplyPreset(new FomodPreset
+        {
+            Steps = [Chosen("", "Textures", 1, "4K"), Chosen(step, group, index, option)]
+        });
+
+        Assert.False(matched);
+        Assert.Equal(["2K", "2K"], Selected(vm, config));
+    }
+
+    [Fact]
+    public void APresetWithMoreStepsThanTheInstallerDoesNotMatch()
+    {
+        var vm = new FomodWizardViewModel(new FomodModuleConfig());
+
+        Assert.False(vm.ApplyPreset(new FomodPreset { Steps = [Chosen("", "Textures", 0, "2K")] }));
+    }
+}
