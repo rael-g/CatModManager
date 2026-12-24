@@ -1,0 +1,73 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using CatModManager.Core.Models;
+using CatModManager.Core.Services;
+using CatModManager.Tests.Support;
+using Xunit;
+
+namespace CatModManager.Tests.Core.Services;
+
+[Integration]
+public sealed class PluginDataStoreTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "cmm-plugindata-" + Path.GetRandomFileName());
+    private readonly SqlitePluginDataStore _store;
+    private readonly SqliteProfileService _profiles;
+
+    public PluginDataStoreTests()
+    {
+        var database = new AppDatabase(new TempPathService(_root));
+        _store = new SqlitePluginDataStore(database);
+        _profiles = new SqliteProfileService(database);
+    }
+
+    public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
+
+    public sealed class Value
+    {
+        public string Text { get; set; } = "";
+    }
+
+    private Task<long> ProfileAsync(string name) => _profiles.SaveProfileAsync(new Profile { Name = name });
+
+    [Fact]
+    public async Task AValueBelongsToOnePluginAndOneProfile()
+    {
+        long one = await ProfileAsync("One"), two = await ProfileAsync("Two");
+
+        _store.For("a").Set(one, "k", new Value { Text = "first" });
+        _store.For("a").Set(one, "k", new Value { Text = "second" });
+
+        Assert.Equal("second", _store.For("a").Get<Value>(one, "k").Text);
+        Assert.Equal("", _store.For("a").Get<Value>(two, "k").Text);
+        Assert.Equal("", _store.For("b").Get<Value>(one, "k").Text);
+    }
+
+    [Fact]
+    public async Task ReadingWritesNothingAndAProfileThatDoesNotExistTakesNothing()
+    {
+        long one = await ProfileAsync("One");
+
+        _store.For("a").Get<Value>(one, "k");
+        _store.For("a").Set(one + 100, "k", new Value { Text = "lost" });
+
+        Assert.Empty(_store.AllOf(one));
+        Assert.Empty(_store.AllOf(one + 100));
+    }
+
+    [Fact]
+    public async Task EverythingOfAProfileIsListedByPluginAndGoesWithIt()
+    {
+        long one = await ProfileAsync("One");
+        _store.For("here").Set(one, "k", new Value { Text = "x" });
+        _store.For("gone").Set(one, "other", new Value { Text = "y" });
+
+        var all = _store.AllOf(one);
+
+        Assert.Equal("""{"Text":"x"}""", all["here"]["k"]);
+        Assert.Equal("""{"Text":"y"}""", all["gone"]["other"]);
+        await _profiles.DeleteProfileAsync(one);
+        Assert.Empty(_store.AllOf(one));
+    }
+}
