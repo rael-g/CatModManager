@@ -86,6 +86,7 @@ public partial class App : Application
 
         CatModManager.Ui.Views.BuiltinUi.Register(uiHost, services.GetRequiredService<IModManagerState>(),
             services.GetRequiredService<IDownloads>(),
+            services.GetRequiredService<IRecipeExport>(),
             () => services.GetRequiredService<MainWindowViewModel>(),
             services.GetRequiredService<IPluginLogger>());
         loadPlugins(loader);
