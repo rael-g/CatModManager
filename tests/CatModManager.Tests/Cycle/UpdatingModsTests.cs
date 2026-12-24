@@ -381,6 +381,25 @@ public sealed class UpdatingModsTests : IDisposable
         Assert.Equal(before, Tree(mod));
     }
 
+    [AvaloniaFact]
+    public async Task AnInstallThatMatchesNoModDoesNotWaitForAnOpenQuestion()
+    {
+        var mod = await InstallVersionAsync(1, ("a", "1"));
+        var answer = new TaskCompletionSource<SameNameAnswer>();
+        _installer.AskSameName = _ => answer.Task;
+        var asking = ArriveAsync(2, ("b", "2"));
+        var named = UpdateAsync(mod, 3, ("c", "3"));
+
+        await InstallAsync(new InstallRequest(Package(4, ("d", "4"))) { Name = "Other" });
+
+        Assert.Equal(2, _library.AllMods.Count);
+        Assert.False(named.IsCompleted);
+        answer.SetResult(SameNameAnswer.Cancel);
+        await asking;
+        await named;
+        Assert.Equal(["c=3"], Tree(mod));
+    }
+
     private void Answer(SameNameAnswer answer) =>
         _installer.AskSameName = question =>
         {

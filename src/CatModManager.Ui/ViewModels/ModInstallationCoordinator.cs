@@ -98,8 +98,11 @@ public partial class ModInstallationCoordinator : ObservableObject
     /// <summary>Unset, a joined mod is updated like any other.</summary>
     public Func<JoinedUpdateQuestion, Task<bool>>? ConfirmJoinedUpdate { get; set; }
 
-    /// <summary>Held while an install settles which row it is, so that questions come one at a time.</summary>
-    private readonly SemaphoreSlim _claiming = new(1, 1);
+    /// <summary>Held while an install finds its mod or adds its row, never while a question is open.</summary>
+    private readonly SemaphoreSlim _matching = new(1, 1);
+
+    /// <summary>Held while questions are open, so that they come one at a time.</summary>
+    private readonly SemaphoreSlim _asking = new(1, 1);
 
     private readonly Dictionary<Mod, TaskCompletionSource> _underWay = new();
 
@@ -263,8 +266,8 @@ public partial class ModInstallationCoordinator : ObservableObject
     }
 
     /// <summary>
-    /// Settles which row an install is and marks it as installing. Waits its turn, and for an
-    /// install already under way on the mod it would land on.
+    /// Settles which row an install is and marks it as installing. Waits for an install already
+    /// under way, or being asked about, on the mod it would land on.
     /// </summary>
     /// <returns>Null when the user gave up, or everything was cancelled.</returns>
     private async Task<(Mod Mod, InstallWay Way)?> ClaimAsync(
@@ -279,53 +282,95 @@ public partial class ModInstallationCoordinator : ObservableObject
         var library = _libraryProvider();
         while (true)
         {
-            Task busy;
-            await _claiming.WaitAsync();
+            Task? busy = null;
+            Mod? match;
+            TaskCompletionSource hold = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+            await _matching.WaitAsync();
             try
             {
                 if (cancelled.IsCancellationRequested) return null;
 
-                var match = ExistingModFor(library, baseName, hint.Folder, samePackage);
-                if (match != null && _underWay.TryGetValue(match, out var running)) busy = running.Task;
-                else
+                match = ExistingModFor(library, baseName, hint.Folder, samePackage);
+                if (match == null) return (await AddRowAsync(newRow(), request, hold), InstallWay.New);
+
+                if (_underWay.TryGetValue(match, out var running)) busy = running.Task;
+                else _underWay[match] = hold;
+            }
+            finally { _matching.Release(); }
+
+            if (busy != null)
+            {
+                await busy;
+                continue;
+            }
+
+            InstallWay? way = null;
+            try { way = await WayAsync(match, request, hint, gameId); }
+            finally
+            {
+                if (way is null or InstallWay.New || cancelled.IsCancellationRequested)
                 {
-                    var way = match == null ? InstallWay.New : await WayAsync(match, request, hint, gameId);
-                    if (way is not { } chosen || cancelled.IsCancellationRequested) return null;
-
-                    var mod = chosen == InstallWay.New ? newRow() : match!;
-                    _underWay[mod] = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-
-                    if (chosen == InstallWay.New)
-                    {
-                        _sessionState.NotifyModInstalled(mod, request.Path);
-                        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
-                        {
-                            foreach (var failed in library.AllMods
-                                         .Where(m => IsFailedFirstInstall(m) && m.Name == baseName).ToList())
-                                library.AllMods.Remove(failed);
-                            library.InsertNewMod(mod);
-                            library.NotifyChanged();
-                        });
-                    }
-                    else
-                    {
-                        mod.IsInstalling = true;
-                        mod.InstallProgress = 0;
-                        mod.InstallError = null;
-                    }
-
-                    return (mod, chosen);
+                    _underWay.Remove(match);
+                    hold.SetResult();
                 }
             }
-            finally { _claiming.Release(); }
 
-            await busy;
+            if (way is not { } chosen || cancelled.IsCancellationRequested) return null;
+
+            if (chosen == InstallWay.New)
+                return (await AddRowAsync(newRow(), request,
+                    new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)), chosen);
+
+            match.IsInstalling = true;
+            match.InstallProgress = 0;
+            match.InstallError = null;
+            return (match, chosen);
         }
+    }
+
+    /// <summary>Puts the row of a new mod on the list, in place of one of its name that failed.</summary>
+    private async Task<Mod> AddRowAsync(Mod mod, InstallRequest request, TaskCompletionSource done)
+    {
+        var library = _libraryProvider();
+        _underWay[mod] = done;
+        _sessionState.NotifyModInstalled(mod, request.Path);
+        await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+        {
+            foreach (var failed in library.AllMods
+                         .Where(m => IsFailedFirstInstall(m) && m.Name == mod.Name).ToList())
+                library.AllMods.Remove(failed);
+            library.InsertNewMod(mod);
+            library.NotifyChanged();
+        });
+        return mod;
     }
 
     /// <summary>What an install does to the mod it matches. Null when the user gave up.</summary>
     private async Task<InstallWay?> WayAsync(
         Mod mod, InstallRequest request, (bool Answered, string? Folder) hint, long? gameId)
+    {
+        var joined = await JoinedToAsync(mod, gameId);
+        var asksName = hint.Folder == null && AskSameName != null;
+        if (!asksName && (joined.Count == 0 || ConfirmJoinedUpdate == null))
+            return hint.Folder == null && hint.Answered ? InstallWay.New : InstallWay.Update;
+
+        await _asking.WaitAsync();
+        try { return await AskWayAsync(mod, request, hint, joined); }
+        finally { _asking.Release(); }
+    }
+
+    /// <summary>The packages joined to the mod, which updating it drops.</summary>
+    private async Task<IReadOnlyList<string>> JoinedToAsync(Mod mod, long? gameId)
+    {
+        if (InstallData == null || gameId is not { } game) return [];
+
+        var packages = await InstallData.LoadAsync(game, mod.ModRootPath);
+        return packages.Skip(1).Select(data => data.Package?.FileName ?? "a folder").ToList();
+    }
+
+    private async Task<InstallWay?> AskWayAsync(
+        Mod mod, InstallRequest request, (bool Answered, string? Folder) hint, IReadOnlyList<string> joined)
     {
         if (hint.Folder == null)
         {
@@ -345,12 +390,8 @@ public partial class ModInstallationCoordinator : ObservableObject
             }
         }
 
-        if (ConfirmJoinedUpdate == null || InstallData == null || gameId is not { } game) return InstallWay.Update;
+        if (ConfirmJoinedUpdate == null || joined.Count == 0) return InstallWay.Update;
 
-        var packages = await InstallData.LoadAsync(game, mod.ModRootPath);
-        if (packages.Count < 2) return InstallWay.Update;
-
-        var joined = packages.Skip(1).Select(data => data.Package?.FileName ?? "a folder").ToList();
         return await ConfirmJoinedUpdate(new JoinedUpdateQuestion(mod.Name, joined)) ? InstallWay.Update : null;
     }
 
