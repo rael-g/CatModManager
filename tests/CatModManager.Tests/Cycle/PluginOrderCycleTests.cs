@@ -62,7 +62,7 @@ public sealed class PluginOrderCycleTests : IDisposable
     {
         _host = new UiExtensionHost();
         _rig = new CycleRig(_root, hooks: _host.VfsHooks);
-        _data = new SqlitePluginDataStore(new AppDatabase(new TempPathService(_rig.AppData)));
+        _data = _rig.PluginData;
 
         var session = new AppSessionState();
         var context = Substitute.For<IPluginContext>();
@@ -395,6 +395,20 @@ public sealed class PluginOrderCycleTests : IDisposable
 
         Assert.StartsWith("Mounted. plugins.txt was not written", _app.Vfs.StatusMessage);
         Assert.True((await _app.Vfs.UnmountAsync()).IsSuccess);
+    }
+
+    [AvaloniaFact]
+    public async Task DuplicatingTakesWhatChangedInTheFileSinceItWasLastRead()
+    {
+        await SetUpAsync();
+        await StartAsync();
+        await EnableEveryModAsync();
+        Drag("b.esp", "a.esp");
+
+        Loot("*c.esp", "*a.esp", "*b.esp");
+        await DuplicateAsync();
+
+        Assert.Equal("c a b", Shown);
     }
 
     private sealed class Fails : IVfsLifecycleHook

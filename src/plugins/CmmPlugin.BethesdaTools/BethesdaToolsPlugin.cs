@@ -25,6 +25,12 @@ public class BethesdaToolsPlugin : ICmmPlugin
         var tab = new PluginsInspectorTab(vm);
         var hook = new BethesdaLaunchHook(context.State, detector, paths, looseFiles);
 
+        context.ProfileData.Gathering += profile =>
+        {
+            var (_, file) = orders.Find(context.State.GameExecutablePath, context.State.DataFolderPath,
+                                        context.State.ActiveMods);
+            if (file != null) orders.BringUpToDate(file, profile);
+        };
         context.State.ProfileChanged += _ => vm.Refresh();
         context.State.ModInstalled += (_, _) => vm.Refresh();
 

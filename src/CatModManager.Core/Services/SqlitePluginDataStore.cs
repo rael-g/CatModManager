@@ -1,15 +1,30 @@
+using System;
 using System.Collections.Generic;
 using System.Text.Json;
 using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Services;
 
-public sealed class SqlitePluginDataStore(AppDatabase database) : IPluginDataStore
+public sealed class SqlitePluginDataStore(AppDatabase database, ILogService log) : IPluginDataStore
 {
-    public IPluginProfileData For(string pluginId) => new OfPlugin(database, pluginId);
+    private readonly List<OfPlugin> _handedOut = [];
+
+    public IPluginProfileData For(string pluginId)
+    {
+        var data = new OfPlugin(database, pluginId);
+        _handedOut.Add(data);
+        return data;
+    }
+
+    public void Gather(long profileId)
+    {
+        foreach (var data in _handedOut) data.Gather(profileId, log);
+    }
 
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> AllOf(long profileId)
     {
+        Gather(profileId);
+
         using var conn = database.Open();
         using var cmd  = conn.CreateCommand();
         cmd.CommandText = "SELECT plugin_id, key, value FROM plugin_profile_data WHERE profile_id = @p";
@@ -28,6 +43,20 @@ public sealed class SqlitePluginDataStore(AppDatabase database) : IPluginDataSto
 
     private sealed class OfPlugin(AppDatabase database, string pluginId) : IPluginProfileData
     {
+        public event Action<long>? Gathering;
+
+        public void Gather(long profileId, ILogService log)
+        {
+            foreach (var handler in Delegate.EnumerateInvocationList(Gathering))
+            {
+                try { handler(profileId); }
+                catch (Exception ex)
+                {
+                    log.LogError($"Plugin '{pluginId}' could not bring its profile data up to date", ex);
+                }
+            }
+        }
+
         public T Get<T>(long profileId, string key) where T : class, new()
         {
             using var conn = database.Open();

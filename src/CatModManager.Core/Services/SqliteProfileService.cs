@@ -21,9 +21,20 @@ public class SqliteProfileService : IProfileService
 {
     private readonly AppDatabase _db;
 
-    public SqliteProfileService(AppDatabase db) => _db = db;
+    private readonly IPluginDataStore? _pluginData;
 
-    public Task<long> SaveProfileAsync(Profile profile) => Task.Run(() => Save(profile));
+    public SqliteProfileService(AppDatabase db, IPluginDataStore? pluginData = null)
+    {
+        _db = db;
+        _pluginData = pluginData;
+    }
+
+    public Task<long> SaveProfileAsync(Profile profile)
+    {
+        if (profile.Id == 0 && profile.CopiedFrom != 0) _pluginData?.Gather(profile.CopiedFrom);
+
+        return Task.Run(() => Save(profile));
+    }
 
     public Task<Profile?> LoadProfileAsync(long profileId) => Task.Run(() => Load(profileId));
 

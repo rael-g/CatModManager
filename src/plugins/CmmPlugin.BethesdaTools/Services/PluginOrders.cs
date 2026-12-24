@@ -57,6 +57,9 @@ public sealed class PluginOrders(
         return (game, new PluginsFile(path, game.UsesStarFormat, installed, files.Unmanaged(data, state.AllMods)));
     }
 
+    /// <summary>Takes back into the profile what its plugins.txt has, when it is the owner.</summary>
+    public void BringUpToDate(PluginsFile file, long profileId) => Current(file, profileId);
+
     /// <summary>The installed plugins of the profile, in its order.</summary>
     public List<PluginState> Show(PluginsFile file, long profileId) =>
         Installed(file, Current(file, profileId));

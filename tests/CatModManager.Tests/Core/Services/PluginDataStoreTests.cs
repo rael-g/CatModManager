@@ -18,8 +18,8 @@ public sealed class PluginDataStoreTests : IDisposable
     public PluginDataStoreTests()
     {
         var database = new AppDatabase(new TempPathService(_root));
-        _store = new SqlitePluginDataStore(database);
-        _profiles = new SqliteProfileService(database);
+        _store = new SqlitePluginDataStore(database, new MockLogService());
+        _profiles = new SqliteProfileService(database, _store);
     }
 
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
@@ -66,6 +66,21 @@ public sealed class PluginDataStoreTests : IDisposable
         _store.For("a").Set(one, "k", new Value { Text = "later" });
 
         Assert.Equal("x", _store.For("a").Get<Value>(copy, "k").Text);
+    }
+
+    [Fact]
+    public async Task APluginBringsItsDataUpToDateBeforeACopyOrAListingAndOneThatThrowsStopsNeither()
+    {
+        long one = await ProfileAsync("One");
+        _store.For("broken").Gathering += _ => throw new InvalidOperationException("no");
+        var data = _store.For("a");
+        int asked = 0;
+        data.Gathering += profile => data.Set(profile, "k", new Value { Text = $"{++asked}" });
+
+        long copy = await _profiles.SaveProfileAsync(new Profile { Name = "Copy", CopiedFrom = one });
+
+        Assert.Equal("1", data.Get<Value>(copy, "k").Text);
+        Assert.Equal("""{"Text":"2"}""", _store.AllOf(one)["a"]["k"]);
     }
 
     [Fact]

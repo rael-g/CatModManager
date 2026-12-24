@@ -37,6 +37,7 @@ internal sealed class CycleRig
     public LogService Log { get; }
     public SqliteFileDecisionMemory Decisions { get; }
     public SqliteProfileService Profiles { get; }
+    public SqlitePluginDataStore PluginData { get; }
     public SqliteGameService Games => new(_database);
     public SqliteOverwriteRegistry Overwrites => new(_database);
     public VfsOrchestrationService Vfs { get; }
@@ -56,7 +57,8 @@ internal sealed class CycleRig
         _database = new AppDatabase(new Support.TempPathService(Path.Combine(root, "app")));
         Log = new LogService(Path.Combine(root, "cmm.log"));
         Decisions = new SqliteFileDecisionMemory(_database);
-        Profiles = new SqliteProfileService(_database);
+        PluginData = new SqlitePluginDataStore(_database, Log);
+        Profiles = new SqliteProfileService(_database, PluginData);
         var store = new SqliteHardlinkStateStore(_database);
         Vfs = new VfsOrchestrationService(
             new SimpleConflictResolver(Log),
