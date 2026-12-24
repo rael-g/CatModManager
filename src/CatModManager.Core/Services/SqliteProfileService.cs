@@ -124,6 +124,11 @@ public class SqliteProfileService : IProfileService
                 ("@g", (object?)profile.GameId ?? DBNull.Value), ("@name", profile.Name));
 
             profile.Id = Db.ScalarLong(conn, tx, "SELECT last_insert_rowid()");
+
+            Db.Execute(conn, tx, """
+                INSERT INTO plugin_profile_data (profile_id, plugin_id, key, value)
+                SELECT @id, plugin_id, key, value FROM plugin_profile_data WHERE profile_id = @from
+                """, ("@id", profile.Id), ("@from", profile.CopiedFrom));
         }
         else if (Db.Execute(conn, tx, "UPDATE profiles SET game_id = @g, name = @name WHERE id = @id",
                      ("@id", profile.Id), ("@g", (object?)profile.GameId ?? DBNull.Value),

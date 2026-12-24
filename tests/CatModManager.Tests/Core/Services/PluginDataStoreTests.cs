@@ -57,6 +57,18 @@ public sealed class PluginDataStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task ANewProfileCopiedFromAnotherStartsWithItsData()
+    {
+        long one = await ProfileAsync("One");
+        _store.For("a").Set(one, "k", new Value { Text = "x" });
+
+        long copy = await _profiles.SaveProfileAsync(new Profile { Name = "Copy", CopiedFrom = one });
+        _store.For("a").Set(one, "k", new Value { Text = "later" });
+
+        Assert.Equal("x", _store.For("a").Get<Value>(copy, "k").Text);
+    }
+
+    [Fact]
     public async Task EverythingOfAProfileIsListedByPluginAndGoesWithIt()
     {
         long one = await ProfileAsync("One");
