@@ -122,13 +122,14 @@ public sealed class ImportRunner
         var ids = imports.Select(i => i.Id).ToHashSet();
         _downloads.Discard(w => !ids.Contains(w.ImportId));
 
+        var pass = new Pass(_downloads.Wanted);
         foreach (var import in imports)
         {
             if (await _games.LoadGameAsync(import.GameId) is not { } game) continue;
 
             var mods = import.Mods.ToList();
             for (var i = 0; i < mods.Count; i++)
-                if (!mods[i].Done) mods[i] = await ModAsync(import, game, mods, i, mayAsk);
+                if (!mods[i].Done) mods[i] = await ModAsync(pass, import, game, mods, i, mayAsk);
 
             if (mods.All(m => m.Done))
             {
@@ -138,18 +139,43 @@ public sealed class ImportRunner
         }
     }
 
+    /// <summary>What a pass reads once, however many mods it goes through.</summary>
+    private sealed class Pass(IReadOnlyList<WantedItem> wanted)
+    {
+        private readonly Dictionary<(long, int, int), WantedItem> _items = wanted
+            .SelectMany(item => item.Wants, (item, want) => (Key: (want.ImportId, want.Mod, want.Part), item))
+            .GroupBy(pair => pair.Key)
+            .ToDictionary(g => g.Key, g => g.First().item);
+
+        /// <summary>The mods of each game, once one had to be looked for.</summary>
+        public Dictionary<long, List<GameMod>> Mods { get; } = [];
+
+        public WantedItem? Item(ImportWant want) => _items.GetValueOrDefault((want.ImportId, want.Mod, want.Part));
+    }
+
+    private async Task<List<GameMod>> ModsAsync(Pass pass, long gameId)
+    {
+        if (pass.Mods.TryGetValue(gameId, out var mods)) return mods;
+
+        var data = await _recorder.LoadAllAsync(gameId);
+        return pass.Mods[gameId] = _recorder.ModsOf(gameId)
+            .Select(m => new GameMod(m.Id, m.Name, m.Version,
+                RecipeInstallData.ToEntries(data.GetValueOrDefault(m.Folder) ?? []), m.Folder))
+            .ToList();
+    }
+
     private async Task<StoredImportMod> ModAsync(
-        StoredImport import, Game game, IReadOnlyList<StoredImportMod> mods, int index,
+        Pass pass, StoredImport import, Game game, IReadOnlyList<StoredImportMod> mods, int index,
         IReadOnlyList<ImportWant> mayAsk)
     {
         var mod = mods[index];
-        if (mod.Folder == null) mod = await TakenFromTheGameAsync(import, game, mods, mod);
+        if (mod.Folder == null) mod = await TakenFromTheGameAsync(pass, import, game, mods, mod);
 
         if (mod.Mod.OfTheGame)
         {
             if (Directory.Exists(mod.Folder)) await PlaceAsync(import, mods, mod);
             else _log.Log($"'{mod.Mod.Name}' left the game before the import could enable it.");
-            return Finish(import, mod);
+            return Finish(pass, import, mod);
         }
 
         var waiting = new Dictionary<int, string>();
@@ -157,7 +183,7 @@ public sealed class ImportRunner
         {
             var part = mod.Mod.Parts[k];
             var want = Want(import, mod, k);
-            var item = Item(want);
+            var item = pass.Item(want);
             var path = new[] { part.Path, item?.FilePath }.FirstOrDefault(p => p != null && File.Exists(p));
 
             if (path == null)
@@ -203,29 +229,26 @@ public sealed class ImportRunner
             var reached = 0;
             try
             {
-                mod = await InstallAsync(import, game, mod, k => reached = k);
+                mod = await InstallAsync(pass, import, game, mod, k => reached = k);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 waiting[reached] = Failed(mod, ex);
-                mod = _store.LoadAll().First(i => i.Id == import.Id).Mods.First(m => m.Position == mod.Position);
             }
         }
 
         if (waiting.Count > 0)
         {
-            Tell(game, import, mod, waiting);
+            Tell(pass, game, import, mod, waiting);
             return mod;
         }
 
         await PlaceAsync(import, mods, mod);
-        return Finish(import, mod);
+        return Finish(pass, import, mod);
     }
 
     private static ImportWant Want(StoredImport import, StoredImportMod mod, int k) =>
         new(import.Id, mod.Position, k, mod.Mod.Parts.ElementAtOrDefault(k)?.Entry.Page?.Url);
-
-    private WantedItem? Item(ImportWant want) => _downloads.Wanted.FirstOrDefault(w => w.Wants.Any(want.IsFor));
 
     private string Failed(StoredImportMod mod, Exception ex)
     {
@@ -234,7 +257,7 @@ public sealed class ImportRunner
     }
 
     /// <summary>Says on the item of each package that is here why its mod is not yet in the game.</summary>
-    private void Tell(Game game, StoredImport import, StoredImportMod mod, IReadOnlyDictionary<int, string> waiting)
+    private void Tell(Pass pass, Game game, StoredImport import, StoredImportMod mod, IReadOnlyDictionary<int, string> waiting)
     {
         for (var k = 0; k < mod.Mod.Parts.Count; k++)
         {
@@ -242,7 +265,7 @@ public sealed class ImportRunner
             if (part.Path == null || !File.Exists(part.Path)) continue;
 
             var want = Want(import, mod, k);
-            var item = Item(want);
+            var item = pass.Item(want);
             var why = waiting.GetValueOrDefault(k);
             if (item == null && why == null) continue;
 
@@ -258,12 +281,12 @@ public sealed class ImportRunner
         return joined.Length == 0 ? null : joined;
     }
 
-    private StoredImportMod Finish(StoredImport import, StoredImportMod mod)
+    private StoredImportMod Finish(Pass pass, StoredImport import, StoredImportMod mod)
     {
         for (var k = 0; k < mod.Mod.Parts.Count; k++)
         {
             var want = Want(import, mod, k);
-            if (Item(want) is not { } item) continue;
+            if (pass.Item(want) is not { } item) continue;
 
             var part = mod.Mod.Parts[k];
             _downloads.Settle(item.Id, want, Join(part.Differs ? NotTheFile : null, part.Answer?.Note));
@@ -276,15 +299,12 @@ public sealed class ImportRunner
 
     /// <summary>Another import may have installed the same mod since this one was planned.</summary>
     private async Task<StoredImportMod> TakenFromTheGameAsync(
-        StoredImport import, Game game, IReadOnlyList<StoredImportMod> mods, StoredImportMod mod)
+        Pass pass, StoredImport import, Game game, IReadOnlyList<StoredImportMod> mods, StoredImportMod mod)
     {
         if (mod.Mod.OfTheGame) return mod;
 
         var mine = mods.Select(m => m.Folder).OfType<string>().ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var had = new List<GameMod>();
-        foreach (var each in _recorder.ModsOf(game.Id).Where(m => !mine.Contains(m.Folder)))
-            had.Add(new GameMod(each.Id, each.Name, each.Version,
-                RecipeInstallData.ToEntries(await _recorder.LoadAsync(game.Id, each.Folder)), each.Folder));
+        var had = (await ModsAsync(pass, game.Id)).Where(m => !mine.Contains(m.Folder)).ToList();
 
         var wanted = new RecipeMod
         {
@@ -297,7 +317,7 @@ public sealed class ImportRunner
         foreach (var k in Enumerable.Range(0, mod.Mod.Parts.Count))
         {
             var want = Want(import, mod, k);
-            if (Item(want) is { } item) _downloads.Settle(item.Id, want);
+            if (pass.Item(want) is { } item) _downloads.Settle(item.Id, want);
         }
 
         mod = mod with { Folder = same.Folder, Mod = mod.Mod with { OfTheGame = true, Parts = [] } };
@@ -368,7 +388,7 @@ public sealed class ImportRunner
     /// them is in it.
     /// </summary>
     private async Task<StoredImportMod> InstallAsync(
-        StoredImport import, Game game, StoredImportMod mod, Action<int> reached)
+        Pass pass, StoredImport import, Game game, StoredImportMod mod, Action<int> reached)
     {
         Directory.CreateDirectory(game.ModsFolderPath);
 
@@ -410,6 +430,13 @@ public sealed class ImportRunner
                 Result = part.Copied,
                 Choices = part.Answer!.Choices,
             }, join: k > 0);
+        }
+
+        if (pass.Mods.TryGetValue(game.Id, out var had))
+        {
+            var data = await _recorder.LoadAsync(game.Id, mod.Folder!);
+            had.Add(new GameMod(-had.Count - 1, mod.Mod.Name, mod.Mod.Version,
+                RecipeInstallData.ToEntries(data), mod.Folder!));
         }
 
         return mod;

@@ -21,12 +21,11 @@ public sealed class ImportTargets(
     {
         var support = supports.GetSupportById(game.GameSupportId);
 
-        var mods = new List<GameMod>();
-        foreach (var mod in installData.ModsOf(game.Id))
-        {
-            var data = await installData.LoadAsync(game.Id, mod.Folder);
-            mods.Add(new GameMod(mod.Id, mod.Name, mod.Version, RecipeInstallData.ToEntries(data), mod.Folder));
-        }
+        var data = await installData.LoadAllAsync(game.Id);
+        var mods = installData.ModsOf(game.Id)
+            .Select(mod => new GameMod(mod.Id, mod.Name, mod.Version,
+                RecipeInstallData.ToEntries(data.GetValueOrDefault(mod.Folder) ?? []), mod.Folder))
+            .ToList();
 
         return new ImportTarget
         {

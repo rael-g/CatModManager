@@ -28,6 +28,7 @@ public sealed class ImportRunnerTests : IDisposable
     private readonly SqliteInstallDataStore _installData;
     private readonly SqlitePluginDataStore _pluginData;
     private readonly FakeSource _source = new();
+    private readonly CountedReads _reads;
     private readonly Host _host;
     private readonly Game _game;
     private DownloadService _downloads = null!;
@@ -42,6 +43,7 @@ public sealed class ImportRunnerTests : IDisposable
         _profiles = new SqliteProfileService(_database);
         _installData = new SqliteInstallDataStore(_database);
         _pluginData = new SqlitePluginDataStore(_database, new MockLogService());
+        _reads = new CountedReads(_installData);
         _host = new Host(_profiles);
         _game = new Game
         {
@@ -73,7 +75,7 @@ public sealed class ImportRunnerTests : IDisposable
         var store = new ImportStore(_database);
         _runner = new ImportRunner(store, _downloads, _games,
             new ModManagementService(new PhysicalFileService(), log, extractor),
-            new InstallDataRecorder(_installData, new PackageHasher(_database)), _profiles, extractor, _host, log);
+            new InstallDataRecorder(_reads, new PackageHasher(_database)), _profiles, extractor, _host, log);
         _importer = new Importer(_games, _profiles, _pluginData, new SqliteOverwriteRegistry(_database), store,
             _runner, log);
     }
@@ -484,6 +486,46 @@ public sealed class ImportRunnerTests : IDisposable
 
         Assert.Equal("m", await Enabled(profile));
         Assert.Equal(("other.txt", "m.txt"), (Installed("other"), Installed("m")));
+    }
+
+    [Fact]
+    public async Task APassReadsTheInstallDataOfTheGameOnce()
+    {
+        var here = Package("here", _game.DownloadsFolderPath);
+        await Import("first", Mod("here", here.Entry));
+        await Import("second", Mod("a", Package("a").Entry), Mod("b", Package("b").Entry), Mod("c", Package("c").Entry));
+        (_reads.OfOne, _reads.OfAll) = (0, 0);
+
+        await _runner.AdvanceAsync();
+
+        Assert.Equal((0, 1), (_reads.OfOne, _reads.OfAll));
+    }
+
+    private sealed class CountedReads(IInstallDataStore store) : IInstallDataStore
+    {
+        public int OfOne { get; set; }
+        public int OfAll { get; set; }
+
+        public Task<IReadOnlyList<InstallData>> LoadAsync(long gameId, string modRootPath)
+        {
+            OfOne++;
+            return store.LoadAsync(gameId, modRootPath);
+        }
+
+        public Task<IReadOnlyDictionary<string, IReadOnlyList<InstallData>>> LoadAllAsync(long gameId)
+        {
+            OfAll++;
+            return store.LoadAllAsync(gameId);
+        }
+
+        public Task SaveAsync(long gameId, Mod mod, InstallData data) => store.SaveAsync(gameId, mod, data);
+        public Task AppendAsync(long gameId, Mod mod, InstallData data) => store.AppendAsync(gameId, mod, data);
+        public IReadOnlyList<StoredMod> ModsOf(long gameId) => store.ModsOf(gameId);
+        public IReadOnlyList<InstalledOrigin> OriginsOf(string source) => store.OriginsOf(source);
+        public Task AdoptAsync(IReadOnlyList<AdoptedOrigin> origins) => store.AdoptAsync(origins);
+        public IReadOnlyList<OwedPackage> PackagesWithoutHashes() => store.PackagesWithoutHashes();
+        public Task SetPackageAsync(long modId, int position, InstallPackage package) =>
+            store.SetPackageAsync(modId, position, package);
     }
 
     private sealed class Host(IProfileService profiles) : IImportHost

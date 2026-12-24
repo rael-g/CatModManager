@@ -21,6 +21,9 @@ public interface IInstallDataStore
     Task AppendAsync(long gameId, Mod mod, InstallData data);
 
     /// <summary>The data of each package of the mod, in the order they were installed.</summary>
+    /// <summary>What every mod of the game was installed from, by its folder, in one read.</summary>
+    Task<IReadOnlyDictionary<string, IReadOnlyList<InstallData>>> LoadAllAsync(long gameId);
+
     Task<IReadOnlyList<InstallData>> LoadAsync(long gameId, string modRootPath);
 
     /// <summary>Every mod of the game but the capture folders, which belong to a profile.</summary>

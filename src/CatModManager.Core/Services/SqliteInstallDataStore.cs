@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
@@ -56,40 +57,59 @@ public sealed class SqliteInstallDataStore : IInstallDataStore
         tx.Commit();
     });
 
+    private const string Rows = """
+        SELECT r.package_name, r.package_size, r.package_sha256, r.package_md5,
+               r.source, r.reference, r.result, r.installer, r.choices, r.files, r.installed_at, m.mod_root_path
+        FROM mod_install_data r JOIN game_mods m ON m.id = r.game_mod_id
+        WHERE m.game_id = @g
+        """;
+
+    private const int FolderColumn = 11;
+
     public Task<IReadOnlyList<InstallData>> LoadAsync(long gameId, string modRootPath) => Task.Run(() =>
     {
         using var conn = _db.Open();
         using var cmd  = conn.CreateCommand();
-        cmd.CommandText = """
-            SELECT r.package_name, r.package_size, r.package_sha256, r.package_md5,
-                   r.source, r.reference, r.result, r.installer, r.choices, r.files, r.installed_at
-            FROM mod_install_data r JOIN game_mods m ON m.id = r.game_mod_id
-            WHERE m.game_id = @g AND m.mod_root_path = @path
-            ORDER BY r.position
-            """;
+        cmd.CommandText = Rows + " AND m.mod_root_path = @path ORDER BY r.position";
         cmd.Parameters.AddWithValue("@g", gameId);
         cmd.Parameters.AddWithValue("@path", modRootPath);
         using var reader = cmd.ExecuteReader();
 
         var packages = new List<InstallData>();
-        while (reader.Read())
-            packages.Add(new InstallData
-            {
-                Package = Text(reader, 0) is { } file
-                    ? new InstallPackage(file, reader.IsDBNull(1) ? null : reader.GetInt64(1), Text(reader, 2), Text(reader, 3))
-                    : null,
-                Origin = Text(reader, 4) is { } source && Text(reader, 5) is { } reference
-                    ? new ModOrigin(source, reference)
-                    : null,
-                Result = Text(reader, 6) is { } result ? JsonSerializer.Deserialize<List<FileMove>>(result) : null,
-                Choices = Text(reader, 7) is { } installer && Text(reader, 8) is { } data
-                    ? new InstallerChoices(installer, data)
-                    : null,
-                Files = Text(reader, 9) is { } files ? JsonSerializer.Deserialize<List<InstalledFile>>(files) : null,
-                InstalledAt = reader.IsDBNull(10) ? null : DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(10)),
-            });
+        while (reader.Read()) packages.Add(Read(reader));
         return (IReadOnlyList<InstallData>)packages;
     });
+
+    public Task<IReadOnlyDictionary<string, IReadOnlyList<InstallData>>> LoadAllAsync(long gameId) => Task.Run(() =>
+    {
+        using var conn = _db.Open();
+        using var cmd  = conn.CreateCommand();
+        cmd.CommandText = Rows + " ORDER BY m.id, r.position";
+        cmd.Parameters.AddWithValue("@g", gameId);
+        using var reader = cmd.ExecuteReader();
+
+        var rows = new List<(string Folder, InstallData Data)>();
+        while (reader.Read()) rows.Add((reader.GetString(FolderColumn), Read(reader)));
+
+        return (IReadOnlyDictionary<string, IReadOnlyList<InstallData>>)rows.GroupBy(r => r.Folder)
+            .ToDictionary(g => g.Key, g => (IReadOnlyList<InstallData>)g.Select(r => r.Data).ToList());
+    });
+
+    private static InstallData Read(SqliteDataReader reader) => new()
+    {
+        Package = Text(reader, 0) is { } file
+            ? new InstallPackage(file, reader.IsDBNull(1) ? null : reader.GetInt64(1), Text(reader, 2), Text(reader, 3))
+            : null,
+        Origin = Text(reader, 4) is { } source && Text(reader, 5) is { } reference
+            ? new ModOrigin(source, reference)
+            : null,
+        Result = Text(reader, 6) is { } result ? JsonSerializer.Deserialize<List<FileMove>>(result) : null,
+        Choices = Text(reader, 7) is { } installer && Text(reader, 8) is { } data
+            ? new InstallerChoices(installer, data)
+            : null,
+        Files = Text(reader, 9) is { } files ? JsonSerializer.Deserialize<List<InstalledFile>>(files) : null,
+        InstalledAt = reader.IsDBNull(10) ? null : DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(10)),
+    };
 
     public IReadOnlyList<StoredMod> ModsOf(long gameId)
     {
