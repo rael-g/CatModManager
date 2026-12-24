@@ -2,9 +2,11 @@ namespace CatModManager.PluginSdk;
 
 /// <summary>
 /// One mod an installer produces from an archive. A null <paramref name="Name"/> takes the name the
-/// core suggests for the archive; a null <paramref name="MountPointId"/> takes the game's default.
+/// core suggests for the archive; a null <paramref name="MountPointId"/> takes the game's default;
+/// <paramref name="Choices"/> are this part's own, when they differ from the result's.
 /// </summary>
-public sealed record InstalledPart(string? Name, FileMapping FileMapping, string? MountPointId = null);
+public sealed record InstalledPart(string? Name, FileMapping FileMapping, string? MountPointId = null,
+    string? Choices = null);
 
 public class InstallResult
 {
@@ -16,6 +18,9 @@ public class InstallResult
     /// does not undo another.
     /// </summary>
     public IReadOnlyList<InstalledPart> Parts { get; init; } = [];
+
+    /// <summary>What was chosen, in the installer's own format, or null when nothing was.</summary>
+    public string? Choices { get; init; }
 
     /// <summary>One mod, named and mounted by the core's defaults.</summary>
     public static InstallResult Success(FileMapping fileMapping) =>

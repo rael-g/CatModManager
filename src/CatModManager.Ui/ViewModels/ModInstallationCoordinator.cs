@@ -174,7 +174,8 @@ public partial class ModInstallationCoordinator : ObservableObject
     {
         string sourcePath = request.Path;
         var ctx = new SimpleInstallContext(_gameConfigProvider().ModsFolderPath!,
-            new LogServiceAdapter(_logService), request.FomodPreset);
+            new LogServiceAdapter(_logService),
+            request.Choices is { } chosen && chosen.Installer == installer.Name ? chosen.Data : null);
 
         InstallResult? result;
         try { result = await installer.InstallAsync(sourcePath, ctx); }
@@ -393,9 +394,9 @@ public partial class ModInstallationCoordinator : ObservableObject
         public string TargetFolder { get; }
         public string DestinationFolder => TargetFolder;
         public IPluginLogger Log { get; }
-        public FomodPreset? FomodPreset { get; }
-        public SimpleInstallContext(string target, IPluginLogger log, FomodPreset? preset) 
-        { TargetFolder = target; Log = log; FomodPreset = preset; }
+        public string? Choices { get; }
+        public SimpleInstallContext(string target, IPluginLogger log, string? choices) 
+        { TargetFolder = target; Log = log; Choices = choices; }
     }
 
     private class LogServiceAdapter(ILogService log) : IPluginLogger

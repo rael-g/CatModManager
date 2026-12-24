@@ -182,8 +182,9 @@ public class NexusDownloadSourceTests : IDisposable
         Assert.Equal(
             [("skyrimspecialedition/mods/101/files/201", "Shield Page", "1.1"), (Sword, "Sword Page", "2.0")],
             expands.Requests.Select(r => (r.Reference, r.Name, r.Version)));
-        Assert.Equal("O", expands.Requests[0].FomodPreset!.Steps[0].Groups[0].Options[0].Name);
-        Assert.Null(expands.Requests[1].FomodPreset);
+        var chosen = FomodPreset.Parse(expands.Requests[0].Choices!.Data)!;
+        Assert.Equal("O", chosen.Steps[0].Groups[0].Options[0].Name);
+        Assert.Null(expands.Requests[1].Choices);
 
         PaidAccount();
         var restarted = new NexusDownloadSource(_api, _tracking, new SilentLogger(), _told.Add);

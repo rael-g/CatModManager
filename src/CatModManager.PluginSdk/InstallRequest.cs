@@ -4,7 +4,8 @@ namespace CatModManager.PluginSdk;
 /// <param name="Path">The archive or folder to install.</param>
 public sealed record InstallRequest(string Path)
 {
-    public FomodPreset? FomodPreset { get; init; }
+    /// <summary>Reaches only the installer it names.</summary>
+    public InstallerChoices? Choices { get; init; }
 
     /// <summary>The folder of the mod to update. Null makes a new mod.</summary>
     public string? FolderToUpdate { get; init; }

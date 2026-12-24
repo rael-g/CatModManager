@@ -61,17 +61,17 @@ public sealed class TwoInstallsInARowTests : IDisposable
     {
         var existing = new Mod("Old", "/old.zip", 1) { ModRootPath = Path.Combine(_root, "Old") };
         _library.InsertNewMod(existing);
-        var first = new FomodPreset();
-        var second = new FomodPreset();
+        var first = new InstallerChoices("recording", "first");
+        var second = new InstallerChoices("recording", "second");
 
-        _state.RequestInstallMod(new InstallRequest(Archive("a")) { Name = "First", FomodPreset = first, Version = "2.0" });
+        _state.RequestInstallMod(new InstallRequest(Archive("a")) { Name = "First", Choices = first, Version = "2.0" });
         _state.RequestInstallMod(new InstallRequest(Archive("b"))
         {
-            Name = "Second", FomodPreset = second, FolderToUpdate = existing.ModRootPath, Group = "Armour",
+            Name = "Second", Choices = second, FolderToUpdate = existing.ModRootPath, Group = "Armour",
         });
         foreach (var order in _asked) await _coordinator.InstallAsync(order);
 
-        Assert.Equal([first, second], _recorder.Presets);
+        Assert.Equal([first.Data, second.Data], _recorder.Choices);
         Assert.Equal([("a.zip", "First", null), ("b.zip", "Second", existing.ModRootPath)], _installed);
         Assert.Equal("2.0", _library.AllMods.Single(m => m.Name == "First").Version);
         Assert.Equal("Armour", existing.Group);
@@ -88,6 +88,14 @@ public sealed class TwoInstallsInARowTests : IDisposable
         Assert.Equal(("Known", "3.1", "Armour"), (mod.Name, mod.Version, mod.Group));
     }
 
+    [AvaloniaFact]
+    public async Task AnInstallerDoesNotReceiveTheChoicesOfAnother()
+    {
+        await _coordinator.InstallAsync(new InstallRequest(Archive("d")) { Choices = new("another", "not yours") });
+
+        Assert.Equal([null], _recorder.Choices);
+    }
+
     private string Archive(string name) => TestArchive.At(Path.Combine(_root, name + ".zip"));
 
     public void Dispose()
@@ -97,13 +105,15 @@ public sealed class TwoInstallsInARowTests : IDisposable
 
     private sealed class RecordingInstaller : IModInstaller
     {
-        public List<FomodPreset?> Presets { get; } = [];
+        public List<string?> Choices { get; } = [];
+
+        public string Name => "recording";
 
         public bool CanInstall(string archivePath) => true;
 
         public Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx)
         {
-            Presets.Add(ctx.FomodPreset);
+            Choices.Add(ctx.Choices);
             return Task.FromResult(InstallResult.Success(new FileMapping([])));
         }
     }

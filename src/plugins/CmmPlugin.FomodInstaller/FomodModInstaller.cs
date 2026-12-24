@@ -40,6 +40,8 @@ public class FomodModInstaller : IModInstaller
     private IArchiveExtractor ExtractorFor(string sourcePath) =>
         System.IO.Directory.Exists(sourcePath) ? new FolderArchiveExtractor() : _extractor;
 
+    public string Name => FomodPreset.Installer;
+
     public bool CanInstall(string archivePath) => FomodParser.IsFomod(archivePath, ExtractorFor(archivePath));
 
     public async Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx)
@@ -60,10 +62,10 @@ public class FomodModInstaller : IModInstaller
         var config = package.Config;
 
         FomodWizardViewModel? preselected = null;
-        if (ctx.FomodPreset != null)
+        if (ctx.Choices is { } chosen && FomodPreset.Parse(chosen) is { } preset)
         {
             preselected = new FomodWizardViewModel(config);
-            if (preselected.ApplyPreset(ctx.FomodPreset))
+            if (preselected.ApplyPreset(preset))
             {
                 _log.Log($"[FOMOD] Auto-installing '{config.ModuleName}' using collection preset.");
                 return InstallResult.Success(ApplyWrapperPrefix(preselected.BuildFileMapping(), config.WrapperPrefix));

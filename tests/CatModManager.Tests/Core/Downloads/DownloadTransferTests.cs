@@ -193,10 +193,10 @@ public sealed class DownloadTransferTests : IDisposable
     [Fact]
     public async Task InstallHandsOverTheChoicesTheNameAndTheFolder()
     {
-        var choices = new FomodPreset();
+        var choices = new InstallerChoices("fake", "what was chosen");
         _source.Folder = "/mods/Old";
         _server.At("a").Release();
-        await _service.Enqueue([new DownloadRequest("fake", "a") { Name = "Mine", FomodPreset = choices }]);
+        await _service.Enqueue([new DownloadRequest("fake", "a") { Name = "Mine", Choices = choices }]);
         await _service.WhenIdle();
 
         await _service.Install(_service.Item("a").Id);
@@ -204,7 +204,7 @@ public sealed class DownloadTransferTests : IDisposable
         var request = Assert.Single(_host.Installed);
         Assert.Equal(("Mine", "1.0", "Armour", "/mods/Old"),
                      (request.Name, request.Version, request.Group, request.FolderToUpdate));
-        Assert.NotNull(request.FomodPreset);
+        Assert.Equal(choices, request.Choices);
         Assert.Equal("Mine", _service.Describe(request.Path)!.Name);
     }
 

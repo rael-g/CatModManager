@@ -287,7 +287,7 @@ public sealed class DownloadService : IDownloads
             var source = Source(entry.Record.Source);
             request = Describe(entry.Record) with
             {
-                FomodPreset = entry.Record.Fomod,
+                Choices = entry.Record.Choices,
                 FolderToUpdate = source?.InstalledFolder(entry.Record.Reference),
             };
         }
@@ -522,7 +522,7 @@ public sealed class DownloadService : IDownloads
         record.Name = request.Name ?? record.Name;
         record.Version = request.Version ?? record.Version;
         record.Group = request.Group ?? record.Group;
-        record.Fomod = request.FomodPreset ?? record.Fomod;
+        record.Choices = request.Choices ?? record.Choices;
     }
 
     private void Requeue(Entry entry)
@@ -920,7 +920,7 @@ public sealed class DownloadService : IDownloads
         Name = record.Name.Length == 0 ? null : record.Name,
         Version = record.Version,
         Group = record.Group,
-        FomodPreset = record.Fomod,
+        Choices = record.Choices,
         Grant = grant,
     };
 

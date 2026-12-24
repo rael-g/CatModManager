@@ -23,7 +23,7 @@ public sealed class DownloadRecord
 
     public DownloadState State     { get; set; }
     public string?       Message   { get; set; }
-    public FomodPreset?  Fomod     { get; set; }
+    public InstallerChoices? Choices { get; set; }
     public DateTime      AddedAt   { get; set; }
 }
 

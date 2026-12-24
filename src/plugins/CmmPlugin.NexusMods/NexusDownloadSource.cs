@@ -152,7 +152,7 @@ internal sealed class NexusDownloadSource : IDownloadSource
             {
                 Name = mod.Name.Length > 0 ? mod.Name : null,
                 Version = mod.Version.Length > 0 ? mod.Version : null,
-                FomodPreset = mod.FomodPreset
+                Choices = mod.FomodPreset?.ToChoices()
             }).ToList();
 
         return new DownloadAnswer.Expands(requests);
