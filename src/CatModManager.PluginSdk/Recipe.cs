@@ -52,6 +52,9 @@ public sealed record RecipeMod
     /// <summary>A position in <see cref="Recipe.MountPoints"/>, or null for the game's default.</summary>
     public int? MountPoint { get; init; }
 
+    /// <summary>What whoever made the list has to say about the mod, shown with it.</summary>
+    public string? Instructions { get; init; }
+
     /// <summary>Installed only when the user ticks it.</summary>
     public bool Optional { get; init; }
 

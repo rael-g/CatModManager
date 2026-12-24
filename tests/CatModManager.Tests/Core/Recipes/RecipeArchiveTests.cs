@@ -114,6 +114,7 @@ public sealed class RecipeArchiveTests : IDisposable
         { Json(Mod("{\"origin\":{\"source\":\"nexus\"}}")), "origin" },
         { Json(Mod("{\"page\":{\"url\":\"file:///etc/passwd\",\"text\":\"\"}}")), "web address" },
         { Json(Mod("{\"page\":{\"text\":\" \"}}")), "instructions" },
+        { Json("{\"name\":\"m\",\"version\":\"1\",\"instructions\":\"" + new string('a', 8193) + "\"}"), "too long" },
         { Json(Mod("{\"contents\":[{\"destination\":\"../x\",\"md5\":\"" + new string('a', 32) + "\"}]}")), "outside" },
         { Json(Mod("{\"contents\":[{\"destination\":\"x\"}]}")), "destination or hash" },
         { Json(Mod("{\"contents\":[],\"result\":[]}")), "two lists" },

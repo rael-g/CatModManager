@@ -69,6 +69,8 @@ internal static class RecipeRules
         Require(mod != null && IsText(mod.Name, MaxNameLength), "a mod has no name");
         var name = mod!.Name;
         Require(mod.Version != null && mod.Version.Length <= MaxNameLength, $"'{name}' has no version field");
+        Require(mod.Instructions == null || mod.Instructions.Length <= MaxTextLength,
+                $"the instructions of '{name}' are too long");
         Require(mod.Groups != null && mod.Groups.All(g => IsText(g, MaxNameLength)), $"a group of '{name}' is not valid");
         Require(mod.MountPoint == null || (mod.MountPoint >= 0 && mod.MountPoint < mountPoints),
                 $"'{name}' names a mount point the recipe does not have");
