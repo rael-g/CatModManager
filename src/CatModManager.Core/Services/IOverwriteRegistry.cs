@@ -29,4 +29,7 @@ public interface IOverwriteRegistry
     /// scan call it a capture folder again if the name is ever reused.
     /// </summary>
     Task ForgetAsync(long gameId, string folderPath);
+
+    /// <summary>Leaves the record of a folder <paramref name="profileId"/> owned without an owner.</summary>
+    Task DisownAsync(long profileId, string folderPath);
 }

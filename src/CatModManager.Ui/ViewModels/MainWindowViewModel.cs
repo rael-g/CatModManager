@@ -623,7 +623,12 @@ public partial class MainWindowViewModel : ObservableObject
 
         foreach (var folder in outside)
         {
-            await ForgetCaptureFolderAsync(folder, gameIds);
+            if ((listedElsewhere ??= await ListedByOtherProfilesAsync(profileId)).Contains(folder))
+            {
+                if (_overwrites != null) await _overwrites.DisownAsync(profileId, folder);
+            }
+            else await ForgetCaptureFolderAsync(folder, gameIds);
+
             _leftByDeletion.Add(("A capture folder was kept",
                 $"'{folder}' is outside the mods folder, so it was not deleted."));
         }

@@ -103,6 +103,21 @@ public sealed class DeleteProfileCapturesTests : IDisposable
         Assert.Contains(outside, app.StatusMessage);
     }
 
+    [AvaloniaFact]
+    public async Task AFolderOutsideTheModsFolderStaysListedByTheProfileThatAlsoListsIt()
+    {
+        var (rig, gone, stays) = await AGameAsync();
+        var outside = await AFolderAsync(
+            rig, "shared outside", owner: gone, Path.Combine(_root, "elsewhere"), gone, stays);
+
+        await DeleteAsync(rig, gone);
+
+        Assert.DoesNotContain(await rig.Profiles.ListProfilesAsync(CycleRig.GameId), p => p.Id == gone);
+        Assert.Contains(outside, (await rig.Profiles.LoadProfileAsync(stays))!.Mods.Select(m => m.ModRootPath));
+        Assert.Contains(outside, (await rig.Overwrites.LoadAsync(CycleRig.GameId)).Keys);
+        Assert.DoesNotContain(await rig.Overwrites.OwnersAsync(), o => o.Path == outside);
+    }
+
     private static int IndexOf(MainWindowViewModel app, string folder) =>
         app.Library.AllMods.IndexOf(app.Library.AllMods.Single(m => m.ModRootPath == folder));
 
