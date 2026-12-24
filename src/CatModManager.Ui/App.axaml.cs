@@ -80,6 +80,7 @@ public partial class App : Application
         session.StopDownloads           = downloads.Shutdown;
         session.SessionChanged         += () => _ = Logged(downloads.GamesChanged(), log);
         _ = Logged(OpenToLinks(vm, downloads), log);
+        _ = services.GetRequiredService<ModOrigins>().HashOwedPackagesAsync();
 
         void Receive(string link) => _ = Logged(downloads.ReceiveLink(link), log);
 
@@ -182,6 +183,8 @@ public partial class App : Application
         services.AddSingleton<PackageHasher>();
         services.AddSingleton<IModRecipeStore, SqliteModRecipeStore>();
         services.AddSingleton<RecipeRecorder>();
+        services.AddSingleton<ModOrigins>();
+        services.AddSingleton<IModOrigins>(sp => sp.GetRequiredService<ModOrigins>());
         services.AddSingleton<IDownloadStore>(sp => new SqliteDownloadStore(sp.GetRequiredService<AppDatabase>()));
         services.AddSingleton<IDownloadHost, UiDownloadHost>();
         services.AddSingleton<DownloadService>(sp => new DownloadService(
@@ -205,7 +208,8 @@ public partial class App : Application
             sp.GetRequiredService<IArchiveExtractor>(),
             sp.GetRequiredService<ICatPathService>(),
             sp.GetRequiredService<SettingsStores>(),
-            sp.GetRequiredService<IDownloads>()));
+            sp.GetRequiredService<IDownloads>(),
+            sp.GetRequiredService<IModOrigins>()));
 
         services.AddSingleton<NuGetPluginService>();
         services.AddSingleton<PluginBrowserViewModel>();

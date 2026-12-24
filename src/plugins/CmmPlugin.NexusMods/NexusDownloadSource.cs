@@ -16,17 +16,19 @@ internal sealed class NexusDownloadSource : IDownloadSource
     private const string Uncategorized = "Uncategorized";
 
     private readonly NexusApiService _api;
-    private readonly NexusModTrackingService _tracking;
+    private readonly NexusInstalled _installed;
+    private readonly Func<IReadOnlyList<ManagedGame>> _games;
     private readonly IPluginLogger _log;
     private readonly Action<string> _tell;
     private readonly NexusCollectionResolver _resolver;
     private readonly Func<object?> _statusView;
 
-    public NexusDownloadSource(NexusApiService api, NexusModTrackingService tracking,
-        IPluginLogger log, Action<string> tell, Func<object?>? statusView = null)
+    public NexusDownloadSource(NexusApiService api, NexusInstalled installed,
+        Func<IReadOnlyList<ManagedGame>> games, IPluginLogger log, Action<string> tell, Func<object?>? statusView = null)
     {
         _api = api;
-        _tracking = tracking;
+        _installed = installed;
+        _games = games;
         _log = log;
         _tell = tell;
         _resolver = new NexusCollectionResolver(api, log);
@@ -107,10 +109,13 @@ internal sealed class NexusDownloadSource : IDownloadSource
 
     public string? InstalledFolder(string reference)
     {
-        if (!NexusReference.TryMod(reference, out _, out var modId, out var fileId)) return null;
+        var open = _games().FirstOrDefault(g => g.IsOpen)?.Id;
 
-        var folder = _tracking.GetEntryByModIdAndFileId(modId, fileId)?.ModFolderPath;
-        return Directory.Exists(folder) ? folder : null;
+        return _installed.All()
+            .Where(m => string.Equals(m.Installed.Origin.Reference, reference, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(m => m.Installed.GameId == open)
+            .Select(m => m.Installed.ModFolder)
+            .FirstOrDefault(Directory.Exists);
     }
 
     public object? CreateStatusView() => _statusView();

@@ -10,24 +10,21 @@ namespace CatModManager.Tests.Plugins.NexusMods;
 
 /// <summary>
 /// The address of a mod's page is not in the mod: it is the game domain and the mod id that the
-/// tracking entry kept from the download. Without one there is no page to open, and offering the
+/// origin CMM keeps. Without one there is no page to open, and offering the
 /// action anyway would put a menu item there that can only fail.
 /// </summary>
 [Integration]
 public class OpenOnNexusTests : IDisposable
 {
     private readonly string _tempDir;
-    private readonly NexusDatabase _db;
-    private readonly NexusModTrackingService _tracking;
+    private readonly FakeModOrigins _origins = new();
     private readonly NexusOpenPageAction _action;
 
     public OpenOnNexusTests()
     {
         _tempDir = Path.Combine(Path.GetTempPath(), "CMM_NexusOpen_" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(_tempDir);
-        _db = new NexusDatabase(_tempDir);
-        _tracking = new NexusModTrackingService(_db);
-        _action = new NexusOpenPageAction(_tracking, new MockPluginLogger());
+        _action = new NexusOpenPageAction(new NexusInstalled(_origins), new MockPluginLogger());
     }
 
     public void Dispose()
@@ -45,7 +42,7 @@ public class OpenOnNexusTests : IDisposable
         var tracked   = new StubMod(Path.Combine(_tempDir, "Tracked"));
         var installed = new StubMod(Path.Combine(_tempDir, "ByHand"));
 
-        _tracking.Track(tracked.ModRootPath, 123, 456, "1.0", "skyrimspecialedition");
+        _origins.Add(tracked.ModRootPath, new ModOrigin("nexus", "skyrimspecialedition/mods/123/files/456"));
 
         Assert.True(_action.IsVisible([tracked]));
         Assert.False(_action.IsVisible([installed]));
@@ -59,7 +56,7 @@ public class OpenOnNexusTests : IDisposable
         var message = await _action.ExecuteAsync([new StubMod(Path.Combine(_tempDir, "ByHand"))]);
 
         Assert.NotNull(message);
-        Assert.Contains("No tracking entry", message);
+        Assert.Contains("did not come from Nexus", message);
     }
 
     private sealed class StubMod(string path) : IModInfo

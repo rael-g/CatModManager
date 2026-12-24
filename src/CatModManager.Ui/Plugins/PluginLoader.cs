@@ -26,6 +26,7 @@ public class PluginLoader
     private readonly ICatPathService    _pathService;
     private readonly SettingsStores     _settings;
     private readonly IDownloads         _downloads;
+    private readonly IModOrigins        _origins;
 
     private readonly List<ICmmPlugin> _loaded = new();
 
@@ -40,7 +41,8 @@ public class PluginLoader
         IArchiveExtractor  extractor,
         ICatPathService    pathService,
         SettingsStores     settings,
-        IDownloads         downloads)
+        IDownloads         downloads,
+        IModOrigins        origins)
     {
         _log             = log;
         _pluginLogger    = pluginLogger;
@@ -51,6 +53,7 @@ public class PluginLoader
         _pathService     = pathService;
         _settings        = settings;
         _downloads       = downloads;
+        _origins         = origins;
     }
 
     public void LoadFrom(string pluginsDirectory)
@@ -90,7 +93,7 @@ public class PluginLoader
                 if (Activator.CreateInstance(type) is ICmmPlugin plugin)
                 {
                     var context = new PluginContext(
-                        _pluginLogger, _events, _ui, _state, _extractor, _pathService, _settings.For(plugin.Id), _downloads);
+                        _pluginLogger, _events, _ui, _state, _extractor, _pathService, _settings.For(plugin.Id), _downloads, _origins);
 
                     var host = _ui as UiExtensionHost;
                     if (host != null) host.AttributingTo = plugin.Id;

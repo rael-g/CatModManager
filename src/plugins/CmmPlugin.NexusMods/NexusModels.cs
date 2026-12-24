@@ -228,17 +228,6 @@ public class NexusCollectionGame
     [JsonPropertyName("domainName")] public string DomainName { get; set; } = string.Empty;
 }
 
-public class NexusTrackEntry
-{
-    public string ModFolderPath { get; set; } = string.Empty;
-    public int ModId { get; set; }
-    public int FileId { get; set; }
-    public string Version { get; set; } = string.Empty;
-    public string GameDomain { get; set; } = string.Empty;
-    /// <summary>Original archive path that was downloaded, if this entry was created from a download.</summary>
-    public string? SourceArchivePath { get; set; }
-}
-
 public class NexusCategory
 {
     [JsonPropertyName("category_id")]

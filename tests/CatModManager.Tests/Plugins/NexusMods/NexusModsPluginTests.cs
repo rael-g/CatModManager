@@ -26,6 +26,7 @@ public class NexusModsPluginTests : IDisposable
         var context = Substitute.For<IPluginContext>();
         context.AppDataPath.Returns(_dir);
         context.Settings.Returns(new MemoryPluginSettings());
+        context.Origins.Returns(new FakeModOrigins());
 
         new NexusModsPlugin().Initialize(context);
 

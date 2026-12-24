@@ -29,15 +29,14 @@ public class NexusDownloadSourceTests : IDisposable
     private readonly RecordedNexus _nexus = new();
     private readonly List<string> _told = [];
     private readonly NexusApiService _api;
-    private readonly NexusModTrackingService _tracking;
+    private readonly FakeModOrigins _origins = new();
     private readonly NexusDownloadSource _source;
 
     public NexusDownloadSourceTests()
     {
         var database = new NexusDatabase(_dir);
         _api = new NexusApiService(database, new SilentLogger(), _nexus) { ApiKey = "test-key" };
-        _tracking = new NexusModTrackingService(database);
-        _source = new NexusDownloadSource(_api, _tracking, new SilentLogger(), _told.Add);
+        _source = Source();
 
         _nexus.Json("/v1/games/skyrimspecialedition/mods/100.json",
             """{ "name": "Sword Page", "version": "1.0", "category_id": 7 }""");
@@ -187,7 +186,7 @@ public class NexusDownloadSourceTests : IDisposable
         Assert.Null(expands.Requests[1].Choices);
 
         PaidAccount();
-        var restarted = new NexusDownloadSource(_api, _tracking, new SilentLogger(), _told.Add);
+        var restarted = Source();
         foreach (var source in new[] { _source, restarted })
         {
             var ready = Assert.IsType<DownloadAnswer.Ready>(
@@ -242,21 +241,21 @@ public class NexusDownloadSourceTests : IDisposable
     }
 
     [Fact]
-    public void ADownloadedFileIsTrackedAndItsModIsTheOneToUpdate()
+    public void TheModToUpdateIsTheInstalledOneOfTheSameFileTheOpenGameFirst()
     {
-        var archive = Path.Combine(_dir, "sword.7z");
-        NexusModsPlugin.TrackDownload(_tracking, new DownloadItem(1, 1, NexusDownloadSource.SourceId, Sword)
-        {
-            FilePath = archive, Version = "2.0"
-        });
         Assert.Null(_source.InstalledFolder(Sword));
-        var mod = Directory.CreateDirectory(Path.Combine(_dir, "Sword")).FullName;
+        var elsewhere = Directory.CreateDirectory(Path.Combine(_dir, "Other")).FullName;
+        var here = Directory.CreateDirectory(Path.Combine(_dir, "Sword")).FullName;
+        var origin = new ModOrigin(NexusDownloadSource.SourceId, Sword);
+        _origins.Add(elsewhere, origin, gameId: 2);
+        _origins.Add(Path.Combine(_dir, "Gone"), origin);
+        _origins.Add(here, origin);
 
-        _tracking.Track(mod, 100, 200, "2.0", "skyrimspecialedition");
-
-        Assert.Equal(mod, _source.InstalledFolder(Sword));
-        Assert.Equal(archive, _tracking.GetEntry(archive)!.SourceArchivePath);
+        Assert.Equal(here, _source.InstalledFolder(Sword));
     }
+
+    private NexusDownloadSource Source() => new(_api, new NexusInstalled(_origins),
+        () => [new ManagedGame(1, "Open", IsOpen: true)], new SilentLogger(), _told.Add);
 
     private sealed class RecordedNexus : HttpMessageHandler
     {
