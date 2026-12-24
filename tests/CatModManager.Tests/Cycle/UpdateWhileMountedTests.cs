@@ -61,7 +61,7 @@ public sealed class UpdateWhileMountedTests : IDisposable
         rig.Log.OnLog += entry => _lines.Add(entry.Text);
         await rig.CreateGameAsync();
         var database = new AppDatabase(new TempPathService(rig.AppData));
-        var deployed = new DeployedFiles(new SqliteHardlinkStateStore(database));
+        var deployed = new DeployedFiles(new SqliteHardlinkStateStore(database), new MockLogService());
         var app = await App.StartAsync(rig, management: new ModManagementService(
             new PhysicalFileService(), rig.Log, new LibArchiveExtractor(), deployed));
         app.Installer.InstallData =

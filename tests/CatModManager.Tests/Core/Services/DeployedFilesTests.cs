@@ -29,7 +29,7 @@ public sealed class DeployedFilesTests : IDisposable
 
         void Operate()
         {
-            using var writes = new DeployedFiles(store).Begin()!;
+            using var writes = new DeployedFiles(store, new MockLogService()).Begin()!;
             using (writes.Writing(first)) File.WriteAllText(first, "new");
             using (writes.Writing(second)) File.WriteAllText(second, "new");
             Assert.Empty(store.Restamps);
@@ -40,6 +40,21 @@ public sealed class DeployedFilesTests : IDisposable
         else Operate();
 
         Assert.Equal(2, Assert.Single(store.Restamps).Count);
+    }
+
+    [Fact]
+    public void AnOperationThatWroteItsFilesDoesNotFailBecauseRecordingThemDid()
+    {
+        var store = new Counting { Fails = true };
+        var path = Deployed(store, "first");
+        var log = new MockLogService();
+        var lines = new List<string>();
+        log.OnLog += entry => lines.Add(entry.Text);
+
+        using (var writes = new DeployedFiles(store, log).Begin()!)
+        using (writes.Writing(path)) File.WriteAllText(path, "new");
+
+        Assert.Contains("database is locked", Assert.Single(lines));
     }
 
     private string Deployed(Counting store, string name)
@@ -56,11 +71,16 @@ public sealed class DeployedFilesTests : IDisposable
         private readonly List<HardlinkStateEntry> _entries = [];
         public readonly List<IReadOnlyDictionary<string, DateTime>> Restamps = [];
 
+        public bool Fails { get; init; }
+
         public override void Save(string mountPoint, IReadOnlyList<HardlinkStateEntry> entries) =>
             _entries.AddRange(entries);
         public override IReadOnlyList<HardlinkStateEntry> Load(string? mountPoint) => _entries;
         public override IReadOnlyList<string> StartedMounts() => ["mount"];
-        public override void Restamp(IReadOnlyDictionary<string, DateTime> changedAtByDestPath) =>
+        public override void Restamp(IReadOnlyDictionary<string, DateTime> changedAtByDestPath)
+        {
+            if (Fails) throw new IOException("database is locked");
             Restamps.Add(changedAtByDestPath);
+        }
     }
 }

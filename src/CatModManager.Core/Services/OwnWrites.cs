@@ -19,7 +19,7 @@ public interface IOwnWrites : IDisposable
 }
 
 /// <summary>The links deployed now. Taken once for each operation that writes into a mod.</summary>
-public sealed class DeployedFiles(IHardlinkStateStore store)
+public sealed class DeployedFiles(IHardlinkStateStore store, ILogService log)
 {
     public IOwnWrites? Begin()
     {
@@ -28,10 +28,11 @@ public sealed class DeployedFiles(IHardlinkStateStore store)
             .Where(entry => entry.Identity != null)
             .ToLookup(entry => entry.Identity!);
 
-        return links.Count == 0 ? null : new Writes(store, links);
+        return links.Count == 0 ? null : new Writes(store, links, log);
     }
 
-    private sealed class Writes(IHardlinkStateStore store, ILookup<string, HardlinkStateEntry> links) : IOwnWrites
+    private sealed class Writes(
+        IHardlinkStateStore store, ILookup<string, HardlinkStateEntry> links, ILogService log) : IOwnWrites
     {
         private readonly Dictionary<string, DateTime> _changed = [];
 
@@ -42,7 +43,11 @@ public sealed class DeployedFiles(IHardlinkStateStore store)
 
         public void Dispose()
         {
-            if (_changed.Count > 0) store.Restamp(_changed);
+            if (_changed.Count == 0) return;
+
+            // The files are already written, and all this costs is a report at the unmount.
+            try { store.Restamp(_changed); }
+            catch (Exception ex) { log.LogError("Could not record what was written while mounted", ex); }
         }
     }
 
