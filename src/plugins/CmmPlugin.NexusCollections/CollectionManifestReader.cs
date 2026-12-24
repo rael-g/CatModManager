@@ -19,7 +19,8 @@ public sealed class CollectionManifestReader
 
     private static readonly DateTimeOffset ZipTime = new(1980, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-    private static readonly string[] Known = ["info", "mods", "modRules", "plugins", "pluginRules", "tools"];
+    private static readonly string[] Known =
+        ["info", "mods", "modRules", "plugins", "pluginRules", "tools", "collectionConfig"];
 
     private readonly string _folder;
     private readonly string _workFolder;
@@ -91,9 +92,18 @@ public sealed class CollectionManifestReader
             Rules = rules,
             Plugins = Plugins(root),
             Extras = _extras.OrderBy(e => e.Key).Select(e => new CollectionExtra(e.Key, [.. e.Value])).ToList(),
-            Unread = root.EnumerateObject().Where(p => !IsEmpty(p.Value)).Select(p => p.Name).Except(Known).ToList(),
+            Unread = [.. Unknown(root, Known), .. UnknownConfiguration(root)],
         };
     }
+
+    private static IEnumerable<string> Unknown(JsonElement of, IReadOnlyCollection<string> known) =>
+        of.EnumerateObject().Where(p => !IsEmpty(p.Value)).Select(p => p.Name).Except(known);
+
+    /// <summary>An import always makes a new profile, so that recommendation is already met.</summary>
+    private IEnumerable<string> UnknownConfiguration(JsonElement root) =>
+        Field(root, "collectionConfig", JsonValueKind.Object, "the collection") is { } config
+            ? Unknown(config, ["recommendNewProfile"]).Select(name => $"collectionConfig.{name}")
+            : [];
 
     private sealed record ModKeys(string? Tag, string? Md5, string? FileId, string? LogicalName, string? Expression);
 

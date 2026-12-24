@@ -124,7 +124,7 @@ public sealed class CollectionRecipeReaderTests : IDisposable
 
         Assert.Equal(
             ["LOOT rules", "INI tweaks", "Tools", "Binary patches", "File overrides", "Mod types", "Conflict rules",
-             "The collection's 'collectionConfig'"],
+             "The collection's 'collectionConfig.a'"],
             reading.Recipe.NotApplied.Select(n => n.What));
         Assert.Equal(["nexus", "manual"], reading.Recipe.NotApplied.Single(n => n.What == "Conflict rules").Mods);
         Assert.Contains(_log, line => line.Contains("'before' rule"));
@@ -174,6 +174,18 @@ public sealed class CollectionRecipeReaderTests : IDisposable
         """);
 
         Assert.Equal(["The collection's 'e'", "The collection's 'f'"],
+                     Read()!.Recipe.NotApplied.Select(n => n.What));
+    }
+
+    [Fact]
+    public void TheRecommendationOfANewProfileIsMetAndTheRestOfTheConfigurationIsListed()
+    {
+        Put("collection.json", """
+        { "info": { "domainName": "skyrim" }, "mods": [ {} ],
+          "collectionConfig": { "recommendNewProfile": true, "other": 1, "empty": [] } }
+        """);
+
+        Assert.Equal(["The collection's 'collectionConfig.other'"],
                      Read()!.Recipe.NotApplied.Select(n => n.What));
     }
 
