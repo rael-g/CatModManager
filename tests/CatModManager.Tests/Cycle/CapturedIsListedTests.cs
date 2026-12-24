@@ -64,6 +64,8 @@ public sealed class CapturedIsListedTests : IDisposable
 
         Assert.False(File.Exists(Path.Combine(rig.Data, Added)));
         var reopened = await App.StartAsync(new CycleRig(_root));
+        var mounted = reopened.ProfileManager.AvailableProfiles.Single(p => p.Name == CycleRig.Profile);
+        Assert.True(await reopened.ProfileManager.SwitchToAsync(mounted.Id));
         var folder = Assert.Single(reopened.Library.AllMods, m => m.ModRootPath == rig.Capture);
         Assert.True(folder.IsEnabled);
 

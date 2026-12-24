@@ -52,9 +52,34 @@ public partial class App : Application
     private void LoadPlugins(IServiceProvider services)
     {
         var pathService = services.GetRequiredService<ICatPathService>();
-        var uiHost      = services.GetRequiredService<UiExtensionHost>();
 
-        var loader         = services.GetRequiredService<PluginLoader>();
+        Compose(services, loader =>
+        {
+            loader.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins"));
+            loader.LoadFrom(Path.Combine(pathService.BaseDataPath, "plugins"));
+        });
+
+        var downloads = services.GetRequiredService<DownloadService>();
+        var log       = services.GetRequiredService<ILogService>();
+
+        void Receive(string link) => _ = Logged(downloads.ReceiveLink(link), log);
+
+        if (Program.ConsumePendingLink() is { } pending) Receive(pending);
+
+        Program.LinkReceived += link =>
+        {
+            Receive(link);
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.MainWindow?.Activate();
+        };
+    }
+
+    /// <summary>Joins the registered services into the application, plugins included.</summary>
+    internal static void Compose(IServiceProvider services, Action<PluginLoader> loadPlugins)
+    {
+        var uiHost = services.GetRequiredService<UiExtensionHost>();
+
+        var loader          = services.GetRequiredService<PluginLoader>();
         var pluginBrowserVm = services.GetRequiredService<PluginBrowserViewModel>();
         pluginBrowserVm.SetPluginLoader(loader);
 
@@ -62,8 +87,7 @@ public partial class App : Application
             services.GetRequiredService<IDownloads>(),
             () => services.GetRequiredService<MainWindowViewModel>(),
             services.GetRequiredService<IPluginLogger>());
-        loader.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins"));
-        loader.LoadFrom(Path.Combine(pathService.BaseDataPath, "plugins"));
+        loadPlugins(loader);
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
         foreach (var tab    in uiHost.InspectorTabs)           vm.InspectorTabs.Add(tab);
@@ -81,17 +105,6 @@ public partial class App : Application
         session.SessionChanged         += () => _ = Logged(downloads.GamesChanged(), log);
         _ = Logged(OpenToLinks(vm, downloads), log);
         _ = services.GetRequiredService<ModOrigins>().HashOwedPackagesAsync();
-
-        void Receive(string link) => _ = Logged(downloads.ReceiveLink(link), log);
-
-        if (Program.ConsumePendingLink() is { } pending) Receive(pending);
-
-        Program.LinkReceived += link =>
-        {
-            Receive(link);
-            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-                desktop.MainWindow?.Activate();
-        };
     }
 
     private static HttpClient DownloadClient()
@@ -113,7 +126,7 @@ public partial class App : Application
         catch (Exception ex) { log.LogError("The downloads failed", ex); }
     }
 
-    private void ConfigureServices(IServiceCollection services)
+    internal static void ConfigureServices(IServiceCollection services)
     {
         services.AddSingleton<ICatPathService, CatPathService>();
         services.AddSingleton<AppDatabase>();
