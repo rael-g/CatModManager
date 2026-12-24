@@ -1157,11 +1157,11 @@ public partial class MainWindowViewModel : ObservableObject
                 return false;
             }
 
-            await WaitForSavesAsync();
             if (_sessionState.StopDownloads is { } stop) await stop();
             await _pluginLoader.ShutdownAllAsync();
             Installer.CancelAll();
             await Installer.WaitForTasks();
+            await WaitForSavesAsync();
             Profiles.SaveLastOpened(GameManager.CurrentGame?.Id, ProfileManager.CurrentProfile?.Id);
         }
         catch (Exception ex) { _logService.LogError("Shutdown did not finish", ex); }
