@@ -156,10 +156,11 @@ public sealed class DownloadService : IDownloads
         Pump();
     }
 
-    /// <summary>Waits until the downloads are this application's, so that nothing is lost.</summary>
+    /// <summary>Waits for the games and until the downloads are this application's, so that nothing is lost.</summary>
     public async Task Adopt(IReadOnlyList<AdoptedDownload> files)
     {
         await _owned.Task;
+        await _gamesLoaded.Task;
         await InTurn(() => AdoptAsync(files));
     }
 

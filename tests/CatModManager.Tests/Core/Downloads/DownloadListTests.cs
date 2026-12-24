@@ -54,6 +54,22 @@ public class DownloadListTests
     }
 
     [Fact]
+    public async Task AnOldListHandedOverBeforeTheGamesAreLoadedWaitsForThem()
+    {
+        var service = Service(loaded: false);
+        var adoption = service.Adopt([new AdoptedDownload(Request("1"), null)]);
+        await service.Enqueue([], gameId: 0);
+        Assert.False(adoption.IsCompleted);
+
+        _games.Add("game");
+        _source.For = (_, _) => true;
+        service.GamesLoaded();
+        await adoption;
+
+        Assert.Single(service.Items);
+    }
+
+    [Fact]
     public async Task ARepeatedLinkStartsAnEndedItemAgainInItsPlaceAndLeavesAQueuedOneAlone()
     {
         _games.Add("game");
