@@ -21,9 +21,9 @@ The application records, at the end of every install that succeeds:
   installer and `InstallRequest` carries them in.
 
 With the same package the result is repeated without the installer, the wizard or the plugin that
-made it. Files of an installed mod are not hashed: the recipe says how it was installed, not how it is.
+made it. The same source may go to several places, and a later move overwrites an earlier one. Files of an installed mod are not hashed: the recipe says how it was installed, not how it is.
 
-Updating a mod replaces its recipe and uninstalling deletes it. A cancelled or failed install records
+Updating a mod replaces its recipe, which then describes a clean install of the new package, and uninstalling deletes it. A cancelled or failed install records
 nothing. A package that becomes several mods gives each its own recipe. A mod installed from a folder
 has no package. No absolute path is ever recorded.
 
@@ -31,7 +31,8 @@ has no package. No absolute path is ever recorded.
 `nexus.db` holds is adopted once, and that file is only read.
 
 **FOMOD choices** name step, group and option by position, with the names to verify. When position and
-name disagree the choice does not match.
+name disagree, the only item with that name is the one meant; with none or several the choice does not
+match.
 
 **Mods installed before this version** get the origin the Nexus plugin knows, and the hashes when the
 package is still in the downloads folder. They have no result and no choices.
