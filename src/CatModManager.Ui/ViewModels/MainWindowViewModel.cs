@@ -502,10 +502,11 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand] private async Task AddMod(string? path = null) => await Installer.InstallModAtMountPointAsync(path ?? "", null);
 
     /// <summary>
-    /// Asks whether the named mods should be uninstalled. Wired by the host, which owns the window a
-    /// dialog needs. Unset, nothing is asked.
+    /// Asks whether the named mods should be uninstalled, given the other profiles of the game where
+    /// any of them is enabled. Wired by the host, which owns the window a dialog needs. Unset,
+    /// nothing is removed.
     /// </summary>
-    public Func<IReadOnlyList<Mod>, Task<bool>>? ConfirmModRemoval;
+    public Func<IReadOnlyList<Mod>, IReadOnlyList<string>, Task<bool>>? ConfirmModRemoval;
 
     private readonly List<(string Title, string Detail)> _leftByDeletion = [];
 
@@ -521,9 +522,28 @@ public partial class MainWindowViewModel : ObservableObject
             return false;
         }
 
-        if (ConfirmModRemoval == null || !await ConfirmModRemoval(toRemove)) return false;
+        if (ConfirmModRemoval == null
+            || !await ConfirmModRemoval(toRemove, await OtherProfilesEnablingAsync(toRemove))) return false;
 
         return await RemoveModsAsync(toRemove);
+    }
+
+    private async Task<IReadOnlyList<string>> OtherProfilesEnablingAsync(IReadOnlyList<Mod> mods)
+    {
+        if (GameManager.CurrentGame is not { Id: > 0 } game) return [];
+
+        await ProfileManager.FinishSavesAsync();
+        var paths = mods.Select(m => ModFolderReconciler.PathKey(m.ModRootPath)).ToHashSet(StringComparer.Ordinal);
+        var names = new List<string>();
+        foreach (var summary in await _profileService.ListProfilesAsync(game.Id))
+        {
+            if (summary.Id == ProfileManager.ShownProfileId
+                || await _profileService.LoadProfileAsync(summary.Id) is not { } profile) continue;
+
+            if (profile.Mods.Any(m => m.IsEnabled && paths.Contains(ModFolderReconciler.PathKey(m.ModRootPath))))
+                names.Add(summary.Name);
+        }
+        return names;
     }
 
     /// <summary>
