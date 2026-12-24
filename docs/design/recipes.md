@@ -62,9 +62,11 @@ profile mounted last. BethesdaTools:
 
 Profile > Export Recipe writes a `.cmmrecipe`: a zip with `recipe.json` and, when the user chose to include
 overrides, `files/`. `recipe.json` holds the format number, the game, each enabled mod in order (name, version,
-groups, pinned, mount point, install data), the mount points used and the plugin data of the profile. A
+groups, pinned, mount point, install data without its time), the mount points used and the plugin data of the profile. A
 mount point inside the game folder is written relative to it; of any other only the name is. It holds no
-mod, no absolute path and no user name, and no trace of a disabled mod.
+mod, no absolute path, and so no user name or folder of this machine, and no trace of a disabled mod. Names
+are written as they are. What cannot be written without a path is left out, and the window says so.
+Overrides go as they are, and the window says that they may name folders of this machine.
 
 The window names the mods in each state:
 
@@ -90,7 +92,8 @@ source that cannot be reached is reported and changes nothing.
 
 Profile > Import Recipe, or a recipe a source answered to a link. It creates a profile and enables the mods
 in it, in order. It changes no other profile. The game is the same when its definition is, or without one
-when the executable name is; another game is refused. A mount point is recognised by its path in the game.
+when the executable name is; another game is refused. A mount point is recognised by its path in the game, and
+one outside the game by its name, with the folder shown so that it can be changed.
 
 Before anything is created the window shows: mods the game has, to download and to look for; optional mods,
 unticked; mount points to create, and those whose folder the user must choose; missing plugins; overrides;
@@ -100,7 +103,7 @@ and need a confirmation of their own. Data of a missing plugin is stored, and is
 Each mod takes the first of these that applies:
 
 1. **The game has it:** it is enabled. It is the same mod when package and result are the same. When one
-   side has no result, the package is enough; when neither has a package, name and version are. The window
+   side has no hash, the same origin is the same package. When one side has no result, the package is enough; when neither has a package, name and version are. The window
    says when either was the reason.
 2. **The package is in the downloads folder**, by hash: it is installed from there.
 3. **It has an origin whose source is installed:** it is queued.
@@ -163,7 +166,7 @@ and limited to the free space. A recipe that cannot be read, or of a newer forma
   plugin in the Data folder that no mod brings.
 - Recognise files with one answer, several, none, and the source offline.
 - Hostile recipes: a path that escapes, a huge zip, broken JSON, a newer format.
-- No absolute path, user name or disabled mod in the file.
+- No absolute path and no disabled mod in the file, and a mod named like the user keeps its name and data.
 - A manifest in the published format with every row of the table, and one with a cycle of rules.
 - Pictures of both windows, of Remove Mod, and of DOWNLOADS with an import half done.
 - `eng/ci.sh` passes for each delivery.
