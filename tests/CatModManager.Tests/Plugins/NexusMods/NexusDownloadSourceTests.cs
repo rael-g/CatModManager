@@ -27,6 +27,7 @@ public class NexusDownloadSourceTests : IDisposable
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "CMM_NexusSource_" + Guid.NewGuid().ToString("N"));
     private readonly RecordedNexus _nexus = new();
+    private readonly List<string> _told = [];
     private readonly NexusApiService _api;
     private readonly NexusModTrackingService _tracking;
     private readonly NexusDownloadSource _source;
@@ -36,7 +37,7 @@ public class NexusDownloadSourceTests : IDisposable
         var database = new NexusDatabase(_dir);
         _api = new NexusApiService(database, new SilentLogger(), _nexus) { ApiKey = "test-key" };
         _tracking = new NexusModTrackingService(database);
-        _source = new NexusDownloadSource(_api, _tracking, new SilentLogger());
+        _source = new NexusDownloadSource(_api, _tracking, new SilentLogger(), _told.Add);
 
         _nexus.Json("/v1/games/skyrimspecialedition/mods/100.json",
             """{ "name": "Sword Page", "version": "1.0", "category_id": 7 }""");
@@ -121,6 +122,20 @@ public class NexusDownloadSourceTests : IDisposable
     }
 
     [Fact]
+    public async Task ACollectionWithoutItsManifestSaysWhatIsMissing()
+    {
+        _nexus.Json("/v2/graphql", """
+            { "data": { "collectionRevision": { "modFiles": [
+              { "fileId": 200, "file": { "mod": { "modId": 100, "name": "Sword Page" } } } ] } } }
+            """);
+
+        Assert.IsType<DownloadAnswer.Expands>(
+            await Resolve(Request("skyrimspecialedition/collections/abc/revisions/3")));
+
+        Assert.Contains("choices and the install order", Assert.Single(_told));
+    }
+
+    [Fact]
     public async Task WithoutAnApiKeyNothingIsAsked()
     {
         _api.ApiKey = "";
@@ -159,7 +174,7 @@ public class NexusDownloadSourceTests : IDisposable
         Assert.Null(expands.Requests[1].FomodPreset);
 
         PaidAccount();
-        var restarted = new NexusDownloadSource(_api, _tracking, new SilentLogger());
+        var restarted = new NexusDownloadSource(_api, _tracking, new SilentLogger(), _told.Add);
         foreach (var source in new[] { _source, restarted })
         {
             var ready = Assert.IsType<DownloadAnswer.Ready>(

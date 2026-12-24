@@ -18,15 +18,17 @@ internal sealed class NexusDownloadSource : IDownloadSource
     private readonly NexusApiService _api;
     private readonly NexusModTrackingService _tracking;
     private readonly IPluginLogger _log;
+    private readonly Action<string> _tell;
     private readonly NexusCollectionResolver _resolver;
     private readonly Func<object?> _statusView;
 
     public NexusDownloadSource(NexusApiService api, NexusModTrackingService tracking,
-        IPluginLogger log, Func<object?>? statusView = null)
+        IPluginLogger log, Action<string> tell, Func<object?>? statusView = null)
     {
         _api = api;
         _tracking = tracking;
         _log = log;
+        _tell = tell;
         _resolver = new NexusCollectionResolver(api, log);
         _statusView = statusView ?? (() => null);
     }
@@ -135,6 +137,10 @@ internal sealed class NexusDownloadSource : IDownloadSource
         var resolved = await _resolver.ResolveAsync(link, _log.Log, cancellation);
         if (resolved.Mods.Count == 0)
             return new DownloadAnswer.Refused("The collection was not found or is empty.");
+
+        if (!resolved.HasManifest)
+            _tell("The choices and the install order of the collection's author were not available. " +
+                  "Its mods are queued in the order Nexus lists them.");
 
         var requests = resolved.Mods.Select(mod =>
             new DownloadRequest(SourceId, NexusReference.Mod(mod.Domain, mod.ModId, mod.FileId))
