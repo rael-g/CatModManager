@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using CatModManager.Core.Services;
+using CatModManager.PluginSdk;
+
+namespace CatModManager.Core.Recipes;
+
+/// <summary>How much a recipe may ask of the machine that reads it.</summary>
+/// <param name="MaxUnpackedBytes">Usually the free space where it goes.</param>
+public sealed record RecipeLimits(long MaxUnpackedBytes)
+{
+    public int MaxEntries { get; init; } = 100_000;
+    public long MaxJsonBytes { get; init; } = 32 << 20;
+
+    /// <summary>Whether names have to be ones Windows takes.</summary>
+    public bool WindowsNames { get; init; } = OperatingSystem.IsWindows();
+}
+
+/// <summary>What has to hold for a recipe to be read or written.</summary>
+internal static class RecipeRules
+{
+    private const int MaxMods = 10_000;
+    private const int MaxPackagesPerMod = 100;
+    private const int MaxNameLength = 255;
+    private const int MaxTextLength = 8192;
+    private const int MaxNameBytes = 255;
+
+    private static readonly HashSet<string> WindowsDevices = new(
+        new[] { "CON", "PRN", "AUX", "NUL" }.Concat(
+            Enumerable.Range(1, 9).SelectMany(n => new[] { $"COM{n}", $"LPT{n}" })),
+        StringComparer.OrdinalIgnoreCase);
+
+    public static void Check(Recipe recipe, RecipeLimits limits)
+    {
+        Require(recipe.Format >= 1, "it has no format number");
+        Require(recipe.Game != null && IsText(recipe.Game.Executable, MaxNameLength)
+                && recipe.Game.Executable.IndexOfAny(['/', '\\']) < 0, "it does not say which game it is for");
+        Require(recipe.Game!.Definition == null || IsText(recipe.Game.Definition, MaxNameLength),
+                "its game definition is not valid");
+
+        Require(recipe.MountPoints != null && recipe.MountPoints.Count <= MaxMods, "its mount points are missing");
+        foreach (var mountPoint in recipe.MountPoints!)
+        {
+            Require(mountPoint != null && IsText(mountPoint.Name, MaxNameLength), "a mount point has no name");
+            if (mountPoint!.Path is { } path) CheckPath(path, limits);
+        }
+
+        Require(recipe.Mods != null && recipe.Mods.Count <= MaxMods, "its list of mods is missing or too long");
+        foreach (var mod in recipe.Mods!) CheckMod(mod, recipe.MountPoints.Count, limits);
+
+        Require(recipe.PluginData != null, "its plugin data is not valid");
+        foreach (var (plugin, values) in recipe.PluginData!)
+            Require(IsText(plugin, MaxNameLength) && values != null
+                    && values.All(v => IsText(v.Key, MaxNameLength) && v.Value != null), "its plugin data is not valid");
+
+        Require(recipe.NotApplied != null && recipe.NotApplied.All(n =>
+                    n != null && IsText(n.What, MaxTextLength) && n.Mods != null
+                    && n.Mods.All(m => IsText(m, MaxNameLength))), "its list of what is not applied is not valid");
+    }
+
+    private static void CheckMod(RecipeMod mod, int mountPoints, RecipeLimits limits)
+    {
+        Require(mod != null && IsText(mod.Name, MaxNameLength), "a mod has no name");
+        var name = mod!.Name;
+        Require(mod.Version != null && mod.Version.Length <= MaxNameLength, $"'{name}' has no version field");
+        Require(mod.Groups != null && mod.Groups.All(g => IsText(g, MaxNameLength)), $"a group of '{name}' is not valid");
+        Require(mod.MountPoint == null || (mod.MountPoint >= 0 && mod.MountPoint < mountPoints),
+                $"'{name}' names a mount point the recipe does not have");
+        Require(mod.Packages != null && mod.Packages.Count <= MaxPackagesPerMod && mod.Packages.All(p => p != null),
+                $"the packages of '{name}' are not valid");
+
+        foreach (var package in mod.Packages!)
+        {
+            if (package.File is { } file)
+            {
+                Require(IsText(file.Name, MaxNameLength) && file.Name.IndexOfAny(['/', '\\']) < 0
+                        && file.Name is not ("." or ".."), $"a package of '{name}' has no file name");
+                CheckPath(file.Name, limits);
+                Require(file.Size is null or >= 0 && IsHex(file.Sha256, 64) && IsHex(file.Md5, 32),
+                        $"the size or hash of '{file.Name}' is not valid");
+            }
+
+            if (package.Origin is { } origin)
+                Require(IsText(origin.Source, MaxNameLength) && IsText(origin.Reference, MaxTextLength),
+                        $"an origin of '{name}' is not valid");
+
+            if (package.Choices is { } choices)
+                Require(IsText(choices.Installer, MaxNameLength) && choices.Data != null,
+                        $"the installer choices of '{name}' are not valid");
+
+            foreach (var move in package.Result ?? [])
+            {
+                CheckMove(move, limits);
+            }
+
+            if (package.LocalFile is { } local)
+            {
+                CheckPath(local, limits);
+                Require(local.Replace('\\', '/').StartsWith(RecipeArchive.LocalFolder, StringComparison.Ordinal),
+                        $"the local file of '{name}' is not under {RecipeArchive.LocalFolder}");
+            }
+
+            if (package.Page is { } page)
+                Require(page.Text != null && page.Text.Length <= MaxTextLength
+                        && Uri.TryCreate(page.Url, UriKind.Absolute, out var url)
+                        && (url.Scheme == Uri.UriSchemeHttp || url.Scheme == Uri.UriSchemeHttps),
+                        $"the page of '{name}' is not a web address");
+        }
+    }
+
+    private static void CheckMove(FileMove move, RecipeLimits limits)
+    {
+        Require(move.Source != null && move.Destination != null, "a file of a mod has no source or destination");
+        CheckPath(move.Source!, limits);
+        CheckPath(move.Destination!, limits);
+    }
+
+    /// <summary>Accepts a path only when it stays in the folder it is relative to, whatever the separator.</summary>
+    public static void CheckPath(string path, RecipeLimits limits)
+    {
+        var portable = path.Replace('\\', '/');
+        var segments = portable.Split('/');
+        bool leaves = portable.StartsWith('/') || (portable.Length > 1 && portable[1] == ':')
+                      || segments.Contains("..");
+        Require(!leaves, $"'{path}' leads outside the folder it belongs in");
+
+        try { ModManagementService.Inside(Path.GetTempPath(), path); }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException)
+        {
+            throw new RecipeException($"This recipe cannot be used: '{path}' is not a path.", ex);
+        }
+
+        foreach (var segment in segments.Where(s => s is not ("" or ".")))
+            Require(IsName(segment, limits.WindowsNames), $"'{path}' is a name this system does not accept");
+    }
+
+    private static bool IsName(string name, bool windows)
+    {
+        if (name.Contains('\0') || Encoding.UTF8.GetByteCount(name) > MaxNameBytes) return false;
+        if (!windows) return true;
+
+        return !name.Any(PortableFileName.IsRejected) && !name.EndsWith('.') && !name.EndsWith(' ')
+               && !WindowsDevices.Contains(name.Split('.')[0]);
+    }
+
+    private static bool IsText(string? text, int max) => !string.IsNullOrWhiteSpace(text) && text.Length <= max;
+
+    private static bool IsHex(string? hash, int length) =>
+        hash == null || (hash.Length == length && hash.All(char.IsAsciiHexDigit));
+
+    public static void Require(bool holds, string otherwise)
+    {
+        if (!holds) throw new RecipeException($"This recipe cannot be used: {otherwise}.");
+    }
+}
