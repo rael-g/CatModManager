@@ -29,17 +29,18 @@ public sealed class ImportRunner
     private readonly IModManagementService _mods;
     private readonly InstallDataRecorder _recorder;
     private readonly IProfileService _profiles;
+    private readonly IOverwriteRegistry _overwrites;
     private readonly IArchiveExtractor _extractor;
     private readonly IImportHost _host;
     private readonly ILogService _log;
     private readonly SemaphoreSlim _turn = new(1, 1);
 
     public ImportRunner(ImportStore store, DownloadService downloads, IGameService games, IModManagementService mods,
-        InstallDataRecorder recorder, IProfileService profiles, IArchiveExtractor extractor, IImportHost host,
-        ILogService log)
+        InstallDataRecorder recorder, IProfileService profiles, IOverwriteRegistry overwrites,
+        IArchiveExtractor extractor, IImportHost host, ILogService log)
     {
-        (_store, _downloads, _games, _mods, _recorder, _profiles, _extractor, _host, _log) =
-            (store, downloads, games, mods, recorder, profiles, extractor, host, log);
+        (_store, _downloads, _games, _mods, _recorder, _profiles, _overwrites, _extractor, _host, _log) =
+            (store, downloads, games, mods, recorder, profiles, overwrites, extractor, host, log);
 
         downloads.WantedArrived += () => Last = Logged(AdvanceAsync());
         downloads.GivenUp += wants => Last = Logged(GiveUpAsync(wants));
@@ -101,7 +102,8 @@ public sealed class ImportRunner
         await PassAsync([]);
     });
 
-    private async Task InTurnAsync(Func<Task> work)
+    /// <summary>Runs with no pass of the imports going on at the same time.</summary>
+    internal async Task InTurnAsync(Func<Task> work)
     {
         await _turn.WaitAsync().ConfigureAwait(false);
         try { await work().ConfigureAwait(false); }
@@ -114,11 +116,31 @@ public sealed class ImportRunner
         catch (Exception ex) { _log.LogError("Could not go on with an import", ex); }
     }
 
+    /// <summary>Takes back an import that was cut short while being prepared.</summary>
+    internal async Task UndoAsync(StoredImport import)
+    {
+        foreach (var folder in import.Captures)
+        {
+            await _overwrites.ForgetAsync(import.GameId, folder);
+            await _profiles.UninstallModAsync(import.GameId, folder);
+            if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+        }
+
+        // Last, since the import goes with it and takes what is needed to do this again.
+        await _profiles.DeleteProfileAsync(import.ProfileId);
+    }
+
     private async Task PassAsync(IReadOnlyList<ImportWant> mayAsk)
     {
         if (_downloads.RunsElsewhere) return;
 
-        var imports = _store.LoadAll();
+        var imports = new List<StoredImport>();
+        foreach (var import in _store.LoadAll())
+        {
+            if (import.Preparing) await UndoAsync(import);
+            else imports.Add(import);
+        }
+
         var ids = imports.Select(i => i.Id).ToHashSet();
         _downloads.Discard(w => !ids.Contains(w.ImportId));
 

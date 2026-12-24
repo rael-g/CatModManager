@@ -51,30 +51,59 @@ public sealed record ImportMod
 /// <param name="Done">It is in the profile.</param>
 public sealed record StoredImportMod(int Position, ImportMod Mod, string? Folder = null, bool Done = false);
 
-public sealed record StoredImport(long Id, long GameId, long ProfileId, IReadOnlyList<StoredImportMod> Mods);
+public sealed record StoredImport(long Id, long GameId, long ProfileId, IReadOnlyList<StoredImportMod> Mods)
+{
+    /// <summary>Its profile is not yet whole. One found so by a pass was cut short, and is undone.</summary>
+    public bool Preparing { get; init; }
+
+    /// <summary>The capture folders made for its profile while being prepared.</summary>
+    public IReadOnlyList<string> Captures { get; init; } = [];
+}
 
 /// <summary>What is left of each import. It goes with its profile.</summary>
 public sealed class ImportStore(AppDatabase database)
 {
-    public long Create(long gameId, long profileId, IReadOnlyList<StoredImportMod> mods)
+    /// <summary>Creates the profile of an import together with the import, still being prepared.</summary>
+    public (long Id, long ProfileId) Prepare(long gameId, string profileName)
     {
         using var conn = database.Open();
         using var tx   = conn.BeginTransaction();
 
+        Db.Execute(conn, tx, "INSERT INTO profiles (game_id, name) VALUES (@g, @n)",
+            ("@g", gameId), ("@n", profileName));
+        var profile = Db.ScalarLong(conn, tx, "SELECT last_insert_rowid()");
+
         Db.Execute(conn, tx, "INSERT INTO imports (game_id, profile_id) VALUES (@g, @p)",
-            ("@g", gameId), ("@p", profileId));
+            ("@g", gameId), ("@p", profile));
         var id = Db.ScalarLong(conn, tx, "SELECT last_insert_rowid()");
+
+        tx.Commit();
+        return (id, profile);
+    }
+
+    public void SetCaptures(long importId, IReadOnlyList<string> folders)
+    {
+        using var conn = database.Open();
+        Db.Execute(conn, null, "UPDATE imports SET captures = @c WHERE id = @i",
+            ("@i", importId), ("@c", JsonSerializer.Serialize(folders)));
+    }
+
+    /// <summary>Ends the preparation, with what there is to do.</summary>
+    public void Ready(long importId, IReadOnlyList<StoredImportMod> mods)
+    {
+        using var conn = database.Open();
+        using var tx   = conn.BeginTransaction();
 
         foreach (var mod in mods)
             Db.Execute(conn, tx, """
                 INSERT INTO import_mods (import_id, position, mod, folder, done)
                 VALUES (@i, @pos, @mod, @folder, @done)
                 """,
-                ("@i", id), ("@pos", mod.Position), ("@mod", JsonSerializer.Serialize(mod.Mod)),
+                ("@i", importId), ("@pos", mod.Position), ("@mod", JsonSerializer.Serialize(mod.Mod)),
                 ("@folder", (object?)mod.Folder ?? DBNull.Value), ("@done", mod.Done ? 1 : 0));
 
+        Db.Execute(conn, tx, "UPDATE imports SET preparing = 0 WHERE id = @i", ("@i", importId));
         tx.Commit();
-        return id;
     }
 
     public IReadOnlyList<StoredImport> LoadAll()
@@ -82,21 +111,34 @@ public sealed class ImportStore(AppDatabase database)
         using var conn = database.Open();
         using var cmd  = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT i.id, i.game_id, i.profile_id, m.position, m.mod, m.folder, m.done
-            FROM imports i JOIN import_mods m ON m.import_id = i.id
+            SELECT i.id, i.game_id, i.profile_id, i.preparing, i.captures, m.position, m.mod, m.folder, m.done
+            FROM imports i LEFT JOIN import_mods m ON m.import_id = i.id
             ORDER BY i.id, m.position
             """;
 
-        var rows = new List<(long Id, long Game, long Profile, StoredImportMod Mod)>();
+        var imports = new List<StoredImport>();
+        var mods = new List<StoredImportMod>();
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
-            rows.Add((reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), new StoredImportMod(
-                reader.GetInt32(3), JsonSerializer.Deserialize<ImportMod>(reader.GetString(4))!,
-                reader.IsDBNull(5) ? null : reader.GetString(5), reader.GetInt32(6) != 0)));
+        {
+            var id = reader.GetInt64(0);
+            if (imports.Count == 0 || imports[^1].Id != id)
+            {
+                mods = [];
+                imports.Add(new StoredImport(id, reader.GetInt64(1), reader.GetInt64(2), mods)
+                {
+                    Preparing = reader.GetInt32(3) != 0,
+                    Captures = reader.IsDBNull(4) ? [] : JsonSerializer.Deserialize<List<string>>(reader.GetString(4))!,
+                });
+            }
 
-        return rows.GroupBy(r => (r.Id, r.Game, r.Profile))
-            .Select(g => new StoredImport(g.Key.Id, g.Key.Game, g.Key.Profile, g.Select(r => r.Mod).ToList()))
-            .ToList();
+            if (!reader.IsDBNull(5))
+                mods.Add(new StoredImportMod(
+                    reader.GetInt32(5), JsonSerializer.Deserialize<ImportMod>(reader.GetString(6))!,
+                    reader.IsDBNull(7) ? null : reader.GetString(7), reader.GetInt32(8) != 0));
+        }
+
+        return imports;
     }
 
     public void Save(long importId, StoredImportMod mod)

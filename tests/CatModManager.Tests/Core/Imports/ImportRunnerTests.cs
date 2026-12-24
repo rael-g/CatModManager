@@ -4,6 +4,7 @@ using System.IO;
 using System.IO.Compression;
 using System.Linq;
 using System.Net.Http;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
 using CatModManager.Core.Imports;
@@ -63,7 +64,11 @@ public sealed class ImportRunnerTests : IDisposable
     }
 
     /// <summary>The application, started again over what it had stored.</summary>
-    private void Start()
+    private void Start() =>
+        StartWith(_games, _profiles, _pluginData, new SqliteOverwriteRegistry(_database));
+
+    private void StartWith(IGameService games, IProfileService profiles, IPluginDataStore pluginData,
+        IOverwriteRegistry overwrites)
     {
         var log = new MockLogService();
         _downloads = new DownloadService(new SqliteDownloadStore(_database), new UncontestedLock(), _games,
@@ -75,9 +80,8 @@ public sealed class ImportRunnerTests : IDisposable
         var store = new ImportStore(_database);
         _runner = new ImportRunner(store, _downloads, _games,
             new ModManagementService(new PhysicalFileService(), log, extractor),
-            new InstallDataRecorder(_reads, new PackageHasher(_database)), _profiles, extractor, _host, log);
-        _importer = new Importer(_games, _profiles, _pluginData, new SqliteOverwriteRegistry(_database), store,
-            _runner, log);
+            new InstallDataRecorder(_reads, new PackageHasher(_database)), profiles, overwrites, extractor, _host, log);
+        _importer = new Importer(games, profiles, pluginData, overwrites, store, _runner, _downloads, log);
     }
 
     /// <summary>A zip of one file named after it, and the package of a recipe that installs it.</summary>
@@ -499,6 +503,72 @@ public sealed class ImportRunnerTests : IDisposable
         await _runner.AdvanceAsync();
 
         Assert.Equal((0, 1), (_reads.OfOne, _reads.OfAll));
+    }
+
+    [Theory]
+    [InlineData(nameof(IGameService.SaveGameAsync))]
+    [InlineData(nameof(IPluginDataStore.For))]
+    [InlineData(nameof(IOverwriteRegistry.RegisterAsync))]
+    [InlineData(nameof(IProfileService.AddCaptureFolderAsync))]
+    public async Task KilledWhileBeingPreparedItIsUndoneAtTheNextStart(string at)
+    {
+        var loose = Path.Combine(_root, "loose.ini");
+        File.WriteAllText(loose, "x");
+        var had = Package("had", _game.DownloadsFolderPath);
+        await Import("first", Mod("had", had.Entry));
+        var recipe = new Recipe
+        {
+            Game = new RecipeGame(null, "Game.exe"),
+            Mods = [Mod("had", had.Entry), Mod("m", Package("m").Entry)],
+            MountPoints = [new RecipeMountPoint("Ini", "ini")],
+            PluginData = new Dictionary<string, IReadOnlyDictionary<string, string>>
+            {
+                ["plugin"] = new Dictionary<string, string> { ["k"] = "1" },
+            },
+        };
+        var app = new Kill(at);
+        StartWith(app.Of<IGameService>(_games), app.Of<IProfileService>(_profiles),
+            app.Of<IPluginDataStore>(_pluginData), app.Of<IOverwriteRegistry>(new SqliteOverwriteRegistry(_database)));
+
+        await Assert.ThrowsAnyAsync<Exception>(() =>
+            Import(recipe, "second", new RecipeAttachment("files/0/loose.ini", loose)));
+        Start();
+        await _runner.AdvanceAsync();
+
+        Assert.Equal(["first"], (await _profiles.ListProfilesAsync(_game.Id)).Select(p => p.Name));
+        Assert.Equal(["had"], Directory.GetDirectories(_game.ModsFolderPath).Select(Path.GetFileName));
+        Assert.Equal(["had"], _installData.ModsOf(_game.Id).Select(m => m.Name));
+        Assert.Empty(new ImportStore(_database).LoadAll());
+        Assert.Empty(_downloads.Items);
+    }
+
+    /// <summary>The application dying at a call: that one and every later one fail.</summary>
+    private sealed class Kill(string at)
+    {
+        private bool _dead;
+
+        public T Of<T>(T inner) where T : class
+        {
+            var proxy = DispatchProxy.Create<T, Proxy>();
+            var dying = (Proxy)(object)proxy;
+            (dying.Inner, dying.Kill) = (inner, this);
+            return proxy;
+        }
+
+        public class Proxy : DispatchProxy
+        {
+            public object Inner = null!;
+            public object Kill = null!;
+
+            protected override object? Invoke(MethodInfo? method, object?[]? args)
+            {
+                var kill = (Kill)Kill;
+                if (kill._dead |= method!.Name == kill.At) throw new IOException("killed");
+                return method.Invoke(Inner, args);
+            }
+        }
+
+        private string At => at;
     }
 
     private sealed class CountedReads(IInstallDataStore store) : IInstallDataStore

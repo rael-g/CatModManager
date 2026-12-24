@@ -3,7 +3,9 @@
 CREATE TABLE imports (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     game_id    INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
-    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE
+    profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+    preparing  INTEGER NOT NULL DEFAULT 1,
+    captures   TEXT
 );
 
 CREATE TABLE import_mods (

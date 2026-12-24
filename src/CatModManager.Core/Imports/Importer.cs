@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
+using CatModManager.Core.Services.Downloads;
 using CatModManager.PluginSdk;
 
 namespace CatModManager.Core.Imports;
@@ -25,7 +26,7 @@ public sealed record ConfirmedImport(long GameId, Recipe Recipe, ImportPlan Plan
 /// <summary>Creates the profile of a confirmed import and starts carrying it out.</summary>
 public sealed class Importer(
     IGameService games, IProfileService profiles, IPluginDataStore pluginData, IOverwriteRegistry overwrites,
-    ImportStore store, ImportRunner runner, ILogService log)
+    ImportStore store, ImportRunner runner, DownloadService downloads, ILogService log)
 {
     /// <returns>The id of the new profile. No other profile changes.</returns>
     /// <exception cref="RecipeException">Something the import needs is not set; nothing was created.</exception>
@@ -40,36 +41,40 @@ public sealed class Importer(
                 x.p.Action == MountPointAction.ChooseFolder && !import.Folders.ContainsKey(x.i)))
             throw new RecipeException("Choose a folder for every mount point outside the game.");
 
-        var mountPoints = AddMountPoints(game, import);
-        await games.SaveGameAsync(game);
-        var local = CopyPackages(game.DownloadsFolderPath, import);
+        if (downloads.RunsElsewhere)
+            throw new RecipeException("Another window of CMM has the downloads. Import there.");
 
-        var profile = new Profile { Name = await FreeNameAsync(game.Id, import.ProfileName), GameId = game.Id };
-        await profiles.SaveProfileAsync(profile);
-        var captures = new List<string>();
-        try
+        var name = "";
+        long profileId = 0;
+        await runner.InTurnAsync(async () =>
         {
-            var mods = Mods(plan, mountPoints, local);
-            await EnableWhatTheGameHasAsync(profile.Id, mods);
-            SetPluginData(profile.Id, recipe);
-            await AddOverridesAsync(game, profile, import, mountPoints, captures);
-            store.Create(game.Id, profile.Id, mods.Select(m => m.Row).ToList());
-        }
-        catch
-        {
-            await profiles.DeleteProfileAsync(profile.Id);
-            foreach (var folder in captures)
+            name = await FreeNameAsync(game.Id, import.ProfileName);
+            (var id, profileId) = store.Prepare(game.Id, name);
+            var captures = new List<string>();
+            try
             {
-                await overwrites.ForgetAsync(game.Id, folder);
-                await profiles.UninstallModAsync(game.Id, folder);
-                if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
+                var mountPoints = AddMountPoints(game, import);
+                await games.SaveGameAsync(game);
+                var local = CopyPackages(game.DownloadsFolderPath, import);
+                SetPluginData(profileId, import.Recipe);
+                await AddOverridesAsync(game, new Profile { Id = profileId, Name = name, GameId = game.Id },
+                    import, mountPoints, id, captures);
+                store.Ready(id, Mods(plan, mountPoints, local));
             }
-            throw;
-        }
+            catch
+            {
+                try
+                {
+                    await runner.UndoAsync(new StoredImport(id, game.Id, profileId, []) { Captures = captures });
+                }
+                catch (Exception ex) { log.LogError($"The import into '{name}' will be undone later", ex); }
+                throw;
+            }
+        });
 
         try { await runner.AdvanceAsync(); }
-        catch (Exception ex) { log.LogError($"The import into '{profile.Name}' will go on later", ex); }
-        return profile.Id;
+        catch (Exception ex) { log.LogError($"The import into '{name}' will go on later", ex); }
+        return profileId;
     }
 
     /// <summary>The id each mount point of the recipe has in the game, adding those it lacks.</summary>
@@ -118,7 +123,7 @@ public sealed class Importer(
             var name = SafeName(package.Entry.File?.Name ?? entry.Split('/')[^1]);
             var target = Path.Combine(downloads, name);
             for (var number = 2; File.Exists(target) && !SameContent(target, files[entry]); number++)
-                target = Path.Combine(downloads, Services.Downloads.SafeFileName.Numbered(name, number));
+                target = Path.Combine(downloads, SafeFileName.Numbered(name, number));
 
             if (!File.Exists(target)) File.Copy(files[entry], target);
             copied[entry] = target;
@@ -126,7 +131,7 @@ public sealed class Importer(
         return copied;
     }
 
-    private static string SafeName(string name) => Services.Downloads.SafeFileName.From(name);
+    private static string SafeName(string name) => SafeFileName.From(name);
 
     private static bool SameContent(string one, string other)
     {
@@ -137,12 +142,10 @@ public sealed class Importer(
                    .SequenceEqual(System.Security.Cryptography.SHA256.HashData(second));
     }
 
-    private sealed record Planned(StoredImportMod Row, string? Existing);
-
-    private static List<Planned> Mods(
+    private static List<StoredImportMod> Mods(
         ImportPlan plan, IReadOnlyList<string> mountPoints, IReadOnlyDictionary<string, string> local)
     {
-        var mods = new List<Planned>();
+        var mods = new List<StoredImportMod>();
         for (var i = 0; i < plan.Mods.Count; i++)
         {
             var planned = plan.Mods[i];
@@ -156,6 +159,7 @@ public sealed class Importer(
                 Groups = mod.Groups,
                 Pinned = mod.Pinned,
                 MountPointId = mod.MountPoint is { } at ? mountPoints[at] : null,
+                OfTheGame = planned.Action == ModAction.Enable,
                 Parts = planned.Packages.Select(p => new ImportPart(p.Entry)
                 {
                     Path = p.Source switch
@@ -166,38 +170,9 @@ public sealed class Importer(
                     },
                 }).ToList(),
             };
-            mods.Add(new Planned(new StoredImportMod(i, imported), planned.ExistingFolder));
+            mods.Add(new StoredImportMod(i, imported, planned.ExistingFolder));
         }
         return mods;
-    }
-
-    /// <summary>Puts the mods the game has on top of the list, in the order of the recipe.</summary>
-    private async Task EnableWhatTheGameHasAsync(long profileId, List<Planned> mods)
-    {
-        var profile = await profiles.LoadProfileAsync(profileId) ?? throw new RecipeException("The profile is gone.");
-
-        var enabled = new List<Mod>();
-        for (var i = 0; i < mods.Count; i++)
-        {
-            var (row, existing) = mods[i];
-            if (existing == null) continue;
-
-            var mod = profile.Mods.FirstOrDefault(m =>
-                          string.Equals(m.ModRootPath, existing, StringComparison.OrdinalIgnoreCase))
-                      ?? throw new RecipeException($"'{row.Mod.Name}' is no longer in the game. Import again.");
-
-            mod.IsEnabled = true;
-            mod.IsPinned = row.Mod.Pinned;
-            mod.MountPointId = row.Mod.MountPointId;
-            enabled.Add(mod);
-            mods[i] = new Planned(row with { Folder = mod.ModRootPath, Done = true }, existing);
-        }
-
-        var ordered = enabled.OrderByDescending(m => m.IsPinned)
-            .Concat(profile.Mods.Except(enabled)).ToList();
-        for (var i = 0; i < ordered.Count; i++) ordered[i].Priority = ordered.Count - 1 - i;
-        profile.Mods = ordered;
-        await profiles.SaveProfileAsync(profile);
     }
 
     private void SetPluginData(long profileId, Recipe recipe)
@@ -220,7 +195,7 @@ public sealed class Importer(
     }
 
     private async Task AddOverridesAsync(Game game, Profile profile, ConfirmedImport import,
-        IReadOnlyList<string> mountPoints, List<string> captures)
+        IReadOnlyList<string> mountPoints, long importId, List<string> captures)
     {
         var overrides = import.Files
             .Select(f => (Parts: f.Entry.Replace('\\', '/').Split('/', 3), f.Path))
@@ -235,8 +210,9 @@ public sealed class Importer(
             for (var number = 2; Path.Exists(folder); number++)
                 folder = Path.Combine(game.ModsFolderPath, $"{name} ({number})");
 
-            Directory.CreateDirectory(folder);
             captures.Add(folder);
+            store.SetCaptures(importId, captures);
+            Directory.CreateDirectory(folder);
             foreach (var (parts, path) in group)
             {
                 var target = ModManagementService.Inside(folder, parts[2]);
