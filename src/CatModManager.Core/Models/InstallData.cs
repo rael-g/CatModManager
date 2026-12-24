@@ -16,7 +16,12 @@ public sealed record InstallPackage(string FileName, long? Size = null, string? 
             : Md5 != null && string.Equals(Md5, other.Md5, StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>How a mod was installed.</summary>
+/// <summary>A file of the mod folder as an install left it.</summary>
+/// <param name="Path">Relative to the mod folder, backslash-separated.</param>
+/// <param name="Modified">Last write time, in UTC ticks.</param>
+public sealed record InstalledFile(string Path, long Size, long Modified);
+
+/// <summary>One package installed into a mod. A mod joined from several has one of these for each.</summary>
 public sealed record InstallData
 {
     /// <summary>Null for a mod installed from a folder.</summary>
@@ -24,8 +29,13 @@ public sealed record InstallData
 
     public ModOrigin? Origin { get; init; }
 
-    /// <summary>The moves from the package to the mod folder, in the order they were copied.</summary>
+    /// <summary>The files copied from the package to the mod folder, in the order they were copied.</summary>
     public IReadOnlyList<FileMove>? Result { get; init; }
+
+    /// <summary>What was on disk at each destination of <see cref="Result"/>. It is not portable.</summary>
+    public IReadOnlyList<InstalledFile>? Files { get; init; }
+
+    public DateTimeOffset? InstalledAt { get; init; }
 
     public InstallerChoices? Choices { get; init; }
 }

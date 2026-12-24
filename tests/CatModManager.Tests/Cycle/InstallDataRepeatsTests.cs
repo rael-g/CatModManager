@@ -105,7 +105,7 @@ public sealed class InstallDataRepeatsTests : IDisposable
         var records = new List<InstallData>();
         foreach (var mod in _library.AllMods.OrderBy(m => m.Name, StringComparer.Ordinal))
         {
-            var data = (await _store.LoadAsync(Game, mod.ModRootPath))!;
+            var data = Assert.Single(await _store.LoadAsync(Game, mod.ModRootPath));
             var again = await _management.RepeatAsync(package, mod.Name, Path.Combine(_root, "again"), data.Result!);
 
             Assert.Equal(Tree(mod.ModRootPath), Tree(again));
@@ -187,8 +187,30 @@ public sealed class InstallDataRepeatsTests : IDisposable
         await InstallAsync(new InstallRequest(package));
 
         var data = Assert.Single(await EveryModRepeatsAsync(package));
-        Assert.Equal([new FileMove("Wrapper", ""), new FileMove(@"Patch\a.esp", "a.esp")], data.Result);
+        Assert.Equal([new FileMove(@"Wrapper\a.esp", "a.esp"), new FileMove(@"Patch\a.esp", "a.esp")], data.Result);
         Assert.Equal("second", File.ReadAllText(Path.Combine(_library.AllMods[0].ModRootPath, "a.esp")));
+    }
+
+    [AvaloniaFact]
+    public async Task AMovedFolderIsRecordedAsTheFilesItHeldAsTheyWereLeft()
+    {
+        var package = Package("folders", ("Data/textures/a.dds", "a"), ("Data/b.esp", "bb"));
+        var before = DateTimeOffset.UtcNow.AddSeconds(-1);
+        _host.RegisterPostInstallStage(new Then(_ => new FileMapping([new FileMove("Data", "data")])));
+
+        await InstallAsync(new InstallRequest(package));
+
+        var data = Assert.Single(await EveryModRepeatsAsync(package));
+        Assert.Equal([@"Data\b.esp>data\b.esp", @"Data\textures\a.dds>data\textures\a.dds"],
+                     data.Result!.Select(m => $"{m.Source}>{m.Destination}").Order(StringComparer.Ordinal));
+        Assert.InRange(data.InstalledAt!.Value, before, DateTimeOffset.UtcNow.AddSeconds(1));
+        var mod = _library.AllMods.Single().ModRootPath;
+        Assert.All(data.Files!, file =>
+        {
+            var onDisk = new FileInfo(Path.Combine(mod, file.Path.Replace('\\', Path.DirectorySeparatorChar)));
+            Assert.Equal((onDisk.Length, onDisk.LastWriteTimeUtc.Ticks), (file.Size, file.Modified));
+        });
+        Assert.Equal(2, data.Files!.Count);
     }
 
     [AvaloniaFact]
@@ -225,7 +247,7 @@ public sealed class InstallDataRepeatsTests : IDisposable
 
         await InstallAsync(new InstallRequest(folder));
 
-        var data = (await _store.LoadAsync(Game, _library.AllMods.Single().ModRootPath))!;
+        var data = Assert.Single(await _store.LoadAsync(Game, _library.AllMods.Single().ModRootPath));
         Assert.Null(data.Package);
         Assert.NotEmpty(data.Result!);
     }
@@ -236,15 +258,15 @@ public sealed class InstallDataRepeatsTests : IDisposable
         var first = Package("first", ("a", "1"));
         await InstallAsync(new InstallRequest(first) { Name = "Mod" });
         var mod = _library.AllMods.Single();
-        var recorded = (await _store.LoadAsync(Game, mod.ModRootPath))!;
+        var recorded = Assert.Single(await _store.LoadAsync(Game, mod.ModRootPath));
         _host.RegisterPostInstallStage(new Then(_ => new FileMapping([new FileMove("a", "../../out")])));
 
         await InstallAsync(new InstallRequest(first) { FolderToUpdate = mod.ModRootPath });
         await InstallAsync(new InstallRequest(Package("second", ("a", "2"))) { Name = "Other" });
 
-        Assert.Equal(recorded.Result, (await _store.LoadAsync(Game, mod.ModRootPath))!.Result);
+        Assert.Equal(recorded.Result, Assert.Single(await _store.LoadAsync(Game, mod.ModRootPath)).Result);
         var failed = _library.AllMods.Single(m => m.Name == "Other");
-        Assert.Null(await _store.LoadAsync(Game, failed.ModRootPath));
+        Assert.Empty(await _store.LoadAsync(Game, failed.ModRootPath));
     }
 
     [AvaloniaFact]
@@ -252,7 +274,7 @@ public sealed class InstallDataRepeatsTests : IDisposable
     {
         await InstallAsync(new InstallRequest(Package("kept", ("a", "1"))) { Name = "Kept" });
         var mod = _library.AllMods.Single();
-        var recorded = (await _store.LoadAsync(Game, mod.ModRootPath))!;
+        var recorded = Assert.Single(await _store.LoadAsync(Game, mod.ModRootPath));
         _host.RegisterPostInstallStage(new Then(mapping =>
         {
             _library.AllMods.Single(m => m.IsInstalling).CancelInstall();
@@ -263,7 +285,7 @@ public sealed class InstallDataRepeatsTests : IDisposable
         await InstallAsync(new InstallRequest(Package("new", ("a", "3"))) { Name = "New" });
 
         Assert.Same(mod, Assert.Single(_library.AllMods));
-        Assert.Equal(recorded.Package, (await _store.LoadAsync(Game, mod.ModRootPath))!.Package);
+        Assert.Equal(recorded.Package, Assert.Single(await _store.LoadAsync(Game, mod.ModRootPath)).Package);
     }
 
     [AvaloniaFact]

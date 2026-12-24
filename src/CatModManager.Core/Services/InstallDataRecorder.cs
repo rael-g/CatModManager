@@ -1,3 +1,7 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
@@ -11,5 +15,24 @@ public sealed class InstallDataRecorder(IInstallDataStore store, PackageHasher p
     public Task<InstallPackage> IdentifyAsync(string packagePath, CancellationToken ct) =>
         packages.IdentifyAsync(packagePath, ct);
 
-    public Task RecordAsync(long gameId, Mod mod, InstallData data) => store.SaveAsync(gameId, mod, data);
+    public Task<IReadOnlyList<InstallData>> LoadAsync(long gameId, string modRootPath) =>
+        store.LoadAsync(gameId, modRootPath);
+
+    /// <summary>
+    /// Records an install that has just copied its files into the mod's folder, in place of what the
+    /// mod had.
+    /// </summary>
+    public Task RecordAsync(long gameId, Mod mod, InstallData data) => store.SaveAsync(gameId, mod, Stamped(mod, data));
+
+    private static InstallData Stamped(Mod mod, InstallData data) => data with
+    {
+        InstalledAt = DateTimeOffset.UtcNow,
+        Files = data.Result?
+            .Select(move => move.Destination)
+            .Distinct(StringComparer.Ordinal)
+            .Select(path => (Path: path, File: new FileInfo(ModFiles.FullPath(mod.ModRootPath, path))))
+            .Where(f => f.File.Exists)
+            .Select(f => new InstalledFile(f.Path, f.File.Length, f.File.LastWriteTimeUtc.Ticks))
+            .ToList(),
+    };
 }

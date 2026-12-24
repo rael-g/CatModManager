@@ -50,12 +50,35 @@ public sealed class InstallDataStoreTests : IDisposable
     {
         var mod = await AGameWithAModAsync();
 
-        var loaded = (await _store.LoadAsync(Game, mod.ModRootPath))!;
+        var loaded = Assert.Single(await _store.LoadAsync(Game, mod.ModRootPath));
 
         Assert.Equal(Whole.Package, loaded.Package);
         Assert.Equal(Whole.Origin, loaded.Origin);
         Assert.Equal(Whole.Result, loaded.Result);
         Assert.Equal(Whole.Choices, loaded.Choices);
+    }
+
+    [Fact]
+    public async Task PackagesStayInTheOrderTheyWereInstalledUntilOneReplacesThemAll()
+    {
+        var mod = await AGameWithAModAsync();
+        var second = new InstallData
+        {
+            Package = new InstallPackage("patch.7z"),
+            Files = [new InstalledFile("a.esp", 2, 3)],
+            InstalledAt = DateTimeOffset.FromUnixTimeMilliseconds(5),
+        };
+
+        await _store.AppendAsync(Game, mod, second);
+
+        var both = await _store.LoadAsync(Game, mod.ModRootPath);
+        Assert.Equal([Whole.Package, second.Package], both.Select(d => d.Package));
+        Assert.Equal(second.Files, both[1].Files);
+        Assert.Equal(second.InstalledAt, both[1].InstalledAt);
+
+        await _store.SaveAsync(Game, mod, second);
+
+        Assert.Equal(second.Package, Assert.Single(await _store.LoadAsync(Game, mod.ModRootPath)).Package);
     }
 
     [Fact]
@@ -67,7 +90,7 @@ public sealed class InstallDataStoreTests : IDisposable
         await _profiles.SaveProfileAsync(profile);
         await _profiles.SaveProfileAsync(profile);
 
-        Assert.NotNull(await _store.LoadAsync(Game, mod.ModRootPath));
+        Assert.NotEmpty(await _store.LoadAsync(Game, mod.ModRootPath));
     }
 
     [Fact]
@@ -77,7 +100,7 @@ public sealed class InstallDataStoreTests : IDisposable
 
         await _profiles.UninstallModAsync(Game, mod.ModRootPath);
 
-        Assert.Null(await _store.LoadAsync(Game, mod.ModRootPath));
+        Assert.Empty(await _store.LoadAsync(Game, mod.ModRootPath));
     }
 
     [Theory]

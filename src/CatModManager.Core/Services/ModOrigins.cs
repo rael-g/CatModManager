@@ -36,7 +36,7 @@ public sealed class ModOrigins(IInstallDataStore store, PackageHasher packages, 
                 var path = Path.Combine(owed.DownloadsFolder, owed.FileName);
                 if (!File.Exists(path)) continue;
 
-                try { await store.SetPackageAsync(owed.ModId, await packages.IdentifyAsync(path)); }
+                try { await store.SetPackageAsync(owed.ModId, owed.Position, await packages.IdentifyAsync(path)); }
                 catch (Exception ex) { log.LogError($"Could not read the package {owed.FileName}", ex); }
             }
         }

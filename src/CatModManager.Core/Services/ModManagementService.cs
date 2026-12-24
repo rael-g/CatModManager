@@ -109,18 +109,12 @@ public class ModManagementService : IModManagementService
             _fileService.CreateDirectory(targetPath);
             foreach (var (move, sourceInTemp, destInTarget) in moves)
             {
-                if (File.Exists(sourceInTemp))
+                foreach (var (file, destination) in FilesOf(sourceInTemp, destInTarget))
                 {
-                    _fileService.CreateDirectory(Path.GetDirectoryName(destInTarget)!);
-                    _fileService.CopyFile(sourceInTemp, destInTarget, true);
+                    _fileService.CreateDirectory(Path.GetDirectoryName(destination)!);
+                    _fileService.CopyFile(file, destination, true);
+                    copied?.Add(new FileMove(Relative(sourceRoot, file), Relative(targetPath, destination)));
                 }
-                else if (Directory.Exists(sourceInTemp))
-                {
-                    _fileService.CopyDirectory(sourceInTemp, destInTarget);
-                }
-                else continue;
-
-                copied?.Add(new FileMove(FromNoRoot(move.Source), FromNoRoot(move.Destination)));
             }
 
             _logService.Log($"Mod installed via mapping: {modName} → {targetPath}");
@@ -131,6 +125,27 @@ public class ModManagementService : IModManagementService
             _logService.LogError($"Failed to install mapped mod: {modName}", ex);
             throw;
         }
+    }
+
+    private static string Relative(string root, string path) =>
+        Path.GetRelativePath(root, path).Replace(Path.DirectorySeparatorChar, '\\');
+
+    /// <summary>
+    /// Each file a move copies and where to, creating the folders of a moved folder. A source that
+    /// is not there has none.
+    /// </summary>
+    private IEnumerable<(string File, string Destination)> FilesOf(string source, string destination)
+    {
+        if (File.Exists(source)) return [(source, destination)];
+        if (!Directory.Exists(source)) return [];
+
+        string Rebase(string path) => Path.Combine(destination, Path.GetRelativePath(source, path));
+
+        _fileService.CreateDirectory(destination);
+        foreach (var folder in Directory.GetDirectories(source, "*", SearchOption.AllDirectories))
+            _fileService.CreateDirectory(Rebase(folder));
+
+        return Directory.GetFiles(source, "*", SearchOption.AllDirectories).Select(file => (file, Rebase(file)));
     }
 
     /// <summary>

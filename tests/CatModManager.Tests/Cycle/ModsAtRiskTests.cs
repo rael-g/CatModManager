@@ -41,7 +41,7 @@ public sealed class ModsAtRiskTests : IDisposable
         await app.ProfileManager.FinishSavesAsync();
 
         foreach (var name in new[] { "Water", "Stone" })
-            Assert.NotNull(await _store.LoadAsync(CycleRig.GameId, PathOf(name)));
+            Assert.NotEmpty(await _store.LoadAsync(CycleRig.GameId, PathOf(name)));
     }
 
     [AvaloniaFact]
@@ -182,6 +182,6 @@ public sealed class ModsAtRiskTests : IDisposable
         Assert.Equal([("Water", true), ("Stone", true)], saved.Select(m => (m.Name, m.IsEnabled)));
 
         foreach (var name in new[] { "Water", "Stone" })
-            Assert.NotNull(await _store.LoadAsync(CycleRig.GameId, PathOf(name)));
+            Assert.NotEmpty(await _store.LoadAsync(CycleRig.GameId, PathOf(name)));
     }
 }

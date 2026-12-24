@@ -57,7 +57,7 @@ public sealed class ModOriginsTests : IDisposable
     {
         await _origins.Adopt([new AdoptedOrigin(Folder, _origin, packagePath)]);
         await _origins.HashOwedPackagesAsync();
-        return (await _store.LoadAsync(Game, Folder))!.Package;
+        return Assert.Single(await _store.LoadAsync(Game, Folder)).Package;
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class ModOriginsTests : IDisposable
 
         var installed = Assert.Single(_origins.From("fake"));
         Assert.Equal((Game, Folder, _origin), (installed.GameId, installed.ModFolder, installed.Origin));
-        Assert.Null((await _store.LoadAsync(Game, Folder))!.Result);
+        Assert.Null(Assert.Single(await _store.LoadAsync(Game, Folder)).Result);
     }
 
     [Fact]
