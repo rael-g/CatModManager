@@ -20,7 +20,7 @@ public class NexusModsPlugin : ICmmPlugin
         var database = new NexusDatabase(folder);
         var api      = new NexusApiService(database, ctx.Log);
         var tracking = new NexusModTrackingService(database);
-        var source   = new NexusDownloadSource(api, tracking, ctx.State, ctx.Log, () => new NexusStatusView(api));
+        var source   = new NexusDownloadSource(api, tracking, ctx.Log, () => new NexusStatusView(api));
 
         ctx.Ui.RegisterDownloadSource(source);
         ctx.Downloads.Completed += item => TrackDownload(tracking, item);

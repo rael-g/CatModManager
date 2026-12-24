@@ -7,4 +7,8 @@ namespace CatModManager.PluginSdk;
 /// </param>
 /// <param name="IsOpen">Whether it is the one on screen.</param>
 /// <param name="NexusDomain">The Nexus Mods domain of its game definition, or null.</param>
-public sealed record ManagedGame(long Id, string Name, bool IsOpen, string? NexusDomain = null);
+/// <param name="DefinitionId">
+/// The game definition, as <see cref="IModManagerState.GameId"/> names it.
+/// </param>
+public sealed record ManagedGame(long Id, string Name, bool IsOpen, string? NexusDomain = null,
+    string? DefinitionId = null);

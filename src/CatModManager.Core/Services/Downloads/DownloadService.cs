@@ -412,10 +412,12 @@ public sealed class DownloadService : IDownloads
     private async Task<List<Candidate>> LoadGames()
     {
         var open = _host.OpenGameId;
-        return (await _games.ListGamesAsync())
-            .Select(g => new Candidate(g, new ManagedGame(g.Id, g.DisplayName, g.Id == open,
-                _supports.GetSupportById(g.GameSupportId).NexusDomain)))
-            .ToList();
+        return (await _games.ListGamesAsync()).Select(g =>
+        {
+            var support = _supports.GetSupportById(g.GameSupportId);
+            return new Candidate(g, new ManagedGame(g.Id, g.DisplayName, g.Id == open,
+                support.NexusDomain, support.GameId));
+        }).ToList();
     }
 
     private Candidate? Choose(IDownloadSource? source, string reference, List<Candidate> games)

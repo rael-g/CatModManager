@@ -8,6 +8,9 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using CatModManager.Core.Models;
+using CatModManager.Core.Services;
+using CatModManager.Core.Services.Downloads;
 using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
 using CmmPlugin.NexusMods;
@@ -24,7 +27,6 @@ public class NexusDownloadSourceTests : IDisposable
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "CMM_NexusSource_" + Guid.NewGuid().ToString("N"));
     private readonly RecordedNexus _nexus = new();
-    private readonly IModManagerState _state = Substitute.For<IModManagerState>();
     private readonly NexusApiService _api;
     private readonly NexusModTrackingService _tracking;
     private readonly NexusDownloadSource _source;
@@ -34,7 +36,7 @@ public class NexusDownloadSourceTests : IDisposable
         var database = new NexusDatabase(_dir);
         _api = new NexusApiService(database, new SilentLogger(), _nexus) { ApiKey = "test-key" };
         _tracking = new NexusModTrackingService(database);
-        _source = new NexusDownloadSource(_api, _tracking, _state, new SilentLogger());
+        _source = new NexusDownloadSource(_api, _tracking, new SilentLogger());
 
         _nexus.Json("/v1/games/skyrimspecialedition/mods/100.json",
             """{ "name": "Sword Page", "version": "1.0", "category_id": 7 }""");
@@ -157,7 +159,7 @@ public class NexusDownloadSourceTests : IDisposable
         Assert.Null(expands.Requests[1].FomodPreset);
 
         PaidAccount();
-        var restarted = new NexusDownloadSource(_api, _tracking, _state, new SilentLogger());
+        var restarted = new NexusDownloadSource(_api, _tracking, new SilentLogger());
         foreach (var source in new[] { _source, restarted })
         {
             var ready = Assert.IsType<DownloadAnswer.Ready>(
@@ -178,12 +180,37 @@ public class NexusDownloadSourceTests : IDisposable
     }
 
     [Fact]
-    public void TheDomainPickedByHandCountsForTheOpenGame()
+    public void TheDomainPickedByHandCountsForTheGamesOfThatDefinition()
     {
-        _state.GameId.Returns("generic");
         _api.SetDomainOverride("generic", "skyrimspecialedition");
 
-        Assert.True(_source.IsFor(Sword, new ManagedGame(1, "Mine", IsOpen: true)));
+        Assert.True(_source.IsFor(Sword, new ManagedGame(1, "Mine", IsOpen: false, DefinitionId: "generic")));
+    }
+
+    [Fact]
+    public async Task ALinkGoesToAGameThatIsNotOpenByTheDomainPickedByHandForIt()
+    {
+        _api.SetDomainOverride("picked", "skyrimspecialedition");
+        var games = new FakeGameService();
+        await games.SaveGameAsync(new Game { DisplayName = "Open", GameSupportId = "other" });
+        var theirs = await games.SaveGameAsync(new Game { DisplayName = "Picked", GameSupportId = "picked" });
+        var host = new FakeDownloadHost { OpenGameId = 1 };
+        var store = new MemoryDownloadStore();
+        var supports = Substitute.For<IGameSupportService>();
+        supports.GetSupportById(default).ReturnsForAnyArgs(call =>
+        {
+            var support = Substitute.For<IGameSupport>();
+            support.GameId.Returns(call.Arg<string?>() ?? "generic");
+            return support;
+        });
+        var service = new DownloadService(store, new UncontestedLock(), games, supports, [_source], host,
+            new MockLogService(), new SystemClock(), new FileTransfer(new HttpClient()));
+        service.GamesLoaded();
+
+        await service.ReceiveLink("nxm://skyrimspecialedition/mods/100/files/200?key=k&expires=1");
+        await service.WhenIdle();
+
+        Assert.Equal(theirs, Assert.Single(service.Items).GameId);
     }
 
     [Fact]

@@ -391,8 +391,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     private void PublishLibraryState() => _sessionState.NotifyLibraryChanged(
         GameManager.AvailableGames
-            .Select(g => new ManagedGame(g.Id, g.DisplayName, g.Id == GameManager.CurrentGame?.Id,
-                _gameSupports.GetSupportById(g.GameSupportId)?.NexusDomain)).ToList(),
+            .Select(g =>
+            {
+                var support = _gameSupports.GetSupportById(g.GameSupportId);
+                return new ManagedGame(g.Id, g.DisplayName, g.Id == GameManager.CurrentGame?.Id,
+                    support?.NexusDomain, support?.GameId);
+            }).ToList(),
         ProfileManager.AvailableProfiles
             .Select(p => new GameProfile(p.Id, p.Name, p.Id == ProfileManager.CurrentProfile?.Id)).ToList());
 

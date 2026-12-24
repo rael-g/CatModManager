@@ -17,17 +17,15 @@ internal sealed class NexusDownloadSource : IDownloadSource
 
     private readonly NexusApiService _api;
     private readonly NexusModTrackingService _tracking;
-    private readonly IModManagerState _state;
     private readonly IPluginLogger _log;
     private readonly NexusCollectionResolver _resolver;
     private readonly Func<object?> _statusView;
 
     public NexusDownloadSource(NexusApiService api, NexusModTrackingService tracking,
-        IModManagerState state, IPluginLogger log, Func<object?>? statusView = null)
+        IPluginLogger log, Func<object?>? statusView = null)
     {
         _api = api;
         _tracking = tracking;
-        _state = state;
         _log = log;
         _resolver = new NexusCollectionResolver(api, log);
         _statusView = statusView ?? (() => null);
@@ -60,8 +58,7 @@ internal sealed class NexusDownloadSource : IDownloadSource
     {
         if (NexusReference.Domain(reference) is not { } domain) return null;
 
-        // A domain the user picked by hand is stored by game definition, known only for the open game.
-        var theirs = (game.IsOpen ? _api.GetDomainOverride(_state.GameId) : null) ?? game.NexusDomain;
+        var theirs = _api.GetDomainOverride(game.DefinitionId) ?? game.NexusDomain;
         return theirs == null ? null : string.Equals(theirs, domain, StringComparison.OrdinalIgnoreCase);
     }
 
