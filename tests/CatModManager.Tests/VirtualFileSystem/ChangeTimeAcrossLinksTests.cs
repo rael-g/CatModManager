@@ -47,6 +47,18 @@ public sealed class ChangeTimeAcrossLinksTests : IDisposable
     }
 
     [Fact]
+    public void AFileTheGameOnlyReadIsNotReportedAsEdited()
+    {
+        var driver = Mounted(_gameDir, "a.esp");
+        FileClock.PastEverythingIn(_gameDir);
+        File.ReadAllText(Path.Combine(_gameDir, "a.esp"));
+
+        driver.Unmount();
+
+        Assert.Empty(driver.EditedInPlace);
+    }
+
+    [Fact]
     public void OneFileDeployedAtTwoMountPointsIsNotReportedAsEdited()
     {
         var first  = Mounted(_gameDir, "a.esp");
