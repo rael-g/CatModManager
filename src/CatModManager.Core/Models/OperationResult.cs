@@ -35,5 +35,7 @@ public class OperationResult<T> : OperationResult
     }
 
     public static OperationResult<T> Success(T value) => new(true, value);
+    public static OperationResult<T> Success(T value, IReadOnlyList<string> warnings) =>
+        new(true, value) { Warnings = warnings };
     public static new OperationResult<T> Failure(string message, Exception? ex = null) => new(false, default, message, ex);
 }

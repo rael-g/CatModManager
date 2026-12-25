@@ -47,12 +47,14 @@ public static class MountScan
         return FilesOutside(mountPoint, skip)
             .Where(path => !deployed.Contains(path))
             .Select(path => Path.GetRelativePath(mountPoint, path))
+            .Where(relative => !PartialCopy.Holds(relative))
             .ToList();
     }
 
     /// <summary>
     /// Files under <paramref name="mountPoint"/> that arrived at their name after
-    /// <paramref name="since"/> and are not in <paramref name="ours"/>.
+    /// <paramref name="since"/>, or are a <see cref="PartialCopy"/> left behind, and are not in
+    /// <paramref name="ours"/>.
     ///
     /// A file that already existed and was replaced or rewritten arrives again by this measure, so
     /// it is included. Telling it from an addition takes the <see cref="Names"/> from before the
@@ -73,14 +75,15 @@ public static class MountScan
         {
             if (ours.Contains(path)) continue;
 
+            var relative = Path.GetRelativePath(mountPoint, path);
             var arrived = FileFacts.ChangedAtUtc(path);
-            if (arrived == null || arrived < since) continue;
+            if (!PartialCopy.Holds(relative) && (arrived == null || arrived < since)) continue;
 
             long size;
             try { size = new FileInfo(path).Length; }
             catch { continue; }
 
-            found.Add(new AppearedFile(Path.GetRelativePath(mountPoint, path), size));
+            found.Add(new AppearedFile(relative, size));
         }
 
         return found;

@@ -54,7 +54,7 @@ public interface IVfsOrchestrationService
     /// what it recorded, whatever is supplied.
     /// </param>
     /// <returns>
-    /// How many files were moved into a capture folder. A capture folder holding its first file is
+    /// How many files were put into a capture folder. A capture folder holding its first file is
     /// a mod that did not exist a moment ago, and the list on screen has no other way to learn that.
     /// </returns>
     Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null);

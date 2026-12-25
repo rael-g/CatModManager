@@ -1138,7 +1138,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (await ScanModsFolderAsync(modsFolder) is { } scan) ApplyModFolderScan(scan);
         CapturesChanged();
-        StatusMessage = $"'{relPath}' is a mod of its own now.";
+        StatusMessage = string.Join(' ', result.Warnings.Prepend($"'{relPath}' is a mod of its own now."));
         return true;
     }
 
@@ -1163,7 +1163,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (!result.IsSuccess) { StatusMessage = result.ErrorMessage ?? "Could not return the file."; return false; }
 
         CapturesChanged();
-        StatusMessage = $"'{relPath}' is back in the game folder.";
+        StatusMessage = string.Join(' ', result.Warnings.Prepend($"'{relPath}' is back in the game folder."));
         return true;
     }
 

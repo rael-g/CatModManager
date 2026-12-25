@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using Avalonia.Headless.XUnit;
 using CatModManager.Tests.Support;
+using CatModManager.VirtualFileSystem;
 using Xunit;
 
 namespace CatModManager.Tests.Cycle;
@@ -45,14 +46,27 @@ public sealed class FailedCaptureTests : IDisposable
         Assert.Empty(await rig.Overwrites.LoadAsync(CycleRig.GameId));
     }
 
-    private async Task<CycleRig> ASessionThatAddedAFileAsync()
+    [AvaloniaFact]
+    public async Task ACopyThatCannotLeaveTheGameStillPutsTheCaptureFolderOnRecord()
     {
-        var rig = new CycleRig(_root);
+        var rig = await ASessionThatAddedAFileAsync(
+            new FileMover(new CrossDeviceSteps { SourceCannotBeDeleted = true }), blocked: false);
+        await rig.Decisions.RememberAsync(CycleRig.GameId, Added, FileDisposition.Capture);
+
+        await rig.Vfs.UnmountAsync();
+
+        AssertLeftForReview(rig);
+        Assert.Contains(rig.Capture, (await rig.Overwrites.LoadAsync(CycleRig.GameId)).Keys);
+    }
+
+    private async Task<CycleRig> ASessionThatAddedAFileAsync(FileMover? mover = null, bool blocked = true)
+    {
+        var rig = new CycleRig(_root, mover: mover);
         await rig.CreateGameAsync();
         await rig.InstallModsAsync();
         await rig.MountAsync(winner: CycleRig.FolderModName);
         CycleRig.Write(Path.Combine(rig.Data, Added), "added by the game");
-        Directory.CreateDirectory(Path.Combine(rig.Capture, Added));
+        if (blocked) Directory.CreateDirectory(Path.Combine(rig.Capture, Added));
         return rig;
     }
 

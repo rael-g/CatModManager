@@ -9,8 +9,12 @@ namespace CatModManager.Core.Services;
 /// putting in front of the user.
 /// </param>
 /// <param name="NotCaptured">How many of <paramref name="Undecided"/> were to be captured and were not.</param>
+/// <param name="CopiedOnly">
+/// How many are whole in the capture folder and could not be taken out of the game folder. They
+/// count among <paramref name="NotCaptured"/> too.
+/// </param>
 public record DispositionOutcome(
-    int Captured, int Ignored, IReadOnlyList<AppearedFile> Undecided, int NotCaptured = 0);
+    int Captured, int Ignored, IReadOnlyList<AppearedFile> Undecided, int NotCaptured = 0, int CopiedOnly = 0);
 
 /// <summary>
 /// Carries out what the user already decided about files that appeared in the game folder.

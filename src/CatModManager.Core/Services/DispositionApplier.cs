@@ -21,8 +21,11 @@ public class DispositionApplier : IDispositionApplier
     private readonly IFileDecisionMemory _memory;
     private readonly ILogService         _log;
 
-    public DispositionApplier(IFileDecisionMemory memory, ILogService log)
+    private readonly FileMover _mover;
+
+    public DispositionApplier(IFileDecisionMemory memory, ILogService log, FileMover? mover = null)
     {
+        _mover  = mover ?? new FileMover();
         _memory = memory;
         _log    = log;
     }
@@ -32,7 +35,7 @@ public class DispositionApplier : IDispositionApplier
     {
         var decisions = await _memory.LoadAsync(gameId);
 
-        int captured = 0, ignored = 0, notCaptured = 0;
+        int captured = 0, ignored = 0, notCaptured = 0, copiedOnly = 0;
         var undecided = new List<AppearedFile>();
         var emptied   = new List<string>();
 
@@ -62,15 +65,18 @@ public class DispositionApplier : IDispositionApplier
                     break;
 
                 case FileDisposition.Capture:
-                    if (Capture(source, Path.Combine(captureRoot, file.RelPath)))
+                    switch (Capture(source, Path.Combine(captureRoot, file.RelPath)))
                     {
-                        captured++;
-                        emptied.Add(source);
-                    }
-                    else if (File.Exists(source))
-                    {
-                        undecided.Add(file);
-                        notCaptured++;
+                        case CaptureResult.Moved:
+                            captured++;
+                            emptied.Add(source);
+                            break;
+
+                        case var left when File.Exists(source):
+                            if (left == CaptureResult.CopiedOnly) copiedOnly++;
+                            undecided.Add(file);
+                            notCaptured++;
+                            break;
                     }
                     break;
 
@@ -90,21 +96,26 @@ public class DispositionApplier : IDispositionApplier
             _log.Log($"[VFS] {captured} file(s) captured in '{mountPoint}', " +
                      $"by decisions recorded earlier.");
 
-        return new DispositionOutcome(captured, ignored, undecided, notCaptured);
+        return new DispositionOutcome(captured, ignored, undecided, notCaptured, copiedOnly);
     }
 
-    private bool Capture(string source, string destination)
+    private enum CaptureResult { Moved, CopiedOnly, Failed }
+
+    private CaptureResult Capture(string source, string destination)
     {
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            File.Move(source, destination, overwrite: true);
-            return true;
+            if (_mover.Move(source, destination, overwrite: true)) return CaptureResult.Moved;
+
+            _log.LogError($"[VFS] '{source}' was copied into the capture folder but could not be " +
+                          "removed from the game folder.");
+            return CaptureResult.CopiedOnly;
         }
         catch (Exception ex)
         {
             _log.LogError($"[VFS] Could not capture '{source}'. Leaving it where it is.", ex);
-            return false;
+            return CaptureResult.Failed;
         }
     }
 

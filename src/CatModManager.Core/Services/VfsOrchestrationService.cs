@@ -241,7 +241,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             var outcome = await _dispositions.ApplyAsync(
                 ruling, mount.MountPoint, capture?.Root ?? "", mount.Appeared);
 
-            if (capture is { } into && outcome.Captured > 0)
+            int filled = outcome.Captured + outcome.CopiedOnly;
+
+            if (capture is { } into && filled > 0)
             {
                 if (_overwrites != null)
                     await _overwrites.RegisterAsync(ruling, into.Root, into.MountPointId, ownerId);
@@ -250,7 +252,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                     await _profiles!.AddCaptureFolderAsync(profileId, into.Root, into.MountPointId);
             }
 
-            capturedAll    += outcome.Captured;
+            capturedAll    += filled;
             notCapturedAll += outcome.NotCaptured;
 
             _stateStore.SaveUnanswered(mount.MountPoint, outcome.Undecided);

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using CatModManager.Core.Models;
 using CatModManager.PluginSdk;
+using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Core.Services;
 
@@ -122,7 +123,7 @@ public class SimpleConflictResolver : IConflictResolver
         foreach (var file in files)
         {
             string key = Path.GetRelativePath(mod.ModRootPath, file).Replace('/', '\\').Trim('\\');
-            if (!string.IsNullOrEmpty(key)) yield return key;
+            if (!string.IsNullOrEmpty(key) && !PartialCopy.Holds(key)) yield return key;
         }
     }
 
@@ -180,7 +181,7 @@ public class SimpleConflictResolver : IConflictResolver
             {
                 string entry = info.FullName;
 
-                if (excluded != null && excluded.Contains(entry))
+                if (PartialCopy.Holds(info.Name) || excluded != null && excluded.Contains(entry))
                     continue;
 
                 if (info is DirectoryInfo)

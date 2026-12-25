@@ -3,6 +3,7 @@ using System;
 using System.IO;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
+using CatModManager.VirtualFileSystem;
 
 namespace CatModManager.Core.Services;
 
@@ -12,8 +13,11 @@ public class CapturedFileService : ICapturedFileService
     private readonly IFileDecisionMemory _memory;
     private readonly ILogService         _log;
 
-    public CapturedFileService(IFileDecisionMemory memory, ILogService log)
+    private readonly FileMover _mover;
+
+    public CapturedFileService(IFileDecisionMemory memory, ILogService log, FileMover? mover = null)
     {
+        _mover  = mover ?? new FileMover();
         _memory = memory;
         _log    = log;
     }
@@ -36,11 +40,12 @@ public class CapturedFileService : ICapturedFileService
             return OperationResult<string>.Failure($"'{name}' already exists in the mods folder.");
 
         string destination = Path.Combine(modRoot, FileDecisionSet.Normalize(relPath));
+        bool removed;
 
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            Move(source, destination);
+            removed = _mover.Move(source, destination);
         }
         catch (Exception ex)
         {
@@ -48,6 +53,8 @@ public class CapturedFileService : ICapturedFileService
             _log.LogError($"[VFS] Could not promote '{relPath}' into the mod '{name}'", ex);
             return OperationResult<string>.Failure($"Could not promote '{relPath}': {ex.Message}", ex);
         }
+
+        if (!removed) return OperationResult<string>.Success(modRoot, [LeftInCaptureFolder(relPath)]);
 
         EmptyFolders.PruneAbove(captureFolder, [source]);
         _log.Log($"[VFS] '{relPath}' was promoted out of the capture folder into the mod '{name}'.");
@@ -71,10 +78,12 @@ public class CapturedFileService : ICapturedFileService
             return OperationResult.Failure(
                 $"'{relPath}' is already in the game folder. Unmount first, or look at what is there.");
 
+        bool removed;
+
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-            Move(source, destination);
+            removed = _mover.Move(source, destination);
         }
         catch (Exception ex)
         {
@@ -85,11 +94,20 @@ public class CapturedFileService : ICapturedFileService
         // Without this the next unmount reads the same rule and takes the file straight back.
         await _memory.ForgetAsync(gameId, relPath);
 
+        if (!removed) return OperationResult.Success([LeftInCaptureFolder(relPath)]);
+
         EmptyFolders.PruneAbove(captureFolder, [source]);
         _log.Log($"[VFS] '{relPath}' went back to the game folder, and the rule that captured it " +
                  "was forgotten.");
 
         return OperationResult.Success();
+    }
+
+    private string LeftInCaptureFolder(string relPath)
+    {
+        var warning = $"'{relPath}' could not be removed from the capture folder.";
+        _log.LogError($"[VFS] {warning}");
+        return warning;
     }
 
     /// <summary>
@@ -108,43 +126,6 @@ public class CapturedFileService : ICapturedFileService
     }
 
     private static bool Exists(string path) => File.Exists(path) || Directory.Exists(path);
-
-    /// <summary>
-    /// A move that also works when the two ends are on different filesystems, which the mods folder
-    /// and the game folder routinely are.
-    /// </summary>
-    private static void Move(string source, string destination)
-    {
-        try
-        {
-            if (Directory.Exists(source)) Directory.Move(source, destination);
-            else                          File.Move(source, destination);
-            return;
-        }
-        catch (IOException) { }
-
-        if (Directory.Exists(source))
-        {
-            CopyTree(source, destination);
-            Directory.Delete(source, true);
-        }
-        else
-        {
-            File.Copy(source, destination);
-            File.Delete(source);
-        }
-    }
-
-    private static void CopyTree(string source, string destination)
-    {
-        Directory.CreateDirectory(destination);
-
-        foreach (var file in Directory.GetFiles(source))
-            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)));
-
-        foreach (var dir in Directory.GetDirectories(source))
-            CopyTree(dir, Path.Combine(destination, Path.GetFileName(dir)));
-    }
 
     private static string SanitizeName(string name)
     {
