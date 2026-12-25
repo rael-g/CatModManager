@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 
 namespace CatModManager.PluginSdk;
 
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IArchiveExtractor
 {
     /// <summary>

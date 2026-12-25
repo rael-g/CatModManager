@@ -1,5 +1,6 @@
 namespace CatModManager.PluginSdk;
 
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IInstallContext
 {
     string        DestinationFolder { get; }

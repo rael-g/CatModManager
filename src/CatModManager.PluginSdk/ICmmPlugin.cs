@@ -6,6 +6,7 @@ namespace CatModManager.PluginSdk;
 /// Minimum contract every CMM plugin must implement. Its id, name, version and author are not asked
 /// of it: they come from the metadata of its assembly, whose name is the id.
 /// </summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface ICmmPlugin
 {
     void Initialize(IPluginContext context);

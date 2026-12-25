@@ -2,6 +2,7 @@ using System.Collections.Generic;
 
 namespace CatModManager.PluginSdk;
 
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IFileService
 {
     bool FileExists(string path);

@@ -2,6 +2,7 @@ using System;
 
 namespace CatModManager.PluginSdk;
 
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IEventBus
 {
     void Publish<T>(T eventData);

@@ -18,6 +18,7 @@ public delegate string? RecipeValueFilter(string key, string value, IReadOnlyLis
 /// and nothing about this machine belongs here: that is what <see cref="IPluginSettings"/> is for.
 /// Values are stored as JSON.
 /// </summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IPluginProfileData
 {
     /// <summary>

@@ -1,6 +1,7 @@
 namespace CatModManager.PluginSdk;
 
 /// <summary>A titled block in the sidebar, for what is worth having at hand on every screen.</summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface ISidebarSection
 {
     string SectionId { get; }

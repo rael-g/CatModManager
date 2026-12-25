@@ -58,6 +58,7 @@ public sealed record ExportReport(
 public sealed record Recognition(int Asked, int Found, IReadOnlyList<string> Unreachable);
 
 /// <summary>A profile looked at for export. Holds it as it was then.</summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IExportDraft
 {
     ExportReport Report { get; }
@@ -76,6 +77,7 @@ public interface IExportDraft
 }
 
 /// <summary>Writes the open profile as a recipe.</summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IRecipeExport
 {
     /// <summary>

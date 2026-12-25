@@ -3,6 +3,7 @@ using System.Collections.Generic;
 namespace CatModManager.PluginSdk;
 
 /// <summary>Context injected into every plugin during initialization.</summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IPluginContext
 {
     IPluginLogger    Log         { get; }

@@ -3,6 +3,7 @@ using System.Threading.Tasks;
 namespace CatModManager.PluginSdk;
 
 /// <summary>Intercepts mod installation for a specific archive format (FOMOD, BAIN, etc.).</summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IModInstaller
 {
     /// <summary>Stored with the choices it makes, so it must not change between versions.</summary>

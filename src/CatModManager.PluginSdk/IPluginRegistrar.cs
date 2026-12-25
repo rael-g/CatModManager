@@ -3,6 +3,7 @@ using System.Collections.Generic;
 namespace CatModManager.PluginSdk;
 
 /// <summary>Allows plugins to register extensions into the CMM shell.</summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IPluginRegistrar
 {
     void RegisterInspectorTab(IInspectorTab tab);

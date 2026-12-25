@@ -3,6 +3,7 @@ using System.Collections.Generic;
 namespace CatModManager.PluginSdk;
 
 /// <summary>Reads a kind of file that says how to recreate a profile.</summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IRecipeReader
 {
     /// <summary>

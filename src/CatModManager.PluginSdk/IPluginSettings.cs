@@ -5,6 +5,7 @@ namespace CatModManager.PluginSdk;
 /// Values are stored as JSON, so <typeparamref name="T"/> must survive a round trip through
 /// <c>System.Text.Json</c>.
 /// </summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IPluginSettings
 {
     /// <summary>

@@ -10,6 +10,7 @@ namespace CatModManager.PluginSdk;
 ///
 /// Implement this next to the code that creates the paths, never next to the code that skips them.
 /// </summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IManagedPath
 {
     /// <summary>

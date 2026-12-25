@@ -1,3 +1,4 @@
+using CatModManager.PluginSdk;
 using System.Collections.Generic;
 
 namespace CatModManager.Capabilities;
@@ -8,6 +9,7 @@ namespace CatModManager.Capabilities;
 /// stored, sorted or saved.
 /// </summary>
 /// <typeparam name="T">The row, as the list's ItemsSource yields it.</typeparam>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IReorderSource<T> where T : class
 {
     /// <summary>

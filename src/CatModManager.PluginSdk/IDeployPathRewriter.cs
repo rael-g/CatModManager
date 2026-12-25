@@ -6,6 +6,7 @@ namespace CatModManager.PluginSdk;
 /// The file keeps its own name in the mod folder, so the new name is not stored anywhere and is
 /// derived again on every mount. Runs once per deployed file, before anything is written.
 /// </summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IDeployPathRewriter
 {
     /// <param name="destination">

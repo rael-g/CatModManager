@@ -8,6 +8,7 @@ namespace CatModManager.PluginSdk;
 public sealed record AdoptedDownload(DownloadRequest Request, string? FilePath);
 
 /// <summary>The downloads of every game.</summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IDownloads
 {
     IReadOnlyList<DownloadItem> Items { get; }
