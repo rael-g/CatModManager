@@ -54,7 +54,7 @@ public static class GitHubUpdateChecker
                 var remoteStr = tag.TrimStart('v', 'V');
                 if (!Version.TryParse(remoteStr, out var remote)) return;
 
-                var local = GetLocalVersion();
+                var local = AppVersion.Current;
                 if (remote > local)
                 {
                     log.Log($"[Update] New version available: {tag} (current: {local}).");
@@ -82,15 +82,6 @@ public static class GitHubUpdateChecker
 
     internal static bool IsUnreachable(Exception ex) =>
         ex is HttpRequestException { StatusCode: null } or TaskCanceledException;
-
-    private static Version GetLocalVersion()
-    {
-        var v = System.Reflection.Assembly
-            .GetExecutingAssembly()
-            .GetName()
-            .Version;
-        return v ?? new Version(0, 0, 0);
-    }
 
     private sealed class GhRelease
     {
