@@ -50,6 +50,9 @@ public sealed class FakeNuGet : HttpMessageHandler
     /// <summary>While set, nothing is reached.</summary>
     public bool Offline { get; set; }
 
+    /// <summary>Waited for before any answer.</summary>
+    public Task Held { get; set; } = Task.CompletedTask;
+
     /// <summary>Answers of its own for some addresses.</summary>
     public Func<Uri, HttpResponseMessage?> Instead { get; set; } = _ => null;
 
@@ -95,8 +98,9 @@ public sealed class FakeNuGet : HttpMessageHandler
         }
     }
 
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellation)
     {
+        await Held.WaitAsync(cancellation);
         cancellation.ThrowIfCancellationRequested();
         Requests.Add(request);
         if (Offline) throw new HttpRequestException("No route to host.");
@@ -106,7 +110,7 @@ public sealed class FakeNuGet : HttpMessageHandler
             ? new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(body) }
             : new HttpResponseMessage(HttpStatusCode.NotFound));
         response.RequestMessage ??= request;
-        return Task.FromResult(response);
+        return response;
     }
 
     private static string Lower(Published p) => p.Id.ToLowerInvariant();
