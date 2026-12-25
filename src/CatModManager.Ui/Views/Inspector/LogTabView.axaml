@@ -7,7 +7,8 @@
     <Grid RowDefinitions="*, Auto">
         <ListBox Grid.Row="0" Name="LogList" ItemsSource="{Binding Displayed}"
                  Background="Transparent"
-                 BorderThickness="0" FontFamily="Cascadia Mono,Consolas,Menlo,monospace" FontSize="10">
+                 BorderThickness="0" FontFamily="Cascadia Mono,Consolas,Menlo,monospace" FontSize="10"
+                 Padding="12,8">
             <ListBox.ItemTemplate>
                 <DataTemplate>
                     <TextBlock Text="{Binding Text}" TextWrapping="Wrap"
