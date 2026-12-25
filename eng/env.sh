@@ -48,10 +48,7 @@ report() {
 }
 
 build() {
-    local restore=(--ignore-failed-sources) feed
-    feed=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir)/../../Lilmihe/artifacts/localfeed
-    [ -d "$feed" ] && restore+=("-p:RestoreAdditionalProjectSources=$(cd "$feed" && pwd)")
-    dotnet build "$root/CatModManager.slnx" "${restore[@]}"
+    dotnet build "$root/CatModManager.slnx" --ignore-failed-sources
 }
 
 tests() {

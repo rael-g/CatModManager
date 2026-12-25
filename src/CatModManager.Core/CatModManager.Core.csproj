@@ -40,6 +40,19 @@
     <Compile Include="..\CatModManager.PluginSdk.Build\PluginTypes.cs" Link="Plugins\PluginTypes.cs" />
   </ItemGroup>
 
+  <PropertyGroup>
+    <LilmihePackage>$(MSBuildThisFileDirectory)..\..\eng\feed\Lilmihe.Lib.1.1.0.nupkg</LilmihePackage>
+  </PropertyGroup>
+
+  <Target Name="DownloadLilmihe" BeforeTargets="CollectPackageReferences">
+    <DownloadFile Condition="!Exists('$(LilmihePackage)')"
+                  SourceUrl="https://github.com/rael-g/Lilmihe/releases/download/v1.1.0/Lilmihe.Lib.1.1.0.nupkg"
+                  DestinationFolder="$([System.IO.Path]::GetDirectoryName('$(LilmihePackage)'))"
+                  Retries="3" ContinueOnError="WarnAndContinue" />
+    <VerifyFileHash Condition="Exists('$(LilmihePackage)')" File="$(LilmihePackage)"
+                    Hash="b0231fa187a3005b0613e81927ab5428c2dca7448d0089662528fc56265adaec" />
+  </Target>
+
   <!-- What the SDK package is made of, written by its build. -->
   <Target Name="EmbedSharedLibraries" DependsOnTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
     <ItemGroup>
