@@ -47,6 +47,23 @@ for name in BethesdaTools FomodInstaller NexusCollections NexusMods REEngine; do
     expect_ours "$(echo "$feed/$id".[0-9]*.nupkg)" "$id" "$range"
 done
 
+# The guide to writing a plugin shows that of somebody else: every file of it and nothing else as code.
+python3 -I - "$root/docs/plugins.md" "$root/tests/SamplePlugin" <<'PYTHON' || fail "docs/plugins.md is stale"
+import pathlib, re, sys
+
+guide = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8")
+files = {p.read_text(encoding="utf-8").strip(): p.name for p in pathlib.Path(sys.argv[2]).iterdir() if p.is_file()}
+shown = set()
+for language, body in re.findall(r"^```(.*?)\n(.*?)^```$", guide, re.M | re.S):
+    if language == "bash":
+        continue
+    if body.strip() not in files:
+        sys.exit("a block of code is no file of tests/SamplePlugin:\n" + body)
+    shown.add(files[body.strip()])
+if shown != set(files.values()):
+    sys.exit("not shown: " + ", ".join(sorted(set(files.values()) - shown)))
+PYTHON
+
 # Somebody else's plugin: out of the repository, with nothing of it but the packages. The package
 # folder starts empty, so that no SDK packed before stands in for the one packed here.
 sample=$work/SamplePlugin
