@@ -71,7 +71,7 @@ public partial class App : Application
         {
             var startup = services.GetRequiredService<PluginStartup>();
             if (startup.OwesFirstRun(!Program.AnotherIsRunning, Program.NoPlugins))
-                await new PluginOfferWindow(services.GetRequiredService<FirstRunViewModel>()).ShowDialog(main);
+                await new PluginOfferWindow(ActivatorUtilities.CreateInstance<FirstRunViewModel>(services)).ShowDialog(main);
             else if (startup.LeftBehind() is { Count: > 0 } left)
                 await new PluginOfferWindow(new LeftBehindViewModel(left,
                     services.GetRequiredService<PluginStore>(), services.GetRequiredService<PluginCatalog>(),
@@ -128,7 +128,7 @@ public partial class App : Application
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
         vm.Vfs.WhatUnmountingGoesWithout = services.GetRequiredService<PluginSession>().UnmountingGoesWithout;
-        vm.NewPluginsView = () => services.GetRequiredService<PluginsViewModel>();
+        vm.NewPluginsView = () => ActivatorUtilities.CreateInstance<PluginsViewModel>(services);
         foreach (var tab    in uiHost.InspectorTabs)           vm.InspectorTabs.Add(tab);
         foreach (var tab    in uiHost.WorkspaceTabs)           vm.WorkspaceTabs.Add(tab);
         foreach (var action in uiHost.SidebarActionsObservable) vm.SidebarActions.Add(action);
@@ -345,8 +345,6 @@ public partial class App : Application
         services.AddSingleton<PluginCatalog>();
         services.AddSingleton<PluginInstalls>();
         services.AddSingleton<PluginStartup>();
-        services.AddTransient<PluginsViewModel>();
-        services.AddTransient<FirstRunViewModel>();
 
         services.AddSingleton<MainWindowViewModel>();
     }

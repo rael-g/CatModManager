@@ -316,9 +316,6 @@ public sealed partial class PluginsViewModel(
         return Task.FromResult(true);
     });
 
-    public void Dispose()
-    {
-        _closing.Cancel();
-        _closing.Dispose();
-    }
+    /// <summary>Stops what is still being asked or fetched.</summary>
+    public void Dispose() => _closing.Cancel();
 }

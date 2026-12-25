@@ -152,11 +152,8 @@ public abstract partial class PluginOfferViewModel(PluginInstalls installs, ILog
         Done?.Invoke();
     }
 
-    public void Dispose()
-    {
-        Closing.Cancel();
-        Closing.Dispose();
-    }
+    /// <summary>Stops what is still being asked or fetched.</summary>
+    public void Dispose() => Closing.Cancel();
 }
 
 /// <summary>Ours, offered when no plugin was ever installed.</summary>
