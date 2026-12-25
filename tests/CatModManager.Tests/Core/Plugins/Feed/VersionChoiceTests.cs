@@ -22,6 +22,14 @@ public class VersionChoiceTests
         return (choice.Best?.Version, choice.Newer);
     }
 
+    [Theory]
+    [InlineData("99999999999.0.0")]
+    [InlineData("1.99999999999.0")]
+    [InlineData("1.0.99999999999")]
+    [InlineData("1.0.0.99999999999")]
+    public void ANumberNoVersionHoldsMakesNoVersion(string version) =>
+        Assert.Null(PluginPackage.Normalized(version));
+
     [Fact]
     public void TheNewestThatWorksIsChosenAndItIsSaidWhenThereIsANewerOne()
     {

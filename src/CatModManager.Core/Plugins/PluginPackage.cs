@@ -31,6 +31,8 @@ internal static partial class PluginPackage
     {
         var match = ValidVersion().Match(version);
         if (!match.Success || version.Length > MostVersionLength) return null;
+        if (Enumerable.Range(1, 4).Any(g => match.Groups[g].Value is { Length: > 0 } n && !int.TryParse(n, out _)))
+            return null;
 
         string Number(int group) => match.Groups[group].Value.TrimStart('0') is { Length: > 0 } digits ? digits : "0";
         var revision = Number(4) == "0" ? "" : "." + Number(4);
