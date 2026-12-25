@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Packs the SDK, our plugins and a plugin of somebody else, checks what each package holds, and that
-# packing refuses what cannot be published. Needs the solution built.
+# Packs the SDK, our plugins and a plugin of somebody else, checks what each package holds, that they
+# install and load in the application, and that packing refuses what cannot be published. Needs the
+# solution built.
 set -euo pipefail
 if [ ! -e /run/.containerenv ] && [ ! -e /.dockerenv ]; then
     exec distrobox enter dev -- "$(realpath "$0")" "$@"
@@ -110,6 +111,10 @@ quietly dotnet restore "$sample" --ignore-failed-sources
 quietly dotnet pack "$sample" --no-restore -o "$work/sample"
 expect_plugin "$work/sample/SamplePlugin.1.0.0.nupkg" SamplePlugin
 expect_files "$work/sample/SamplePlugin.1.0.0.nupkg" "plugin/SamplePlugin.dll plugin/SamplePlugin.deps.json"
+
+# The application and the tests that install are those built with the repository's own packages.
+NUGET_PACKAGES=$cache bash "$root/eng/app.sh" installed "$feed"/CmmPlugin.*.nupkg "$work/sample/SamplePlugin.1.0.0.nupkg" \
+    || fail "the packages do not load in the application"
 
 refused() {
     local code=$1 what=$2

@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# Starts the built application on a virtual display and closes it. With no argument: with empty data
+# and with content, loading the plugins of the repository as ones in development. With
+# "installed <package>...": with those packages installed and nothing else.
 set -euo pipefail
 if [ ! -e /run/.containerenv ] && [ ! -e /.dockerenv ]; then
     exec distrobox enter dev -- "$(realpath "$0")" "$@"
@@ -23,7 +26,7 @@ trap 'exit 130' INT TERM
 export HOME=$work/home TMPDIR=$work/tmp
 mkdir -p "$HOME" "$TMPDIR"
 unset DBUS_SESSION_BUS_ADDRESS WAYLAND_DISPLAY WINEPREFIX no_proxy NO_PROXY
-unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME
+unset XDG_CONFIG_HOME XDG_DATA_HOME XDG_STATE_HOME XDG_CACHE_HOME CMM_DEV_PLUGINS
 # A proxy nobody listens on: the application is checked as it behaves with no network.
 export http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9
 export HTTP_PROXY=$http_proxy HTTPS_PROXY=$https_proxy
@@ -76,7 +79,28 @@ openbox >"$work/openbox.out" 2>&1 &
 started+=($!)
 await "a window manager" wmctrl -m
 
+loaded() { grep -c '^\[[0-9:]*\] Plugin loaded: ' "$1/logs/cmm.log" || true; }
+
+expect_loaded() {
+    local data=$1 wanted=$2
+    [ "$(loaded "$data")" = "$wanted" ] || fail "$(loaded "$data") plugins loaded, not $wanted"
+}
+
+if [ "${1:-}" = installed ]; then
+    shift
+    CMM_PACKAGES=$(IFS=:; echo "$*") CMM_INSTALL_DATA=$work/installed dotnet "$tests" \
+        -method CatModManager.Tests.Ui.Plugins.InstallsForTheRealApplication.TheNamedPackagesAreInstalled \
+        -explicit only >"$work/install.out" 2>&1 || fail "the packages could not be installed"
+    [ -d "$work/installed/installed-plugins" ] || fail "nothing was installed"
+    CMM_DEV_PLUGINS= start_and_close installed "$work/installed"
+    expect_loaded "$work/installed" $#
+    grep -q 'Plugin loaded: Sample Plugin .*inspector tab' "$work/installed/logs/cmm.log" \
+        || fail "the tab of the sample is not there"
+    exit 0
+fi
+
 start_and_close empty "$work/empty"
+expect_loaded "$work/empty" "$(find "$root/src/plugins" -name '*.csproj' | wc -l)"
 
 CMM_SEED_ROOT=$work/content CMM_DATA_HOME=$work/content/data dotnet "$tests" \
     -method CatModManager.Tests.Pictures.ScreenPicturesTests.SeedsTheContent -explicit only >"$work/seed.out" 2>&1 \
