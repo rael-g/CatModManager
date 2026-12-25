@@ -62,7 +62,8 @@ public class PluginLoader
     /// <exception cref="Exception">It could not be loaded or did not start.</exception>
     public void Load(PluginCandidate candidate)
     {
-        var metadata = PluginAssemblyMetadata.Read(candidate.Dll);
+        // The id recorded decides where its data is, however the DLL of this version spells it.
+        var metadata = PluginAssemblyMetadata.Read(candidate.Dll) with { Id = candidate.Id };
         var assembly = new PluginLoadContext(candidate.Dll).LoadFromAssemblyPath(candidate.Dll);
 
         var types = assembly.GetExportedTypes()

@@ -64,6 +64,17 @@ public sealed class PackedPluginTests : IDisposable
         .Single(a => a.GetName().Name == assembly).Location;
 
     [Fact]
+    public void APluginKeepsTheIdItWasRecordedWithHoweverItsDllSpellsIt()
+    {
+        Install("OlderPlugin");
+        var dll = Path.Combine(_store.FolderOf("OlderPlugin", "1.0.0"), "OlderPlugin.dll");
+
+        _loader.Load(new PluginCandidate("olderplugin", "1.0.0", dll, Development: false));
+
+        Assert.Equal("olderplugin", Assert.Single(_loader.LoadedPlugins).Metadata.Id);
+    }
+
+    [Fact]
     public void TwoPluginsEachRunWithTheirOwnVersionOfALibraryAndOneWithANativeOne()
     {
         Install("OlderPlugin");
