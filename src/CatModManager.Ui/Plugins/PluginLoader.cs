@@ -87,6 +87,38 @@ public class PluginLoader
         _loaded.Clear();
     }
 
+    /// <summary>Initializes a plugin and counts it as loaded.</summary>
+    /// <exception cref="Exception">Whatever its <see cref="ICmmPlugin.Initialize"/> throws.</exception>
+    internal void Start(PluginAssemblyMetadata metadata, ICmmPlugin plugin)
+    {
+        var registrar = new StartingPluginRegistrar(_ui);
+        var context = new PluginContext(
+            metadata.Id, _pluginLogger, _events, registrar, _state, _extractor, _pathService,
+            _settings.For(metadata.Id), _downloads, _origins, _profileData.For(metadata.Id), _recipeExport);
+
+        try
+        {
+            plugin.Initialize(context);
+        }
+        catch
+        {
+            registrar.Failed();
+            _profileData.Drop(metadata.Id);
+            throw;
+        }
+
+        var host = _ui as UiExtensionHost;
+        if (host != null) host.AttributingTo = metadata.Id;
+        try { registrar.Started(); }
+        finally
+        {
+            if (host != null) host.AttributingTo = null;
+        }
+
+        _loaded.Add(new LoadedPlugin(metadata, plugin));
+        _log.Log($"Plugin loaded: {metadata.Name} v{metadata.Version} by {metadata.Author}");
+    }
+
     private void TryLoadPlugin(string dllPath)
     {
         try
@@ -100,30 +132,7 @@ public class PluginLoader
 
             foreach (var type in pluginTypes)
             {
-                if (Activator.CreateInstance(type) is ICmmPlugin plugin)
-                {
-                    var context = new PluginContext(
-                        metadata.Id, _pluginLogger, _events, _ui, _state, _extractor, _pathService, _settings.For(metadata.Id), _downloads, _origins,
-                        _profileData.For(metadata.Id),
-                        _recipeExport);
-
-                    var host = _ui as UiExtensionHost;
-                    bool initialized = false;
-                    if (host != null) host.AttributingTo = metadata.Id;
-                    try
-                    {
-                        plugin.Initialize(context);
-                        initialized = true;
-                    }
-                    finally
-                    {
-                        if (host != null) host.AttributingTo = null;
-                        if (!initialized) _profileData.Drop(metadata.Id);
-                    }
-
-                    _loaded.Add(new LoadedPlugin(metadata, plugin));
-                    _log.Log($"Plugin loaded: {metadata.Name} v{metadata.Version} by {metadata.Author}");
-                }
+                if (Activator.CreateInstance(type) is ICmmPlugin plugin) Start(metadata, plugin);
             }
         }
         catch (Exception ex)
