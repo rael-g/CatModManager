@@ -47,6 +47,8 @@ public sealed class ImportRunner
         downloads.AnswerRequested += item => Last = Logged(AnswerAsync(item));
     }
 
+    internal Func<string, long> FreeSpace { get; set; } = folder => new DriveInfo(folder).AvailableFreeSpace;
+
     /// <summary>The pass the download list last asked for.</summary>
     internal Task Last { get; private set; } = Task.CompletedTask;
 
@@ -390,6 +392,7 @@ public sealed class ImportRunner
         if (!part.Differs && entry.Contents != null)
         {
             Directory.CreateDirectory(game.ModsFolderPath);
+            RequireSpace(game.ModsFolderPath, [part.Path!]);
             using var workspace = new TempWorkspace(game.ModsFolderPath);
             await _extractor.ExtractAsync(part.Path!, workspace.Path, null, CancellationToken.None);
             if (RecipeContents.Resolve(entry.Contents, workspace.Path).Result is { } found)
@@ -420,6 +423,7 @@ public sealed class ImportRunner
 
         if (mod.Folder == null || !Directory.Exists(mod.Folder) || !await IsOursAsync(game, mod.Folder, packages))
         {
+            RequireSpace(game.ModsFolderPath, mod.Mod.Parts.Select(p => p.Path!));
             using var workspace = new TempWorkspace(game.ModsFolderPath);
             string? staged = null;
             for (var k = 0; k < mod.Mod.Parts.Count; k++)
@@ -486,6 +490,15 @@ public sealed class ImportRunner
         var data = await _recorder.LoadAsync(game.Id, folder);
         return data.Count <= packages.Count
                && data.Select((one, k) => one.Package?.Sha256 == packages[k].Sha256).All(same => same);
+    }
+
+    /// <summary>Each package is extracted aside before it is copied, so the largest counts twice.</summary>
+    private void RequireSpace(string folder, IEnumerable<string> packages)
+    {
+        var sizes = packages.Select(p => File.Exists(p) ? _extractor.UnpackedSize(p) ?? 0 : 0).ToList();
+        var needed = sizes.Sum() + sizes.DefaultIfEmpty().Max();
+        if (needed > FreeSpace(folder))
+            throw new IOException($"Not enough free space to unpack it: {FileSize.Text(needed)} are needed.");
     }
 
     private static void RequireAll(IReadOnlyList<FileMove> moves, IReadOnlyList<FileMove> copied, string package)

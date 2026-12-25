@@ -41,6 +41,19 @@ public sealed class LibArchiveExtractor : IArchiveExtractor
         }
     }
 
+    public long? UnpackedSize(string archivePath)
+    {
+        long total = 0;
+        using var headers = new LibArchiveReader(archivePath);
+        foreach (var entry in headers.Entries())
+        {
+            if (entry.IsDirectory) continue;
+            if (entry.LengthBytes is not { } length) return null;
+            total += length;
+        }
+        return total;
+    }
+
     public async Task ExtractAsync(string archivePath, string destinationDir, IProgress<double>? progress = null, CancellationToken ct = default)
     {
         await Task.Run(() =>

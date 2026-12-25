@@ -612,6 +612,23 @@ public sealed class ImportRunnerTests : IDisposable
         Assert.Equal(2, Directory.GetFiles(Path.Combine(folder, "Data")).Length);
     }
 
+    [Fact]
+    public async Task WithoutTheSpaceToUnpackItSaysSoAndTriesAgainLater()
+    {
+        var here = Package("here", _game.DownloadsFolderPath);
+        _runner.FreeSpace = _ => 3;
+
+        var profile = await Import("p", Mod("here", here.Entry));
+
+        Assert.Contains("free space", Assert.Single(_downloads.Items).Message);
+        Assert.Equal("", await Enabled(profile));
+
+        _runner.FreeSpace = _ => long.MaxValue;
+        await _runner.AdvanceAsync();
+
+        Assert.Equal("here", await Enabled(profile));
+    }
+
     private sealed class Host(IProfileService profiles) : IImportHost
     {
         public bool Dies { get; set; }
