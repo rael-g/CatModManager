@@ -21,6 +21,7 @@ public class UiExtensionHost : IPluginRegistrar
     public ObservableCollection<IFolderTarget>  FolderTargets            { get; } = new();
 
     private readonly List<IDownloadSource>    _downloadSources = new();
+    private readonly List<IRecipeReader>      _recipeReaders  = new();
     private readonly List<IModInstaller>      _modInstallers  = new();
     private readonly List<IPostInstallStage>  _postInstallStages = new();
     private readonly List<IVfsLifecycleHook>  _vfsHooks       = new();
@@ -32,6 +33,7 @@ public class UiExtensionHost : IPluginRegistrar
     private readonly List<(string Menu, IMenuEntry Entry)> _menuActions = new();
 
     public IReadOnlyList<IDownloadSource>    DownloadSources    => _downloadSources;
+    public IReadOnlyList<IRecipeReader>      RecipeReaders      => _recipeReaders;
     public IReadOnlyList<IModInstaller>      ModInstallers      => _modInstallers;
     public IReadOnlyList<IPostInstallStage>  PostInstallStages  => _postInstallStages;
     public IReadOnlyList<IVfsLifecycleHook>  VfsHooks           => _vfsHooks;
@@ -143,6 +145,12 @@ public class UiExtensionHost : IPluginRegistrar
     {
         _downloadSources.Add(source);
         Note("download source");
+    }
+
+    public void RegisterRecipeReader(IRecipeReader reader)
+    {
+        _recipeReaders.Add(reader);
+        Note("recipe reader");
     }
 
     public void RegisterModAction(IModActionEntry action)

@@ -11,6 +11,12 @@ public interface IModInstaller
     /// <summary>Returns true if this installer can handle the given archive.</summary>
     bool CanInstall(string archivePath);
 
+    /// <summary>
+    /// Whether it heeds <see cref="IInstallContext.MayAsk"/>. CMM only runs an installer while it may
+    /// not ask when this is true.
+    /// </summary>
+    bool HeedsMayAsk => false;
+
     Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx);
 }
 

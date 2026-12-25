@@ -97,6 +97,9 @@ public partial class ProfileManagerViewModel : ViewModelBase
     /// <summary>Called once a deletion is over, whether it went through or was stopped.</summary>
     public Func<Task>? DeletionEnded;
 
+    /// <summary>Told once a profile is gone.</summary>
+    public Action? ProfileDeleted;
+
     /// <summary>
     /// Set by the View: asks for the new name, given the current one, and returns null if the user
     /// backed out. Renaming is reached from a menu entry, which has nowhere to type.
@@ -298,6 +301,7 @@ public partial class ProfileManagerViewModel : ViewModelBase
                 _logService.Log($"Profile '{profile.Name}' deleted.");
 
                 AvailableProfiles.Remove(profile);
+                ProfileDeleted?.Invoke();
             }
         }
         catch (Exception ex)

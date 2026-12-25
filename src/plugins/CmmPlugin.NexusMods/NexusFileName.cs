@@ -14,9 +14,7 @@ internal static class NexusFileName
     /// </summary>
     public static string For(string modName, int modId, int fileId, string version, string downloadUrl)
     {
-        string urlName = Path.GetFileName(new Uri(downloadUrl).LocalPath);
-        string ext     = Path.GetExtension(urlName);
-        if (string.IsNullOrEmpty(ext)) ext = ".zip";
+        var (urlName, ext) = Parts(downloadUrl);
 
         string name = Sanitize(modName);
         if (string.IsNullOrWhiteSpace(name))
@@ -32,6 +30,20 @@ internal static class NexusFileName
         if (fileId > 0) parts.Add(fileId.ToString());
 
         return string.Join('-', parts) + ext;
+    }
+
+    /// <summary><c>Name-rRevision.ext</c>.</summary>
+    public static string ForCollection(string name, int revision, string downloadUrl)
+    {
+        var safe = Sanitize(name);
+        return $"{(safe.Length > 0 ? safe : "collection")}-r{revision}{Parts(downloadUrl).Extension}";
+    }
+
+    private static (string Name, string Extension) Parts(string downloadUrl)
+    {
+        var name = Path.GetFileName(new Uri(downloadUrl).LocalPath);
+        var extension = Path.GetExtension(name);
+        return (name, string.IsNullOrEmpty(extension) ? ".zip" : extension);
     }
 
     private static string Sanitize(string? value)

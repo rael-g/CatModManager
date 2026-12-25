@@ -19,7 +19,7 @@ public sealed class SqliteDownloadStore : IDownloadStore
         using var cmd  = conn.CreateCommand();
         cmd.CommandText = """
             SELECT id, game_id, position, source, reference, name, version, mod_group,
-                   file_path, state, message, installer, added_at, choices
+                   file_path, state, message, installer, added_at, choices, wants, hold
             FROM downloads ORDER BY position, id
             """;
 
@@ -44,6 +44,8 @@ public sealed class SqliteDownloadStore : IDownloadStore
             ("@installer", (object?)record.Choices?.Installer ?? DBNull.Value),
             ("@choices", (object?)record.Choices?.Data ?? DBNull.Value),
             ("@added", record.AddedAt.ToString("O", CultureInfo.InvariantCulture)),
+            ("@wants", record.Wants.Count == 0 ? DBNull.Value : JsonSerializer.Serialize(record.Wants)),
+            ("@hold", (int)record.Hold),
             ("@id", record.Id),
         };
 
@@ -51,9 +53,9 @@ public sealed class SqliteDownloadStore : IDownloadStore
         {
             Db.Execute(conn, null, """
                 INSERT INTO downloads (game_id, position, source, reference, name, version, mod_group,
-                                       file_path, state, message, installer, choices, added_at)
+                                       file_path, state, message, installer, choices, added_at, wants, hold)
                 VALUES (@game, @position, @source, @reference, @name, @version, @group,
-                        @path, @state, @message, @installer, @choices, @added)
+                        @path, @state, @message, @installer, @choices, @added, @wants, @hold)
                 """, values);
             record.Id = Db.ScalarLong(conn, null, "SELECT last_insert_rowid()");
         }
@@ -64,7 +66,7 @@ public sealed class SqliteDownloadStore : IDownloadStore
                     reference = @reference, name = @name, version = @version, mod_group = @group,
                     file_path = @path, state = @state, message = @message, installer = @installer,
                     choices = @choices,
-                    added_at = @added
+                    added_at = @added, wants = @wants, hold = @hold
                 WHERE id = @id
                 """, values);
         }
@@ -93,5 +95,7 @@ public sealed class SqliteDownloadStore : IDownloadStore
             ? null
             : new InstallerChoices(reader.GetString(11), reader.GetString(13)),
         AddedAt   = DateTime.Parse(reader.GetString(12), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind),
+        Wants     = reader.IsDBNull(14) ? [] : JsonSerializer.Deserialize<List<ImportWant>>(reader.GetString(14)) ?? [],
+        Hold      = (ImportHold)reader.GetInt32(15),
     };
 }

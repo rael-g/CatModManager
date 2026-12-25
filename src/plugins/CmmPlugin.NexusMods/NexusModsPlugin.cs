@@ -20,7 +20,7 @@ public class NexusModsPlugin : ICmmPlugin
         var database = new NexusDatabase(folder);
         var api      = new NexusApiService(database, ctx.Log);
         var installed = new NexusInstalled(ctx.Origins);
-        var source   = new NexusDownloadSource(api, installed, () => ctx.State.Games, ctx.Log, ctx.State.ShowStatus,
+        var source   = new NexusDownloadSource(api, installed, () => ctx.State.Games, ctx.Log,
             () => new NexusStatusView(api));
 
         ctx.Ui.RegisterDownloadSource(source);

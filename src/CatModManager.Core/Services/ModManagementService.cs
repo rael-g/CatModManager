@@ -33,7 +33,7 @@ public class ModManagementService : IModManagementService
     private static string FromNoRoot(string path) => path.TrimStart('\\', '/');
 
     /// <exception cref="InvalidDataException">The path leaves <paramref name="root"/>.</exception>
-    private static string Inside(string root, string relative)
+    internal static string Inside(string root, string relative)
     {
         // Mapping paths are archive paths, and archives separate with '\', which on Linux is a legal
         // character in a file name. One written from the root would replace the folder when combined.

@@ -40,6 +40,7 @@ public class ModManagerStateAdapter : IModManagerState
     public IReadOnlyList<ManagedGame> Games    => _state.Games;
     public IReadOnlyList<GameProfile> Profiles => _state.Profiles;
     public bool                       IsMounted => _state.ReadIsMounted?.Invoke() ?? false;
+    public bool                       IsGameMounted => _state.ReadIsGameMounted?.Invoke() ?? false;
 
     public event Action? SessionChanged;
     public event Action? ModsChanged;

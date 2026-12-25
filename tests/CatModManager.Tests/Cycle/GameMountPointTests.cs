@@ -45,8 +45,6 @@ public sealed class GameMountPointTests : IDisposable
                 _whileCopying();
             });
         _app = await App.StartAsync(_rig, management: management);
-        var database = new AppDatabase(new TempPathService(_rig.AppData));
-        _app.Installer.InstallData = new InstallDataRecorder(new SqliteInstallDataStore(database), new PackageHasher(database));
         _app.GameConfig.UserMountPoints.Add(new MountPointDef { Id = Root, Name = "Game Root", Path = "" });
         _first = _app.ProfileManager.CurrentProfile!.Id;
     }

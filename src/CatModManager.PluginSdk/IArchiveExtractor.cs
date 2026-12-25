@@ -25,6 +25,9 @@ public interface IArchiveExtractor
     /// </summary>
     Task ExtractAsync(string archivePath, string destinationDir, IProgress<double>? progress = null, CancellationToken ct = default);
 
+    /// <summary>The bytes that extracting all of it writes, or null when the archive does not tell.</summary>
+    long? UnpackedSize(string archivePath) => null;
+
     /// <summary>
     /// Returns a list of all file and directory paths inside the archive.
     /// Paths are relative to the archive root and use backslashes.

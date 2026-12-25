@@ -14,6 +14,7 @@ public class BethesdaPluginOrderHook(PluginOrders orders, IPluginLogger log) : I
     {
         try
         {
+            orders.BeforeMount(info.GameExecutablePath, info.GameFolderPath);
             var (_, file) = orders.Find(info.GameExecutablePath, info.GameFolderPath, info.ActiveMods);
             if (file != null && info.ProfileId != 0 && !orders.Mount(file, info.ProfileId))
                 info.Warn(NotWritten);
@@ -27,5 +28,9 @@ public class BethesdaPluginOrderHook(PluginOrders orders, IPluginLogger log) : I
         return Task.CompletedTask;
     }
 
-    public Task OnAfterUnmountAsync(string mountPath) => Task.CompletedTask;
+    public Task OnAfterUnmountAsync(string mountPath)
+    {
+        orders.AfterUnmount(mountPath);
+        return Task.CompletedTask;
+    }
 }

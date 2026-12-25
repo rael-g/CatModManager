@@ -57,6 +57,18 @@ public sealed partial class DownloadsViewModel : ObservableObject
     [RelayCommand]
     private Task Install(DownloadRow row) => _downloads.Install(row.Id);
 
+    /// <summary>Asks for a file, under a title. Wired by the view.</summary>
+    public Func<string, Task<string?>>? AskFile { get; set; }
+
+    [RelayCommand]
+    private async Task ChooseFile(DownloadRow row)
+    {
+        if (AskFile == null || await AskFile($"File of {row.Name}") is not { } file) return;
+
+        try { await _downloads.SupplyAsync(row.Id, file); }
+        catch (Exception ex) { _log.LogError($"Could not take '{file}'", ex); }
+    }
+
     [RelayCommand]
     private void TogglePause()
     {

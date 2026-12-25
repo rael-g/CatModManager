@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -27,7 +26,6 @@ public class NexusDownloadSourceTests : IDisposable
 
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "CMM_NexusSource_" + Guid.NewGuid().ToString("N"));
     private readonly RecordedNexus _nexus = new();
-    private readonly List<string> _told = [];
     private readonly NexusApiService _api;
     private readonly FakeModOrigins _origins = new();
     private readonly NexusDownloadSource _source;
@@ -132,18 +130,41 @@ public class NexusDownloadSourceTests : IDisposable
         Assert.Contains("DOWNLOADS tab", refused.Message);
     }
 
+    private const string Revision = "skyrimspecialedition/collections/abc/revisions/3";
+    private const string CollectionLinks = "/v1/collections/abc/revisions/3/download_link.json";
+
     [Fact]
-    public async Task ACollectionWithoutItsManifestSaysWhatIsMissing()
+    public async Task APaidAccountGetsTheFileOfACollection()
     {
-        _nexus.Json("/v2/graphql", """
-            { "data": { "collectionRevision": { "modFiles": [
-              { "fileId": 200, "file": { "mod": { "modId": 100, "name": "Sword Page" } } } ] } } }
-            """);
+        _nexus.Json(CollectionLinks, """[ { "URI": "https://cdn.example/0a1b.7z" } ]""");
 
-        Assert.IsType<DownloadAnswer.Expands>(
-            await Resolve(Request("skyrimspecialedition/collections/abc/revisions/3")));
+        var ready = Assert.IsType<DownloadAnswer.Ready>(
+            await Resolve(Request(Revision) with { Name = "Survival", Grant = "key=abc&expires=99" }));
 
-        Assert.Contains("choices and the install order", Assert.Single(_told));
+        Assert.Equal(("https://cdn.example/0a1b.7z", "Survival-r3.7z", "Survival", "3"),
+                     (ready.Url, ready.FileName, ready.Name, ready.Version));
+        Assert.Equal("https://api.nexusmods.com" + CollectionLinks + "?key=abc&expires=99",
+                     Assert.Single(_nexus.Asked));
+    }
+
+    [Fact]
+    public async Task AFreeAccountIsSentToThePageOfTheCollection()
+    {
+        _nexus.Status(CollectionLinks, HttpStatusCode.Forbidden);
+
+        var needs = Assert.IsType<DownloadAnswer.NeedsUser>(await Resolve(Request(Revision)));
+
+        Assert.Equal("https://www.nexusmods.com/games/skyrimspecialedition/collections/abc", needs.Page);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, "refused the API key")]
+    [InlineData(HttpStatusCode.NotFound, "No download links")]
+    public async Task ACollectionThatCannotBeHadSaysWhy(HttpStatusCode status, string said)
+    {
+        _nexus.Status(CollectionLinks, status);
+
+        Assert.Contains(said, Assert.IsType<DownloadAnswer.Refused>(await Resolve(Request(Revision))).Message);
     }
 
     [Fact]
@@ -154,45 +175,6 @@ public class NexusDownloadSourceTests : IDisposable
         Assert.IsType<DownloadAnswer.Refused>(await Resolve(Request(Sword)));
 
         Assert.Empty(_nexus.Asked);
-    }
-
-    [Fact]
-    public async Task ACollectionExpandsToItsRequiredModsInPhaseOrderWithTheirChoices()
-    {
-        _nexus.Json("/v2/graphql", """
-            { "data": { "collectionRevision": { "modFiles": [
-              { "fileId": 200, "file": { "mod": { "modId": 100, "name": "Sword Page" } } },
-              { "fileId": 201, "file": { "mod": { "modId": 101, "name": "Shield Page" } } } ] } } }
-            """);
-        _nexus.Json("/v1/collections/abc/revisions/3/download_link.json",
-            """[ { "URI": "https://cdn.example/collection.zip" } ]""");
-        _nexus.Zip("/collection.zip", "collection.json", """
-            { "mods": [
-              { "name": "a", "version": "2.0", "phase": 1, "source": { "type": "nexus", "modId": 100, "fileId": 200 } },
-              { "name": "b", "version": "1.1", "phase": 0, "source": { "type": "nexus", "modId": 101, "fileId": 201 },
-                "choices": { "type": "fomod", "options": [ { "name": "S", "groups": [
-                  { "name": "G", "choices": [ { "name": "O", "idx": 0 } ] } ] } ] } },
-              { "name": "c", "version": "1", "optional": true, "source": { "type": "nexus", "modId": 102, "fileId": 202 } } ] }
-            """);
-
-        var expands = Assert.IsType<DownloadAnswer.Expands>(
-            await Resolve(Request("skyrimspecialedition/collections/abc/revisions/3")));
-
-        Assert.Equal(
-            [("skyrimspecialedition/mods/101/files/201", "Shield Page", "1.1"), (Sword, "Sword Page", "2.0")],
-            expands.Requests.Select(r => (r.Reference, r.Name, r.Version)));
-        var chosen = FomodPreset.Parse(expands.Requests[0].Choices!.Data)!;
-        Assert.Equal("O", chosen.Steps[0].Groups[0].Options[0].Name);
-        Assert.Null(expands.Requests[1].Choices);
-
-        PaidAccount();
-        var restarted = Source();
-        foreach (var source in new[] { _source, restarted })
-        {
-            var ready = Assert.IsType<DownloadAnswer.Ready>(
-                await source.ResolveAsync(expands.Requests[1], CancellationToken.None));
-            Assert.Equal("Sword Page-100-2.0-200.7z", ready.FileName);
-        }
     }
 
     [Fact]
@@ -212,6 +194,8 @@ public class NexusDownloadSourceTests : IDisposable
         _api.SetDomainOverride("generic", "skyrimspecialedition");
 
         Assert.True(_source.IsFor(Sword, new ManagedGame(1, "Mine", IsOpen: false, DefinitionId: "generic")));
+        Assert.True(_source.IsListFor("skyrimspecialedition",
+            new ManagedGame(1, "Mine", IsOpen: false, DefinitionId: "generic")));
     }
 
     [Fact]
@@ -255,9 +239,68 @@ public class NexusDownloadSourceTests : IDisposable
     }
 
     private NexusDownloadSource Source() => new(_api, new NexusInstalled(_origins),
-        () => [new ManagedGame(1, "Open", IsOpen: true)], new SilentLogger(), _told.Add);
+        () => [new ManagedGame(1, "Open", IsOpen: true)], new SilentLogger());
 
-    private sealed class RecordedNexus : HttpMessageHandler
+    private const string Hash = "0123456789abcdef0123456789abcdef";
+    private const string Search = "/v1/games/skyrimspecialedition/mods/md5_search/" + Hash + ".json";
+    private static readonly ManagedGame Skyrim = new(1, "Skyrim", true, "skyrimspecialedition");
+
+    [Fact]
+    public async Task RecognisesEveryFileWithTheContentAndSendsOnlyTheHash()
+    {
+        _nexus.Json(Search, """
+            [ { "mod": { "mod_id": 100, "domain_name": "skyrimspecialedition", "name": "Sword" },
+                "file_details": { "file_id": 200, "file_name": "Sword-100.7z", "md5": "0123456789ABCDEF0123456789ABCDEF" } },
+              { "mod": { "mod_id": "101" }, "file_details": { "file_id": "201" }, "unknown": [1] },
+              { "mod": { "mod_id": 102, "domain_name": "fallout4" }, "file_details": { "file_id": 202 } },
+              { "mod": { "mod_id": 103 }, "file_details": { "file_id": 203, "md5": "ffffffffffffffffffffffffffffffff" } },
+              { "mod": { "mod_id": 104 } },
+              7 ]
+            """);
+
+        var found = await _source.RecogniseAsync(Hash.ToUpperInvariant(), Skyrim, default);
+
+        Assert.Equal(
+            [new RecognisedFile(Sword, "Sword-100.7z"),
+             new RecognisedFile("skyrimspecialedition/mods/101/files/201", "")], found);
+        Assert.Equal("https://api.nexusmods.com" + Search, Assert.Single(_nexus.Asked));
+    }
+
+    [Fact]
+    public async Task AHashNexusDoesNotKnowIsNoFile() =>
+        Assert.Empty(await _source.RecogniseAsync(Hash, Skyrim, default));
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task ANexusThatCannotAnswerIsSaidAndNotTakenForNoFile(HttpStatusCode status)
+    {
+        _nexus.Status(Search, status);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _source.RecogniseAsync(Hash, Skyrim, default));
+    }
+
+    [Theory]
+    [InlineData("<html>")]
+    [InlineData("""{ "message": "no" }""")]
+    public async Task AnAnswerThatIsNoListIsSaidAndNotTakenForNoFile(string answer)
+    {
+        _nexus.Json(Search, answer);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _source.RecogniseAsync(Hash, Skyrim, default));
+    }
+
+    [Fact]
+    public async Task AGameWithNoDomainOrATextThatIsNoHashIsNotSent()
+    {
+        Assert.Empty(await _source.RecogniseAsync(Hash, new ManagedGame(1, "Other", true), default));
+        Assert.Empty(await _source.RecogniseAsync("../../users", Skyrim, default));
+
+        Assert.Empty(_nexus.Asked);
+    }
+
+    internal sealed class RecordedNexus : HttpMessageHandler
     {
         private readonly Dictionary<string, (HttpStatusCode Status, byte[] Body)> _answers = new();
 
@@ -266,15 +309,6 @@ public class NexusDownloadSourceTests : IDisposable
         public void Json(string path, string body) => _answers[path] = (HttpStatusCode.OK, Encoding.UTF8.GetBytes(body));
 
         public void Status(string path, HttpStatusCode status) => _answers[path] = (status, []);
-
-        public void Zip(string path, string entry, string content)
-        {
-            var stream = new MemoryStream();
-            using (var zip = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
-            using (var writer = new StreamWriter(zip.CreateEntry(entry).Open()))
-                writer.Write(content);
-            _answers[path] = (HttpStatusCode.OK, stream.ToArray());
-        }
 
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {

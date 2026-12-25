@@ -28,6 +28,7 @@ public class PluginLoader
     private readonly IDownloads         _downloads;
     private readonly IModOrigins        _origins;
     private readonly IPluginDataStore   _profileData;
+    private readonly IRecipeExport      _recipeExport;
 
     private readonly List<ICmmPlugin> _loaded = new();
 
@@ -44,7 +45,8 @@ public class PluginLoader
         SettingsStores     settings,
         IDownloads         downloads,
         IModOrigins        origins,
-        IPluginDataStore   profileData)
+        IPluginDataStore   profileData,
+        IRecipeExport      recipeExport)
     {
         _log             = log;
         _pluginLogger    = pluginLogger;
@@ -57,6 +59,7 @@ public class PluginLoader
         _downloads       = downloads;
         _origins         = origins;
         _profileData     = profileData;
+        _recipeExport    = recipeExport;
     }
 
     public void LoadFrom(string pluginsDirectory)
@@ -97,12 +100,22 @@ public class PluginLoader
                 {
                     var context = new PluginContext(
                         _pluginLogger, _events, _ui, _state, _extractor, _pathService, _settings.For(plugin.Id), _downloads, _origins,
-                        _profileData.For(plugin.Id));
+                        _profileData.For(plugin.Id),
+                        _recipeExport);
 
                     var host = _ui as UiExtensionHost;
+                    bool initialized = false;
                     if (host != null) host.AttributingTo = plugin.Id;
-                    try { plugin.Initialize(context); }
-                    finally { if (host != null) host.AttributingTo = null; }
+                    try
+                    {
+                        plugin.Initialize(context);
+                        initialized = true;
+                    }
+                    finally
+                    {
+                        if (host != null) host.AttributingTo = null;
+                        if (!initialized) _profileData.Drop(plugin.Id);
+                    }
 
                     _loaded.Add(plugin);
                     _log.Log($"Plugin loaded: {plugin.DisplayName} v{plugin.Version} by {plugin.Author}");

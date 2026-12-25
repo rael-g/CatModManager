@@ -1,0 +1,46 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CatModManager.Ui.ViewModels"
+        xmlns:views="using:CatModManager.Ui.Views"
+        x:Class="CatModManager.Ui.Views.ExportRecipeWindow"
+        x:DataType="vm:ExportRecipeViewModel"
+        Title="Export Recipe"
+        Width="640" Height="660" MinWidth="460" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackground}"
+        Foreground="{DynamicResource TextPrimary}">
+    <Grid RowDefinitions="Auto, *, Auto, Auto, Auto" Margin="20" RowSpacing="12">
+
+        <StackPanel Grid.Row="0" Spacing="4">
+            <TextBlock Text="{Binding Heading}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Summary}" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextMuted}"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="4">
+            <Panel>
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Width="200"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <views:RecipeList/>
+            </Panel>
+        </Border>
+
+        <TextBlock Grid.Row="2" FontSize="11" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"
+                   Text="Overrides go as they are and may name folders of this computer. INI files outside the game folder are not included."/>
+
+        <TextBlock Grid.Row="3" Text="{Binding Status}" FontSize="11" TextWrapping="Wrap"
+                   IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+        <DockPanel Grid.Row="4" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Classes="cmm-outline" Content="{Binding RecogniseText}"
+                    Command="{Binding RecogniseCommand}"
+                    ToolTip.Tip="Asks the download sources about packages of unknown origin. Only their MD5 is sent."/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button Classes="cmm-outline" Content="Stop" Command="{Binding StopCommand}"
+                        IsVisible="{Binding IsBusy}"/>
+                <Button Name="CloseButton" Classes="cmm-outline" Content="Close" IsCancel="True"/>
+                <Button Classes="cmm-primary" Content="Save…" Command="{Binding SaveCommand}"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

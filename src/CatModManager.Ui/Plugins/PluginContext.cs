@@ -13,6 +13,7 @@ public class PluginContext : IPluginContext
     public string           AppDataPath { get; }
     public IPluginSettings  Settings    { get; }
     public IDownloads       Downloads   { get; }
+    public IRecipeExport    RecipeExport { get; }
     public IModOrigins      Origins     { get; }
     public IPluginProfileData ProfileData { get; }
 
@@ -26,7 +27,8 @@ public class PluginContext : IPluginContext
         IPluginSettings  settings,
         IDownloads       downloads,
         IModOrigins      origins,
-        IPluginProfileData profileData)
+        IPluginProfileData profileData,
+        IRecipeExport    recipeExport)
     {
         Log              = log;
         Events           = events;
@@ -38,5 +40,6 @@ public class PluginContext : IPluginContext
         Downloads        = downloads;
         Origins          = origins;
         ProfileData      = profileData;
+        RecipeExport     = recipeExport;
     }
 }

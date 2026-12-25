@@ -26,6 +26,10 @@ public sealed class FakeSource(string id = "fake") : IDownloadSource
 
     public Func<string, ManagedGame, bool?> For { get; set; } = (_, _) => true;
 
+    public Func<string, ManagedGame, bool?> ListFor { get; set; } = (_, _) => null;
+
+    public bool? IsListFor(string domain, ManagedGame game) => ListFor(domain, game);
+
     public string? Folder { get; set; }
 
     public DownloadRequest? Read(string link)
@@ -50,6 +54,19 @@ public sealed class FakeSource(string id = "fake") : IDownloadSource
     public string? InstalledFolder(string reference) => Folder;
 
     public object? CreateStatusView() => null;
+
+    /// <summary>The hashes asked about.</summary>
+    public List<string> Asked { get; } = [];
+
+    public Func<string, ManagedGame, Task<IReadOnlyList<RecognisedFile>>> Recognises { get; set; } =
+        (_, _) => Task.FromResult<IReadOnlyList<RecognisedFile>>([]);
+
+    public Task<IReadOnlyList<RecognisedFile>> RecogniseAsync(
+        string md5, ManagedGame game, CancellationToken cancellation)
+    {
+        lock (Asked) Asked.Add(md5);
+        return Recognises(md5, game);
+    }
 
     public void Always(DownloadAnswer answer) => Answer = _ => Task.FromResult(answer);
 

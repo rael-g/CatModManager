@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CatModManager.Core.Imports;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
@@ -170,14 +171,70 @@ public partial class ModInstallationCoordinator : ObservableObject
     public Task InstallAsync(InstallRequest order) =>
         InstallAsync(order.Path, mountPointId: null, order);
 
+    /// <summary>
+    /// Offered every file before it is installed as a mod. True when it was taken as something else.
+    /// Wired by the host.
+    /// </summary>
+    public Func<string, Task<bool>>? OfferImport { get; set; }
+
+    /// <summary>Installs a file the user would rather have as a mod, without offering it again.</summary>
+    public Task InstallAsModAsync(InstallRequest order) =>
+        InstallAsync(order.Path, mountPointId: null, order, offered: true);
+
+    /// <summary>Has an installer say what to copy from a package of an import, and installs nothing.</summary>
+    /// <returns>Null when the user has to be asked and may not be, or gave up.</returns>
+    public async Task<PlannedInstall?> PlanAsync(
+        PlanRequest request, IReadOnlyList<MountPointDef> mountPoints, string destination)
+    {
+        var installer = _uiExtensionHost?.ModInstallers.FirstOrDefault(i => i.CanInstall(request.Package))
+                        ?? new LayoutModInstaller(
+                            AskInstallLayout, Entries, mountPoints, request.MountPointId, request.ModName);
+        if (!request.MayAsk && !installer.HeedsMayAsk) return null;
+
+        var choices = request.Choices is { } chosen && chosen.Installer == installer.Name ? chosen.Data : null;
+        var log = new LogServiceAdapter(_logService);
+        var result = await installer.InstallAsync(request.Package,
+            new SimpleInstallContext(destination, log, choices) { MayAsk = request.MayAsk });
+
+        if (!result.IsSuccess || result.Parts.Count == 0)
+            return string.IsNullOrWhiteSpace(result.ErrorMessage)
+                ? null
+                : throw new InvalidOperationException(result.ErrorMessage);
+
+        var fallback = mountPoints.FirstOrDefault()?.Id;
+        bool SameMountPoint(InstalledPart p) => string.Equals(
+            p.MountPointId ?? fallback, request.MountPointId ?? fallback, StringComparison.OrdinalIgnoreCase);
+        bool SameName(InstalledPart p) =>
+            string.Equals(p.Name ?? request.ModName, request.ModName, StringComparison.OrdinalIgnoreCase);
+
+        var taken = result.Parts.OrderByDescending(SameMountPoint).ThenByDescending(SameName).First();
+        var mapping = taken.FileMapping;
+        var stages = new SimpleInstallContext(destination, log, null);
+        foreach (var stage in _uiExtensionHost?.PostInstallStages ?? (IReadOnlyList<IPostInstallStage>)[])
+            mapping = await stage.TransformAsync(request.Package, mapping, stages);
+
+        var left = result.Parts.Where(p => p != taken).Select(p => p.Name ?? request.ModName).ToList();
+        var note = left.Count == 0 ? null : $"Left out of the mod: {string.Join(", ", left)}.";
+        if (note != null) _logService.Log($"'{request.ModName}' of an import. {note}");
+
+        var data = taken.Choices ?? result.Choices;
+        return new PlannedInstall(mapping.ToList(), data == null ? null : new InstallerChoices(installer.Name, data))
+        {
+            Note = note,
+        };
+    }
+
     /// <summary>The links deployed now, so that what an update deletes is not taken for the game's doing.</summary>
     public DeployedFiles? Deployed { get; set; }
 
     /// <summary>Where each install records its install data. Unset, nothing is recorded.</summary>
     public InstallDataRecorder? InstallData { get; set; }
 
-    private async Task InstallAsync(string sourcePath, string? mountPointId, InstallRequest? order)
+    private async Task InstallAsync(
+        string sourcePath, string? mountPointId, InstallRequest? order, bool offered = false)
     {
+        if (!offered && OfferImport != null && await OfferImport(sourcePath)) return;
+
         var config = _gameConfigProvider();
 
         if (string.IsNullOrEmpty(config.ModsFolderPath))
@@ -665,6 +722,7 @@ public partial class ModInstallationCoordinator : ObservableObject
         public string DestinationFolder => TargetFolder;
         public IPluginLogger Log { get; }
         public string? Choices { get; }
+        public bool MayAsk { get; init; } = true;
         public SimpleInstallContext(string target, IPluginLogger log, string? choices) 
         { TargetFolder = target; Log = log; Choices = choices; }
     }

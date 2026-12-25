@@ -46,26 +46,8 @@ public partial class GameConfigViewModel : ViewModelBase
     /// Combined view: game-defined (read-only) + user-defined mount points.
     /// Game-defined entries are marked <see cref="MountPointDef.IsGameDefined"/> = true.
     /// </summary>
-    public IReadOnlyList<MountPointDef> EffectiveMountPoints
-    {
-        get
-        {
-            var result = new List<MountPointDef>();
-
-            foreach (var mp in ActiveGameSupport?.GameDefinedMountPoints ?? [])
-            {
-                var userOverride = UserMountPoints.FirstOrDefault(u =>
-                    string.Equals(u.Id, mp.Id, StringComparison.OrdinalIgnoreCase));
-                result.Add(userOverride ?? mp);
-            }
-
-            foreach (var mp in UserMountPoints)
-                if (!result.Any(e => string.Equals(e.Id, mp.Id, StringComparison.OrdinalIgnoreCase)))
-                    result.Add(mp);
-
-            return result;
-        }
-    }
+    public IReadOnlyList<MountPointDef> EffectiveMountPoints =>
+        MountPointDef.Effective(ActiveGameSupport?.GameDefinedMountPoints ?? [], UserMountPoints);
 
     /// <summary>
     /// Game-defined mount points from the active game support (read-only; game TOML-defined).
@@ -258,6 +240,22 @@ public partial class GameConfigViewModel : ViewModelBase
         BaseFolderPath      = defaults.BaseDataPath;
         ModsFolderPath      = defaults.ModsFolderPath;
         DownloadsFolderPath = defaults.DownloadsFolderPath;
+    }
+
+    /// <summary>Gives the open game mount points that something other than its settings made.</summary>
+    public void AddMountPoints(IReadOnlyList<MountPointDef> mountPoints)
+    {
+        foreach (var mountPoint in mountPoints) UserMountPoints.Add(mountPoint);
+        Save();
+        NotifyMountPointsChanged();
+    }
+
+    public void RemoveMountPoints(IReadOnlyList<string> ids)
+    {
+        foreach (var mountPoint in UserMountPoints.Where(mp => ids.Contains(mp.Id)).ToList())
+            UserMountPoints.Remove(mountPoint);
+        Save();
+        NotifyMountPointsChanged();
     }
 
     /// <summary>Notifies bindings that EffectiveMountPoints has changed. Called from code-behind after editing a mount point in-place.</summary>

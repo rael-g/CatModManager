@@ -10,6 +10,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using CmmPlugin.BethesdaTools.Services;
 using CmmPlugin.BethesdaTools.Tabs;
+using CatModManager.Core.Imports;
+using CatModManager.Ui.Plugins;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
@@ -71,6 +73,10 @@ public class ScreenPicturesTests
             ShowDownloads(session, ABatchWaitingForAClick());
             await ScreenSession.ShowsAsync(session.Window, "Waiting for your click");
             await CompareAsync("downloads-batch", session.Window);
+
+            ShowDownloads(session, AnImportHalfDone());
+            await ScreenSession.ShowsAsync(session.Window, "Waiting for your file");
+            await CompareAsync("downloads-import", session.Window);
 
             session.SelectTab("WorkspaceTabControl", "MODS");
             await session.SelectModAsync(ScreenFixture.SelectedMod);
@@ -149,6 +155,87 @@ public class ScreenPicturesTests
     }
 
     [AvaloniaFact]
+    public async Task TheImportWindowLooksAsItDid()
+    {
+        await using var session = await ScreenSession.OpenAsync(withContent: true);
+        await ScreenSession.ShowsAsync(session.Window, ScreenFixture.SelectedMod);
+        var source = Substitute.For<IDownloadSource>();
+        source.Id.Returns(ImportPicture.Source);
+        App.Services!.GetRequiredService<UiExtensionHost>().RegisterDownloadSource(source);
+        var shell = App.Services!.GetRequiredService<MainWindowViewModel>();
+        var import = App.Services!.GetRequiredService<RecipeImport>();
+        var file = ImportPicture.Write();
+
+        foreach (var (name, height) in new[] { ("import-recipe", 660), ("import-recipe-tall", 1500) })
+        {
+            var window = new ImportRecipeWindow(shell, import, file, fromDownload: true) { Height = height };
+            window.Show();
+            await ScreenSession.ShowsAsync(window, "Data: tool.exe");
+            await CompareAsync(name, window);
+            window.Close();
+        }
+
+        Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
+    }
+
+    [AvaloniaFact]
+    public async Task TheExportWindowLooksAsItDid()
+    {
+        await PictureExportAsync("export-recipe", EverythingToSay(), lines => lines > 0);
+        await PictureExportAsync("export-recipe-complete", AllComplete(), lines => lines > 0);
+        Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
+    }
+
+    private async Task PictureExportAsync(string name, ExportReport report, Func<int, bool> shown)
+    {
+        var draft = Substitute.For<IExportDraft>();
+        draft.Report.Returns(report);
+        var export = Substitute.For<IRecipeExport>();
+        export.ExamineAsync(default).ReturnsForAnyArgs(Task.FromResult(draft));
+
+        var window = new ExportRecipeWindow(export) { Height = name.EndsWith("complete") ? 420 : 1100 };
+        window.Show();
+        await ScreenSession.UntilAsync(
+            () => shown(((ExportRecipeViewModel)window.DataContext!).Rows.Count), "the report is shown");
+        await CompareAsync(name, window);
+        window.Close();
+    }
+
+    private static ExportReport EverythingToSay()
+    {
+        var unchanged = new FileChanges([], [], []);
+        ExportedMod Of(string name, ExportState state, FileChanges? changes) => new(name, "1.2", state, changes);
+
+        return new ExportReport("Survival",
+            [
+                Of("Water Patch for Weathers", ExportState.Complete, unchanged),
+                Of("Hand Made Tweaks", ExportState.Neither, null),
+                Of("Better Water", ExportState.NoResult, unchanged),
+                Of("Old Textures With a Very Long Name That Has To Wrap Onto a Second Line Of The Window",
+                   ExportState.NoOrigin, unchanged),
+                Of("Essential Fixes", ExportState.Complete, new FileChanges(
+                    ["SKSE/Plugins/essential.ini"], ["meshes/door.nif"], ["textures/landscape/snow/snow01_n.dds"])),
+                .. Enumerable.Range(1, 40).Select(i => Of($"Complete Mod {i}", ExportState.Complete, unchanged)),
+            ],
+            NotInstalled: ["Broken Archive"],
+            Waiting: ["Lanterns of the North"],
+            Overrides:
+            [
+                new ExportFolder("one", "[overwrite] Survival \u2014 data", "Data", 12, 3_400_000, []),
+                new ExportFolder("two", "[overwrite] Survival \u2014 root", "Game folder", 1, 812,
+                    ["the override 'logs/session.log'"]),
+            ],
+            Withheld: ["the installer choices of 'Better Water'"],
+            Unrecognised: 3);
+    }
+
+    private static ExportReport AllComplete() => new("Default",
+        Enumerable.Range(1, 300)
+            .Select(i => new ExportedMod($"Mod {i}", "1.0", ExportState.Complete, new FileChanges([], [], [])))
+            .ToList(),
+        [], [], [], [], 0);
+
+    [AvaloniaFact]
     public async Task ThePluginsTabLooksAsItDid()
     {
         var files = Substitute.For<IFileService>();
@@ -193,6 +280,7 @@ public class ScreenPicturesTests
         public T Get<T>(long profileId, string key) where T : class, new() => new();
         public void Set<T>(long profileId, string key, T value) where T : class { }
         public event Action<long>? Gathering { add { } remove { } }
+        public void ForRecipes(RecipeValueFilter filter) { }
     }
 
     /// <summary>
@@ -240,6 +328,30 @@ public class ScreenPicturesTests
         var downloads = new FakeDownloads();
         downloads.Add(1, DownloadState.WaitingForUser, game, message: "https://example.invalid/1", name: "First Mod");
         for (var id = 2; id <= 12; id++) downloads.Add(id, DownloadState.Queued, game);
+        return downloads;
+    }
+
+    private static FakeDownloads AnImportHalfDone()
+    {
+        var game = OpenGameId();
+        var downloads = new FakeDownloads();
+
+        void Add(long id, DownloadState state, string name, string? message = null, string source = "picture",
+            string? page = null, double progress = 0, ImportHold hold = ImportHold.None) =>
+            downloads.Change(downloads.Add(id, state, game, progress, message, name) with
+            {
+                ForImport = true, Source = source, Page = page, Hold = hold,
+            });
+
+        Add(1, DownloadState.WaitingForUser, "Lanterns of the North",
+            "Download \"Main file, no plugin\" from the author's page.", source: "",
+            page: "https://example.invalid/lanterns");
+        Add(2, DownloadState.Completed, "Survival Core", "Needs your answer to install.", hold: ImportHold.Answer);
+        Add(3, DownloadState.Completed, "Water Overhaul",
+            "Waits for the other packages of the mod.", hold: ImportHold.OtherPackages);
+        Add(4, DownloadState.Running, "Snow Textures", progress: 63);
+        Add(5, DownloadState.WaitingForUser, "Stone Retexture", "https://example.invalid/5");
+        Add(6, DownloadState.Failed, "Old Sounds", "The server sent nothing for 60 seconds.");
         return downloads;
     }
 

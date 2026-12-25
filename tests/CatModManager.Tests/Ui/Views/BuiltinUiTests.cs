@@ -16,6 +16,7 @@ public class BuiltinUiTests
         var host = new UiExtensionHost();
 
         BuiltinUi.Register(host, Substitute.For<IModManagerState>(), Substitute.For<IDownloads>(),
+            Substitute.For<IRecipeExport>(),
             () => throw new InvalidOperationException(),
             Substitute.For<IPluginLogger>());
 
@@ -31,6 +32,7 @@ public class BuiltinUiTests
         plugin.TabId.Returns("plugin.tab");
 
         BuiltinUi.Register(host, Substitute.For<IModManagerState>(), Substitute.For<IDownloads>(),
+            Substitute.For<IRecipeExport>(),
             () => throw new InvalidOperationException(),
             Substitute.For<IPluginLogger>());
         host.RegisterWorkspaceTab(plugin);

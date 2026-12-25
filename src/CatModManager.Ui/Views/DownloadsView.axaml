@@ -58,7 +58,10 @@
                                 <TextBlock Text="{Binding Failure}" FontSize="11" TextWrapping="Wrap"
                                            IsVisible="{Binding Failure, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                                            Foreground="{DynamicResource StatusDanger}"/>
-                                <TextBlock IsVisible="{Binding IsWaiting}" FontSize="11" TextWrapping="Wrap"
+                                <TextBlock Text="{Binding Note}" FontSize="11" TextWrapping="Wrap"
+                                           IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           Foreground="{DynamicResource StatusWarning}"/>
+                                <TextBlock IsVisible="{Binding ShowsPageHint}" FontSize="11" TextWrapping="Wrap"
                                            Foreground="{DynamicResource StatusWarning}"
                                            Text="Click download on the page that was opened. Open page shows it again."/>
                                 <ProgressBar IsVisible="{Binding IsRunning}" Value="{Binding Progress}"
@@ -67,9 +70,12 @@
 
                             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" Margin="12,0,0,0"
                                         VerticalAlignment="Center">
-                                <Button Classes="cmm-primary" FontSize="11" Content="Install"
+                                <Button Classes="cmm-primary" FontSize="11" Content="{Binding InstallText}"
                                         IsVisible="{Binding CanInstall}" CommandParameter="{Binding}"
                                         Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).InstallCommand}"/>
+                                <Button Classes="cmm-primary" FontSize="11" Content="Choose file…"
+                                        IsVisible="{Binding CanChooseFile}" CommandParameter="{Binding}"
+                                        Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).ChooseFileCommand}"/>
                                 <Button Classes="cmm-primary" FontSize="11" Content="Open page"
                                         IsVisible="{Binding CanOpenPage}" CommandParameter="{Binding}"
                                         Command="{Binding $parent[UserControl].((vm:DownloadsViewModel)DataContext).RetryCommand}"/>

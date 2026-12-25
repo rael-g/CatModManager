@@ -22,6 +22,9 @@ public class InstallResult
     /// <summary>What was chosen, in the installer's own format, or null when nothing was.</summary>
     public string? Choices { get; init; }
 
+    /// <summary>Nothing was installed because the user has to be asked and may not be.</summary>
+    public bool MustAsk { get; init; }
+
     /// <summary>One mod, named and mounted by the core's defaults.</summary>
     public static InstallResult Success(FileMapping fileMapping, string? choices = null) =>
         Success([new InstalledPart(null, fileMapping)], choices);
@@ -34,6 +37,8 @@ public class InstallResult
 
     /// <summary>The user backed out. Nothing installs and nothing is reported as failed.</summary>
     public static InstallResult Cancelled() => new() { IsSuccess = false };
+
+    public static InstallResult HasToAsk() => new() { IsSuccess = false, MustAsk = true };
 
     public static InstallResult Failure(string error) =>
         new() { IsSuccess = false, ErrorMessage = error };

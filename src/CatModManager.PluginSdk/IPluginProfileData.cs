@@ -1,6 +1,16 @@
 using System;
+using System.Collections.Generic;
 
 namespace CatModManager.PluginSdk;
+
+/// <summary>A mod enabled in the profile being exported.</summary>
+/// <param name="Folder">Where its files are on this machine.</param>
+public sealed record EnabledMod(string Name, string Folder);
+
+/// <summary>What of one stored value goes into a recipe.</summary>
+/// <param name="value">The value as stored, in JSON.</param>
+/// <returns>The JSON to write, or null to leave the value out.</returns>
+public delegate string? RecipeValueFilter(string key, string value, IReadOnlyList<EnabledMod> enabled);
 
 /// <summary>
 /// What a plugin keeps about each profile, private to that plugin. CMM copies it when the profile is
@@ -25,4 +35,12 @@ public interface IPluginProfileData
     /// throws is logged and stops nothing.
     /// </summary>
     event Action<long>? Gathering;
+
+    /// <summary>
+    /// Registers how this plugin's values go into a recipe, replacing what was registered before. It
+    /// is called on the thread that asked for the export and changes nothing that is stored. A value it
+    /// throws on is left out of the recipe and reported as withheld. A plugin that registers none has
+    /// its data written whole, and is then responsible for storing nothing a recipe must not hold.
+    /// </summary>
+    void ForRecipes(RecipeValueFilter filter);
 }

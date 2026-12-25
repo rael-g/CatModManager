@@ -37,6 +37,10 @@ public interface IDownloads
     /// <summary>Installs a completed item.</summary>
     Task Install(long itemId);
 
+    /// <summary>Takes the file the user chose for an item that an import waits for.</summary>
+    /// <returns>False when it is not that file; the item says so.</returns>
+    Task<bool> SupplyAsync(long itemId, string file) => Task.FromResult(false);
+
     Task ReceiveLink(string uri);
 
     Task Adopt(IReadOnlyList<AdoptedDownload> files);

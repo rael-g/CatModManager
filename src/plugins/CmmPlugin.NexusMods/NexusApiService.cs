@@ -110,18 +110,63 @@ public class NexusApiService
         }
     }
 
-    public async Task<List<NexusDownloadLink>> GetDownloadLinksAsync(
+    /// <summary>The files of the game with this content. Sends the hash and the domain.</summary>
+    /// <exception cref="InvalidOperationException">Nexus could not be asked, or its answer not read.</exception>
+    public async Task<IReadOnlyList<NexusMd5Match>> SearchByMd5Async(
+        string gameDomain, string md5, CancellationToken ct = default)
+    {
+        if (!HasApiKey) throw new InvalidOperationException("No API key. Click the 'Nexus' button to configure.");
+
+        var url = $"{BaseApiUrl}/games/{Uri.EscapeDataString(gameDomain)}/mods/md5_search/{md5}.json";
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Add("apikey", ApiKey);
+
+        try
+        {
+            using var response = await _http.SendAsync(request, ct);
+            switch (response.StatusCode)
+            {
+                case System.Net.HttpStatusCode.NotFound:
+                    return [];
+                case System.Net.HttpStatusCode.Unauthorized:
+                    ApiKeyValidityChanged?.Invoke(false);
+                    throw new InvalidOperationException("Nexus refused the API key.");
+                case System.Net.HttpStatusCode.TooManyRequests:
+                    throw new InvalidOperationException("Nexus takes no more requests for now. Try again later.");
+            }
+            if (!response.IsSuccessStatusCode)
+                throw new InvalidOperationException($"Nexus answered {(int)response.StatusCode}.");
+
+            using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(ct), default, ct);
+            return NexusMd5Match.Read(json.RootElement, gameDomain, md5);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException
+                                   || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            _log.LogError("[NexusMods] SearchByMd5Async failed", ex);
+            throw new InvalidOperationException("Nexus could not be reached.", ex);
+        }
+    }
+
+    public Task<List<NexusDownloadLink>> GetDownloadLinksAsync(
         string gameDomain,
         int modId,
         int fileId,
         string? key = null,
         string? expires = null,
-        CancellationToken ct = default)
+        CancellationToken ct = default) =>
+        LinksAsync($"{BaseApiUrl}/games/{gameDomain}/mods/{modId}/files/{fileId}/download_link.json",
+            key, expires, ct);
+
+    public Task<List<NexusDownloadLink>> GetCollectionLinksAsync(
+        string slug, int revision, string? key, string? expires, CancellationToken ct = default) =>
+        LinksAsync($"{BaseApiUrl}/collections/{slug}/revisions/{revision}/download_link.json", key, expires, ct);
+
+    private async Task<List<NexusDownloadLink>> LinksAsync(
+        string url, string? key, string? expires, CancellationToken ct)
     {
         try
         {
-            var url = $"{BaseApiUrl}/games/{gameDomain}/mods/{modId}/files/{fileId}/download_link.json";
-
             if (!string.IsNullOrEmpty(key) || !string.IsNullOrEmpty(expires))
             {
                 var queryParts = new List<string>();
@@ -155,25 +200,6 @@ public class NexusApiService
         {
             _log.LogError("[NexusMods] GetDownloadLinksAsync failed", ex);
             return new List<NexusDownloadLink>();
-        }
-    }
-
-    /// <summary>
-    /// Downloads a URL to a byte array. Only use for small payloads (e.g. collection manifests).
-    /// Files to install are transferred by CMM.
-    /// </summary>
-    public async Task<byte[]> GetBytesAsync(string url, CancellationToken ct = default)
-    {
-        try
-        {
-            using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
-            response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsByteArrayAsync(ct);
-        }
-        catch (Exception ex)
-        {
-            _log.LogError("[NexusMods] GetBytesAsync failed", ex);
-            return Array.Empty<byte>();
         }
     }
 
@@ -248,35 +274,6 @@ public class NexusApiService
             var response = await _http.SendAsync(request, ct);
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadFromJsonAsync<NexusGameDetails>(cancellationToken: ct);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    /// <summary>
-    /// Tries to get the download URL for a collection archive using the NXM one-time key.
-    /// Returns null if the endpoint is unavailable (requires premium or the key has expired).
-    /// </summary>
-    public async Task<string?> GetCollectionArchiveUrlAsync(
-        string slug, int revision, string? key, string? expires, CancellationToken ct = default)
-    {
-        try
-        {
-            var url = $"{BaseApiUrl}/collections/{slug}/revisions/{revision}/download_link.json";
-            var queryParts = new System.Collections.Generic.List<string>();
-            if (!string.IsNullOrEmpty(key))     queryParts.Add($"key={Uri.EscapeDataString(key)}");
-            if (!string.IsNullOrEmpty(expires)) queryParts.Add($"expires={Uri.EscapeDataString(expires)}");
-            if (queryParts.Count > 0)           url += "?" + string.Join("&", queryParts);
-
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
-            if (HasApiKey) request.Headers.Add("apikey", ApiKey);
-            var response = await _http.SendAsync(request, ct);
-            if (!response.IsSuccessStatusCode) return null;
-
-            var links = await response.Content.ReadFromJsonAsync<List<NexusDownloadLink>>(cancellationToken: ct);
-            return links?.FirstOrDefault()?.URI;
         }
         catch
         {
@@ -656,56 +653,6 @@ public class NexusApiService
         {
             _log.LogError("[NexusMods] QueryCollectionsAsync failed", ex);
             return (new List<NexusBrowseCollection>(), 0);
-        }
-    }
-
-    /// <summary>
-    /// Queries the Nexus v2 GraphQL API for the mod files in a collection revision.
-    /// No API key required — same approach used by the MO2 NexusCollections plugin.
-    /// </summary>
-    public async Task<NexusCollectionGraphQlResponse?> QueryCollectionRevisionAsync(
-        string slug, int revision, CancellationToken ct = default)
-    {
-        const string query = """
-            query CollectionRevisionMods($revision: Int, $slug: String!, $viewAdultContent: Boolean) {
-              collectionRevision(revision: $revision, slug: $slug, viewAdultContent: $viewAdultContent) {
-                modFiles {
-                  fileId
-                  optional
-                  file {
-                    name
-                    version
-                    mod {
-                      modId
-                      name
-                      game { domainName }
-                    }
-                  }
-                }
-              }
-            }
-            """;
-
-        var payload = JsonSerializer.Serialize(new
-        {
-            query,
-            variables  = new { revision, slug, viewAdultContent = true },
-            operationName = "CollectionRevisionMods"
-        });
-
-        try
-        {
-            using var req = new HttpRequestMessage(HttpMethod.Post, GraphQlUrl);
-            req.Headers.Add("User-Agent", "Mozilla/5.0");
-            req.Content = new StringContent(payload, System.Text.Encoding.UTF8, "application/json");
-            var resp = await _http.SendAsync(req, ct);
-            resp.EnsureSuccessStatusCode();
-            return await resp.Content.ReadFromJsonAsync<NexusCollectionGraphQlResponse>(cancellationToken: ct);
-        }
-        catch (Exception ex)
-        {
-            _log.LogError("[NexusMods] QueryCollectionRevisionAsync failed", ex);
-            return null;
         }
     }
 

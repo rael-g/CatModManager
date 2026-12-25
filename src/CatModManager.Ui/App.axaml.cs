@@ -1,10 +1,13 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
 using CatModManager.Ui.ViewModels;
 using CatModManager.Ui.Views;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
+using CatModManager.Core.Imports;
+using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
 using CatModManager.Core.Services.Downloads;
@@ -14,6 +17,7 @@ using CatModManager.PluginSdk;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Threading.Tasks;
@@ -52,18 +56,43 @@ public partial class App : Application
     private void LoadPlugins(IServiceProvider services)
     {
         var pathService = services.GetRequiredService<ICatPathService>();
-        var uiHost      = services.GetRequiredService<UiExtensionHost>();
 
-        var loader         = services.GetRequiredService<PluginLoader>();
+        Compose(services, loader =>
+        {
+            loader.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins"));
+            loader.LoadFrom(Path.Combine(pathService.BaseDataPath, "plugins"));
+        });
+
+        var downloads = services.GetRequiredService<DownloadService>();
+        var log       = services.GetRequiredService<ILogService>();
+
+        void Receive(string link) => _ = Logged(downloads.ReceiveLink(link), log);
+
+        if (Program.ConsumePendingLink() is { } pending) Receive(pending);
+
+        Program.LinkReceived += link =>
+        {
+            Receive(link);
+            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+                desktop.MainWindow?.Activate();
+        };
+    }
+
+    /// <summary>Joins the registered services into the application, plugins included.</summary>
+    internal static void Compose(IServiceProvider services, Action<PluginLoader> loadPlugins)
+    {
+        var uiHost = services.GetRequiredService<UiExtensionHost>();
+
+        var loader          = services.GetRequiredService<PluginLoader>();
         var pluginBrowserVm = services.GetRequiredService<PluginBrowserViewModel>();
         pluginBrowserVm.SetPluginLoader(loader);
 
         CatModManager.Ui.Views.BuiltinUi.Register(uiHost, services.GetRequiredService<IModManagerState>(),
             services.GetRequiredService<IDownloads>(),
+            services.GetRequiredService<IRecipeExport>(),
             () => services.GetRequiredService<MainWindowViewModel>(),
             services.GetRequiredService<IPluginLogger>());
-        loader.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins"));
-        loader.LoadFrom(Path.Combine(pathService.BaseDataPath, "plugins"));
+        loadPlugins(loader);
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
         foreach (var tab    in uiHost.InspectorTabs)           vm.InspectorTabs.Add(tab);
@@ -80,19 +109,9 @@ public partial class App : Application
         session.ReadHasRunningDownloads = () => downloads.HasRunning;
         session.StopDownloads           = downloads.Shutdown;
         session.SessionChanged         += () => _ = Logged(downloads.GamesChanged(), log);
-        _ = Logged(OpenToLinks(vm, downloads), log);
+        WireImports(services, vm, downloads);
+        _ = Logged(OpenToLinks(vm, downloads, services.GetRequiredService<ImportRunner>()), log);
         _ = services.GetRequiredService<ModOrigins>().HashOwedPackagesAsync();
-
-        void Receive(string link) => _ = Logged(downloads.ReceiveLink(link), log);
-
-        if (Program.ConsumePendingLink() is { } pending) Receive(pending);
-
-        Program.LinkReceived += link =>
-        {
-            Receive(link);
-            if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-                desktop.MainWindow?.Activate();
-        };
     }
 
     private static HttpClient DownloadClient()
@@ -102,10 +121,49 @@ public partial class App : Application
         return client;
     }
 
-    private static async Task OpenToLinks(MainWindowViewModel vm, DownloadService downloads)
+    private static void WireImports(IServiceProvider services, MainWindowViewModel vm, DownloadService downloads)
+    {
+        var runner = services.GetRequiredService<ImportRunner>();
+        var import = services.GetRequiredService<RecipeImport>();
+        var log = services.GetRequiredService<ILogService>();
+
+        downloads.Supplier = runner.SupplyAsync;
+        runner.ProfileRemoved += () => Dispatcher.UIThread.Post(() =>
+            _ = Logged(vm.ProfileManager.RefreshListAsync(vm.ProfileManager.ShownProfileId), log));
+        vm.ProfileManager.ProfileDeleted = () => _ = Logged(runner.AdvanceAsync(), log);
+        vm.OpenImport = (path, fromDownload) => ImportRecipeWindow.OpenAsync(vm, import, path, fromDownload);
+        vm.Installer.OfferImport = async path =>
+            import.MayBeRecipe(path)
+            && await vm.OpenImport(path, downloads.Describe(path) != null)
+                is not (ImportOutcome.NotARecipe or ImportOutcome.AsMod);
+
+        var offered = Task.CompletedTask;
+        downloads.Completed += item => Dispatcher.UIThread.Post(() =>
+        {
+            if (item.ForImport || item.GameId != vm.CurrentGameId || item.FilePath is not { } path
+                || !import.MayBeRecipe(path)) return;
+
+            offered = OfferAsync(offered, path);
+        });
+
+        async Task OfferAsync(Task earlier, string path)
+        {
+            await earlier;
+            try
+            {
+                if (await vm.OpenImport(path, true) == ImportOutcome.AsMod)
+                    await vm.Installer.InstallAsModAsync(downloads.Describe(path) ?? new InstallRequest(path));
+            }
+            catch (Exception ex) { log.LogError($"Could not offer '{path}' as a recipe", ex); }
+        }
+    }
+
+    private static async Task OpenToLinks(MainWindowViewModel vm, DownloadService downloads, ImportRunner imports)
     {
         try { await vm.InitialLoadTask; }
         finally { downloads.GamesLoaded(); }
+
+        await imports.AdvanceAsync();
     }
 
     private static async Task Logged(Task work, ILogService log)
@@ -114,7 +172,7 @@ public partial class App : Application
         catch (Exception ex) { log.LogError("The downloads failed", ex); }
     }
 
-    private void ConfigureServices(IServiceCollection services)
+    internal static void ConfigureServices(IServiceCollection services)
     {
         services.AddSingleton<ICatPathService, CatPathService>();
         services.AddSingleton<AppDatabase>();
@@ -186,6 +244,33 @@ public partial class App : Application
         services.AddSingleton<IInstallDataStore, SqliteInstallDataStore>();
         services.AddSingleton<InstallDataRecorder>();
         services.AddSingleton<DeployedFiles>();
+        services.AddSingleton<ImportStore>();
+        services.AddSingleton<ImportTargets>();
+        services.AddSingleton<IImportHost>(sp => new UiImportHost(sp.GetRequiredService<MainWindowViewModel>));
+        services.AddSingleton<ImportRunner>();
+        services.AddSingleton<Importer>();
+        services.AddSingleton(sp => new RecipeImport(
+            sp.GetRequiredService<IGameService>(),
+            sp.GetRequiredService<ImportTargets>(),
+            sp.GetRequiredService<Importer>(),
+            sp.GetRequiredService<IArchiveExtractor>(),
+            () => sp.GetRequiredService<UiExtensionHost>().RecipeReaders,
+            () => sp.GetRequiredService<UiExtensionHost>().DownloadSources,
+            () => sp.GetRequiredService<PluginLoader>().LoadedPlugins.Select(p => p.Id).ToList(),
+            Path.Combine(sp.GetRequiredService<ICatPathService>().BaseDataPath, "import")));
+        services.AddSingleton(sp => new WaitingDownloads(
+            sp.GetRequiredService<ImportStore>(),
+            () => sp.GetRequiredService<DownloadService>().Wanted,
+            () => sp.GetRequiredService<DownloadService>().Items));
+        services.AddSingleton(sp => new RecipeExporter(
+            sp.GetRequiredService<IInstallDataStore>(),
+            sp.GetRequiredService<IPluginDataStore>(),
+            () => sp.GetRequiredService<UiExtensionHost>().DownloadSources,
+            sp.GetRequiredService<ILogService>())
+        {
+            Waiting = profileId => sp.GetRequiredService<WaitingDownloads>().Of(profileId),
+        });
+        services.AddSingleton<IRecipeExport, RecipeExportAdapter>();
         services.AddSingleton<ModOrigins>();
         services.AddSingleton<IModOrigins>(sp => sp.GetRequiredService<ModOrigins>());
         services.AddSingleton<IDownloadStore>(sp => new SqliteDownloadStore(sp.GetRequiredService<AppDatabase>()));
@@ -213,7 +298,8 @@ public partial class App : Application
             sp.GetRequiredService<SettingsStores>(),
             sp.GetRequiredService<IDownloads>(),
             sp.GetRequiredService<IModOrigins>(),
-            sp.GetRequiredService<IPluginDataStore>()));
+            sp.GetRequiredService<IPluginDataStore>(),
+            sp.GetRequiredService<IRecipeExport>()));
 
         services.AddSingleton<NuGetPluginService>();
         services.AddSingleton<PluginBrowserViewModel>();

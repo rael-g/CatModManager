@@ -100,8 +100,9 @@ public sealed class UnfinishedUnmountTests : IDisposable
     {
         var (_, deployed) = await MountedAsync();
         var stopped = false;
-        var session = new AppSessionState { StopDownloads = () => { stopped = true; return Task.CompletedTask; } };
+        var session = new AppSessionState();
         var app = await App.StartAsync(new CycleRig(_root), session);
+        session.StopDownloads = () => { stopped = true; return Task.CompletedTask; };
         app.Vfs.ConfirmCloseAfterFailedUnmount = _ => Task.FromResult(closeAnyway);
 
         using (new Stuck(deployed.Data))

@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:CatModManager.Ui.ViewModels"
+             xmlns:views="using:CatModManager.Ui.Views"
+             x:Class="CatModManager.Ui.Views.RecipeList"
+             x:DataType="vm:RecipeRowsViewModel">
+    <!-- The list scrolls by itself: inside a ScrollViewer it would build every row. -->
+    <ListBox Name="Lines" ItemsSource="{Binding Rows}" Background="Transparent" BorderThickness="0"
+             Padding="0,4" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+        <ListBox.Styles>
+            <Style Selector="ListBoxItem">
+                <Setter Property="Padding" Value="10,0"/>
+                <Setter Property="MinHeight" Value="0"/>
+            </Style>
+        </ListBox.Styles>
+        <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:RecipeRow">
+                <Grid ColumnDefinitions="18, Auto, *, Auto, Auto" RowDefinitions="Auto, Auto" Margin="{Binding Margin}">
+                    <Grid.Styles>
+                        <Style Selector="TextBlock.header">
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </Style>
+                    </Grid.Styles>
+                    <Button Grid.Column="0" Content="{Binding Chevron}" IsVisible="{Binding CanOpen}"
+                            Padding="0" FontSize="12" Background="Transparent" BorderThickness="0"
+                            VerticalAlignment="Center" CommandParameter="{Binding}"
+                            Command="{Binding $parent[views:RecipeList].((vm:RecipeRowsViewModel)DataContext).ToggleCommand}"/>
+                    <CheckBox Grid.Column="1" IsChecked="{Binding IsChecked}" IsVisible="{Binding CanCheck}"
+                              MinWidth="0" MinHeight="0" Width="20" Padding="0" Margin="4,0,4,0"
+                              VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="2" Classes.header="{Binding IsHeader}" Text="{Binding Title}"
+                               FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center"
+                               Margin="4,0,0,0"/>
+                    <TextBlock Grid.Column="3" Text="{Binding Detail}" FontSize="11" Margin="12,0,0,0"
+                               MaxWidth="300" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Detail}"
+                               VerticalAlignment="Center" Foreground="{DynamicResource TextSubtle}"/>
+                    <Button Grid.Column="4" Classes="cmm-outline" Content="{Binding ActionText}"
+                            IsVisible="{Binding HasAction}" Command="{Binding Action}" FontSize="11"
+                            Padding="8,1" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding Explanation}"
+                               FontSize="11" TextWrapping="Wrap" Margin="4,0,0,4"
+                               Foreground="{DynamicResource TextMuted}"
+                               IsVisible="{Binding Explanation, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                </Grid>
+            </DataTemplate>
+        </ListBox.ItemTemplate>
+    </ListBox>
+</UserControl>

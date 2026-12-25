@@ -60,7 +60,7 @@ public sealed class LocalServer : IDisposable
             lock (Requested) Requested.Add(path[1..]);
             page.Asked.TrySetResult();
 
-            var body = Encoding.UTF8.GetBytes(page.Body);
+            var body = page.Bytes ?? Encoding.UTF8.GetBytes(page.Body);
             await stream.WriteAsync(Encoding.ASCII.GetBytes(
                 $"HTTP/1.1 {page.Status} X\r\nContent-Length: {body.Length}\r\nConnection: close\r\n\r\n"), _closing.Token);
             await stream.WriteAsync(body.AsMemory(0, body.Length / 2), _closing.Token);
@@ -81,6 +81,8 @@ public sealed class LocalServer : IDisposable
     public sealed class Page
     {
         public string Body { get; set; } = "content";
+        /// <summary>Sent in place of the body when set.</summary>
+        public byte[]? Bytes { get; set; }
         public int Status { get; set; } = 200;
         public bool Broken { get; private set; }
         public TaskCompletionSource Asked { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);

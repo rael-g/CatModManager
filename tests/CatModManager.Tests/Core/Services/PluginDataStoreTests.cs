@@ -3,6 +3,7 @@ using System.IO;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
+using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
 using Xunit;
 
@@ -96,5 +97,38 @@ public sealed class PluginDataStoreTests : IDisposable
         Assert.Equal("""{"Text":"y"}""", all["gone"]["other"]);
         await _profiles.DeleteProfileAsync(one);
         Assert.Empty(_store.AllOf(one));
+    }
+
+    [Fact]
+    public async Task APluginThatFailedToLoadHasNoDataInARecipe()
+    {
+        long one = await ProfileAsync("One");
+        _store.For("broken").Set(one, "k", new Value { Text = "x" });
+        _store.Drop("broken");
+
+        var recipe = _store.ForRecipe(one, []);
+
+        Assert.Empty(recipe.Values);
+        Assert.Equal(["broken"], recipe.NotLoaded);
+        Assert.Equal("x", _store.For("broken").Get<Value>(one, "k").Text);
+    }
+
+    [Fact]
+    public async Task ARecipeTakesEachValueAsItsPluginTrimsItAndTheStoredOneStays()
+    {
+        long one = await ProfileAsync("One");
+        var trims = _store.For("trims");
+        trims.Set(one, "cut", new Value { Text = "x" });
+        trims.Set(one, "dropped", new Value { Text = "y" });
+        _store.For("whole").Set(one, "k", new Value { Text = "z" });
+        trims.ForRecipes((key, _, enabled) => key == "cut" ? $"\"{Assert.Single(enabled).Name}\"" : null);
+
+        var recipe = _store.ForRecipe(one, [new EnabledMod("Armour", "folder")]);
+
+        Assert.Equal("\"Armour\"", Assert.Single(recipe.Values["trims"]).Value);
+        Assert.Equal("""{"Text":"z"}""", recipe.Values["whole"]["k"]);
+        Assert.Empty(recipe.Failed);
+        Assert.Equal("x", trims.Get<Value>(one, "cut").Text);
+        Assert.Equal("y", trims.Get<Value>(one, "dropped").Text);
     }
 }

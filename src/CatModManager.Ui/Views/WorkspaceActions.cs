@@ -35,6 +35,23 @@ internal static class WorkspaceActions
             await state.InstallModAsync(picked);
     }
 
+    public static async Task ImportRecipeAsync(MainWindowViewModel vm)
+    {
+        if (CmmWindow.Main is not { } owner || vm.OpenImport is not { } open) return;
+
+        var path = await CmmPick.FileAsync(owner, "Import Recipe",
+            [CmmPick.Kind("Recipes and collections", "*.cmmrecipe", "*.7z", "*.zip"), CmmPick.AnyFile]);
+        if (path == null) return;
+
+        if (await open(path, false) == ImportOutcome.NotARecipe && vm.Tell != null)
+            await vm.Tell("Import recipe", "This is not a recipe, nor a file a plugin reads as one.");
+    }
+
+    public static async Task ExportRecipeAsync(IRecipeExport recipes)
+    {
+        if (CmmWindow.Main is { } owner) await new ExportRecipeWindow(recipes).ShowDialog(owner);
+    }
+
     /// <summary>Opens the plugin browser and takes in whatever it installed.</summary>
     public static async Task BrowsePluginsAsync(MainWindowViewModel vm)
     {

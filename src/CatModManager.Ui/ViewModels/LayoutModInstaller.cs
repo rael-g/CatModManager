@@ -23,6 +23,7 @@ internal sealed class LayoutModInstaller(
 {
     public string Name => "layout";
     public int Priority => int.MinValue;
+    public bool HeedsMayAsk => true;
     public bool CanInstall(string archivePath) => true;
 
     public async Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx)
@@ -33,6 +34,8 @@ internal sealed class LayoutModInstaller(
 
         if (askLayout == null)
             return InstallResult.Success(ArchiveLayout.MappingForRoot("", files));
+
+        if (!ctx.MayAsk) return InstallResult.HasToAsk();
 
         var answer = await askLayout(new InstallLayoutRequest(
             archivePath, files, mountPoints, mountPointId, suggestedName));

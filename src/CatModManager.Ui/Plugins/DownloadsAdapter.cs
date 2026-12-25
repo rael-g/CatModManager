@@ -39,6 +39,7 @@ public sealed class DownloadsAdapter : IDownloads
     public void Retry(long itemId) => _downloads.Retry(itemId);
     public void Remove(long itemId) => _downloads.Remove(itemId);
     public Task Install(long itemId) => _downloads.Install(itemId);
+    public Task<bool> SupplyAsync(long itemId, string file) => _downloads.SupplyAsync(itemId, file);
     public Task ReceiveLink(string uri) => _downloads.ReceiveLink(uri);
     public Task Adopt(IReadOnlyList<AdoptedDownload> files) => _downloads.Adopt(files);
     public void Pause() => _downloads.Pause();
