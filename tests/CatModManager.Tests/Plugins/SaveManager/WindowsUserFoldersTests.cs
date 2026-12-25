@@ -44,7 +44,7 @@ public class WindowsUserFoldersTests : IDisposable
         new(new PhysicalFileService(), Substitute.For<IPluginLogger>());
 
     /// <summary>The real Starfield case, and the reason the tab was dead on Linux.</summary>
-    [Fact]
+    [UnixFact("Windows expands these from its own environment, with no prefix.")]
     public void AUserProfilePathResolvesInsideTheWinePrefix()
     {
         string expected = Path.Combine(Prefix("1716740"), "Documents", "My Games", "Starfield", "Saves");
@@ -55,7 +55,7 @@ public class WindowsUserFoldersTests : IDisposable
         Assert.Equal(expected, actual);
     }
 
-    [Fact]
+    [UnixFact("Windows expands these from its own environment, with no prefix.")]
     public void AppDataMeansRoamingInsideThePrefix()
     {
         string expected = Path.Combine(Prefix("883710"), "AppData", "Roaming", "RE2");
@@ -64,7 +64,7 @@ public class WindowsUserFoldersTests : IDisposable
         Assert.Equal(expected, Resolver().Resolve(@"%APPDATA%\RE2", _gameFolder));
     }
 
-    [Fact]
+    [UnixFact("Windows expands these from its own environment, with no prefix.")]
     public void LocalAppDataMeansLocalInsideThePrefix()
     {
         string expected = Path.Combine(Prefix("1086940"), "AppData", "Local", "Larian Studios", "Savegames");
@@ -77,7 +77,7 @@ public class WindowsUserFoldersTests : IDisposable
     /// A prefix is Windows-authored content on a case-sensitive filesystem, so the casing on disk
     /// is whatever the installer happened to write.
     /// </summary>
-    [Fact]
+    [UnixFact("Windows expands these from its own environment, with no prefix.")]
     public void CasingOnDiskDoesNotHaveToMatchTheDefinition()
     {
         string expected = Path.Combine(Prefix("1716740"), "appdata", "roaming", "re2");
@@ -90,7 +90,7 @@ public class WindowsUserFoldersTests : IDisposable
     /// Prefixes are keyed by Steam AppId, which the plugin does not have, so several get probed.
     /// Picking the first one would back up an unrelated game's folder — or nothing.
     /// </summary>
-    [Fact]
+    [UnixFact("Windows expands these from its own environment, with no prefix.")]
     public void ThePrefixThatActuallyHasTheFolderIsTheOneChosen()
     {
         Prefix("0000001");   // decoy, sorts first, holds nothing
@@ -101,7 +101,7 @@ public class WindowsUserFoldersTests : IDisposable
     }
 
     /// <summary>The Steam-ID subfolder FromSoftware games create.</summary>
-    [Fact]
+    [UnixFact("Windows expands these from its own environment, with no prefix.")]
     public void ATrailingWildcardPicksTheNumericSubfolder()
     {
         string parent   = Path.Combine(Prefix("1245620"), "AppData", "Roaming", "EldenRing");
@@ -110,6 +110,17 @@ public class WindowsUserFoldersTests : IDisposable
         Directory.CreateDirectory(Path.Combine(parent, "Logs"));   // non-numeric sibling
 
         Assert.Equal(expected, Resolver().Resolve(@"%APPDATA%\EldenRing\*", _gameFolder));
+    }
+
+    [Fact]
+    public void ATrailingWildcardAfterAPlainPathPicksTheNumericSubfolder()
+    {
+        string parent   = Path.Combine(_root, "EldenRing");
+        string expected = Path.Combine(parent, "76561198000000000");
+        Directory.CreateDirectory(expected);
+        Directory.CreateDirectory(Path.Combine(parent, "Logs"));
+
+        Assert.Equal(expected, Resolver().Resolve(Path.Combine(parent, "*"), _gameFolder));
     }
 
     /// <summary>
@@ -129,7 +140,7 @@ public class WindowsUserFoldersTests : IDisposable
     /// The prefix search walks up to "steamapps". Anchored on the launch command there is nothing
     /// to walk — and a bare command is exactly how a game started through a container is configured.
     /// </summary>
-    [Fact]
+    [UnixFact("Windows expands these from its own environment, with no prefix.")]
     public void TheInstallFolderIsTheAnchorNotTheLaunchCommand()
     {
         string expected = Path.Combine(Prefix("1716740"), "Documents", "My Games", "Starfield", "Saves");
@@ -154,7 +165,7 @@ public class WindowsUserFoldersTests : IDisposable
     /// The case detection cannot reach at all: a prefix with no steamapps above it — GOG, Heroic,
     /// Lutris, or one made by hand. Without the field there is nothing to find.
     /// </summary>
-    [Fact]
+    [UnixFact("Windows expands these from its own environment, with no prefix.")]
     public void ANamedPrefixIsUsedWhereDetectionFindsNothing()
     {
         string prefix   = Path.Combine(_root, "heroic", "Prefixes", "Starfield", "pfx");
@@ -169,7 +180,7 @@ public class WindowsUserFoldersTests : IDisposable
     }
 
     /// <summary>The user's answer wins: detection is not consulted, not even as a fallback.</summary>
-    [Fact]
+    [UnixFact("Windows expands these from its own environment, with no prefix.")]
     public void ANamedPrefixWinsOverTheDetectedOne()
     {
         string detected = Path.Combine(Prefix("1716740"), "Documents", "My Games", "Starfield", "Saves");
