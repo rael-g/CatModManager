@@ -497,11 +497,8 @@ public partial class ProfileManagerViewModel : ViewModelBase
             await _profileService.SaveProfileAsync(profile);
 
             if (_onScreen?.ProfileId != profile.Id) return;
-            using (SuppressAutoSave())
-            {
-                _configService.Current.LastProfileId = profile.Id;
-                _configService.Save();
-            }
+            _configService.Current.LastProfileId = profile.Id;
+            _configService.Save();
         }
         catch (Exception ex) { _logService.LogError("Could not save the profile", ex); }
         finally { _lock.Release(); }
