@@ -10,6 +10,8 @@ using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using CmmPlugin.BethesdaTools.Services;
 using CmmPlugin.BethesdaTools.Tabs;
+using CatModManager.Core.Imports;
+using CatModManager.Ui.Plugins;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
@@ -71,6 +73,10 @@ public class ScreenPicturesTests
             ShowDownloads(session, ABatchWaitingForAClick());
             await ScreenSession.ShowsAsync(session.Window, "Waiting for your click");
             await CompareAsync("downloads-batch", session.Window);
+
+            ShowDownloads(session, AnImportHalfDone());
+            await ScreenSession.ShowsAsync(session.Window, "Waiting for your file");
+            await CompareAsync("downloads-import", session.Window);
 
             session.SelectTab("WorkspaceTabControl", "MODS");
             await session.SelectModAsync(ScreenFixture.SelectedMod);
@@ -145,6 +151,30 @@ public class ScreenPicturesTests
         dialog.Close();
 
         Assert.False(await removing);
+        Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
+    }
+
+    [AvaloniaFact]
+    public async Task TheImportWindowLooksAsItDid()
+    {
+        await using var session = await ScreenSession.OpenAsync(withContent: true);
+        await ScreenSession.ShowsAsync(session.Window, ScreenFixture.SelectedMod);
+        var source = Substitute.For<IDownloadSource>();
+        source.Id.Returns(ImportPicture.Source);
+        App.Services!.GetRequiredService<UiExtensionHost>().RegisterDownloadSource(source);
+        var shell = App.Services!.GetRequiredService<MainWindowViewModel>();
+        var import = App.Services!.GetRequiredService<RecipeImport>();
+        var file = ImportPicture.Write();
+
+        foreach (var (name, height) in new[] { ("import-recipe", 660), ("import-recipe-tall", 1500) })
+        {
+            var window = new ImportRecipeWindow(shell, import, file, fromDownload: true) { Height = height };
+            window.Show();
+            await ScreenSession.ShowsAsync(window, "Data: tool.exe");
+            await CompareAsync(name, window);
+            window.Close();
+        }
+
         Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
     }
 
@@ -298,6 +328,30 @@ public class ScreenPicturesTests
         var downloads = new FakeDownloads();
         downloads.Add(1, DownloadState.WaitingForUser, game, message: "https://example.invalid/1", name: "First Mod");
         for (var id = 2; id <= 12; id++) downloads.Add(id, DownloadState.Queued, game);
+        return downloads;
+    }
+
+    private static FakeDownloads AnImportHalfDone()
+    {
+        var game = OpenGameId();
+        var downloads = new FakeDownloads();
+
+        void Add(long id, DownloadState state, string name, string? message = null, string source = "picture",
+            string? page = null, double progress = 0, ImportHold hold = ImportHold.None) =>
+            downloads.Change(downloads.Add(id, state, game, progress, message, name) with
+            {
+                ForImport = true, Source = source, Page = page, Hold = hold,
+            });
+
+        Add(1, DownloadState.WaitingForUser, "Lanterns of the North",
+            "Download \"Main file, no plugin\" from the author's page.", source: "",
+            page: "https://example.invalid/lanterns");
+        Add(2, DownloadState.Completed, "Survival Core", "Needs your answer to install.", hold: ImportHold.Answer);
+        Add(3, DownloadState.Completed, "Water Overhaul",
+            "Waits for the other packages of the mod.", hold: ImportHold.OtherPackages);
+        Add(4, DownloadState.Running, "Snow Textures", progress: 63);
+        Add(5, DownloadState.WaitingForUser, "Stone Retexture", "https://example.invalid/5");
+        Add(6, DownloadState.Failed, "Old Sounds", "The server sent nothing for 60 seconds.");
         return downloads;
     }
 
