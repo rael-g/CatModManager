@@ -25,7 +25,7 @@ public class PaletteConsistencyTests
         return dir?.FullName ?? throw new Exception("Could not find project root");
     }
 
-    private static string PaletteFile => Path.Combine(ProjectRoot(), "src/CatModManager.Theme/CmmPalette.cs");
+    private static string PaletteFile => Path.Combine(ProjectRoot(), "src", "CatModManager.Theme", "CmmPalette.cs");
 
     /// <summary>
     /// Strips comments before matching.
