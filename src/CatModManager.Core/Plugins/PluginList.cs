@@ -120,7 +120,8 @@ public static class PluginList
             return As(PluginState.NotLoaded, PluginStartPlan.DiedReason);
         }
 
-        if (skipped is { Why: PluginSkip.Failed or PluginSkip.FilesMissing or PluginSkip.NoPlugins }
+        if (skipped is
+            { Why: PluginSkip.Failed or PluginSkip.Incompatible or PluginSkip.FilesMissing or PluginSkip.NoPlugins }
             && skipped.Version == record.Version)
             return As(PluginState.NotLoaded, skipped.Reason);
 

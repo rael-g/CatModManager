@@ -18,6 +18,7 @@ public enum PluginSkip
     ReplacedByDevelopment,
     WaitsForUnmount,
     Failed,
+    Incompatible,
 }
 
 /// <summary>What the plan of a start is made from.</summary>

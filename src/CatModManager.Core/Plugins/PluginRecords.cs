@@ -130,6 +130,19 @@ internal sealed class PluginRecords(AppDatabase database)
             """, ("@id", id));
     });
 
+    public string? Marked(string name)
+    {
+        using var conn = database.Open();
+        using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT value FROM plugin_marks WHERE name = @name";
+        cmd.Parameters.AddWithValue("@name", name);
+        return cmd.ExecuteScalar() as string;
+    }
+
+    public void Mark(string name, string value) => Execute(
+        "INSERT OR REPLACE INTO plugin_marks (name, value) VALUES (@name, @value)",
+        ("@name", name), ("@value", value));
+
     public IEnumerable<string> CopiedIds() => Pairs("SELECT plugin_id, '' FROM plugin_data_copies").Keys;
 
     public void DropProfileDataCopy(string id) =>

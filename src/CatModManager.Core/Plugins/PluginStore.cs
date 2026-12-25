@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Security.Cryptography;
 using CatModManager.Core.Services;
 
 namespace CatModManager.Core.Plugins;
@@ -17,6 +18,10 @@ public sealed class PluginStore
     private const string DataNotCopied = "data-too-large";
     private const string CopiedData = "data";
     private const string CopiedSettings = "settings.json";
+
+    private const string Installed = "installed";
+    private const string FirstRunClosed = "first-run-closed";
+    private const string SdkSeen = "sdk-seen";
 
     private readonly PluginPaths _paths;
     private readonly ILogService _log;
@@ -40,6 +45,19 @@ public sealed class PluginStore
 
     public IReadOnlyList<PluginRecord> All() => Records.All();
 
+    /// <summary>Whether the window that offers ours is still owed: nothing was ever installed, nor was it closed.</summary>
+    public bool OwesFirstRun => Records.Marked(Installed) == null && Records.Marked(FirstRunClosed) == null;
+
+    /// <summary>The window that offers ours was closed for good.</summary>
+    public void CloseFirstRun() => Records.Mark(FirstRunClosed, "");
+
+    /// <summary>Whether the SDK is another than the one last reported on.</summary>
+    public bool SdkChanged => Records.Marked(SdkSeen) != Host.Sdk.ToString();
+
+    public void SdkReported() => Records.Mark(SdkSeen, Host.Sdk.ToString());
+
+    public bool HasSettings(string id) => File.Exists(_paths.Settings(id));
+
     public string FolderOf(string id, string version) => _paths.Folder(id, version);
 
     /// <summary>The folders among the installed ones that CMM did not install.</summary>
@@ -57,28 +75,48 @@ public sealed class PluginStore
     /// <param name="package">The path of a <c>.nupkg</c> file.</param>
     /// <param name="sha512">The base64 SHA-512 its source publishes, or null when there is none.</param>
     /// <param name="owners">Who the source says owns it, or null for a file.</param>
+    /// <param name="asked">The id and version that were asked for, when the package came from a source.</param>
     /// <exception cref="PluginInstallException">The package is refused, and nothing changed.</exception>
-    public PluginRecord Install(string package, string? sha512 = null, IReadOnlyList<string>? owners = null)
+    public PluginRecord Install(
+        string package, string? sha512 = null, IReadOnlyList<string>? owners = null,
+        (string Id, string Version)? asked = null)
     {
         return FromStaging(staging =>
         {
             var (id, version) = PluginPackage.Extract(package, sha512, staging, Host);
+            if (asked is { } wanted && (!id.Equals(wanted.Id, StringComparison.OrdinalIgnoreCase) || version != wanted.Version))
+                throw new PluginInstallException(
+                    $"The package is {id} {version}, and not the {wanted.Id} {wanted.Version} asked for.");
             Step("unpacked");
             return Place(staging, id, version, owners);
         });
     }
 
+    /// <summary>What a package file holds, without installing it.</summary>
+    /// <returns>The plugin, and the SHA-512 to install that same file with.</returns>
+    /// <exception cref="PluginInstallException">The package would be refused.</exception>
+    public (PluginAssemblyMetadata Plugin, string Sha512) Inspect(string package)
+    {
+        var found = Aside(staging =>
+        {
+            using var file = File.OpenRead(package);
+            var sha512 = Convert.ToBase64String(SHA512.HashData(file));
+            var (id, _) = PluginPackage.Extract(package, sha512, staging, Host);
+            return (PluginFolder.Check(staging, id, Host), sha512);
+        });
+        return found;
+    }
+
+    /// <summary>What one of the folders CMM did not install holds.</summary>
+    /// <exception cref="PluginInstallException">The folder holds no plugin that can load.</exception>
+    public PluginAssemblyMetadata InspectFolder(string name) =>
+        PluginFolder.Check(PluginIn(name), name, Host);
+
     /// <summary>Installs a plugin from one of the folders CMM did not install.</summary>
     /// <exception cref="PluginInstallException">The folder holds no plugin that can load.</exception>
     public PluginRecord InstallFolder(string name)
     {
-        var folder = _paths.Folder(name);
-        var source = PluginFolder.MainAssembly(folder, name) != null
-            ? folder
-            : Directory.GetDirectories(folder).OrderDescending().FirstOrDefault(
-                    d => PluginFolder.MainAssembly(d, name) != null)
-                ?? throw new PluginInstallException($"It holds no {name}.dll.");
-
+        var source = PluginIn(name);
         return FromStaging(staging =>
         {
             Folders.Copy(source, staging);
@@ -89,8 +127,20 @@ public sealed class PluginStore
         });
     }
 
+    private string PluginIn(string name)
+    {
+        var folder = _paths.Folder(name);
+        return PluginFolder.MainAssembly(folder, name) != null
+            ? folder
+            : Directory.GetDirectories(folder).OrderDescending().FirstOrDefault(
+                    d => PluginFolder.MainAssembly(d, name) != null)
+                ?? throw new PluginInstallException($"It holds no {name}.dll.");
+    }
+
     /// <summary>Gives the work an empty folder to make a plugin in, and discards what is left of it.</summary>
-    private PluginRecord FromStaging(Func<string, PluginRecord> work)
+    private PluginRecord FromStaging(Func<string, PluginRecord> work) => Aside(work);
+
+    private T Aside<T>(Func<string, T> work)
     {
         var staging = "";
         try
@@ -157,6 +207,7 @@ public sealed class PluginStore
             FailedReason = null,
         };
         Records.SaveInstalled(record);
+        Records.Mark(Installed, "");
         _log.Log($"[Plugins] {id} {version} installed. It takes effect when CMM next opens.");
         return record;
     }

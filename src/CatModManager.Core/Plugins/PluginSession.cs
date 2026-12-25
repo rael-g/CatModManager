@@ -135,7 +135,7 @@ public sealed class PluginSession(PluginStore store, ILogService log)
         else
         {
             _skipped[plugin.Id] = new SkippedPlugin(plugin.Id, plugin.Version, why, reason, plugin.Development != null);
-            if (why is PluginSkip.Failed or PluginSkip.Died or PluginSkip.FilesMissing)
+            if (why is PluginSkip.Failed or PluginSkip.Incompatible or PluginSkip.Died or PluginSkip.FilesMissing)
                 log.Log($"[Plugins] {plugin.Id} is not loaded: {reason}");
         }
     }
@@ -146,13 +146,14 @@ public sealed class PluginSession(PluginStore store, ILogService log)
         var dll = dev?.Dll ?? PluginFolder.MainAssembly(store.FolderOf(plugin.Id, plugin.Version), plugin.Id)!;
         var version = plugin.Version;
         string? failure = null;
+        var why = PluginSkip.Failed;
 
         if (mayChange) store.Records.MarkLoading(plugin.Id, dev?.Stamp ?? version);
         store.Step("loading marked");
         try
         {
             if (dev != null) version = PluginAssemblyMetadata.Read(dll).Version;
-            if (store.Host.Problem(dll) is { } problem) failure = problem;
+            if (store.Host.Problem(dll) is { } problem) (why, failure) = (PluginSkip.Incompatible, problem);
             else load(new PluginCandidate(plugin.Id, version, dll, dev != null));
         }
         catch (Exception ex)
@@ -163,7 +164,7 @@ public sealed class PluginSession(PluginStore store, ILogService log)
         store.Step("load ran");
 
         if (failure == null) _loaded[plugin.Id] = new SessionPlugin(plugin.Id, version, dev != null);
-        else Skip(plugin with { Version = version }, PluginSkip.Failed, failure);
+        else Skip(plugin with { Version = version }, why, failure);
 
         if (mayChange) Attempt($"record the loading of {plugin.Id}", () => Record(plugin, failure));
     }

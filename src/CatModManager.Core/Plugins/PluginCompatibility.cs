@@ -38,14 +38,17 @@ public sealed record HostVersions(Version Sdk, IReadOnlyDictionary<string, Versi
 
             if (string.Equals(name, SharedLibraries.Sdk, StringComparison.OrdinalIgnoreCase))
             {
-                if (Breaks(made, Sdk) || Newer(made, Sdk))
-                    return Made("SDK", made, Sdk);
+                if (SdkProblem(made) is { } problem) return problem;
             }
             else if (Shared.TryGetValue(name, out var here) && (made.Major != here.Major || Newer(made, here)))
                 return Made(name, made, here);
         }
         return null;
     }
+
+    /// <returns>Why what was made for this version of the SDK cannot load here, or null when it can.</returns>
+    public string? SdkProblem(Version made) =>
+        Breaks(made, Sdk) || Newer(made, Sdk) ? Made("SDK", made, Sdk) : null;
 
     private static bool Breaks(Version made, Version here) =>
         made.Major != here.Major || here.Major == 0 && made.Minor != here.Minor;
