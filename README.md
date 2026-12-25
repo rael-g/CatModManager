@@ -153,8 +153,8 @@ Armored Core VI, Dragon's Dogma 2, and others.
 ### Plugins handle the rest
 
 When a game needs behaviour rather than configuration, that goes in a plugin
-against `CatModManager.PluginSdk`. Plugins are loaded at runtime from the
-`plugins/` directory next to the executable — installing one is copying a DLL.
+against `CatModManager.PluginSdk`. A plugin is installed as a NuGet package, apart from CMM, and
+takes effect when CMM next opens. `--no-plugins` opens CMM without any.
 
 This split is deliberate. **If development of the core stops, game support does
 not have to.** A new release can be covered by a TOML file written in five
@@ -175,7 +175,7 @@ codebase.
 - **External tools** — register BodySlide, Nemesis, LOOT, xEdit and friends, and launch them from CMM with the VFS mounted first, so they see the same merged view the game will.
 - **Launch integration** — launch the game directly, or through a platform: put `steam` in the executable field and `-applaunch <appid>` in the arguments to keep the overlay and achievements working.
 
-**Bundled plugins**
+**Our plugins**, installed apart from CMM
 
 | Plugin | What it does |
 |---|---|
@@ -270,26 +270,24 @@ is nothing to install first.
 
 ## Writing a plugin
 
-Implement `ICmmPlugin`:
+A plugin is a class library with one public class implementing `ICmmPlugin`, built against the
+`CatModManager.PluginSdk` package. `tests/SamplePlugin` is a whole one.
 
 ```csharp
 public class MyPlugin : ICmmPlugin
 {
-    public string Id          => "my-plugin";
-    public string DisplayName => "My Plugin";
-    public string Version     => "1.0.0";
-    public string Author      => "Me";
-
-    public void Initialize(IPluginContext ctx)
-    {
-        ctx.Ui.RegisterInspectorTab(new MyTab());
-        ctx.Ui.RegisterSidebarAction(new MyAction());
-    }
+    public void Initialize(IPluginContext context) => context.Ui.RegisterInspectorTab(new MyTab());
 }
 ```
 
-Build as a class library referencing `CatModManager.PluginSdk.dll` and drop the
-output into `plugins/`, next to `CatModManager.dll`.
+`dotnet pack` makes its `.nupkg`. While writing it, point `CMM_DEV_PLUGINS` at the folder it builds
+into (several folders are separated as in `PATH`):
+
+```bash
+CMM_DEV_PLUGINS=$PWD/bin/Debug/net10.0 CatModManager
+```
+
+CMM built from this repository loads the plugins of `src/plugins` without the variable.
 
 ---
 

@@ -57,9 +57,6 @@ public class NuGetPackageEntry
 
     public bool IsInstalled { get; set; }
     public string? InstalledVersion { get; set; }
-    public bool HasUpdate => IsInstalled && InstalledVersion != null && InstalledVersion != LatestVersion;
-
-    public string ActionLabel => HasUpdate ? $"Update → {LatestVersion}" : IsInstalled ? "Installed ✓" : "Install";
     public bool IsOfficial => PackageId.StartsWith("CmmPlugin.", System.StringComparison.OrdinalIgnoreCase);
 
     public static NuGetPackageEntry FromData(NuGetPackageData d) => new()

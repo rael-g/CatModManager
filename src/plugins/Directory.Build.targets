@@ -12,15 +12,4 @@
     <MSBuild Projects="$(CmmSdkProject)" Targets="Build" Condition="'$(NoBuild)' != 'true'" />
     <MSBuild Projects="$(CmmSdkProject)" Targets="WriteSharedLibraries" />
   </Target>
-
-  <!-- The application loads the plugins from the folder next to it. -->
-  <Target Name="CopyToAppPlugins" AfterTargets="Build">
-    <PropertyGroup>
-      <PluginOutputDir>$(MSBuildProjectDirectory)\..\..\CatModManager.Ui\bin\$(Configuration)\$(TargetFramework)\plugins\$(AssemblyName)\</PluginOutputDir>
-    </PropertyGroup>
-    <MakeDir Directories="$(PluginOutputDir)" />
-    <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll"
-          DestinationFolder="$(PluginOutputDir)"
-          SkipUnchangedFiles="true" />
-  </Target>
 </Project>

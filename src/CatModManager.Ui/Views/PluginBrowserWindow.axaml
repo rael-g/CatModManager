@@ -139,24 +139,6 @@
                                                     </TextBlock.Text>
                                                 </TextBlock>
                                             </StackPanel>
-
-                                            <Button Grid.Column="1"
-                                                    Command="{Binding $parent[Window].DataContext.ActionCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    VerticalAlignment="Center"
-                                                    Margin="16,0,0,0"
-                                                    Padding="16,6"
-                                                    MinWidth="100"
-                                                    FontWeight="SemiBold"
-                                                    FontSize="12">
-                                                <Button.Styles>
-                                                    <Style Selector="Button">
-                                                        <Setter Property="Background" Value="{DynamicResource AccentColor}"/>
-                                                        <Setter Property="Foreground" Value="White"/>
-                                                    </Style>
-                                                </Button.Styles>
-                                                <TextBlock Text="{Binding ActionLabel}" HorizontalAlignment="Center"/>
-                                            </Button>
                                         </Grid>
                                     </Border>
                                 </DataTemplate>
@@ -246,28 +228,19 @@
                                                     <TextBlock Text="{Binding DisplayName}"
                                                                FontWeight="Bold" FontSize="13"
                                                                Foreground="{DynamicResource TextPrimary}"/>
-                                                    <!-- Built-in badge -->
-                                                    <Border Background="{DynamicResource SidebarHeaderBg}"
-                                                            BorderBrush="{DynamicResource BorderColor}"
-                                                            BorderThickness="1"
-                                                            CornerRadius="3" Padding="6,1"
-                                                            IsVisible="{Binding !CanUninstall}"
-                                                            VerticalAlignment="Center">
-                                                        <TextBlock Text="BUILT-IN" FontSize="8" FontWeight="Bold"
-                                                                   Foreground="{DynamicResource TextSubtle}"/>
-                                                    </Border>
                                                 </StackPanel>
                                                 <StackPanel Orientation="Horizontal" Spacing="12">
                                                     <TextBlock Text="{Binding Author}"  FontSize="11" Foreground="{DynamicResource TextSubtle}"/>
                                                     <TextBlock Text="{Binding Version}" FontSize="11" Foreground="{DynamicResource TextSubtle}"/>
                                                 </StackPanel>
+                                                <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource TextSubtle}"/>
                                                 <TextBlock Text="{Binding Contributions}"
                                                            IsVisible="{Binding HasContributions}"
                                                            FontSize="11" TextWrapping="Wrap"
                                                            Foreground="{DynamicResource AccentColor}"/>
                                             </StackPanel>
 
-                                            <!-- Uninstall button (NuGet plugins only) -->
                                             <Button Grid.Column="1"
                                                     Command="{Binding $parent[Window].DataContext.UninstallInstalledCommand}"
                                                     CommandParameter="{Binding}"

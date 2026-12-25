@@ -1,9 +1,6 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Reflection;
-using System.Runtime.Loader;
 using System.Threading.Tasks;
 using CatModManager.Core.Plugins;
 using CatModManager.Core.Services;
@@ -14,10 +11,7 @@ namespace CatModManager.Ui.Plugins;
 
 public sealed record LoadedPlugin(PluginAssemblyMetadata Metadata, ICmmPlugin Instance);
 
-/// <summary>
-/// Scans the plugins directory, loads each plugin in an isolated AssemblyLoadContext,
-/// and calls Initialize() on every discovered ICmmPlugin.
-/// </summary>
+/// <summary>Loads a plugin in an AssemblyLoadContext of its own and starts it.</summary>
 public class PluginLoader
 {
     private readonly ILogService        _log;
@@ -65,16 +59,16 @@ public class PluginLoader
         _recipeExport    = recipeExport;
     }
 
-    public void LoadFrom(string pluginsDirectory)
+    /// <exception cref="Exception">It could not be loaded or did not start.</exception>
+    public void Load(PluginCandidate candidate)
     {
-        if (!Directory.Exists(pluginsDirectory)) return;
+        var metadata = PluginAssemblyMetadata.Read(candidate.Dll);
+        var assembly = new PluginLoadContext(candidate.Dll).LoadFromAssemblyPath(candidate.Dll);
 
-        foreach (var dir in Directory.GetDirectories(pluginsDirectory))
-        {
-            var dlls = Directory.GetFiles(dir, "CmmPlugin.*.dll");
-            foreach (var dll in dlls)
-                TryLoadPlugin(dll);
-        }
+        var type = assembly.GetExportedTypes()
+            .Single(t => typeof(ICmmPlugin).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface);
+
+        Start(metadata, (ICmmPlugin)Activator.CreateInstance(type)!);
     }
 
     public virtual async Task ShutdownAllAsync()
@@ -116,28 +110,9 @@ public class PluginLoader
         }
 
         _loaded.Add(new LoadedPlugin(metadata, plugin));
-        _log.Log($"Plugin loaded: {metadata.Name} v{metadata.Version} by {metadata.Author}");
-    }
 
-    private void TryLoadPlugin(string dllPath)
-    {
-        try
-        {
-            var metadata = PluginAssemblyMetadata.Read(dllPath);
-            var alc      = new AssemblyLoadContext(Path.GetFileNameWithoutExtension(dllPath), isCollectible: false);
-            var assembly = alc.LoadFromAssemblyPath(dllPath);
-
-            var pluginTypes = assembly.GetExportedTypes()
-                .Where(t => typeof(ICmmPlugin).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface);
-
-            foreach (var type in pluginTypes)
-            {
-                if (Activator.CreateInstance(type) is ICmmPlugin plugin) Start(metadata, plugin);
-            }
-        }
-        catch (Exception ex)
-        {
-            _log.LogError($"Failed to load plugin from {Path.GetFileName(dllPath)}", ex);
-        }
+        var added = host?.DescribeContributions(metadata.Id);
+        _log.Log($"Plugin loaded: {metadata.Name} v{metadata.Version} by {metadata.Author}"
+                 + (string.IsNullOrEmpty(added) ? "" : $" ({added})"));
     }
 }

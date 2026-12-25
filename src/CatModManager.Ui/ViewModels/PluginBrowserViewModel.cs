@@ -7,6 +7,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using CatModManager.Ui.Models;
 using CatModManager.Ui.Services;
+using CatModManager.Core.Plugins;
 using CatModManager.Core.Services;
 using CatModManager.Ui.Plugins;
 
@@ -16,8 +17,9 @@ public partial class PluginBrowserViewModel : ObservableObject
 {
     private readonly NuGetPluginService _nuget;
     private readonly ILogService        _log;
+    private readonly PluginStore        _store;
+    private readonly PluginSession      _session;
     private readonly UiExtensionHost?   _uiExtensionHost;
-    private PluginLoader?       _pluginLoader;
 
     private int _currentSkip;
     private int _totalHits;
@@ -37,15 +39,16 @@ public partial class PluginBrowserViewModel : ObservableObject
     partial void OnSearchTextChanged(string value)  => _ = RunSearchAsync(reset: true);
     partial void OnSelectedSortChanged(string value) => _ = RunSearchAsync(reset: true);
 
-    public PluginBrowserViewModel(NuGetPluginService nuget, ILogService log, UiExtensionHost? uiExtensionHost = null)
+    public PluginBrowserViewModel(
+        NuGetPluginService nuget, ILogService log, PluginStore store, PluginSession session,
+        UiExtensionHost? uiExtensionHost = null)
     {
         _nuget           = nuget;
         _log             = log;
+        _store           = store;
+        _session         = session;
         _uiExtensionHost = uiExtensionHost;
     }
-
-    /// <summary>Set after construction to break the circular DI chain (PluginLoader → PluginBrowserViewModel → PluginLoader).</summary>
-    public void SetPluginLoader(PluginLoader loader) => _pluginLoader = loader;
 
     public void Initialize()
     {
@@ -114,67 +117,42 @@ public partial class PluginBrowserViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task Action(NuGetPackageEntry? entry)
-    {
-        if (entry == null) return;
-
-        IsLoading = true;
-        var progress = new Progress<string>(msg => StatusMessage = msg);
-
-        try
-        {
-            if (entry.HasUpdate)
-                await _nuget.UpdateAsync(entry, progress);
-            else if (entry.IsInstalled)
-                _nuget.Uninstall(entry);
-            else
-                await _nuget.InstallAsync(entry, progress);
-
-            OnPropertyChanged(nameof(SearchResults));
-        }
-        catch (Exception ex)
-        {
-            _log.LogError($"[Plugins] Failed to install, update or uninstall '{entry.PackageId}'", ex);
-            StatusMessage = $"Operation failed: {ex.Message}";
-        }
-        finally
-        {
-            IsLoading = false;
-        }
-    }
-
-
-    [RelayCommand]
     public void RefreshInstalledPlugins()
     {
         InstalledPlugins.Clear();
 
-        var manifest = _nuget.LoadManifest();
-        var nugetIds = manifest.Installed
-            .ToDictionary(p => p.PackageId, p => p.Version, StringComparer.OrdinalIgnoreCase);
-
-        foreach (var (plugin, _) in _pluginLoader?.LoadedPlugins ?? [])
+        foreach (var plugin in _session.List())
         {
-            bool isNuGet = nugetIds.ContainsKey(plugin.Id);
-
             InstalledPlugins.Add(new InstalledPluginItem
             {
-                DisplayName  = plugin.Name,
-                Version      = isNuGet ? nugetIds[plugin.Id] : plugin.Version,
-                Author       = plugin.Author,
-                CanUninstall = isNuGet,
-                PackageId    = isNuGet ? plugin.Id : null,
+                DisplayName   = plugin.Name,
+                Version       = plugin.Version,
+                Author        = plugin.Author,
+                Status        = plugin.Reason is { } reason ? $"{Said(plugin.State)}: {reason}" : Said(plugin.State),
+                CanUninstall  = plugin.Operations.HasFlag(PluginOperations.Uninstall),
+                PackageId     = plugin.Id,
                 Contributions = _uiExtensionHost?.DescribeContributions(plugin.Id) ?? string.Empty
             });
         }
     }
 
+    private static string Said(PluginState state) => state switch
+    {
+        PluginState.Loaded          => "Loaded",
+        PluginState.OnNextStart     => "On the next start",
+        PluginState.AfterUnmounting => "After unmounting and restarting",
+        PluginState.TurnedOff       => "Turned off",
+        PluginState.NotLoaded       => "Not loaded",
+        PluginState.Development     => "Development",
+        _                           => "Not installed by CMM",
+    };
+
     [RelayCommand]
     private void UninstallInstalled(InstalledPluginItem? item)
     {
         if (item?.PackageId == null) return;
-        _nuget.UninstallById(item.PackageId);
-        InstalledPlugins.Remove(item);
-        StatusMessage = $"{item.DisplayName} uninstalled. Restart CMM to deactivate.";
+        _store.Uninstall(item.PackageId, deleteData: false);
+        RefreshInstalledPlugins();
+        StatusMessage = $"{item.DisplayName} goes when CMM next opens. Its data stays.";
     }
 }

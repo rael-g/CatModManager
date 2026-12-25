@@ -36,6 +36,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     private readonly IDispositionApplier? _dispositions;
     private readonly IOverwriteRegistry?  _overwrites;
     private readonly IProfileService?     _profiles;
+    private readonly Action?              _beforeMount;
 
     /// <inheritdoc/>
     public Func<MountOwner>? OpenProfile { private get; set; }
@@ -145,8 +146,10 @@ public class VfsOrchestrationService : IVfsOrchestrationService
         IDispositionApplier? dispositions = null,
         IOverwriteRegistry?  overwrites = null,
         IReadOnlyList<IDeployPathRewriter>? pathRewriters = null,
-        IProfileService?     profiles = null)
+        IProfileService?     profiles = null,
+        Action?              beforeMount = null)
     {
+        _beforeMount     = beforeMount;
         _resolver        = resolver;
         _stateStore      = stateStore;
         _logService      = logService;
@@ -409,6 +412,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
             if (options.MountPoints.Count == 0)
                 return OperationResult.Failure("ERROR: No mount points defined for this profile.");
 
+            _beforeMount?.Invoke();
             var warnings = await AnnounceMountAsync(options);
 
             var planned = await PlanAsync(options);

@@ -87,6 +87,10 @@ public partial class MainWindow : Window
                                 confirmLabel: "Unmount", cancelLabel: "Leave mounted",
                                 destructive: false);
 
+        vm.Vfs.ConfirmUnmountWithout = missing =>
+            CmmAsk.ConfirmAsync(this, "Unmount without these plugins?", missing,
+                                confirmLabel: "Unmount", destructive: false);
+
         vm.Vfs.ConfirmCloseAfterFailedUnmount = whatIsLeft =>
             CmmAsk.ConfirmAsync(this, "Unmount did not finish", whatIsLeft,
                                 confirmLabel: "Close anyway", cancelLabel: "Stay",

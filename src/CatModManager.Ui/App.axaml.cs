@@ -56,12 +56,15 @@ public partial class App : Application
 
     private void LoadPlugins(IServiceProvider services)
     {
-        var pathService = services.GetRequiredService<ICatPathService>();
-
         Compose(services, loader =>
         {
-            loader.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins"));
-            loader.LoadFrom(Path.Combine(pathService.BaseDataPath, "plugins"));
+            var folders = DevelopmentPlugins.Folders(
+                Environment.GetEnvironmentVariable(DevelopmentPlugins.Variable), AppContext.BaseDirectory);
+            var options = new PluginStartOptions(
+                DevelopmentPlugins.In(folders, services.GetRequiredService<ILogService>()),
+                Program.NoPlugins, !Program.AnotherIsRunning);
+
+            services.GetRequiredService<PluginSession>().Start(options, loader.Load);
         });
 
         var downloads = services.GetRequiredService<DownloadService>();
@@ -85,8 +88,6 @@ public partial class App : Application
         var uiHost = services.GetRequiredService<UiExtensionHost>();
 
         var loader          = services.GetRequiredService<PluginLoader>();
-        var pluginBrowserVm = services.GetRequiredService<PluginBrowserViewModel>();
-        pluginBrowserVm.SetPluginLoader(loader);
 
         CatModManager.Ui.Views.BuiltinUi.Register(uiHost, services.GetRequiredService<IModManagerState>(),
             services.GetRequiredService<IDownloads>(),
@@ -98,6 +99,7 @@ public partial class App : Application
         loadPlugins(loader);
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
+        vm.Vfs.WhatUnmountingGoesWithout = services.GetRequiredService<PluginSession>().UnmountingGoesWithout;
         foreach (var tab    in uiHost.InspectorTabs)           vm.InspectorTabs.Add(tab);
         foreach (var tab    in uiHost.WorkspaceTabs)           vm.WorkspaceTabs.Add(tab);
         foreach (var action in uiHost.SidebarActionsObservable) vm.SidebarActions.Add(action);
@@ -229,7 +231,8 @@ public partial class App : Application
             dispositions: sp.GetRequiredService<IDispositionApplier>(),
             overwrites:   sp.GetRequiredService<IOverwriteRegistry>(),
             pathRewriters: sp.GetRequiredService<UiExtensionHost>().PathRewriters,
-            profiles:     sp.GetRequiredService<IProfileService>()));
+            profiles:     sp.GetRequiredService<IProfileService>(),
+            beforeMount:  () => sp.GetRequiredService<PluginSession>().RecordMounted()));
         services.AddSingleton<IGameLaunchService>(sp => new GameLaunchService(
             sp.GetRequiredService<IProcessService>(),
             sp.GetRequiredService<ILogService>(),
@@ -304,6 +307,11 @@ public partial class App : Application
             sp.GetRequiredService<IPluginDataStore>(),
             sp.GetRequiredService<IRecipeExport>()));
 
+        services.AddSingleton(sp => new PluginStore(
+            sp.GetRequiredService<ICatPathService>(),
+            sp.GetRequiredService<AppDatabase>(),
+            sp.GetRequiredService<ILogService>()));
+        services.AddSingleton<PluginSession>();
         services.AddSingleton<NuGetPluginService>();
         services.AddSingleton<PluginBrowserViewModel>();
 
