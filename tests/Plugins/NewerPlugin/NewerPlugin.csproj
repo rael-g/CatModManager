@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\Libraries\Greeting2\Greeting2.csproj" />
+  </ItemGroup>
+</Project>

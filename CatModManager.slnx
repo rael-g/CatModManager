@@ -23,4 +23,11 @@
   <Folder Name="/tests/">
     <Project Path="tests/CatModManager.Tests/CatModManager.Tests.csproj" />
   </Folder>
+  <Folder Name="/tests/Plugins/">
+    <Project Path="tests/Plugins/Libraries/Greeting1/Greeting1.csproj" />
+    <Project Path="tests/Plugins/Libraries/Greeting2/Greeting2.csproj" />
+    <Project Path="tests/Plugins/NativePlugin/NativePlugin.csproj" />
+    <Project Path="tests/Plugins/NewerPlugin/NewerPlugin.csproj" />
+    <Project Path="tests/Plugins/OlderPlugin/OlderPlugin.csproj" />
+  </Folder>
 </Solution>

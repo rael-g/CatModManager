@@ -92,3 +92,4 @@ docs/plans/
 # CMM Temporary and Local Data
 *.log
 *.tmp
+tests/Plugins/feed/
