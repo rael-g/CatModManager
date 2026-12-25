@@ -50,7 +50,7 @@ public sealed partial class OverridesViewModel : ObservableObject
     private void Refresh()
     {
         var folders = _state.AllMods.Where(m => m.IsOverwrite)
-            .Select(m => new OverrideFolder(m, MountPointNames.Of(m, _state.MountPoints)))
+            .Select(m => new OverrideFolder(m, ModMountPoint.NameOf(m, _state.MountPoints)))
             .ToList();
         if (folders.SequenceEqual(Folders)) return;
 

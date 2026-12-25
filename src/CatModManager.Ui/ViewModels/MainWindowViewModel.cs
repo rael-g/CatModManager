@@ -1149,7 +1149,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (CurrentGameId == 0) { StatusMessage = "No installation is open."; return false; }
 
-        var mountPoint = GameConfig.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == overwrite.MountPointId);
+        var mountPoint = ModMountPoint.Find(overwrite.MountPointId, GameConfig.EffectiveMountPoints, mp => mp.Id);
         if (mountPoint == null)
         {
             StatusMessage = $"'{overwrite.Name}' does not say which mount point it captured from.";

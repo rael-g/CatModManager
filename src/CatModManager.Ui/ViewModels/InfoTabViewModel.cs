@@ -44,7 +44,7 @@ public partial class InfoTabViewModel : ObservableObject
 
     public bool IsCapture => Mod?.IsOverwrite ?? false;
 
-    public string? MountPointName => Mod is { } mod ? MountPointNames.Of(mod, _state.MountPoints) : null;
+    public string? MountPointName => Mod is { } mod ? ModMountPoint.NameOf(mod, _state.MountPoints) : null;
 
     /// <summary>Whether the mod is held in the high-priority band.</summary>
     public bool IsPinned
