@@ -261,6 +261,30 @@ public sealed class PluginInstallTests : IDisposable
     }
 
     [Fact]
+    public void AVersionInstalledIsNotReplacedByOtherContent()
+    {
+        _store.Install(Packed(new TestPackage("Some.Plugin") { Extra = [("plugin/x.txt", "one")] }));
+
+        var error = Assert.Throws<PluginInstallException>(() =>
+            _store.Install(Packed(new TestPackage("Some.Plugin") { Extra = [("plugin/x.txt", "two")] })));
+
+        Assert.Contains("uninstall it first or give it another version", error.Message);
+        Assert.Equal("one", File.ReadAllText(InData("installed-plugins", "Some.Plugin", "1.0.0", "x.txt")));
+    }
+
+    [Fact]
+    public void TheSameContentIsInstalledAgainAndClearsAFailure()
+    {
+        var package = Packed(new TestPackage("Some.Plugin"));
+        var installed = _store.Install(package);
+        _store.Records.Save(installed with { Died = "1.0.0", FailedVersion = "1.0.0", FailedReason = "broken" });
+
+        var again = _store.Install(package);
+
+        Assert.Equal(((string?)null, (string?)null, (string?)null), (again.Died, again.FailedVersion, again.FailedReason));
+    }
+
+    [Fact]
     public void SomethingThatIsNoZipIsRefused()
     {
         var file = InData("broken.nupkg");

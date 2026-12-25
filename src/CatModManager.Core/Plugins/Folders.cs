@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
@@ -42,6 +44,25 @@ internal static class Folders
             else File.Copy(entry.FullName, destination, overwrite: true);
         }
     }
+
+    /// <summary>Whether both folders hold the same names with the same content, links by their target.</summary>
+    public static bool Same(string one, string other)
+    {
+        var there = new DirectoryInfo(other).GetFileSystemInfos().ToDictionary(e => e.Name, StringComparer.Ordinal);
+        var here = new DirectoryInfo(one).GetFileSystemInfos();
+        return here.Length == there.Count && here.All(entry =>
+            there.TryGetValue(entry.Name, out var match)
+            && match.GetType() == entry.GetType()
+            && match.LinkTarget == entry.LinkTarget
+            && (entry.LinkTarget != null
+                || (entry is FileInfo file
+                    ? SameContent(file, (FileInfo)match)
+                    : Same(entry.FullName, match.FullName))));
+    }
+
+    private static bool SameContent(FileInfo one, FileInfo other) =>
+        one.Length == other.Length
+        && File.ReadAllBytes(one.FullName).AsSpan().SequenceEqual(File.ReadAllBytes(other.FullName));
 
     /// <summary>The size of the files in the folder, not counting what links lead to.</summary>
     public static long Size(string folder) =>

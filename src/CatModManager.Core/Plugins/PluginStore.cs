@@ -130,8 +130,14 @@ public sealed class PluginStore
         id = existing?.Id ?? id;
         var target = _paths.Folder(id, version);
 
-        // Files of a version already recorded may be in use, so they stay as they are.
-        if (existing == null || PluginFolder.MainAssembly(target, id) == null)
+        // Files of a version already there may be in use, so they are never replaced.
+        var there = existing != null && PluginFolder.MainAssembly(target, id) != null;
+        if (there && !Folders.Same(staging, target))
+            throw new PluginInstallException(existing!.Removal == PluginRemoval.None
+                ? $"{id} {version} is already installed with other content: uninstall it first or give it another version."
+                : $"{id} {version} is being uninstalled: open CMM again first, or give it another version.");
+
+        if (!there)
         {
             Records.MarkInstalling(id, version);
             Step("marked as installing");
