@@ -179,12 +179,12 @@ public sealed class Importer(
     {
         foreach (var (plugin, values) in recipe.PluginData)
         {
-            var data = pluginData.For(plugin);
             foreach (var (key, value) in values)
             {
                 try
                 {
-                    if (JsonNode.Parse(value) is { } node) data.Set(profileId, key, node);
+                    if (JsonNode.Parse(value) is { } node)
+                        pluginData.Store(profileId, plugin, key, node.ToJsonString());
                 }
                 catch (JsonException ex)
                 {

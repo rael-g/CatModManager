@@ -14,6 +14,12 @@ public interface IPluginDataStore
 {
     IPluginProfileData For(string pluginId);
 
+    /// <summary>
+    /// Keeps a value of a plugin that need not be here, as JSON. Unlike <see cref="For"/>, this does
+    /// not count the plugin as loaded.
+    /// </summary>
+    void Store(long profileId, string pluginId, string key, string json);
+
     /// <summary>Takes back what <see cref="For"/> handed to a plugin that then failed to load.</summary>
     void Drop(string pluginId);
 

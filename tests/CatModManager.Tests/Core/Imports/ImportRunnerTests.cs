@@ -426,6 +426,8 @@ public sealed class ImportRunnerTests : IDisposable
         Assert.Equal("x", File.ReadAllText(Path.Combine(_game.ModsFolderPath, "p overrides", "sub", "loose.ini")));
         Assert.True(File.Exists(Path.Combine(_game.DownloadsFolderPath, "bundled.zip")));
         Assert.Equal("{\"a\":1}", Assert.Single(_pluginData.AllOf(profile)["absent-plugin"]).Value);
+        var exported = _pluginData.ForRecipe(profile, []);
+        Assert.Equal((0, "absent-plugin"), (exported.Values.Count, Assert.Single(exported.NotLoaded)));
         Assert.Equal("ini", Assert.Single((await _games.LoadGameAsync(_game.Id))!.UserMountPoints).Path);
     }
 
@@ -507,7 +509,7 @@ public sealed class ImportRunnerTests : IDisposable
 
     [Theory]
     [InlineData(nameof(IGameService.SaveGameAsync))]
-    [InlineData(nameof(IPluginDataStore.For))]
+    [InlineData(nameof(IPluginDataStore.Store))]
     [InlineData(nameof(IOverwriteRegistry.RegisterAsync))]
     [InlineData(nameof(IProfileService.AddCaptureFolderAsync))]
     public async Task KilledWhileBeingPreparedItIsUndoneAtTheNextStart(string at)
