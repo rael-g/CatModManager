@@ -87,7 +87,8 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Border Grid.Row="1" Padding="16" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0">
+        <Border Grid.Row="1" Padding="16" BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0"
+                IsVisible="{Binding Mod, Converter={x:Static conv:ObjectConverters.IsNotNull}}">
             <StackPanel Spacing="12">
                 <Button Click="OpenFolder_Click" Background="Transparent" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" HorizontalAlignment="Stretch" Padding="8">
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
