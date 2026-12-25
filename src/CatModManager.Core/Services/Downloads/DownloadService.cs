@@ -77,6 +77,12 @@ public sealed class DownloadService : IDownloads
     /// <summary>The user asked to install a file an import waits on an answer for.</summary>
     public event Action<long>? AnswerRequested;
 
+    /// <summary>Takes the file the user chose for an item an import waits on.</summary>
+    public Func<long, string, Task<bool>>? Supplier { get; set; }
+
+    public Task<bool> SupplyAsync(long itemId, string file) =>
+        Supplier?.Invoke(itemId, file) ?? Task.FromResult(false);
+
     public IReadOnlyList<WantedItem> Wanted
     {
         get
@@ -373,6 +379,10 @@ public sealed class DownloadService : IDownloads
         {
             switch (ById(itemId))
             {
+                case { AwaitsFile: true } entry:
+                    if (entry.Record.Wants.Select(w => w.Page).FirstOrDefault(p => p != null) is { } address)
+                        _events.Add(() => _host.OpenPage(address));
+                    break;
                 case { Record.State: DownloadState.WaitingForUser, AwaitsFile: false } entry:
                     waiting = entry;
                     break;
