@@ -139,8 +139,8 @@ public class PlatformScannerTests
         var registry = Substitute.For<IRegistryService>();
         var config = new MockConfigService();
 
-        string declared = P("/mnt", "games", "SteamLibraryGreen");
-        config.Current.GameSearchFolders.Add(declared);
+        string declared = System.IO.Path.GetFullPath(P("/mnt", "games", "SteamLibraryGreen"));
+        config.Current.GameSearchFolders.Add(declared.Replace(System.IO.Path.DirectorySeparatorChar, '/'));
 
         registry.GetCurrentUserValue(Arg.Any<string>(), Arg.Any<string>()).Returns((string?)null);
         fileService.DirectoryExists(P(declared, "steamapps")).Returns(true);
