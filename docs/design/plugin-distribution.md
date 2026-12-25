@@ -60,9 +60,11 @@ the folder of the plugin, also when the application has it. Two plugins may brin
 - The contract gives a plugin its own data folder, `DataFolder`, and no longer that of CMM. What a plugin read from
   there, such as the game definitions, comes through the contract.
 - **Install:** download aside, check the SHA-512 that nuget.org publishes, check the type, the dependencies, every
-  path and the unpacked size, then rename into place. A failure at any point changes nothing. A change takes
+  path and the unpacked size (at most 512 MB and 10,000 files), then rename into place. A failure at any point changes nothing. A change takes
   effect when CMM next opens, and the list says so.
 - **Install from file** takes a `.nupkg` through the same checks but that of the published hash.
+- A version already installed is not replaced by one with the same number and other content: it is refused, saying to
+  uninstall it first or give it another version. With the same content it is installed again, which clears a failure.
 - **Update:** the new version is installed beside. Before it first runs, the settings, the data per profile and the
   data folder of the plugin are copied. When it loads, the old version and the copy are deleted. When it does not,
   that session goes without the plugin, the copy is put back, and the next one uses the old version. The old one
@@ -85,6 +87,7 @@ the folder of the plugin, also when the application has it. Two plugins may brin
 | CMM died while loading it | skipped when CMM next opens, with "Try again" |
 | None of that is enough | `--no-plugins` opens without any. With a game mounted it says first that unmounting goes without them |
 | CMM was updated with a game mounted, and the plugin no longer loads | says before unmounting that it goes without the plugin; the files of the game come back the same |
+| What stands was mounted by a CMM that did not record its plugins, and none is loaded | says before unmounting that it goes without them |
 | Updating CMM left plugins behind | a window names them, with "Update all" |
 | No network | "Could not reach nuget.org." The installed ones work |
 | Known vulnerability in a version | said in the search and in the installed list |
