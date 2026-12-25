@@ -296,6 +296,13 @@ public partial class MainWindowViewModel : ObservableObject
         };
         _sessionState.HoldSavesAction = Library.HoldSaves;
 
+        GameConfig.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(GameConfigViewModel.ResolvedGameDefinedMountPoints)) return;
+            RefreshModMountPointDisplayNames();
+            _sessionState.NotifyModsChanged();
+        };
+
         _sessionState.ReadMountPoints  = () => GameConfig.EffectiveMountPoints
             .Select(mp => new MountPoint(mp.Id, mp.Name, mp.Path)).ToList();
         _sessionState.ReadIsMounted       = () => Vfs.IsVfsMounted;
@@ -964,7 +971,7 @@ public partial class MainWindowViewModel : ObservableObject
             // The scan still learned which rows are capture folders, and that is written onto rows
             // already in the list: nothing was added or removed, and what each row is changed.
             Library.NotifyChanged();
-            StatusMessage = $"Up to date — {Library.AllMods.Count} mods.";
+            StatusMessage = $"Up to date, {Library.AllMods.Installed().Count()} mods.";
             return;
         }
 
@@ -1131,7 +1138,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (await ScanModsFolderAsync(modsFolder) is { } scan) ApplyModFolderScan(scan);
         CapturesChanged();
-        StatusMessage = $"'{relPath}' is a mod of its own now.";
+        StatusMessage = string.Join(' ', result.Warnings.Prepend($"'{relPath}' is a mod of its own now."));
         return true;
     }
 
@@ -1142,7 +1149,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (CurrentGameId == 0) { StatusMessage = "No installation is open."; return false; }
 
-        var mountPoint = GameConfig.EffectiveMountPoints.FirstOrDefault(mp => mp.Id == overwrite.MountPointId);
+        var mountPoint = ModMountPoint.Find(overwrite.MountPointId, GameConfig.EffectiveMountPoints, mp => mp.Id);
         if (mountPoint == null)
         {
             StatusMessage = $"'{overwrite.Name}' does not say which mount point it captured from.";
@@ -1156,7 +1163,7 @@ public partial class MainWindowViewModel : ObservableObject
         if (!result.IsSuccess) { StatusMessage = result.ErrorMessage ?? "Could not return the file."; return false; }
 
         CapturesChanged();
-        StatusMessage = $"'{relPath}' is back in the game folder.";
+        StatusMessage = string.Join(' ', result.Warnings.Prepend($"'{relPath}' is back in the game folder."));
         return true;
     }
 

@@ -54,7 +54,7 @@ public interface IVfsOrchestrationService
     /// what it recorded, whatever is supplied.
     /// </param>
     /// <returns>
-    /// How many files were moved into a capture folder. A capture folder holding its first file is
+    /// How many files were put into a capture folder. A capture folder holding its first file is
     /// a mod that did not exist a moment ago, and the list on screen has no other way to learn that.
     /// </returns>
     Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null);
@@ -66,6 +66,12 @@ public interface IVfsOrchestrationService
     /// to learn about the folder all the same.
     /// </summary>
     int CapturedWhileUnmounting { get; }
+
+    /// <summary>
+    /// How many files of <see cref="PendingReview"/> were to be captured and could not be, so they are
+    /// still in the game folder. Current as of the last unmount or <see cref="ApplyPendingAsync"/>.
+    /// </summary>
+    int NotCaptured { get; }
 
     /// <summary>
     /// Paths, relative to their mount point, written through the link during the session that just

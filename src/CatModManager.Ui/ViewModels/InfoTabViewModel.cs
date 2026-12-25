@@ -31,7 +31,11 @@ public partial class InfoTabViewModel : ObservableObject
         Groups = new ModGroupsEditorViewModel { KnownGroups = () => state.AllMods.SelectMany(m => m.Groups) };
 
         state.InspectedModChanged += () => Mod = state.InspectedMod;
-        state.ModsChanged         += Groups.RefreshSuggestions;
+        state.ModsChanged         += () =>
+        {
+            Groups.RefreshSuggestions();
+            OnPropertyChanged(nameof(MountPointName));
+        };
         Mod = state.InspectedMod;
     }
 
@@ -40,7 +44,7 @@ public partial class InfoTabViewModel : ObservableObject
 
     public bool IsCapture => Mod?.IsOverwrite ?? false;
 
-    public string MountPointName => Mod?.MountPointDisplayName ?? "Default";
+    public string? MountPointName => Mod is { } mod ? ModMountPoint.NameOf(mod, _state.MountPoints) : null;
 
     /// <summary>Whether the mod is held in the high-priority band.</summary>
     public bool IsPinned
@@ -91,7 +95,7 @@ public partial class InfoTabViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(IModInfo.IsPinned)) OnPropertyChanged(nameof(IsPinned));
 
-        if (e.PropertyName is nameof(IModInfo.MountPointId) or nameof(IModInfo.MountPointDisplayName))
+        if (e.PropertyName == nameof(IModInfo.MountPointId))
             OnPropertyChanged(nameof(MountPointName));
     }
 }

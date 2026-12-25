@@ -22,7 +22,7 @@ public sealed partial class OverridesViewModel : ObservableObject
         Refresh();
     }
 
-    public IReadOnlyList<IModInfo> Folders { get; private set; } = [];
+    public IReadOnlyList<OverrideFolder> Folders { get; private set; } = [];
 
     public bool IsEmpty => Folders.Count == 0;
 
@@ -30,10 +30,10 @@ public sealed partial class OverridesViewModel : ObservableObject
     /// The folder the inspector is showing, or null when it is showing something else. Setting null
     /// asks for nothing: it is what the list does by itself when another screen takes over.
     /// </summary>
-    public IModInfo? Selected
+    public OverrideFolder? Selected
     {
-        get => _state.InspectedMod is { } shown && Folders.Contains(shown) ? shown : null;
-        set { if (value != null && !ReferenceEquals(value, Selected)) _state.InspectedMod = value; }
+        get => Folders.FirstOrDefault(f => ReferenceEquals(f.Mod, _state.InspectedMod));
+        set { if (value != null && value != Selected) _state.InspectedMod = value.Mod; }
     }
 
     /// <summary>Why the last folder asked for did not open, or null when it did.</summary>
@@ -49,7 +49,9 @@ public sealed partial class OverridesViewModel : ObservableObject
 
     private void Refresh()
     {
-        var folders = _state.AllMods.Where(m => m.IsOverwrite).ToList();
+        var folders = _state.AllMods.Where(m => m.IsOverwrite)
+            .Select(m => new OverrideFolder(m, ModMountPoint.NameOf(m, _state.MountPoints)))
+            .ToList();
         if (folders.SequenceEqual(Folders)) return;
 
         Folders = folders;

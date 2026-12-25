@@ -70,6 +70,18 @@ public class MountPointAssignmentTests : IDisposable
     }
 
     [Fact]
+    public void RenamingAMountPointRenamesItOnTheModsThatUseIt()
+    {
+        var mod = SelectAMod();
+        mod.MountPointId = "override";
+
+        _vm.GameConfig.UserMountPoints[1].Name = "Loose files";
+        _vm.GameConfig.NotifyMountPointsChanged();
+
+        Assert.Equal("Loose files", mod.MountPointDisplayName);
+    }
+
+    [Fact]
     public void PickingTheDefaultStoresNullRatherThanItsId()
     {
         var mod = SelectAMod();

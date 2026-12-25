@@ -5,10 +5,16 @@ using CatModManager.VirtualFileSystem;
 namespace CatModManager.Core.Services;
 
 /// <param name="Undecided">
-/// What nobody has ruled on. Untouched, and the only thing worth putting in front of the user.
+/// What nobody has ruled on, and what could not be captured. Untouched, and the only thing worth
+/// putting in front of the user.
+/// </param>
+/// <param name="NotCaptured">How many of <paramref name="Undecided"/> were to be captured and were not.</param>
+/// <param name="CopiedOnly">
+/// How many are whole in the capture folder and could not be taken out of the game folder. They
+/// count among <paramref name="NotCaptured"/> too.
 /// </param>
 public record DispositionOutcome(
-    int Captured, int Ignored, IReadOnlyList<AppearedFile> Undecided);
+    int Captured, int Ignored, IReadOnlyList<AppearedFile> Undecided, int NotCaptured = 0, int CopiedOnly = 0);
 
 /// <summary>
 /// Carries out what the user already decided about files that appeared in the game folder.

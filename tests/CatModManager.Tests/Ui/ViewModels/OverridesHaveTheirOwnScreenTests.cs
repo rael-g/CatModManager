@@ -58,10 +58,23 @@ public class OverridesHaveTheirOwnScreenTests
         Assert.Equal("1 / 1 Mods", WithBoth().ModCountSummary);
     }
 
+    [Theory]
+    [InlineData("data", "Data")]
+    [InlineData(null, "Data")]
+    [InlineData("gone", "gone")]
+    public void TheirMountPointIsNamed(string? id, string expected)
+    {
+        _state.MountPoints.Returns([new MountPoint("data", "Data", "Data")]);
+        var list = WithBoth();
+        list.AllMods.Single(m => m.IsOverwrite).MountPointId = id;
+
+        Assert.Equal(expected, Assert.Single(Screen(list).Folders).MountPoint);
+    }
+
     [Fact]
     public void TheOverridesScreenShowsThem()
     {
-        Assert.Equal(["[overwrite] Default — data"], Screen(WithBoth()).Folders.Select(m => m.Name));
+        Assert.Equal(["[overwrite] Default \u2014 data"], Screen(WithBoth()).Folders.Select(f => f.Mod.Name));
     }
 
     /// <summary>
@@ -83,7 +96,7 @@ public class OverridesHaveTheirOwnScreenTests
         mod.IsOverwrite = true;
         list.RebuildDisplayedMods();
 
-        Assert.Equal([mod], screen.Folders);
+        Assert.Equal([mod], screen.Folders.Select(f => f.Mod));
         Assert.Empty(list.DisplayedMods);
         Assert.False(screen.IsEmpty);
     }
@@ -99,7 +112,7 @@ public class OverridesHaveTheirOwnScreenTests
 
         screen.Selected = screen.Folders[0];
 
-        _state.Received().InspectedMod = screen.Folders[0];
+        _state.Received().InspectedMod = screen.Folders[0].Mod;
         Assert.Equal(screen.Folders[0], screen.Selected);
     }
 

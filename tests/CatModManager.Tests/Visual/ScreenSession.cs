@@ -80,6 +80,9 @@ internal sealed class ScreenSession : IAsyncDisposable
         Window.Width = 1440;
         Window.Height = 900;
         Window.Show();
+        Dispatcher.UIThread.RunJobs();
+
+        Find<TextBlock>("VersionText").Text = "CMM v0.0.0";
     }
 
     public T Find<T>(string name) where T : Control =>

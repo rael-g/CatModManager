@@ -156,6 +156,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
                 Ownership.Released();
                 try { await ListCapturedAsync(_vfsOrchestrator.CapturedWhileUnmounting, roots ?? await CaptureRootsAsync()); }
                 catch (Exception ex) { _logService.LogError("[VFS] Could not list what closing captured", ex); }
+                await SayWhatWasNotCapturedAsync();
                 return true;
             }
 
@@ -341,8 +342,17 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         {
             StatusMessage = "Unmounted successfully.";
             await ReviewAsync(roots);
+            await SayWhatWasNotCapturedAsync();
         }
         return res;
+    }
+
+    private async Task SayWhatWasNotCapturedAsync()
+    {
+        if (_vfsOrchestrator.NotCaptured is not (> 0 and var left)) return;
+
+        StatusMessage = $"{left} file(s) could not be captured and are still in the game folder.";
+        if (Tell != null) await Tell("Not everything was captured", StatusMessage);
     }
 
     private async Task<OperationResult> MountNowAsync()
@@ -389,7 +399,11 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// Asks about what the session left and nobody had ruled on, then applies the answers. Silent
     /// when there is nothing left to ask, which is what a settled setup looks like.
     /// </summary>
-    public Task ReviewWhatAppearedAsync() => ReviewAsync(null);
+    public async Task ReviewWhatAppearedAsync()
+    {
+        await ReviewAsync(null);
+        await SayWhatWasNotCapturedAsync();
+    }
 
     private async Task ReviewAsync(Dictionary<string, CaptureTarget>? rootsBeforeUnmounting)
     {

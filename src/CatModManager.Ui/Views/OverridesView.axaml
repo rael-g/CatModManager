@@ -1,7 +1,6 @@
 <UserControl xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:CatModManager.Ui.ViewModels"
-             xmlns:pluginSdk="using:CatModManager.PluginSdk"
              x:Class="CatModManager.Ui.Views.OverridesView"
              x:DataType="vm:OverridesViewModel">
 
@@ -33,22 +32,22 @@
                     </Style>
                 </ListBox.Styles>
                 <ListBox.ItemTemplate>
-                    <DataTemplate x:DataType="pluginSdk:IModInfo">
+                    <DataTemplate x:DataType="vm:OverrideFolder">
                         <Border Background="{DynamicResource SidebarHeaderBg}" BorderBrush="{DynamicResource BorderColor}"
                                 BorderThickness="1" CornerRadius="4" Padding="12" Margin="0,0,0,8">
                             <Grid ColumnDefinitions="*, Auto">
                                 <StackPanel Spacing="3">
-                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="12"/>
-                                    <TextBlock Text="{Binding MountPointId}" FontSize="10"
+                                    <TextBlock Text="{Binding Mod.Name}" FontWeight="SemiBold" FontSize="12"/>
+                                    <TextBlock Text="{Binding MountPoint}" FontSize="10"
                                                Foreground="{DynamicResource AccentColor}"/>
-                                    <TextBlock Text="{Binding ModRootPath}" FontSize="10"
+                                    <TextBlock Text="{Binding Mod.ModRootPath}" FontSize="10"
                                                Foreground="{DynamicResource TextSubtle}" TextWrapping="Wrap"/>
                                 </StackPanel>
 
                                 <Button Grid.Column="1" Content="Open" Margin="8,0,0,0" FontSize="11"
                                         VerticalAlignment="Center"
                                         Command="{Binding $parent[UserControl].((vm:OverridesViewModel)DataContext).OpenFolderCommand}"
-                                        CommandParameter="{Binding}"/>
+                                        CommandParameter="{Binding Mod}"/>
                             </Grid>
                         </Border>
                     </DataTemplate>
