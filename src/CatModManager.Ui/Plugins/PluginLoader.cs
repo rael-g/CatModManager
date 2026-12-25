@@ -65,10 +65,14 @@ public class PluginLoader
         var metadata = PluginAssemblyMetadata.Read(candidate.Dll);
         var assembly = new PluginLoadContext(candidate.Dll).LoadFromAssemblyPath(candidate.Dll);
 
-        var type = assembly.GetExportedTypes()
-            .Single(t => typeof(ICmmPlugin).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface);
+        var types = assembly.GetExportedTypes()
+            .Where(t => typeof(ICmmPlugin).IsAssignableFrom(t) && !t.IsAbstract && !t.IsInterface)
+            .ToList();
+        if (types.Count != 1)
+            throw new InvalidOperationException(
+                $"A plugin has one class implementing ICmmPlugin, and {metadata.Id} has {types.Count}.");
 
-        Start(metadata, (ICmmPlugin)Activator.CreateInstance(type)!);
+        Start(metadata, (ICmmPlugin)Activator.CreateInstance(types[0])!);
     }
 
     public virtual async Task ShutdownAllAsync()

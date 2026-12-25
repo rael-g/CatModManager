@@ -40,7 +40,7 @@ public sealed class PluginSessionTests : IDisposable
 
     private Action<string>? _armed;
 
-    private PluginStore NewProcess() => _store = new PluginStore(_paths, _database, new MockLogService())
+    private PluginStore NewProcess(HostVersions? host = null) => _store = new PluginStore(_paths, _database, new MockLogService(), host)
     {
         Step = name => _armed?.Invoke(name),
     };
@@ -238,6 +238,18 @@ public sealed class PluginSessionTests : IDisposable
     }
 
     [Fact]
+    public void AfterCmmChangesItsSdkAPluginMadeForTheOtherOneIsNotRunAndSaysSo()
+    {
+        InstalledAndRunOnce();
+
+        NewProcess(HostVersions.OfThisApp() with { Sdk = new Version(0, 2, 0, 0) });
+        Start();
+
+        Assert.Empty(_ran);
+        Assert.Equal("Made for SDK 0.1, this CMM has 0.2", Assert.Single(_session.List()).Reason);
+    }
+
+    [Fact]
     public void WhileMountedTheSameVersionsLoadWhateverWasChangedSince()
     {
         InstalledAndRunOnce();
@@ -246,6 +258,7 @@ public sealed class PluginSessionTests : IDisposable
         _session.RecordMounted();
         Execute("INSERT INTO mounts (mount_point, started_at) VALUES ('/game', '2026-01-01')");
         Install("2.0.0");
+        _store.TurnOff(Id);
         _store.Uninstall("Other.Plugin", deleteData: true);
 
         Restart();
@@ -255,6 +268,10 @@ public sealed class PluginSessionTests : IDisposable
         Assert.Equal(["1.0.0", "2.0.0"], VersionsOnDisk());
 
         Execute("DELETE FROM mounts");
+        Restart();
+
+        Assert.Empty(_ran);
+        _store.TurnOn(Id);
         Restart();
 
         Assert.Equal([$"{Id} 2.0.0"], _ran);
