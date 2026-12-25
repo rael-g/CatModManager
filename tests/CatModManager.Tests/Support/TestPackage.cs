@@ -27,8 +27,13 @@ public sealed record TestPackage(string Id, string Version = "1.0.0")
 
     public IReadOnlyList<(string Path, string Content)> Extra { get; init; } = [];
 
+    /// <summary>A DLL to pack as it is, instead of the one <see cref="Dll"/> would make.</summary>
+    public byte[]? Binary { get; init; }
+
     public byte[] Dll()
     {
+        if (Binary != null) return Binary;
+
         var assembly = new PersistedAssemblyBuilder(
             new AssemblyName(Id) { Version = new Version(Version.Split('-')[0]) }, typeof(object).Assembly);
         foreach (var (attribute, value) in new[]

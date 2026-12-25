@@ -19,7 +19,7 @@ internal static class PluginFolder
     public static int PluginClasses(string dll)
     {
         var libraries = Directory.EnumerateFiles(Path.GetDirectoryName(dll)!, "*.dll")
-            .ToDictionary(Path.GetFileNameWithoutExtension, path => path, StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(path => Path.GetFileNameWithoutExtension(path), StringComparer.OrdinalIgnoreCase);
         using var types = new PluginSdk.Build.PluginTypes(libraries!);
         return types.In(dll).Count;
     }
@@ -44,6 +44,10 @@ internal static class PluginFolder
         catch (BadImageFormatException ex)
         {
             throw new PluginInstallException($"{id}.dll is not a .NET assembly.", ex);
+        }
+        catch (Exception ex) when (ex is not (PluginInstallException or OutOfMemoryException))
+        {
+            throw new PluginInstallException($"{id}.dll could not be read: {ex.Message}", ex);
         }
     }
 }

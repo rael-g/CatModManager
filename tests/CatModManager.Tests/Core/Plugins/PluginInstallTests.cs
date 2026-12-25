@@ -1,8 +1,14 @@
 using System;
 using System.Buffers.Binary;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using System.Security.Cryptography;
+using AssemblyHashAlgorithm = System.Reflection.AssemblyHashAlgorithm;
 using CatModManager.Core.Plugins;
 using CatModManager.Core.Services;
 using CatModManager.Tests.Support;
@@ -97,7 +103,100 @@ public sealed class PluginInstallTests : IDisposable
         Refused(package, "false size or checksum");
     }
 
-    private static void DeclareSize(string zip, string entry, uint size)
+    [Fact]
+    public void DeclaredSizesThatOverflowTheirSumAreRefused()
+    {
+        var file = InData("huge.nupkg");
+        WriteDeclaring(file, long.MaxValue, ("plugin/a", "plugin/b"));
+
+        Refused(file, "too much");
+    }
+
+    [Fact]
+    public void AnEntryCompressedInAWayThatCannotBeReadIsRefused()
+    {
+        var package = Packed(new TestPackage("Some.Plugin") { Extra = [("plugin/odd.txt", new string('a', 1000))] });
+        Patch(package, "plugin/odd.txt", inDirectory: 10, inHeader: 8, header => BinaryPrimitives.WriteUInt16LittleEndian(header, 99));
+
+        Refused(package, "could not be read");
+    }
+
+    [Fact]
+    public void AVersionTooLongForAFolderIsRefused() =>
+        Refused(Packed(new TestPackage("Some.Plugin", "1.0.0-" + new string('a', 300))), "not a version");
+
+    [Fact]
+    public void TypesThatInheritFromEachOtherAreRefused() =>
+        Refused(Packed(new TestPackage("Some.Plugin") { Binary = InheritingInACircle("Some.Plugin") }), "has 0");
+
+    private static byte[] InheritingInACircle(string name)
+    {
+        var metadata = new MetadataBuilder();
+        metadata.AddModule(0, metadata.GetOrAddString(name + ".dll"), metadata.GetOrAddGuid(Guid.NewGuid()), default, default);
+        metadata.AddAssembly(metadata.GetOrAddString(name), new Version(1, 0, 0), default, default, 0, AssemblyHashAlgorithm.None);
+        void Add(string type, TypeAttributes attributes, EntityHandle from) => metadata.AddTypeDefinition(attributes, default,
+            metadata.GetOrAddString(type), from, MetadataTokens.FieldDefinitionHandle(1), MetadataTokens.MethodDefinitionHandle(1));
+        Add("<Module>", default, default);
+        Add("First", TypeAttributes.Public, MetadataTokens.TypeDefinitionHandle(3));
+        Add("Second", TypeAttributes.Public, MetadataTokens.TypeDefinitionHandle(2));
+
+        var image = new BlobBuilder();
+        new ManagedPEBuilder(PEHeaderBuilder.CreateLibraryHeader(), new MetadataRootBuilder(metadata), new BlobBuilder())
+            .Serialize(image);
+        return image.ToArray();
+    }
+
+    /// <summary>A zip of two empty entries, each declaring the size given in a zip64 field.</summary>
+    private static void WriteDeclaring(string path, long size, (string, string) names)
+    {
+        using var file = new BinaryWriter(File.Create(path));
+        var entries = new[] { names.Item1, names.Item2 }.Select(n => System.Text.Encoding.UTF8.GetBytes(n)).ToList();
+        var offsets = new List<uint>();
+        foreach (var name in entries)
+        {
+            offsets.Add((uint)file.BaseStream.Position);
+            file.Write("PK\x03\x04"u8);
+            file.Write((ushort)45);
+            file.Write(new byte[20]);
+            file.Write((ushort)name.Length);
+            file.Write((ushort)0);
+            file.Write(name);
+        }
+
+        var directory = (uint)file.BaseStream.Position;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            file.Write("PK\x01\x02"u8);
+            file.Write((ushort)45);
+            file.Write((ushort)45);
+            file.Write(new byte[16]);
+            file.Write(uint.MaxValue);
+            file.Write((ushort)entries[i].Length);
+            file.Write((ushort)12);
+            file.Write(new byte[10]);
+            file.Write(offsets[i]);
+            file.Write(entries[i]);
+            file.Write((ushort)1);
+            file.Write((ushort)8);
+            file.Write(size);
+        }
+
+        var length = (uint)file.BaseStream.Position - directory;
+        file.Write("PK\x05\x06"u8);
+        file.Write(0);
+        file.Write((ushort)entries.Count);
+        file.Write((ushort)entries.Count);
+        file.Write(length);
+        file.Write(directory);
+        file.Write((ushort)0);
+    }
+
+    private static void DeclareSize(string zip, string entry, uint size) => Patch(
+        zip, entry, inDirectory: 24, inHeader: 22, field => BinaryPrimitives.WriteUInt32LittleEndian(field, size));
+
+    private delegate void Change(Span<byte> field);
+
+    private static void Patch(string zip, string entry, int inDirectory, int inHeader, Change change)
     {
         var bytes = File.ReadAllBytes(zip);
         var name = System.Text.Encoding.UTF8.GetBytes(entry);
@@ -106,9 +205,9 @@ public sealed class PluginInstallTests : IDisposable
             if (!bytes.AsSpan(i, name.Length).SequenceEqual(name)) continue;
 
             if (i >= 46 && bytes.AsSpan(i - 46, 4).SequenceEqual("PK\x01\x02"u8))
-                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(i - 46 + 24), size);
+                change(bytes.AsSpan(i - 46 + inDirectory));
             if (i >= 30 && bytes.AsSpan(i - 30, 4).SequenceEqual("PK\x03\x04"u8))
-                BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(i - 30 + 22), size);
+                change(bytes.AsSpan(i - 30 + inHeader));
         }
         File.WriteAllBytes(zip, bytes);
     }

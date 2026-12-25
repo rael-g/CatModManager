@@ -39,54 +39,80 @@ internal sealed class PluginTypes(IReadOnlyDictionary<string, string> libraries)
         return image.GetMetadataReader();
     }
 
-    private static bool IsExported(MetadataReader reader, TypeDefinition type) =>
-        (type.Attributes & TypeAttributes.VisibilityMask) switch
-        {
-            TypeAttributes.Public => true,
-            TypeAttributes.NestedPublic => IsExported(reader, reader.GetTypeDefinition(type.GetDeclaringType())),
-            _ => false,
-        };
-
-    private bool IsPlugin(MetadataReader reader, EntityHandle handle)
+    private static bool IsExported(MetadataReader reader, TypeDefinition type)
     {
-        if (handle.IsNil) return false;
-
-        switch (handle.Kind)
+        // Bounded, since nothing keeps a file from nesting a type in itself.
+        for (var depth = 0; depth <= reader.TypeDefinitions.Count; depth++)
         {
-            case HandleKind.TypeDefinition:
-                var type = reader.GetTypeDefinition((TypeDefinitionHandle)handle);
-                return IsPlugin(reader, type.BaseType) || type.GetInterfaceImplementations()
-                    .Any(i => IsPlugin(reader, reader.GetInterfaceImplementation(i).Interface));
-
-            case HandleKind.TypeSpecification:
-                var signature = reader.GetBlobReader(
-                    reader.GetTypeSpecification((TypeSpecificationHandle)handle).Signature);
-                if (signature.ReadSignatureTypeCode() != SignatureTypeCode.GenericTypeInstance) return false;
-                signature.ReadCompressedInteger();
-                return IsPlugin(reader, signature.ReadTypeHandle());
-
-            default:
-                return IsPlugin(reader, reader.GetTypeReference((TypeReferenceHandle)handle));
+            switch (type.Attributes & TypeAttributes.VisibilityMask)
+            {
+                case TypeAttributes.Public: return true;
+                case TypeAttributes.NestedPublic: type = reader.GetTypeDefinition(type.GetDeclaringType()); break;
+                default: return false;
+            }
         }
+        return false;
     }
 
-    private bool IsPlugin(MetadataReader reader, TypeReference reference)
+    /// <summary>
+    /// Walks what the type derives from and implements without recursing: a file may declare a circle,
+    /// or a chain deep enough to overflow the stack.
+    /// </summary>
+    private bool IsPlugin(MetadataReader first, EntityHandle of)
     {
-        var name = reader.GetString(reference.Name);
-        var space = reader.GetString(reference.Namespace);
-        if (space == "CatModManager.PluginSdk" && name == "ICmmPlugin") return true;
-        if (reference.ResolutionScope.Kind != HandleKind.AssemblyReference) return false;
+        var pending = new Stack<(MetadataReader Reader, EntityHandle Handle)>();
+        var seen = new HashSet<(MetadataReader, EntityHandle)>();
+        pending.Push((first, of));
+
+        while (pending.Count > 0)
+        {
+            var (reader, handle) = pending.Pop();
+            if (handle.IsNil || !seen.Add((reader, handle))) continue;
+
+            switch (handle.Kind)
+            {
+                case HandleKind.TypeDefinition:
+                    var type = reader.GetTypeDefinition((TypeDefinitionHandle)handle);
+                    pending.Push((reader, type.BaseType));
+                    foreach (var i in type.GetInterfaceImplementations())
+                        pending.Push((reader, reader.GetInterfaceImplementation(i).Interface));
+                    break;
+
+                case HandleKind.TypeSpecification:
+                    var signature = reader.GetBlobReader(
+                        reader.GetTypeSpecification((TypeSpecificationHandle)handle).Signature);
+                    if (signature.ReadSignatureTypeCode() != SignatureTypeCode.GenericTypeInstance) break;
+                    signature.ReadCompressedInteger();
+                    pending.Push((reader, signature.ReadTypeHandle()));
+                    break;
+
+                default:
+                    var reference = reader.GetTypeReference((TypeReferenceHandle)handle);
+                    var name = reader.GetString(reference.Name);
+                    var space = reader.GetString(reference.Namespace);
+                    if (space == "CatModManager.PluginSdk" && name == "ICmmPlugin") return true;
+                    foreach (var found in Definitions(reader, reference, space, name)) pending.Push(found);
+                    break;
+            }
+        }
+        return false;
+    }
+
+    private IEnumerable<(MetadataReader, EntityHandle)> Definitions(
+        MetadataReader reader, TypeReference reference, string space, string name)
+    {
+        if (reference.ResolutionScope.Kind != HandleKind.AssemblyReference) yield break;
 
         var assembly = reader.GetString(
             reader.GetAssemblyReference((AssemblyReferenceHandle)reference.ResolutionScope).Name);
-        if (SdkAssemblies.Contains(assembly) || !libraries.TryGetValue(assembly, out var path)) return false;
+        if (SdkAssemblies.Contains(assembly) || !libraries.TryGetValue(assembly, out var path)) yield break;
 
         var other = Read(path);
-        return other.TypeDefinitions.Any(handle =>
+        foreach (var handle in other.TypeDefinitions)
         {
             var type = other.GetTypeDefinition(handle);
-            return other.GetString(type.Name) == name && other.GetString(type.Namespace) == space
-                && IsPlugin(other, handle);
-        });
+            if (other.GetString(type.Name) == name && other.GetString(type.Namespace) == space)
+                yield return (other, handle);
+        }
     }
 }

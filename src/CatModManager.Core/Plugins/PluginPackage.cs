@@ -6,7 +6,6 @@ using System.IO.Hashing;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
-using System.Xml;
 using System.Xml.Linq;
 
 namespace CatModManager.Core.Plugins;
@@ -19,6 +18,7 @@ internal static partial class PluginPackage
     private const long MostUnpackedBytes = 512L * 1024 * 1024;
     private const int MostEntries = 10_000;
     private const int MostIdLength = 100;
+    private const int MostVersionLength = 100;
 
     [GeneratedRegex(@"^[A-Za-z0-9_]+([.-][A-Za-z0-9_]+)*\z")]
     private static partial Regex ValidId();
@@ -30,7 +30,7 @@ internal static partial class PluginPackage
     public static string? Normalized(string version)
     {
         var match = ValidVersion().Match(version);
-        if (!match.Success) return null;
+        if (!match.Success || version.Length > MostVersionLength) return null;
 
         string Number(int group) => match.Groups[group].Value.TrimStart('0') is { Length: > 0 } digits ? digits : "0";
         var revision = Number(4) == "0" ? "" : "." + Number(4);
@@ -57,7 +57,12 @@ internal static partial class PluginPackage
             var entries = zip.Entries.Select(entry => (Entry: entry, Path: SafePath(entry.FullName))).ToList();
             if (entries.Select(e => e.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count() != entries.Count)
                 throw new PluginInstallException("The package names one file twice.");
-            if (entries.Sum(e => e.Entry.Length) > mostBytes) throw TooLarge();
+            var declared = 0L;
+            foreach (var (entry, _) in entries)
+            {
+                if (entry.Length > mostBytes - declared) throw TooLarge();
+                declared += entry.Length;
+            }
 
             var nuspecs = entries.Where(e => !e.Path.Contains('/')
                 && e.Path.EndsWith(".nuspec", StringComparison.OrdinalIgnoreCase)).ToList();
@@ -81,7 +86,7 @@ internal static partial class PluginPackage
 
             return (metadata.Id, version);
         }
-        catch (Exception ex) when (ex is InvalidDataException or XmlException or IOException or UnauthorizedAccessException)
+        catch (Exception ex) when (ex is not (PluginInstallException or OutOfMemoryException))
         {
             throw new PluginInstallException("The package could not be read: " + ex.Message, ex);
         }

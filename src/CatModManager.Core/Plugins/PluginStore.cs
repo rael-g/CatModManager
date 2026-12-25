@@ -60,14 +60,12 @@ public sealed class PluginStore
     /// <exception cref="PluginInstallException">The package is refused, and nothing changed.</exception>
     public PluginRecord Install(string package, string? sha512 = null, IReadOnlyList<string>? owners = null)
     {
-        var staging = NewStaging();
-        try
+        return FromStaging(staging =>
         {
             var (id, version) = PluginPackage.Extract(package, sha512, staging, Host);
             Step("unpacked");
             return Place(staging, id, version, owners);
-        }
-        finally { Discard(staging); }
+        });
     }
 
     /// <summary>Installs a plugin from one of the folders CMM did not install.</summary>
@@ -81,16 +79,33 @@ public sealed class PluginStore
                     d => PluginFolder.MainAssembly(d, name) != null)
                 ?? throw new PluginInstallException($"It holds no {name}.dll.");
 
-        var staging = NewStaging();
-        try
+        return FromStaging(staging =>
         {
             Folders.Copy(source, staging);
             var metadata = PluginFolder.Check(staging, name, Host);
             var version = PluginPackage.Normalized(metadata.Version)
                 ?? throw new PluginInstallException($"'{metadata.Version}' is not a version.");
             return Place(staging, name, version, owners: null);
+        });
+    }
+
+    /// <summary>Gives the work an empty folder to make a plugin in, and discards what is left of it.</summary>
+    private PluginRecord FromStaging(Func<string, PluginRecord> work)
+    {
+        var staging = "";
+        try
+        {
+            staging = NewStaging();
+            return work(staging);
         }
-        finally { Discard(staging); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new PluginInstallException("It could not be installed: " + ex.Message, ex);
+        }
+        finally
+        {
+            if (staging.Length > 0) Discard(staging);
+        }
     }
 
     private string NewStaging()
