@@ -5,6 +5,7 @@ namespace CatModManager.PluginSdk;
 /// <summary>
 /// A plugin-contributed action that appears as a button in the CMM sidebar footer.
 /// </summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface ISidebarAction
 {
     /// <summary>Short button label, e.g. "NEXUS MODS".</summary>

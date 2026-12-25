@@ -18,9 +18,10 @@ namespace CatModManager.Ui.ViewModels;
 /// <param name="Imported">Takes in the profile that was made.</param>
 /// <param name="Close">Leaves the window.</param>
 /// <param name="Failed">Logs what went wrong after there was nothing left to take back.</param>
+/// <param name="FindPlugin">Opens the search on the plugin with exactly that id.</param>
 public sealed record ImportScreen(
     Func<string, Task<string?>> AskFolder, Action<string> OpenPage, Func<long, Task> Imported,
-    Action<ImportOutcome> Close, Action<string, Exception> Failed);
+    Action<ImportOutcome> Close, Action<string, Exception> Failed, Func<string, Task>? FindPlugin = null);
 
 /// <summary>Says what importing a recipe would do, and does it once confirmed.</summary>
 public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDisposable
@@ -219,7 +220,7 @@ public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDispos
                 opened.Recipe.NotApplied.Select((asked, i) =>
                     Line($"not-applied/{i}", asked.What, explanation: string.Join(", ", asked.Mods)))),
             Section("plugins", "Missing plugins", "Their data is kept, and is there when they appear.", open: true,
-                plan.MissingPlugins.Select(plugin => Line("plugin/" + plugin, plugin))),
+                plan.MissingPlugins.Select(MissingPlugin)),
             Section("create", "Mount points to create", "", open: true,
                 points.Where(p => p.point.Action == MountPointAction.Create).Select(p => Line(
                     $"create/{p.position}", p.point.MountPoint.Name,
@@ -230,6 +231,17 @@ public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDispos
             Of(Way.Has, "The game has them", "They are enabled.", open: false),
         }.OfType<RecipeRow>();
     }
+
+    private RecipeRow MissingPlugin(string plugin) => _screen.FindPlugin is not { } find
+        ? Line("plugin/" + plugin, plugin)
+        : new RecipeRow
+        {
+            Key = "plugin/" + plugin,
+            Title = plugin,
+            Depth = 1,
+            ActionText = "Find",
+            Action = new AsyncRelayCommand(() => find(plugin)),
+        };
 
     private RecipeRow FolderLine(int position, PlannedMountPoint point)
     {

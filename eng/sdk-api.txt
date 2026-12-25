@@ -1,0 +1,1403 @@
+version 0.1.0
+dependency Avalonia 12.1.2
+dependency Avalonia.Remote.Protocol 12.1.2
+dependency CommunityToolkit.Mvvm 8.4.2
+dependency MicroCom.Runtime 0.11.6
+type CatModManager.Capabilities.CmmSectionHost | class
+  base Avalonia.Controls.IResourceHost
+  base Avalonia.Controls.IResourceNode
+  base Avalonia.Controls.ISetInheritanceParent
+  base Avalonia.Controls.ISetLogicalParent
+  base Avalonia.Controls.Primitives.IScrollSnapPointsInfo
+  base Avalonia.Controls.StackPanel
+  base Avalonia.Controls.Templates.IDataTemplateHost
+  base Avalonia.IDataContextProvider
+  base Avalonia.INamed
+  base Avalonia.Input.IInputElement
+  base Avalonia.Input.INavigableContainer
+  base Avalonia.LogicalTree.IChildIndexProvider
+  base Avalonia.LogicalTree.ILogical
+  base Avalonia.Styling.ISetterValue
+  base Avalonia.Styling.IStyleHost
+  base Avalonia.Styling.IThemeVariantHost
+  base System.ComponentModel.INotifyPropertyChanged
+  base System.ComponentModel.ISupportInitialize
+  no .ctor()
+type CatModManager.Capabilities.ContributedButtons | static class
+  no static System.Void Fill(Avalonia.Controls.Panel, System.Collections.Generic.IEnumerable`1<CatModManager.Capabilities.MenuEntry>, System.Action`1<System.String>, System.Action`2<System.String, System.Exception>)
+type CatModManager.Capabilities.ContributedMenu | static class
+  no static System.Action Fill(Avalonia.Controls.ItemsControl, System.Collections.Generic.IEnumerable`1<CatModManager.Capabilities.MenuEntry>, System.Action`1<System.String>, System.Action`2<System.String, System.Exception>, System.String)
+  no static System.Void OnOpening(Avalonia.Controls.MenuItem, System.Action)
+type CatModManager.Capabilities.ContributedSections | static class
+  no static System.Void Fill(Avalonia.Controls.Control, System.Collections.Generic.IEnumerable`1<Avalonia.Controls.Control>)
+type CatModManager.Capabilities.FileTreeNode | class
+  base CommunityToolkit.Mvvm.ComponentModel.ObservableObject
+  base System.ComponentModel.INotifyPropertyChanged
+  base System.ComponentModel.INotifyPropertyChanging
+  no .ctor(System.String, System.String)
+  no CatModManager.Capabilities.FileTreeNode get_Parent()
+  no System.Boolean get_IsDirectory()
+  no System.Boolean get_IsExpanded()
+  may System.Boolean get_IsSelectable()
+  no System.Collections.ObjectModel.ObservableCollection`1<CatModManager.Capabilities.FileTreeNode> get_Children()
+  no System.Int32 get_FileCount()
+  no System.Int64 get_Size()
+  may System.String get_Details()
+  no System.String get_Name()
+  no System.String get_RelPath()
+  no System.Void set_IsExpanded(System.Boolean)
+  no static T Build<T>(System.Collections.Generic.IEnumerable`1<System.ValueTuple`2<System.String, System.Int64>>, System.String, System.Func`3<System.String, System.String, T>) where T : CatModManager.Capabilities.FileTreeNode
+type CatModManager.Capabilities.FileTreeSelection | static class
+  no static System.Void RefuseUnselectable(Avalonia.Controls.TreeView)
+type CatModManager.Capabilities.IReorderSource`1 | interface where T : ReferenceTypeConstraint
+  must System.Boolean get_CanReorder()
+  must System.Collections.Generic.IReadOnlyList`1<T> get_Items()
+  must System.Void Begin(T)
+  must System.Void End()
+  must System.Void MovePast(T, T)
+type CatModManager.Capabilities.ListReorder | static class
+  no static System.Void Attach<T>(Avalonia.Controls.ListBox, System.Func`1<CatModManager.Capabilities.IReorderSource`1<T>>) where T : ReferenceTypeConstraint
+type CatModManager.Capabilities.MenuEntry | sealed class
+  base System.IEquatable`1<CatModManager.Capabilities.MenuEntry>
+  no .ctor(System.String, System.Func`1<System.Boolean>, System.Func`1<System.Threading.Tasks.Task>)
+  no .ctor(System.String, System.Func`1<System.Boolean>, System.Func`1<System.Threading.Tasks.Task`1<System.String>>)
+  no CatModManager.Capabilities.MenuEntry <Clone>$()
+  no System.Boolean Equals(CatModManager.Capabilities.MenuEntry)
+  no System.Boolean Equals(System.Object)
+  no System.Boolean get_IsDestructive()
+  no System.Func`1<System.Boolean> get_IsEnabled()
+  no System.Func`1<System.Collections.Generic.IReadOnlyList`1<CatModManager.Capabilities.MenuEntry>> get_Items()
+  no System.Func`1<System.String> get_LabelNow()
+  no System.Func`1<System.Threading.Tasks.Task`1<System.String>> get_RunAsync()
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Label()
+  no System.String get_Section()
+  no System.String get_ToolTip()
+  no System.Threading.Tasks.Task InvokeAsync(System.Action`1<System.String>, System.Action`2<System.String, System.Exception>)
+  no System.Void Deconstruct(out System.String, out System.Func`1<System.Boolean>, out System.Func`1<System.Threading.Tasks.Task`1<System.String>>)
+  no System.Void set_IsDestructive(System.Boolean)
+  no System.Void set_IsEnabled(System.Func`1<System.Boolean>)
+  no System.Void set_Items(System.Func`1<System.Collections.Generic.IReadOnlyList`1<CatModManager.Capabilities.MenuEntry>>)
+  no System.Void set_Label(System.String)
+  no System.Void set_LabelNow(System.Func`1<System.String>)
+  no System.Void set_RunAsync(System.Func`1<System.Threading.Tasks.Task`1<System.String>>)
+  no System.Void set_Section(System.String)
+  no System.Void set_ToolTip(System.String)
+  no static CatModManager.Capabilities.MenuEntry Submenu(System.String, System.Func`1<System.Collections.Generic.IReadOnlyList`1<CatModManager.Capabilities.MenuEntry>>)
+  no static System.Boolean op_Equality(CatModManager.Capabilities.MenuEntry, CatModManager.Capabilities.MenuEntry)
+  no static System.Boolean op_Inequality(CatModManager.Capabilities.MenuEntry, CatModManager.Capabilities.MenuEntry)
+type CatModManager.PluginSdk.AdoptedDownload | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.AdoptedDownload>
+  no .ctor(CatModManager.PluginSdk.DownloadRequest, System.String)
+  no CatModManager.PluginSdk.AdoptedDownload <Clone>$()
+  no CatModManager.PluginSdk.DownloadRequest get_Request()
+  no System.Boolean Equals(CatModManager.PluginSdk.AdoptedDownload)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_FilePath()
+  no System.Void Deconstruct(out CatModManager.PluginSdk.DownloadRequest, out System.String)
+  no System.Void set_FilePath(System.String)
+  no System.Void set_Request(CatModManager.PluginSdk.DownloadRequest)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.AdoptedDownload, CatModManager.PluginSdk.AdoptedDownload)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.AdoptedDownload, CatModManager.PluginSdk.AdoptedDownload)
+type CatModManager.PluginSdk.AdoptedOrigin | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.AdoptedOrigin>
+  no .ctor(System.String, CatModManager.PluginSdk.ModOrigin, System.String)
+  no CatModManager.PluginSdk.AdoptedOrigin <Clone>$()
+  no CatModManager.PluginSdk.ModOrigin get_Origin()
+  no System.Boolean Equals(CatModManager.PluginSdk.AdoptedOrigin)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_ModFolder()
+  no System.String get_PackagePath()
+  no System.Void Deconstruct(out System.String, out CatModManager.PluginSdk.ModOrigin, out System.String)
+  no System.Void set_ModFolder(System.String)
+  no System.Void set_Origin(CatModManager.PluginSdk.ModOrigin)
+  no System.Void set_PackagePath(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.AdoptedOrigin, CatModManager.PluginSdk.AdoptedOrigin)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.AdoptedOrigin, CatModManager.PluginSdk.AdoptedOrigin)
+type CatModManager.PluginSdk.ContainerEnvironment | static class
+  no const System.String HostExecCommand = distrobox-host-exec
+  no static System.Boolean get_IsInsideContainer()
+  no static System.String ToHostPath(System.String)
+type CatModManager.PluginSdk.DesktopOpen | static class
+  no static System.Diagnostics.ProcessStartInfo CommandFor(System.String)
+  no static System.String Try(System.String)
+type CatModManager.PluginSdk.DownloadAnswer | abstract class
+  base System.IEquatable`1<CatModManager.PluginSdk.DownloadAnswer>
+  no .ctor(CatModManager.PluginSdk.DownloadAnswer)
+  must CatModManager.PluginSdk.DownloadAnswer <Clone>$()
+  may System.Boolean Equals(CatModManager.PluginSdk.DownloadAnswer)
+  may System.Boolean Equals(System.Object)
+  may System.Boolean PrintMembers(System.Text.StringBuilder)
+  may System.Int32 GetHashCode()
+  may System.String ToString()
+  may System.Type get_EqualityContract()
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.DownloadAnswer, CatModManager.PluginSdk.DownloadAnswer)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.DownloadAnswer, CatModManager.PluginSdk.DownloadAnswer)
+type CatModManager.PluginSdk.DownloadAnswer+NeedsUser | sealed class
+  base CatModManager.PluginSdk.DownloadAnswer
+  base System.IEquatable`1<CatModManager.PluginSdk.DownloadAnswer+NeedsUser>
+  base System.IEquatable`1<CatModManager.PluginSdk.DownloadAnswer>
+  no .ctor(System.String)
+  no CatModManager.PluginSdk.DownloadAnswer+NeedsUser <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.DownloadAnswer)
+  no System.Boolean Equals(CatModManager.PluginSdk.DownloadAnswer+NeedsUser)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Page()
+  no System.Void Deconstruct(out System.String)
+  no System.Void set_Page(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.DownloadAnswer+NeedsUser, CatModManager.PluginSdk.DownloadAnswer+NeedsUser)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.DownloadAnswer+NeedsUser, CatModManager.PluginSdk.DownloadAnswer+NeedsUser)
+type CatModManager.PluginSdk.DownloadAnswer+Ready | sealed class
+  base CatModManager.PluginSdk.DownloadAnswer
+  base System.IEquatable`1<CatModManager.PluginSdk.DownloadAnswer+Ready>
+  base System.IEquatable`1<CatModManager.PluginSdk.DownloadAnswer>
+  no .ctor(System.String, System.String)
+  no CatModManager.PluginSdk.DownloadAnswer+Ready <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.DownloadAnswer)
+  no System.Boolean Equals(CatModManager.PluginSdk.DownloadAnswer+Ready)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_FileName()
+  no System.String get_Group()
+  no System.String get_Name()
+  no System.String get_Url()
+  no System.String get_Version()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_FileName(System.String)
+  no System.Void set_Group(System.String)
+  no System.Void set_Name(System.String)
+  no System.Void set_Url(System.String)
+  no System.Void set_Version(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.DownloadAnswer+Ready, CatModManager.PluginSdk.DownloadAnswer+Ready)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.DownloadAnswer+Ready, CatModManager.PluginSdk.DownloadAnswer+Ready)
+type CatModManager.PluginSdk.DownloadAnswer+Refused | sealed class
+  base CatModManager.PluginSdk.DownloadAnswer
+  base System.IEquatable`1<CatModManager.PluginSdk.DownloadAnswer+Refused>
+  base System.IEquatable`1<CatModManager.PluginSdk.DownloadAnswer>
+  no .ctor(System.String)
+  no CatModManager.PluginSdk.DownloadAnswer+Refused <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.DownloadAnswer)
+  no System.Boolean Equals(CatModManager.PluginSdk.DownloadAnswer+Refused)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Message()
+  no System.Void Deconstruct(out System.String)
+  no System.Void set_Message(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.DownloadAnswer+Refused, CatModManager.PluginSdk.DownloadAnswer+Refused)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.DownloadAnswer+Refused, CatModManager.PluginSdk.DownloadAnswer+Refused)
+type CatModManager.PluginSdk.DownloadItem | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.DownloadItem>
+  no .ctor(System.Int64, System.Int64, System.String, System.String)
+  no CatModManager.PluginSdk.DownloadItem <Clone>$()
+  no CatModManager.PluginSdk.DownloadState get_State()
+  no CatModManager.PluginSdk.ImportHold get_Hold()
+  no System.Boolean Equals(CatModManager.PluginSdk.DownloadItem)
+  no System.Boolean Equals(System.Object)
+  no System.Boolean get_ForImport()
+  no System.DateTime get_AddedAt()
+  no System.Double get_Progress()
+  no System.Int32 GetHashCode()
+  no System.Int64 get_GameId()
+  no System.Int64 get_Id()
+  no System.String ToString()
+  no System.String get_FileName()
+  no System.String get_FilePath()
+  no System.String get_Group()
+  no System.String get_Message()
+  no System.String get_Name()
+  no System.String get_Page()
+  no System.String get_Reference()
+  no System.String get_Source()
+  no System.String get_Version()
+  no System.Void Deconstruct(out System.Int64, out System.Int64, out System.String, out System.String)
+  no System.Void set_AddedAt(System.DateTime)
+  no System.Void set_FileName(System.String)
+  no System.Void set_FilePath(System.String)
+  no System.Void set_ForImport(System.Boolean)
+  no System.Void set_GameId(System.Int64)
+  no System.Void set_Group(System.String)
+  no System.Void set_Hold(CatModManager.PluginSdk.ImportHold)
+  no System.Void set_Id(System.Int64)
+  no System.Void set_Message(System.String)
+  no System.Void set_Name(System.String)
+  no System.Void set_Page(System.String)
+  no System.Void set_Progress(System.Double)
+  no System.Void set_Reference(System.String)
+  no System.Void set_Source(System.String)
+  no System.Void set_State(CatModManager.PluginSdk.DownloadState)
+  no System.Void set_Version(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.DownloadItem, CatModManager.PluginSdk.DownloadItem)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.DownloadItem, CatModManager.PluginSdk.DownloadItem)
+type CatModManager.PluginSdk.DownloadRequest | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.DownloadRequest>
+  no .ctor(System.String, System.String)
+  no CatModManager.PluginSdk.DownloadRequest <Clone>$()
+  no CatModManager.PluginSdk.InstallerChoices get_Choices()
+  no System.Boolean Equals(CatModManager.PluginSdk.DownloadRequest)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Grant()
+  no System.String get_Group()
+  no System.String get_Name()
+  no System.String get_Reference()
+  no System.String get_Source()
+  no System.String get_Version()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_Choices(CatModManager.PluginSdk.InstallerChoices)
+  no System.Void set_Grant(System.String)
+  no System.Void set_Group(System.String)
+  no System.Void set_Name(System.String)
+  no System.Void set_Reference(System.String)
+  no System.Void set_Source(System.String)
+  no System.Void set_Version(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.DownloadRequest, CatModManager.PluginSdk.DownloadRequest)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.DownloadRequest, CatModManager.PluginSdk.DownloadRequest)
+type CatModManager.PluginSdk.DownloadState | enum System.Int32
+  no const CatModManager.PluginSdk.DownloadState Cancelled = 5
+  no const CatModManager.PluginSdk.DownloadState Completed = 3
+  no const CatModManager.PluginSdk.DownloadState Failed = 4
+  no const CatModManager.PluginSdk.DownloadState Interrupted = 6
+  no const CatModManager.PluginSdk.DownloadState Queued = 0
+  no const CatModManager.PluginSdk.DownloadState Removed = 7
+  no const CatModManager.PluginSdk.DownloadState Running = 1
+  no const CatModManager.PluginSdk.DownloadState WaitingForUser = 2
+type CatModManager.PluginSdk.EnabledMod | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.EnabledMod>
+  no .ctor(System.String, System.String)
+  no CatModManager.PluginSdk.EnabledMod <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.EnabledMod)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Folder()
+  no System.String get_Name()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_Folder(System.String)
+  no System.Void set_Name(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.EnabledMod, CatModManager.PluginSdk.EnabledMod)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.EnabledMod, CatModManager.PluginSdk.EnabledMod)
+type CatModManager.PluginSdk.ExportFolder | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.ExportFolder>
+  no .ctor(System.String, System.String, System.String, System.Int32, System.Int64, System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no CatModManager.PluginSdk.ExportFolder <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.ExportFolder)
+  no System.Boolean Equals(System.Object)
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_Withheld()
+  no System.Int32 GetHashCode()
+  no System.Int32 get_Files()
+  no System.Int64 get_Bytes()
+  no System.String ToString()
+  no System.String get_Id()
+  no System.String get_MountPoint()
+  no System.String get_Name()
+  no System.Void Deconstruct(out System.String, out System.String, out System.String, out System.Int32, out System.Int64, out System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.Void set_Bytes(System.Int64)
+  no System.Void set_Files(System.Int32)
+  no System.Void set_Id(System.String)
+  no System.Void set_MountPoint(System.String)
+  no System.Void set_Name(System.String)
+  no System.Void set_Withheld(System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.ExportFolder, CatModManager.PluginSdk.ExportFolder)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.ExportFolder, CatModManager.PluginSdk.ExportFolder)
+type CatModManager.PluginSdk.ExportReport | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.ExportReport>
+  no .ctor(System.String, System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.ExportedMod>, System.Collections.Generic.IReadOnlyList`1<System.String>, System.Collections.Generic.IReadOnlyList`1<System.String>, System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.ExportFolder>, System.Collections.Generic.IReadOnlyList`1<System.String>, System.Int32)
+  no CatModManager.PluginSdk.ExportReport <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.ExportReport)
+  no System.Boolean Equals(System.Object)
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.ExportFolder> get_Overrides()
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.ExportedMod> get_Mods()
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_NotInstalled()
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_Waiting()
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_Withheld()
+  no System.Int32 GetHashCode()
+  no System.Int32 get_Unrecognised()
+  no System.String ToString()
+  no System.String get_ProfileName()
+  no System.Void Deconstruct(out System.String, out System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.ExportedMod>, out System.Collections.Generic.IReadOnlyList`1<System.String>, out System.Collections.Generic.IReadOnlyList`1<System.String>, out System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.ExportFolder>, out System.Collections.Generic.IReadOnlyList`1<System.String>, out System.Int32)
+  no System.Void set_Mods(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.ExportedMod>)
+  no System.Void set_NotInstalled(System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.Void set_Overrides(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.ExportFolder>)
+  no System.Void set_ProfileName(System.String)
+  no System.Void set_Unrecognised(System.Int32)
+  no System.Void set_Waiting(System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.Void set_Withheld(System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.ExportReport, CatModManager.PluginSdk.ExportReport)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.ExportReport, CatModManager.PluginSdk.ExportReport)
+type CatModManager.PluginSdk.ExportState | enum System.Int32
+  no const CatModManager.PluginSdk.ExportState Complete = 0
+  no const CatModManager.PluginSdk.ExportState Neither = 3
+  no const CatModManager.PluginSdk.ExportState NoOrigin = 1
+  no const CatModManager.PluginSdk.ExportState NoResult = 2
+type CatModManager.PluginSdk.ExportedMod | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.ExportedMod>
+  no .ctor(System.String, System.String, CatModManager.PluginSdk.ExportState, CatModManager.PluginSdk.FileChanges)
+  no CatModManager.PluginSdk.ExportState get_State()
+  no CatModManager.PluginSdk.ExportedMod <Clone>$()
+  no CatModManager.PluginSdk.FileChanges get_Changes()
+  no System.Boolean Equals(CatModManager.PluginSdk.ExportedMod)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Name()
+  no System.String get_Version()
+  no System.Void Deconstruct(out System.String, out System.String, out CatModManager.PluginSdk.ExportState, out CatModManager.PluginSdk.FileChanges)
+  no System.Void set_Changes(CatModManager.PluginSdk.FileChanges)
+  no System.Void set_Name(System.String)
+  no System.Void set_State(CatModManager.PluginSdk.ExportState)
+  no System.Void set_Version(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.ExportedMod, CatModManager.PluginSdk.ExportedMod)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.ExportedMod, CatModManager.PluginSdk.ExportedMod)
+type CatModManager.PluginSdk.FileChanges | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.FileChanges>
+  no .ctor(System.Collections.Generic.IReadOnlyList`1<System.String>, System.Collections.Generic.IReadOnlyList`1<System.String>, System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no CatModManager.PluginSdk.FileChanges <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.FileChanges)
+  no System.Boolean Equals(System.Object)
+  no System.Boolean get_Any()
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_Added()
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_Missing()
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_Modified()
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.Void Deconstruct(out System.Collections.Generic.IReadOnlyList`1<System.String>, out System.Collections.Generic.IReadOnlyList`1<System.String>, out System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.Void set_Added(System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.Void set_Missing(System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.Void set_Modified(System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.FileChanges, CatModManager.PluginSdk.FileChanges)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.FileChanges, CatModManager.PluginSdk.FileChanges)
+type CatModManager.PluginSdk.FileMapping | sealed class
+  base System.Collections.Generic.IEnumerable`1<CatModManager.PluginSdk.FileMove>
+  base System.Collections.Generic.IReadOnlyCollection`1<CatModManager.PluginSdk.FileMove>
+  base System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.FileMove>
+  base System.Collections.IEnumerable
+  no .ctor()
+  no .ctor(System.Collections.Generic.IEnumerable`1<CatModManager.PluginSdk.FileMove>)
+  no CatModManager.PluginSdk.FileMove get_Item(System.Int32)
+  no System.Collections.Generic.IEnumerator`1<CatModManager.PluginSdk.FileMove> GetEnumerator()
+  no System.Int32 get_Count()
+  no System.Void Add(System.String, System.String)
+  no System.Void AddRange(System.Collections.Generic.IEnumerable`1<CatModManager.PluginSdk.FileMove>)
+type CatModManager.PluginSdk.FileMove | struct
+  base System.IEquatable`1<CatModManager.PluginSdk.FileMove>
+  no .ctor(System.String, System.String)
+  no System.Boolean Equals(CatModManager.PluginSdk.FileMove)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Destination()
+  no System.String get_Source()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_Destination(System.String)
+  no System.Void set_Source(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.FileMove, CatModManager.PluginSdk.FileMove)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.FileMove, CatModManager.PluginSdk.FileMove)
+type CatModManager.PluginSdk.FileSize | static class
+  no static System.String Text(System.Int64)
+type CatModManager.PluginSdk.FolderArchiveExtractor | sealed class
+  base CatModManager.PluginSdk.IArchiveExtractor
+  no .ctor()
+  no System.Boolean CanOpen(System.String)
+  no System.Collections.Generic.IEnumerable`1<System.String> GetFileList(System.String)
+  no System.Collections.Generic.IReadOnlyDictionary`2<System.String, System.IO.Stream> OpenFileStreams(System.String, System.Collections.Generic.IEnumerable`1<System.String>)
+  no System.IO.Stream OpenFileStream(System.String, System.String)
+  no System.Threading.Tasks.Task ExtractAsync(System.String, System.String, System.IProgress`1<System.Double>, System.Threading.CancellationToken)
+type CatModManager.PluginSdk.FolderTarget | sealed class
+  base CatModManager.PluginSdk.IFolderTarget
+  no .ctor(System.String, System.Func`1<System.String>, System.Int32)
+  no System.Int32 get_Order()
+  no System.String get_Label()
+  no System.String get_Path()
+type CatModManager.PluginSdk.FomodPreset | class
+  no .ctor()
+  no CatModManager.PluginSdk.InstallerChoices ToChoices()
+  no System.Collections.Generic.List`1<CatModManager.PluginSdk.FomodPresetStep> get_Steps()
+  no System.Void set_Steps(System.Collections.Generic.List`1<CatModManager.PluginSdk.FomodPresetStep>)
+  no const System.String Installer = fomod
+  no static CatModManager.PluginSdk.FomodPreset Parse(System.String)
+type CatModManager.PluginSdk.FomodPresetGroup | class
+  no .ctor()
+  no System.Collections.Generic.List`1<CatModManager.PluginSdk.FomodPresetOption> get_Options()
+  no System.String get_Name()
+  no System.Void set_Name(System.String)
+  no System.Void set_Options(System.Collections.Generic.List`1<CatModManager.PluginSdk.FomodPresetOption>)
+type CatModManager.PluginSdk.FomodPresetOption | class
+  base System.IEquatable`1<CatModManager.PluginSdk.FomodPresetOption>
+  no .ctor(CatModManager.PluginSdk.FomodPresetOption)
+  no .ctor(System.Int32, System.String)
+  may CatModManager.PluginSdk.FomodPresetOption <Clone>$()
+  may System.Boolean Equals(CatModManager.PluginSdk.FomodPresetOption)
+  may System.Boolean Equals(System.Object)
+  may System.Boolean PrintMembers(System.Text.StringBuilder)
+  may System.Int32 GetHashCode()
+  no System.Int32 get_Index()
+  may System.String ToString()
+  no System.String get_Name()
+  may System.Type get_EqualityContract()
+  no System.Void Deconstruct(out System.Int32, out System.String)
+  no System.Void set_Index(System.Int32)
+  no System.Void set_Name(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.FomodPresetOption, CatModManager.PluginSdk.FomodPresetOption)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.FomodPresetOption, CatModManager.PluginSdk.FomodPresetOption)
+type CatModManager.PluginSdk.FomodPresetStep | class
+  no .ctor()
+  no System.Collections.Generic.List`1<CatModManager.PluginSdk.FomodPresetGroup> get_Groups()
+  no System.String get_Name()
+  no System.Void set_Groups(System.Collections.Generic.List`1<CatModManager.PluginSdk.FomodPresetGroup>)
+  no System.Void set_Name(System.String)
+type CatModManager.PluginSdk.GameProfile | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.GameProfile>
+  no .ctor(System.Int64, System.String, System.Boolean)
+  no CatModManager.PluginSdk.GameProfile <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.GameProfile)
+  no System.Boolean Equals(System.Object)
+  no System.Boolean get_IsOpen()
+  no System.Int32 GetHashCode()
+  no System.Int64 get_Id()
+  no System.String ToString()
+  no System.String get_Name()
+  no System.Void Deconstruct(out System.Int64, out System.String, out System.Boolean)
+  no System.Void set_Id(System.Int64)
+  no System.Void set_IsOpen(System.Boolean)
+  no System.Void set_Name(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.GameProfile, CatModManager.PluginSdk.GameProfile)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.GameProfile, CatModManager.PluginSdk.GameProfile)
+type CatModManager.PluginSdk.IArchiveExtractor | interface
+  must System.Boolean CanOpen(System.String)
+  must System.Collections.Generic.IEnumerable`1<System.String> GetFileList(System.String)
+  must System.Collections.Generic.IReadOnlyDictionary`2<System.String, System.IO.Stream> OpenFileStreams(System.String, System.Collections.Generic.IEnumerable`1<System.String>)
+  must System.IO.Stream OpenFileStream(System.String, System.String)
+  may System.Nullable`1<System.Int64> UnpackedSize(System.String)
+  must System.Threading.Tasks.Task ExtractAsync(System.String, System.String, System.IProgress`1<System.Double>, System.Threading.CancellationToken)
+type CatModManager.PluginSdk.ICmmPlugin | interface
+  may System.Threading.Tasks.Task ShutdownAsync()
+  must System.Void Initialize(CatModManager.PluginSdk.IPluginContext)
+type CatModManager.PluginSdk.IDeployPathRewriter | interface
+  must System.String Rewrite(System.String, CatModManager.PluginSdk.IModInfo)
+type CatModManager.PluginSdk.IDownloadSource | interface
+  must CatModManager.PluginSdk.DownloadRequest Read(System.String)
+  must System.Collections.Generic.IReadOnlyList`1<System.String> get_LinkSchemes()
+  must System.Nullable`1<System.Boolean> IsFor(System.String, CatModManager.PluginSdk.ManagedGame)
+  may System.Nullable`1<System.Boolean> IsListFor(System.String, CatModManager.PluginSdk.ManagedGame)
+  must System.Object CreateStatusView()
+  must System.String InstalledFolder(System.String)
+  must System.String get_DisplayName()
+  must System.String get_Id()
+  must System.Threading.Tasks.Task`1<CatModManager.PluginSdk.DownloadAnswer> ResolveAsync(CatModManager.PluginSdk.DownloadRequest, System.Threading.CancellationToken)
+  must System.Threading.Tasks.Task`1<System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecognisedFile>> RecogniseAsync(System.String, CatModManager.PluginSdk.ManagedGame, System.Threading.CancellationToken)
+type CatModManager.PluginSdk.IDownloads | interface
+  must System.Boolean get_IsPaused()
+  must System.Boolean get_RunsElsewhere()
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.DownloadItem> get_Items()
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IDownloadSource> get_Sources()
+  must System.Threading.Tasks.Task Adopt(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.AdoptedDownload>)
+  must System.Threading.Tasks.Task Enqueue(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.DownloadRequest>, System.Nullable`1<System.Int64>)
+  must System.Threading.Tasks.Task Install(System.Int64)
+  must System.Threading.Tasks.Task ReceiveLink(System.String)
+  may System.Threading.Tasks.Task`1<System.Boolean> SupplyAsync(System.Int64, System.String)
+  must System.Void Cancel(System.Int64)
+  must System.Void CancelBatch()
+  must System.Void Pause()
+  must System.Void Remove(System.Int64)
+  must System.Void Resume()
+  must System.Void Retry(System.Int64)
+  must System.Void add_Changed(System.Action`1<CatModManager.PluginSdk.DownloadItem>)
+  must System.Void add_Completed(System.Action`1<CatModManager.PluginSdk.DownloadItem>)
+  must System.Void add_StateChanged(System.Action)
+  must System.Void remove_Changed(System.Action`1<CatModManager.PluginSdk.DownloadItem>)
+  must System.Void remove_Completed(System.Action`1<CatModManager.PluginSdk.DownloadItem>)
+  must System.Void remove_StateChanged(System.Action)
+type CatModManager.PluginSdk.IEventBus | interface
+  must System.Void Publish<T>(T)
+  must System.Void Subscribe<T>(System.Action`1<T>)
+  must System.Void Unsubscribe<T>(System.Action`1<T>)
+type CatModManager.PluginSdk.IExportDraft | interface
+  must CatModManager.PluginSdk.ExportReport get_Report()
+  must System.Threading.Tasks.Task SaveAsync(System.String, System.Collections.Generic.IReadOnlyCollection`1<System.String>, System.Threading.CancellationToken)
+  must System.Threading.Tasks.Task`1<CatModManager.PluginSdk.Recognition> RecogniseAsync(System.IProgress`1<System.ValueTuple`2<System.Int32, System.Int32>>, System.Threading.CancellationToken)
+type CatModManager.PluginSdk.IExternalTool | interface
+  base System.ComponentModel.INotifyPropertyChanged
+  must System.Boolean get_IsGlobal()
+  must System.Boolean get_MountBeforeLaunch()
+  must System.String get_Arguments()
+  must System.String get_ExecutablePath()
+  must System.String get_Name()
+  must System.Void set_Arguments(System.String)
+  must System.Void set_ExecutablePath(System.String)
+  must System.Void set_IsGlobal(System.Boolean)
+  must System.Void set_MountBeforeLaunch(System.Boolean)
+  must System.Void set_Name(System.String)
+type CatModManager.PluginSdk.IFileService | interface
+  must System.Boolean DirectoryExists(System.String)
+  must System.Boolean FileExists(System.String)
+  must System.String ReadAllText(System.String)
+  must System.String ResolveLinkTarget(System.String)
+  must System.String[] GetDirectories(System.String)
+  must System.String[] GetFiles(System.String, System.String, System.Boolean)
+  must System.String[] ReadAllLines(System.String)
+  must System.Void CopyDirectory(System.String, System.String)
+  must System.Void CopyFile(System.String, System.String, System.Boolean)
+  must System.Void CreateDirectory(System.String)
+  must System.Void DeleteDirectory(System.String, System.Boolean)
+  must System.Void DeleteFile(System.String)
+  must System.Void MoveDirectory(System.String, System.String)
+  must System.Void WriteAllLines(System.String, System.String[])
+  must System.Void WriteAllText(System.String, System.String)
+type CatModManager.PluginSdk.IFolderTarget | interface
+  must System.Int32 get_Order()
+  must System.String get_Label()
+  must System.String get_Path()
+type CatModManager.PluginSdk.IGameLaunchHook | interface
+  must System.Threading.Tasks.Task OnAfterExitAsync(CatModManager.PluginSdk.LaunchContext)
+  must System.Threading.Tasks.Task OnBeforeLaunchAsync(CatModManager.PluginSdk.LaunchContext)
+type CatModManager.PluginSdk.IInspectorSection | interface
+  must System.Boolean IsVisible(CatModManager.PluginSdk.IModInfo)
+  must System.Int32 get_Order()
+  must System.Object CreateView(CatModManager.PluginSdk.IModInfo)
+  must System.String get_SectionId()
+  must System.String get_TabId()
+type CatModManager.PluginSdk.IInspectorTab | interface
+  must System.Boolean IsVisible(CatModManager.PluginSdk.IModInfo)
+  must System.Object CreateView(CatModManager.PluginSdk.IModInfo)
+  must System.String get_TabId()
+  must System.String get_TabLabel()
+type CatModManager.PluginSdk.IInstallContext | interface
+  must CatModManager.PluginSdk.IPluginLogger get_Log()
+  may System.Boolean get_MayAsk()
+  must System.String get_Choices()
+  must System.String get_DestinationFolder()
+type CatModManager.PluginSdk.IManagedPath | interface
+  must System.Boolean Owns(System.String)
+type CatModManager.PluginSdk.IMenuAction | interface
+  base CatModManager.PluginSdk.IMenuEntry
+  must System.Threading.Tasks.Task ExecuteAsync()
+type CatModManager.PluginSdk.IMenuEntry | interface
+  may System.Boolean get_IsEnabled()
+  may System.Int32 get_Order()
+  must System.String get_Label()
+  may System.String get_Section()
+  may System.String get_ToolTip()
+type CatModManager.PluginSdk.IMenuSubmenu | interface
+  base CatModManager.PluginSdk.IMenuEntry
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IMenuEntry> get_Items()
+type CatModManager.PluginSdk.IModAction | interface
+  base CatModManager.PluginSdk.IModActionEntry
+  may System.Boolean IsEnabled(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IModInfo>)
+  may System.Boolean get_IsDestructive()
+  must System.Threading.Tasks.Task`1<System.String> ExecuteAsync(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IModInfo>)
+type CatModManager.PluginSdk.IModActionEntry | interface
+  may System.Boolean IsVisible(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IModInfo>)
+  must System.String get_Label()
+  must System.String get_Section()
+type CatModManager.PluginSdk.IModActionMenu | interface
+  base CatModManager.PluginSdk.IModActionEntry
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IModActionEntry> Items(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IModInfo>)
+type CatModManager.PluginSdk.IModInfo | interface
+  base System.ComponentModel.INotifyPropertyChanged
+  must System.Boolean get_IsEnabled()
+  must System.Boolean get_IsInstalling()
+  must System.Boolean get_IsOverwrite()
+  must System.Boolean get_IsPinned()
+  must System.Collections.Generic.IReadOnlyList`1<System.String> get_Groups()
+  must System.Double get_InstallProgress()
+  must System.Int32 get_Priority()
+  must System.String get_Group()
+  must System.String get_InstallError()
+  must System.String get_ModRootPath()
+  must System.String get_MountPointDisplayName()
+  must System.String get_MountPointId()
+  must System.String get_Name()
+  must System.String get_Version()
+  must System.Void CancelInstall()
+  must System.Void JoinGroup(System.String)
+  must System.Void LeaveGroup(System.String)
+  must System.Void RenameGroup(System.String, System.String)
+  must System.Void set_Group(System.String)
+  must System.Void set_IsEnabled(System.Boolean)
+  must System.Void set_MountPointId(System.String)
+  must System.Void set_Name(System.String)
+  must System.Void set_Version(System.String)
+type CatModManager.PluginSdk.IModInstaller | interface
+  must System.Boolean CanInstall(System.String)
+  may System.Boolean get_HeedsMayAsk()
+  must System.String get_Name()
+  must System.Threading.Tasks.Task`1<CatModManager.PluginSdk.InstallResult> InstallAsync(System.String, CatModManager.PluginSdk.IInstallContext)
+type CatModManager.PluginSdk.IModManagerState | interface
+  must CatModManager.PluginSdk.IExternalTool AddTool()
+  must CatModManager.PluginSdk.IModInfo get_InspectedMod()
+  must System.Boolean get_IsGameMounted()
+  must System.Boolean get_IsMounted()
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.GameProfile> get_Profiles()
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IExternalTool> get_Tools()
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IModInfo> get_ActiveMods()
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IModInfo> get_AllMods()
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.ManagedGame> get_Games()
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.MountPoint> get_MountPoints()
+  must System.IDisposable HoldSaves()
+  must System.Int32 get_SteamAppId()
+  must System.String get_CurrentProfileName()
+  must System.String get_DataFolderPath()
+  must System.String get_DownloadsFolderPath()
+  must System.String get_GameExecutablePath()
+  must System.String get_GameId()
+  must System.String get_LogFilePath()
+  must System.String get_ModsFolderPath()
+  must System.String get_NexusDomain()
+  must System.String get_ToolStatus()
+  must System.String get_WinePrefixPath()
+  must System.Threading.Tasks.Task InstallModAsync(System.String)
+  must System.Threading.Tasks.Task LaunchGameAsync()
+  must System.Threading.Tasks.Task LaunchToolAsync(CatModManager.PluginSdk.IExternalTool)
+  must System.Threading.Tasks.Task RescanModsAsync()
+  must System.Threading.Tasks.Task`1<System.Boolean> MountAsync()
+  must System.Threading.Tasks.Task`1<System.Boolean> PromoteCaptureAsync(CatModManager.PluginSdk.IModInfo, System.String)
+  must System.Threading.Tasks.Task`1<System.Boolean> RemoveModsAsync(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IModInfo>)
+  must System.Threading.Tasks.Task`1<System.Boolean> ReturnCaptureAsync(CatModManager.PluginSdk.IModInfo, System.String)
+  must System.Threading.Tasks.Task`1<System.Boolean> SwitchGameAsync(System.Int64)
+  must System.Threading.Tasks.Task`1<System.Boolean> SwitchProfileAsync(System.Int64)
+  must System.Threading.Tasks.Task`1<System.Boolean> UnmountAsync()
+  must System.Threading.Tasks.Task`1<System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.ModConflict>> GetConflictsAsync(CatModManager.PluginSdk.IModInfo)
+  must System.Void ChangeTogether(System.Action)
+  must System.Void MoveMod(CatModManager.PluginSdk.IModInfo, CatModManager.PluginSdk.IModInfo)
+  must System.Void RemoveTool(CatModManager.PluginSdk.IExternalTool)
+  must System.Void RequestInstallMod(CatModManager.PluginSdk.InstallRequest)
+  must System.Void SaveTools()
+  must System.Void SetLoadOrder(System.Collections.Generic.IEnumerable`1<CatModManager.PluginSdk.IModInfo>)
+  must System.Void SetPinned(CatModManager.PluginSdk.IModInfo, System.Boolean)
+  must System.Void ShowStatus(System.String)
+  must System.Void add_InspectedModChanged(System.Action)
+  must System.Void add_Logged(System.Action`1<CatModManager.PluginSdk.LogLine>)
+  must System.Void add_ModInstalled(System.Action`2<CatModManager.PluginSdk.IModInfo, System.String>)
+  must System.Void add_ModsChanged(System.Action)
+  must System.Void add_ProfileChanged(System.Action`1<System.String>)
+  must System.Void add_SessionChanged(System.Action)
+  must System.Void add_ToolsChanged(System.Action)
+  must System.Void remove_InspectedModChanged(System.Action)
+  must System.Void remove_Logged(System.Action`1<CatModManager.PluginSdk.LogLine>)
+  must System.Void remove_ModInstalled(System.Action`2<CatModManager.PluginSdk.IModInfo, System.String>)
+  must System.Void remove_ModsChanged(System.Action)
+  must System.Void remove_ProfileChanged(System.Action`1<System.String>)
+  must System.Void remove_SessionChanged(System.Action)
+  must System.Void remove_ToolsChanged(System.Action)
+  must System.Void set_InspectedMod(CatModManager.PluginSdk.IModInfo)
+type CatModManager.PluginSdk.IModOrigins | interface
+  must System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.InstalledOrigin> From(System.String)
+  must System.Threading.Tasks.Task Adopt(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.AdoptedOrigin>)
+type CatModManager.PluginSdk.IPluginContext | interface
+  must CatModManager.PluginSdk.IArchiveExtractor get_ArchiveExtractor()
+  must CatModManager.PluginSdk.IDownloads get_Downloads()
+  must CatModManager.PluginSdk.IEventBus get_Events()
+  must CatModManager.PluginSdk.IModManagerState get_State()
+  must CatModManager.PluginSdk.IModOrigins get_Origins()
+  must CatModManager.PluginSdk.IPluginLogger get_Log()
+  must CatModManager.PluginSdk.IPluginProfileData get_ProfileData()
+  must CatModManager.PluginSdk.IPluginRegistrar get_Ui()
+  must CatModManager.PluginSdk.IPluginSettings get_Settings()
+  must CatModManager.PluginSdk.IRecipeExport get_RecipeExport()
+  must System.Collections.Generic.IReadOnlyList`1<System.String> get_GameDefinitionFolders()
+  must System.String get_DataFolder()
+type CatModManager.PluginSdk.IPluginLogger | interface
+  must System.Void Log(System.String)
+  must System.Void LogError(System.String, System.Exception)
+type CatModManager.PluginSdk.IPluginProfileData | interface
+  must System.Void ForRecipes(CatModManager.PluginSdk.RecipeValueFilter)
+  must System.Void Set<T>(System.Int64, System.String, T) where T : ReferenceTypeConstraint
+  must System.Void add_Gathering(System.Action`1<System.Int64>)
+  must System.Void remove_Gathering(System.Action`1<System.Int64>)
+  must T Get<T>(System.Int64, System.String) where T : ReferenceTypeConstraint DefaultConstructorConstraint
+type CatModManager.PluginSdk.IPluginRegistrar | interface
+  must System.Void RegisterDeployPathRewriter(CatModManager.PluginSdk.IDeployPathRewriter)
+  must System.Void RegisterDownloadSource(CatModManager.PluginSdk.IDownloadSource)
+  must System.Void RegisterFolderTarget(CatModManager.PluginSdk.IFolderTarget)
+  must System.Void RegisterGameLaunchHook(CatModManager.PluginSdk.IGameLaunchHook)
+  must System.Void RegisterInspectorSection(CatModManager.PluginSdk.IInspectorSection)
+  must System.Void RegisterInspectorTab(CatModManager.PluginSdk.IInspectorTab)
+  must System.Void RegisterMenuAction(System.String, CatModManager.PluginSdk.IMenuEntry)
+  must System.Void RegisterModAction(CatModManager.PluginSdk.IModActionEntry)
+  must System.Void RegisterModInstaller(CatModManager.PluginSdk.IModInstaller)
+  must System.Void RegisterPostInstallStage(CatModManager.PluginSdk.IPostInstallStage)
+  must System.Void RegisterRecipeReader(CatModManager.PluginSdk.IRecipeReader)
+  must System.Void RegisterSidebarAction(CatModManager.PluginSdk.ISidebarAction)
+  must System.Void RegisterSidebarSection(CatModManager.PluginSdk.ISidebarSection)
+  must System.Void RegisterVfsLifecycleHook(CatModManager.PluginSdk.IVfsLifecycleHook)
+  must System.Void RegisterWorkspaceTab(CatModManager.PluginSdk.IWorkspaceTab)
+  must System.Void SetFolderTargetGroup(System.String, System.Collections.Generic.IEnumerable`1<CatModManager.PluginSdk.IFolderTarget>)
+type CatModManager.PluginSdk.IPluginSettings | interface
+  must System.Void Set<T>(System.String, T) where T : ReferenceTypeConstraint
+  must T Get<T>(System.String) where T : ReferenceTypeConstraint DefaultConstructorConstraint
+type CatModManager.PluginSdk.IPostInstallStage | interface
+  must System.Threading.Tasks.Task`1<CatModManager.PluginSdk.FileMapping> TransformAsync(System.String, CatModManager.PluginSdk.FileMapping, CatModManager.PluginSdk.IInstallContext)
+type CatModManager.PluginSdk.IRecipeExport | interface
+  must System.Threading.Tasks.Task`1<CatModManager.PluginSdk.IExportDraft> ExamineAsync(System.Threading.CancellationToken)
+type CatModManager.PluginSdk.IRecipeReader | interface
+  must CatModManager.PluginSdk.RecipeReading Read(System.String, System.String)
+  must System.Boolean CanRead(System.String)
+  may System.Boolean MayRead(System.Collections.Generic.IReadOnlyList`1<System.String>)
+type CatModManager.PluginSdk.ISidebarAction | interface
+  must System.String get_Icon()
+  must System.String get_Label()
+  must System.Threading.Tasks.Task ExecuteAsync()
+type CatModManager.PluginSdk.ISidebarSection | interface
+  must System.Int32 get_Order()
+  must System.Object CreateView()
+  must System.String get_SectionId()
+  must System.String get_Title()
+type CatModManager.PluginSdk.IVfsLifecycleHook | interface
+  must System.Threading.Tasks.Task OnAfterUnmountAsync(System.String)
+  must System.Threading.Tasks.Task OnBeforeMountAsync(CatModManager.PluginSdk.MountInfo)
+type CatModManager.PluginSdk.IWorkspaceTab | interface
+  must System.Object CreateView()
+  must System.String get_TabId()
+  must System.String get_TabLabel()
+type CatModManager.PluginSdk.ImplementedBy | enum System.Int32
+  no const CatModManager.PluginSdk.ImplementedBy Cmm = 0
+  no const CatModManager.PluginSdk.ImplementedBy Plugins = 1
+type CatModManager.PluginSdk.ImplementedByAttribute | sealed class
+  base System.Attribute
+  no .ctor(CatModManager.PluginSdk.ImplementedBy)
+  no CatModManager.PluginSdk.ImplementedBy get_Side()
+type CatModManager.PluginSdk.ImportHold | enum System.Int32
+  no const CatModManager.PluginSdk.ImportHold Answer = 1
+  no const CatModManager.PluginSdk.ImportHold None = 0
+  no const CatModManager.PluginSdk.ImportHold OtherPackages = 2
+type CatModManager.PluginSdk.InstallRequest | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.InstallRequest>
+  no .ctor(System.String)
+  no CatModManager.PluginSdk.InstallRequest <Clone>$()
+  no CatModManager.PluginSdk.InstallerChoices get_Choices()
+  no CatModManager.PluginSdk.ModOrigin get_Origin()
+  no System.Boolean Equals(CatModManager.PluginSdk.InstallRequest)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_FolderToUpdate()
+  no System.String get_Group()
+  no System.String get_Name()
+  no System.String get_Path()
+  no System.String get_Version()
+  no System.Void Deconstruct(out System.String)
+  no System.Void set_Choices(CatModManager.PluginSdk.InstallerChoices)
+  no System.Void set_FolderToUpdate(System.String)
+  no System.Void set_Group(System.String)
+  no System.Void set_Name(System.String)
+  no System.Void set_Origin(CatModManager.PluginSdk.ModOrigin)
+  no System.Void set_Path(System.String)
+  no System.Void set_Version(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.InstallRequest, CatModManager.PluginSdk.InstallRequest)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.InstallRequest, CatModManager.PluginSdk.InstallRequest)
+type CatModManager.PluginSdk.InstallResult | class
+  no .ctor()
+  no System.Boolean get_IsSuccess()
+  no System.Boolean get_MustAsk()
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.InstalledPart> get_Parts()
+  no System.String get_Choices()
+  no System.String get_ErrorMessage()
+  no System.Void set_Choices(System.String)
+  no System.Void set_ErrorMessage(System.String)
+  no System.Void set_IsSuccess(System.Boolean)
+  no System.Void set_MustAsk(System.Boolean)
+  no System.Void set_Parts(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.InstalledPart>)
+  no static CatModManager.PluginSdk.InstallResult Cancelled()
+  no static CatModManager.PluginSdk.InstallResult Failure(System.String)
+  no static CatModManager.PluginSdk.InstallResult HasToAsk()
+  no static CatModManager.PluginSdk.InstallResult Success(CatModManager.PluginSdk.FileMapping, System.String)
+  no static CatModManager.PluginSdk.InstallResult Success(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.InstalledPart>, System.String)
+type CatModManager.PluginSdk.InstalledOrigin | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.InstalledOrigin>
+  no .ctor(System.Int64, System.String, CatModManager.PluginSdk.ModOrigin, System.String)
+  no CatModManager.PluginSdk.InstalledOrigin <Clone>$()
+  no CatModManager.PluginSdk.ModOrigin get_Origin()
+  no System.Boolean Equals(CatModManager.PluginSdk.InstalledOrigin)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.Int64 get_GameId()
+  no System.String ToString()
+  no System.String get_ModFolder()
+  no System.String get_PackageName()
+  no System.Void Deconstruct(out System.Int64, out System.String, out CatModManager.PluginSdk.ModOrigin, out System.String)
+  no System.Void set_GameId(System.Int64)
+  no System.Void set_ModFolder(System.String)
+  no System.Void set_Origin(CatModManager.PluginSdk.ModOrigin)
+  no System.Void set_PackageName(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.InstalledOrigin, CatModManager.PluginSdk.InstalledOrigin)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.InstalledOrigin, CatModManager.PluginSdk.InstalledOrigin)
+type CatModManager.PluginSdk.InstalledPart | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.InstalledPart>
+  no .ctor(System.String, CatModManager.PluginSdk.FileMapping, System.String, System.String)
+  no CatModManager.PluginSdk.FileMapping get_FileMapping()
+  no CatModManager.PluginSdk.InstalledPart <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.InstalledPart)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Choices()
+  no System.String get_MountPointId()
+  no System.String get_Name()
+  no System.Void Deconstruct(out System.String, out CatModManager.PluginSdk.FileMapping, out System.String, out System.String)
+  no System.Void set_Choices(System.String)
+  no System.Void set_FileMapping(CatModManager.PluginSdk.FileMapping)
+  no System.Void set_MountPointId(System.String)
+  no System.Void set_Name(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.InstalledPart, CatModManager.PluginSdk.InstalledPart)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.InstalledPart, CatModManager.PluginSdk.InstalledPart)
+type CatModManager.PluginSdk.InstallerChoices | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.InstallerChoices>
+  no .ctor(System.String, System.String)
+  no CatModManager.PluginSdk.InstallerChoices <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.InstallerChoices)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Data()
+  no System.String get_Installer()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_Data(System.String)
+  no System.Void set_Installer(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.InstallerChoices, CatModManager.PluginSdk.InstallerChoices)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.InstallerChoices, CatModManager.PluginSdk.InstallerChoices)
+type CatModManager.PluginSdk.KnownExecutables`1 | sealed class where TGame : ReferenceTypeConstraint
+  no .ctor(System.Collections.Generic.IReadOnlyDictionary`2<System.String, TGame>)
+  no TGame Find(System.String, System.String, System.Func`2<System.String, System.Boolean>)
+  no static System.String ExecutableFolder(System.String)
+type CatModManager.PluginSdk.LaunchContext | class
+  no .ctor()
+  no System.String get_Arguments()
+  no System.String get_ExecutablePath()
+  no System.String get_GameId()
+  no System.Void set_Arguments(System.String)
+  no System.Void set_ExecutablePath(System.String)
+  no System.Void set_GameId(System.String)
+type CatModManager.PluginSdk.LogLine | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.LogLine>
+  no .ctor(System.String, System.Boolean)
+  no CatModManager.PluginSdk.LogLine <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.LogLine)
+  no System.Boolean Equals(System.Object)
+  no System.Boolean get_IsError()
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Text()
+  no System.Void Deconstruct(out System.String, out System.Boolean)
+  no System.Void set_IsError(System.Boolean)
+  no System.Void set_Text(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.LogLine, CatModManager.PluginSdk.LogLine)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.LogLine, CatModManager.PluginSdk.LogLine)
+type CatModManager.PluginSdk.ManagedGame | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.ManagedGame>
+  no .ctor(System.Int64, System.String, System.Boolean, System.String, System.String)
+  no CatModManager.PluginSdk.ManagedGame <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.ManagedGame)
+  no System.Boolean Equals(System.Object)
+  no System.Boolean get_IsOpen()
+  no System.Int32 GetHashCode()
+  no System.Int64 get_Id()
+  no System.String ToString()
+  no System.String get_DefinitionId()
+  no System.String get_Name()
+  no System.String get_NexusDomain()
+  no System.Void Deconstruct(out System.Int64, out System.String, out System.Boolean, out System.String, out System.String)
+  no System.Void set_DefinitionId(System.String)
+  no System.Void set_Id(System.Int64)
+  no System.Void set_IsOpen(System.Boolean)
+  no System.Void set_Name(System.String)
+  no System.Void set_NexusDomain(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.ManagedGame, CatModManager.PluginSdk.ManagedGame)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.ManagedGame, CatModManager.PluginSdk.ManagedGame)
+type CatModManager.PluginSdk.MenuAction | sealed class
+  base CatModManager.PluginSdk.IMenuAction
+  base CatModManager.PluginSdk.IMenuEntry
+  no .ctor(System.Func`1<System.String>, System.Func`1<System.Threading.Tasks.Task>, System.Func`1<System.Boolean>)
+  no .ctor(System.String, System.Func`1<System.Threading.Tasks.Task>, System.Func`1<System.Boolean>)
+  no System.Boolean get_IsEnabled()
+  no System.Int32 get_Order()
+  no System.String get_Label()
+  no System.String get_Section()
+  no System.String get_ToolTip()
+  no System.Threading.Tasks.Task ExecuteAsync()
+  no System.Void set_Order(System.Int32)
+  no System.Void set_Section(System.String)
+  no System.Void set_ToolTip(System.String)
+type CatModManager.PluginSdk.MenuSubmenu | sealed class
+  base CatModManager.PluginSdk.IMenuEntry
+  base CatModManager.PluginSdk.IMenuSubmenu
+  no .ctor(System.String, System.Func`1<System.Collections.Generic.IEnumerable`1<CatModManager.PluginSdk.IMenuEntry>>)
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IMenuEntry> get_Items()
+  no System.Int32 get_Order()
+  no System.String get_Label()
+  no System.String get_Section()
+  no System.Void set_Order(System.Int32)
+  no System.Void set_Section(System.String)
+type CatModManager.PluginSdk.ModActionSection | static class
+  no const System.String Groups = groups
+  no const System.String List = list
+  no const System.String MountPoint = mount-point
+  no const System.String Open = open
+  no const System.String Remove = remove
+  no const System.String State = state
+type CatModManager.PluginSdk.ModConflict | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.ModConflict>
+  no .ctor(System.String, System.String, System.Boolean)
+  no CatModManager.PluginSdk.ModConflict <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.ModConflict)
+  no System.Boolean Equals(System.Object)
+  no System.Boolean get_Wins()
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_OtherMod()
+  no System.String get_Path()
+  no System.Void Deconstruct(out System.String, out System.String, out System.Boolean)
+  no System.Void set_OtherMod(System.String)
+  no System.Void set_Path(System.String)
+  no System.Void set_Wins(System.Boolean)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.ModConflict, CatModManager.PluginSdk.ModConflict)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.ModConflict, CatModManager.PluginSdk.ModConflict)
+type CatModManager.PluginSdk.ModOrigin | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.ModOrigin>
+  no .ctor(System.String, System.String)
+  no CatModManager.PluginSdk.ModOrigin <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.ModOrigin)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Reference()
+  no System.String get_Source()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_Reference(System.String)
+  no System.Void set_Source(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.ModOrigin, CatModManager.PluginSdk.ModOrigin)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.ModOrigin, CatModManager.PluginSdk.ModOrigin)
+type CatModManager.PluginSdk.MountInfo | sealed class
+  no .ctor()
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IModInfo> get_ActiveMods()
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_Warnings()
+  no System.Int64 get_ProfileId()
+  no System.String get_GameExecutablePath()
+  no System.String get_GameFolderPath()
+  no System.String get_GameId()
+  no System.Void Warn(System.String)
+  no System.Void set_ActiveMods(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.IModInfo>)
+  no System.Void set_GameExecutablePath(System.String)
+  no System.Void set_GameFolderPath(System.String)
+  no System.Void set_GameId(System.String)
+  no System.Void set_ProfileId(System.Int64)
+type CatModManager.PluginSdk.MountPoint | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.MountPoint>
+  no .ctor(System.String, System.String, System.String)
+  no CatModManager.PluginSdk.MountPoint <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.MountPoint)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Id()
+  no System.String get_Name()
+  no System.String get_Path()
+  no System.Void Deconstruct(out System.String, out System.String, out System.String)
+  no System.Void set_Id(System.String)
+  no System.Void set_Name(System.String)
+  no System.Void set_Path(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.MountPoint, CatModManager.PluginSdk.MountPoint)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.MountPoint, CatModManager.PluginSdk.MountPoint)
+type CatModManager.PluginSdk.PhysicalFileService | class
+  base CatModManager.PluginSdk.IFileService
+  no .ctor()
+  no System.Boolean DirectoryExists(System.String)
+  no System.Boolean FileExists(System.String)
+  no System.String ReadAllText(System.String)
+  no System.String ResolveLinkTarget(System.String)
+  no System.String[] GetDirectories(System.String)
+  no System.String[] GetFiles(System.String, System.String, System.Boolean)
+  no System.String[] ReadAllLines(System.String)
+  no System.Void CopyDirectory(System.String, System.String)
+  no System.Void CopyFile(System.String, System.String, System.Boolean)
+  no System.Void CreateDirectory(System.String)
+  no System.Void DeleteDirectory(System.String, System.Boolean)
+  no System.Void DeleteFile(System.String)
+  no System.Void MoveDirectory(System.String, System.String)
+  no System.Void WriteAllLines(System.String, System.String[])
+  no System.Void WriteAllText(System.String, System.String)
+type CatModManager.PluginSdk.PortableFileName | static class
+  no static System.Boolean IsRejected(System.Char)
+  no static System.String Clean(System.String, System.Char)
+type CatModManager.PluginSdk.Recipe | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.Recipe>
+  no .ctor()
+  no CatModManager.PluginSdk.Recipe <Clone>$()
+  no CatModManager.PluginSdk.RecipeGame get_Game()
+  no System.Boolean Equals(CatModManager.PluginSdk.Recipe)
+  no System.Boolean Equals(System.Object)
+  no System.Collections.Generic.IReadOnlyDictionary`2<System.String, System.Collections.Generic.IReadOnlyDictionary`2<System.String, System.String>> get_PluginData()
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeMod> get_Mods()
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeMountPoint> get_MountPoints()
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeNotApplied> get_NotApplied()
+  no System.Int32 GetHashCode()
+  no System.Int32 get_Format()
+  no System.String ToString()
+  no System.String get_Instructions()
+  no System.Void set_Format(System.Int32)
+  no System.Void set_Game(CatModManager.PluginSdk.RecipeGame)
+  no System.Void set_Instructions(System.String)
+  no System.Void set_Mods(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeMod>)
+  no System.Void set_MountPoints(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeMountPoint>)
+  no System.Void set_NotApplied(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeNotApplied>)
+  no System.Void set_PluginData(System.Collections.Generic.IReadOnlyDictionary`2<System.String, System.Collections.Generic.IReadOnlyDictionary`2<System.String, System.String>>)
+  no const System.Int32 CurrentFormat = 1
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.Recipe, CatModManager.PluginSdk.Recipe)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.Recipe, CatModManager.PluginSdk.Recipe)
+type CatModManager.PluginSdk.RecipeAttachment | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecipeAttachment>
+  no .ctor(System.String, System.String)
+  no CatModManager.PluginSdk.RecipeAttachment <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecipeAttachment)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Entry()
+  no System.String get_Path()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_Entry(System.String)
+  no System.Void set_Path(System.String)
+  no const System.String LocalFolder = local/
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecipeAttachment, CatModManager.PluginSdk.RecipeAttachment)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecipeAttachment, CatModManager.PluginSdk.RecipeAttachment)
+type CatModManager.PluginSdk.RecipeContentFile | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecipeContentFile>
+  no .ctor(System.String, System.String)
+  no CatModManager.PluginSdk.RecipeContentFile <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecipeContentFile)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Destination()
+  no System.String get_Md5()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_Destination(System.String)
+  no System.Void set_Md5(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecipeContentFile, CatModManager.PluginSdk.RecipeContentFile)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecipeContentFile, CatModManager.PluginSdk.RecipeContentFile)
+type CatModManager.PluginSdk.RecipeGame | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecipeGame>
+  no .ctor(System.String, System.String, System.String)
+  no CatModManager.PluginSdk.RecipeGame <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecipeGame)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Definition()
+  no System.String get_Executable()
+  no System.String get_NexusDomain()
+  no System.Void Deconstruct(out System.String, out System.String, out System.String)
+  no System.Void set_Definition(System.String)
+  no System.Void set_Executable(System.String)
+  no System.Void set_NexusDomain(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecipeGame, CatModManager.PluginSdk.RecipeGame)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecipeGame, CatModManager.PluginSdk.RecipeGame)
+type CatModManager.PluginSdk.RecipeMod | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecipeMod>
+  no .ctor()
+  no CatModManager.PluginSdk.RecipeMod <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecipeMod)
+  no System.Boolean Equals(System.Object)
+  no System.Boolean get_Optional()
+  no System.Boolean get_Pinned()
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipePackageEntry> get_Packages()
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_Groups()
+  no System.Int32 GetHashCode()
+  no System.Nullable`1<System.Int32> get_MountPoint()
+  no System.String ToString()
+  no System.String get_Instructions()
+  no System.String get_Name()
+  no System.String get_Version()
+  no System.Void set_Groups(System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.Void set_Instructions(System.String)
+  no System.Void set_MountPoint(System.Nullable`1<System.Int32>)
+  no System.Void set_Name(System.String)
+  no System.Void set_Optional(System.Boolean)
+  no System.Void set_Packages(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipePackageEntry>)
+  no System.Void set_Pinned(System.Boolean)
+  no System.Void set_Version(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecipeMod, CatModManager.PluginSdk.RecipeMod)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecipeMod, CatModManager.PluginSdk.RecipeMod)
+type CatModManager.PluginSdk.RecipeMountPoint | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecipeMountPoint>
+  no .ctor(System.String, System.String)
+  no CatModManager.PluginSdk.RecipeMountPoint <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecipeMountPoint)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Name()
+  no System.String get_Path()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_Name(System.String)
+  no System.Void set_Path(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecipeMountPoint, CatModManager.PluginSdk.RecipeMountPoint)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecipeMountPoint, CatModManager.PluginSdk.RecipeMountPoint)
+type CatModManager.PluginSdk.RecipeNotApplied | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecipeNotApplied>
+  no .ctor(System.String, System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no CatModManager.PluginSdk.RecipeNotApplied <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecipeNotApplied)
+  no System.Boolean Equals(System.Object)
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_Mods()
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_What()
+  no System.Void Deconstruct(out System.String, out System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.Void set_Mods(System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.Void set_What(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecipeNotApplied, CatModManager.PluginSdk.RecipeNotApplied)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecipeNotApplied, CatModManager.PluginSdk.RecipeNotApplied)
+type CatModManager.PluginSdk.RecipePackageEntry | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecipePackageEntry>
+  no .ctor()
+  no CatModManager.PluginSdk.InstallerChoices get_Choices()
+  no CatModManager.PluginSdk.ModOrigin get_Origin()
+  no CatModManager.PluginSdk.RecipePackageEntry <Clone>$()
+  no CatModManager.PluginSdk.RecipePackageFile get_File()
+  no CatModManager.PluginSdk.RecipePage get_Page()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecipePackageEntry)
+  no System.Boolean Equals(System.Object)
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.FileMove> get_Result()
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeContentFile> get_Contents()
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_LocalFile()
+  no System.Void set_Choices(CatModManager.PluginSdk.InstallerChoices)
+  no System.Void set_Contents(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeContentFile>)
+  no System.Void set_File(CatModManager.PluginSdk.RecipePackageFile)
+  no System.Void set_LocalFile(System.String)
+  no System.Void set_Origin(CatModManager.PluginSdk.ModOrigin)
+  no System.Void set_Page(CatModManager.PluginSdk.RecipePage)
+  no System.Void set_Result(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.FileMove>)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecipePackageEntry, CatModManager.PluginSdk.RecipePackageEntry)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecipePackageEntry, CatModManager.PluginSdk.RecipePackageEntry)
+type CatModManager.PluginSdk.RecipePackageFile | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecipePackageFile>
+  no .ctor(System.String, System.Nullable`1<System.Int64>, System.String, System.String)
+  no CatModManager.PluginSdk.RecipePackageFile <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecipePackageFile)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.Nullable`1<System.Int64> get_Size()
+  no System.String ToString()
+  no System.String get_Md5()
+  no System.String get_Name()
+  no System.String get_Sha256()
+  no System.Void Deconstruct(out System.String, out System.Nullable`1<System.Int64>, out System.String, out System.String)
+  no System.Void set_Md5(System.String)
+  no System.Void set_Name(System.String)
+  no System.Void set_Sha256(System.String)
+  no System.Void set_Size(System.Nullable`1<System.Int64>)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecipePackageFile, CatModManager.PluginSdk.RecipePackageFile)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecipePackageFile, CatModManager.PluginSdk.RecipePackageFile)
+type CatModManager.PluginSdk.RecipePage | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecipePage>
+  no .ctor(System.String, System.String)
+  no CatModManager.PluginSdk.RecipePage <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecipePage)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_Text()
+  no System.String get_Url()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_Text(System.String)
+  no System.Void set_Url(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecipePage, CatModManager.PluginSdk.RecipePage)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecipePage, CatModManager.PluginSdk.RecipePage)
+type CatModManager.PluginSdk.RecipeReading | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecipeReading>
+  no .ctor(CatModManager.PluginSdk.Recipe, System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeAttachment>)
+  no CatModManager.PluginSdk.Recipe get_Recipe()
+  no CatModManager.PluginSdk.RecipeReading <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecipeReading)
+  no System.Boolean Equals(System.Object)
+  no System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeAttachment> get_Files()
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.Void Deconstruct(out CatModManager.PluginSdk.Recipe, out System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeAttachment>)
+  no System.Void set_Files(System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.RecipeAttachment>)
+  no System.Void set_Recipe(CatModManager.PluginSdk.Recipe)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecipeReading, CatModManager.PluginSdk.RecipeReading)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecipeReading, CatModManager.PluginSdk.RecipeReading)
+type CatModManager.PluginSdk.RecipeValueFilter | delegate
+  base System.ICloneable
+  base System.MulticastDelegate
+  base System.Runtime.Serialization.ISerializable
+  no .ctor(System.Object, System.IntPtr)
+  no System.IAsyncResult BeginInvoke(System.String, System.String, System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.EnabledMod>, System.AsyncCallback, System.Object)
+  no System.String EndInvoke(System.IAsyncResult)
+  no System.String Invoke(System.String, System.String, System.Collections.Generic.IReadOnlyList`1<CatModManager.PluginSdk.EnabledMod>)
+type CatModManager.PluginSdk.RecognisedFile | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.RecognisedFile>
+  no .ctor(System.String, System.String)
+  no CatModManager.PluginSdk.RecognisedFile <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.RecognisedFile)
+  no System.Boolean Equals(System.Object)
+  no System.Int32 GetHashCode()
+  no System.String ToString()
+  no System.String get_FileName()
+  no System.String get_Reference()
+  no System.Void Deconstruct(out System.String, out System.String)
+  no System.Void set_FileName(System.String)
+  no System.Void set_Reference(System.String)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.RecognisedFile, CatModManager.PluginSdk.RecognisedFile)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.RecognisedFile, CatModManager.PluginSdk.RecognisedFile)
+type CatModManager.PluginSdk.Recognition | sealed class
+  base System.IEquatable`1<CatModManager.PluginSdk.Recognition>
+  no .ctor(System.Int32, System.Int32, System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no CatModManager.PluginSdk.Recognition <Clone>$()
+  no System.Boolean Equals(CatModManager.PluginSdk.Recognition)
+  no System.Boolean Equals(System.Object)
+  no System.Collections.Generic.IReadOnlyList`1<System.String> get_Unreachable()
+  no System.Int32 GetHashCode()
+  no System.Int32 get_Asked()
+  no System.Int32 get_Found()
+  no System.String ToString()
+  no System.Void Deconstruct(out System.Int32, out System.Int32, out System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.Void set_Asked(System.Int32)
+  no System.Void set_Found(System.Int32)
+  no System.Void set_Unreachable(System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no static System.Boolean op_Equality(CatModManager.PluginSdk.Recognition, CatModManager.PluginSdk.Recognition)
+  no static System.Boolean op_Inequality(CatModManager.PluginSdk.Recognition, CatModManager.PluginSdk.Recognition)
+type CatModManager.PluginSdk.WindowsUserFolders | class
+  no .ctor(CatModManager.PluginSdk.IFileService, CatModManager.PluginSdk.IPluginLogger)
+  no System.String Resolve(System.String, System.String, System.String, System.Int32, System.String)
+type CatModManager.PluginSdk.WinePath | static class
+  no static System.String ToHostPath(System.String, System.String)
+type CatModManager.PluginSdk.WinePrefixes | class
+  no .ctor(CatModManager.PluginSdk.IFileService)
+  no System.Collections.Generic.IEnumerable`1<System.String> EnumerateUserDirectories(System.String, System.String, System.Int32, System.String)
+  no System.String DescendCaseInsensitively(System.String, System.Collections.Generic.IReadOnlyList`1<System.String>)
+  no System.String ResolveChildDirectory(System.String, System.String)
+type CatModManager.Theme.CmmAsk | static class
+  no static Avalonia.Controls.StackPanel Heading(System.String, System.String)
+  no static System.Threading.Tasks.Task TellAsync(Avalonia.Controls.Window, System.String, System.String, System.String, System.String)
+  no static System.Threading.Tasks.Task`1<System.Boolean> ConfirmAsync(Avalonia.Controls.Window, System.String, System.String, System.String, System.String, System.Boolean, System.String)
+  no static System.Threading.Tasks.Task`1<System.String> ForTextAsync(Avalonia.Controls.Window, System.String, System.String)
+  no static System.Threading.Tasks.Task`1<System.ValueTuple`2<System.Boolean, System.Boolean>> ConfirmWithOptionAsync(Avalonia.Controls.Window, System.String, System.String, System.String, System.String, System.String, System.Boolean, System.String)
+type CatModManager.Theme.CmmButtonKind | enum System.Int32
+  no const CatModManager.Theme.CmmButtonKind Danger = 2
+  no const CatModManager.Theme.CmmButtonKind DangerOutline = 3
+  no const CatModManager.Theme.CmmButtonKind Outline = 1
+  no const CatModManager.Theme.CmmButtonKind Primary = 0
+  no const CatModManager.Theme.CmmButtonKind Subtle = 4
+type CatModManager.Theme.CmmControls | static class
+  no static Avalonia.Controls.Button Button(System.String, System.Action, CatModManager.Theme.CmmButtonKind)
+  no static Avalonia.Controls.Button Button(System.String, System.Func`1<System.Threading.Tasks.Task>, CatModManager.Theme.CmmButtonKind)
+  no static Avalonia.Controls.Button ConfirmButton(System.String, System.String, System.Action, CatModManager.Theme.CmmButtonKind, System.Nullable`1<System.TimeSpan>)
+  no static Avalonia.Controls.Button ConfirmButton(System.String, System.String, System.Func`1<System.Threading.Tasks.Task>, CatModManager.Theme.CmmButtonKind, System.Nullable`1<System.TimeSpan>)
+  no static Avalonia.Controls.TextBlock EmptyState(System.String)
+  no static Avalonia.Controls.TextBlock Link(System.String, System.Action, System.Double)
+  no static Avalonia.Controls.TextBlock Muted(System.String, System.Double)
+  no static System.String ClassOf(CatModManager.Theme.CmmButtonKind)
+type CatModManager.Theme.CmmDialog`1 | sealed class
+  no .ctor(System.String, Avalonia.Controls.Control)
+  no CatModManager.Theme.CmmDialog`1 Choice(System.String, System.Func`1<T>)
+  no CatModManager.Theme.CmmDialog`1 Choice(System.String, T)
+  no CatModManager.Theme.CmmDialog`1 Danger(System.String, T)
+  no CatModManager.Theme.CmmDialog`1 Dismissed(T)
+  no CatModManager.Theme.CmmDialog`1 Primary(System.String, System.Func`1<T>)
+  no CatModManager.Theme.CmmDialog`1 Primary(System.String, T)
+  no CatModManager.Theme.CmmDialog`1 Size(System.Double, System.Nullable`1<System.Double>)
+  no CatModManager.Theme.CmmDialog`1 WhenOpened(System.Action`2<Avalonia.Controls.Window, System.Action`1<T>>)
+  no System.Threading.Tasks.Task`1<T> ShowAsync(Avalonia.Controls.Window)
+type CatModManager.Theme.CmmHandler | static class
+  no static System.Action`2<System.String, System.Exception> get_Report()
+  no static System.Void Run(System.Func`1<System.Threading.Tasks.Task>, System.String)
+  no static System.Void set_Report(System.Action`2<System.String, System.Exception>)
+type CatModManager.Theme.CmmPalette | static class
+  no static readonly Avalonia.Media.Color Accent
+  no static readonly Avalonia.Media.Color AccentHover
+  no static readonly Avalonia.Media.Color AccentMuted
+  no static readonly Avalonia.Media.Color AccentTint
+  no static readonly Avalonia.Media.Color AppBackground
+  no static readonly Avalonia.Media.Color Border
+  no static readonly Avalonia.Media.Color BorderSubtle
+  no static readonly Avalonia.Media.Color ContentBg
+  no static readonly Avalonia.Media.Color SidebarBg
+  no static readonly Avalonia.Media.Color SidebarHeaderBg
+  no static readonly Avalonia.Media.Color StatusActive
+  no static readonly Avalonia.Media.Color StatusDanger
+  no static readonly Avalonia.Media.Color StatusDangerBorder
+  no static readonly Avalonia.Media.Color StatusDangerStrong
+  no static readonly Avalonia.Media.Color StatusDangerTint
+  no static readonly Avalonia.Media.Color StatusWarning
+  no static readonly Avalonia.Media.Color StatusWarningTint
+  no static readonly Avalonia.Media.Color StoreEpic
+  no static readonly Avalonia.Media.Color StoreGog
+  no static readonly Avalonia.Media.Color StoreSteam
+  no static readonly Avalonia.Media.Color SurfaceBg
+  no static readonly Avalonia.Media.Color SurfaceHover
+  no static readonly Avalonia.Media.Color SurfaceSelected
+  no static readonly Avalonia.Media.Color SurfaceSelectedHover
+  no static readonly Avalonia.Media.Color TextInactive
+  no static readonly Avalonia.Media.Color TextMuted
+  no static readonly Avalonia.Media.Color TextOnAccent
+  no static readonly Avalonia.Media.Color TextPrimary
+  no static readonly Avalonia.Media.Color TextSubtle
+type CatModManager.Theme.CmmPalette+Brushes | static class
+  no static readonly Avalonia.Media.IBrush Accent
+  no static readonly Avalonia.Media.IBrush AccentHover
+  no static readonly Avalonia.Media.IBrush AccentMuted
+  no static readonly Avalonia.Media.IBrush AppBackground
+  no static readonly Avalonia.Media.IBrush Border
+  no static readonly Avalonia.Media.IBrush BorderSubtle
+  no static readonly Avalonia.Media.IBrush ContentBg
+  no static readonly Avalonia.Media.IBrush SidebarBg
+  no static readonly Avalonia.Media.IBrush SidebarHeaderBg
+  no static readonly Avalonia.Media.IBrush StatusActive
+  no static readonly Avalonia.Media.IBrush StatusDanger
+  no static readonly Avalonia.Media.IBrush StatusDangerBorder
+  no static readonly Avalonia.Media.IBrush StatusDangerStrong
+  no static readonly Avalonia.Media.IBrush StatusDangerTint
+  no static readonly Avalonia.Media.IBrush StatusWarning
+  no static readonly Avalonia.Media.IBrush StatusWarningTint
+  no static readonly Avalonia.Media.IBrush StoreEpic
+  no static readonly Avalonia.Media.IBrush StoreGog
+  no static readonly Avalonia.Media.IBrush StoreSteam
+  no static readonly Avalonia.Media.IBrush SurfaceBg
+  no static readonly Avalonia.Media.IBrush SurfaceHover
+  no static readonly Avalonia.Media.IBrush SurfaceSelected
+  no static readonly Avalonia.Media.IBrush SurfaceSelectedHover
+  no static readonly Avalonia.Media.IBrush TextInactive
+  no static readonly Avalonia.Media.IBrush TextMuted
+  no static readonly Avalonia.Media.IBrush TextOnAccent
+  no static readonly Avalonia.Media.IBrush TextPrimary
+  no static readonly Avalonia.Media.IBrush TextSubtle
+type CatModManager.Theme.CmmPick | static class
+  no static Avalonia.Platform.Storage.FilePickerFileType Kind(System.String, System.String[])
+  no static Avalonia.Platform.Storage.FilePickerFileType get_AnyFile()
+  no static Avalonia.Platform.Storage.FilePickerFileType get_Executables()
+  no static System.Threading.Tasks.Task`1<System.Collections.Generic.IReadOnlyList`1<System.String>> FilesAsync(Avalonia.Visual, System.String, System.Collections.Generic.IEnumerable`1<Avalonia.Platform.Storage.FilePickerFileType>, System.Boolean, System.String[])
+  no static System.Threading.Tasks.Task`1<System.String> FileAsync(Avalonia.Visual, System.String, System.Collections.Generic.IEnumerable`1<Avalonia.Platform.Storage.FilePickerFileType>, System.String[])
+  no static System.Threading.Tasks.Task`1<System.String> FolderAsync(Avalonia.Visual, System.String, System.String[])
+type CatModManager.Theme.CmmRemoteImage | class
+  base Avalonia.Controls.Border
+  base Avalonia.Controls.IResourceHost
+  base Avalonia.Controls.IResourceNode
+  base Avalonia.Controls.ISetInheritanceParent
+  base Avalonia.Controls.ISetLogicalParent
+  base Avalonia.Controls.Templates.IDataTemplateHost
+  base Avalonia.IDataContextProvider
+  base Avalonia.INamed
+  base Avalonia.Input.IInputElement
+  base Avalonia.LogicalTree.ILogical
+  base Avalonia.Styling.ISetterValue
+  base Avalonia.Styling.IStyleHost
+  base Avalonia.Styling.IThemeVariantHost
+  base System.ComponentModel.INotifyPropertyChanged
+  base System.ComponentModel.ISupportInitialize
+  no .ctor(System.String)
+type CatModManager.Theme.CmmWindow | static class
+  no static Avalonia.Controls.Window get_Main()

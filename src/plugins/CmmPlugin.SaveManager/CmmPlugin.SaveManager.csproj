@@ -5,6 +5,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>CmmPlugin.SaveManager</AssemblyName>
+    <Version>0.1.0</Version>
+    <AssemblyTitle>Save Manager</AssemblyTitle>
+    <Authors>CatModManager</Authors>
+    <Description>Backs up and restores game saves.</Description>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,16 +22,5 @@
     <ProjectReference Include="..\..\CatModManager.PluginSdk\CatModManager.PluginSdk.csproj" />
     <ProjectReference Include="..\..\CatModManager.Theme\CatModManager.Theme.csproj" />
   </ItemGroup>
-
-  <!-- Copy plugin DLL next to the Ui output so PluginLoader can find it at runtime -->
-  <Target Name="CopyToAppPlugins" AfterTargets="Build">
-    <PropertyGroup>
-      <PluginOutputDir>$(MSBuildProjectDirectory)\..\..\CatModManager.Ui\bin\$(Configuration)\$(TargetFramework)\plugins\$(AssemblyName)\</PluginOutputDir>
-    </PropertyGroup>
-    <MakeDir Directories="$(PluginOutputDir)" />
-    <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll"
-          DestinationFolder="$(PluginOutputDir)"
-          SkipUnchangedFiles="true" />
-  </Target>
 
 </Project>

@@ -1,6 +1,7 @@
 namespace CatModManager.PluginSdk;
 
 /// <summary>Adds a tab to the inspector panel for the selected mod.</summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IInspectorTab
 {
     string TabId    { get; }

@@ -122,6 +122,19 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// </summary>
     public Func<string, Task<bool>>? ConfirmCloseAfterFailedUnmount { get; set; }
 
+    private const string LeftMounted = "Left mounted as it was.";
+
+    /// <summary>What unmounting now would go without, or null. Wired where the plugins are.</summary>
+    public Func<string?>? WhatUnmountingGoesWithout { get; set; }
+
+    /// <summary>Asks whether to unmount all the same. Wired by the window.</summary>
+    public Func<string, Task<bool>>? ConfirmUnmountWithout { get; set; }
+
+    private async Task<bool> GoAheadAsync() =>
+        WhatUnmountingGoesWithout?.Invoke() is not { } missing
+        || ConfirmUnmountWithout == null
+        || await ConfirmUnmountWithout(missing);
+
     /// <summary>Shows the user a problem they have to act on. Wired by the window.</summary>
     public Func<string, string, Task>? Tell { get; set; }
 
@@ -147,6 +160,7 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         {
             if (!IsVfsMounted) return true;
             if (!await ConfirmUnmountOnClose(whatIsMounted)) return true;
+            if (!await GoAheadAsync()) return true;
 
             var roots = await CaptureRootsBeforeUnmountingAsync();
             var res = await _vfsOrchestrator.UnmountAsync();
@@ -220,12 +234,13 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         var res = await OneAtATimeAsync(async () =>
         {
             if (!IsVfsMounted) return OperationResult.Success();
+            if (!await GoAheadAsync()) return OperationResult.Failure(LeftMounted);
 
             var down = await UnmountNowAsync(CurrentOwner);
             if (down.IsSuccess) Ownership.Released();
             return down;
         });
-        if (res.IsSuccess) return res;
+        if (res.IsSuccess || res.ErrorMessage == LeftMounted) return res;
 
         if (Tell == null)
         {
@@ -281,8 +296,8 @@ public partial class VfsLifecycleCoordinator : ObservableObject
         if (ConfirmSwitchingMount == null)
             return OperationResult.Failure($"{mounted} Unmount it first.");
 
-        if (!await ConfirmSwitchingMount(mounted))
-            return OperationResult.Failure("Left mounted as it was.");
+        if (!await ConfirmSwitchingMount(mounted) || !await GoAheadAsync())
+            return OperationResult.Failure(LeftMounted);
 
         var down = await UnmountNowAsync(WhatElseIsMountedOwner());
         if (down.IsSuccess) Ownership.Released();
@@ -328,6 +343,11 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     {
         if (!Ownership.ReleasedByALaunch(hold.Token)) return OperationResult.Success();
         if (!IsVfsMounted) return OperationResult.Success();
+        if (!await GoAheadAsync())
+        {
+            Ownership.TakenByTheUser();
+            return OperationResult.Success();
+        }
 
         return await UnmountNowAsync(CurrentOwner);
     });

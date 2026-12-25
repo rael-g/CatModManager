@@ -7,6 +7,7 @@ namespace CatModManager.PluginSdk;
 /// an <see cref="IModActionMenu"/> that opens onto more of them. Every member is called on the UI
 /// thread with the whole selection, which is empty when nothing is selected.
 /// </summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IModActionEntry
 {
     /// <summary>Label as the user reads it, e.g. "Check for Updates (Nexus)".</summary>

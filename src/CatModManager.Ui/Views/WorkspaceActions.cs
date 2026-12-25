@@ -52,14 +52,8 @@ internal static class WorkspaceActions
         if (CmmWindow.Main is { } owner) await new ExportRecipeWindow(recipes).ShowDialog(owner);
     }
 
-    /// <summary>Opens the plugin browser and takes in whatever it installed.</summary>
     public static async Task BrowsePluginsAsync(MainWindowViewModel vm)
     {
-        if (vm.PluginBrowser is not { } browser) return;
-        if (CmmWindow.Main is not { } owner) return;
-
-        await new PluginBrowserWindow(browser).ShowDialog(owner);
-
-        browser.RefreshInstalledPlugins();
+        if (CmmWindow.Main is { } owner && vm.NewPluginsView is { } make) await new PluginsWindow(make()).ShowDialog(owner);
     }
 }

@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 namespace CatModManager.PluginSdk;
 
 /// <summary>The current CMM session as a plugin sees it, and what it may ask CMM to change.</summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IModManagerState
 {
     IReadOnlyList<IModInfo> ActiveMods          { get; }

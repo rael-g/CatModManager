@@ -26,6 +26,12 @@ sealed class Program
 
     private static string? _pendingLink;
 
+    /// <summary>Set by <c>--no-plugins</c>.</summary>
+    public static bool NoPlugins { get; private set; }
+
+    /// <summary>Another instance holds the lock, so it may be using the files of the plugins.</summary>
+    public static bool AnotherIsRunning { get; private set; }
+
     /// <summary>Consumes the link captured at startup (returns it once, then null).</summary>
     public static string? ConsumePendingLink()
     {
@@ -44,6 +50,8 @@ sealed class Program
             .Select(a => a.Trim('"', '\''))
             .FirstOrDefault(LinkText.IsLink);
         string shown = link == null ? "none" : LinkText.Redacted(link);
+        NoPlugins = args.Contains("--no-plugins");
+        App.ChecksPluginsAtStart = true;
 
         // Retried with backoff because an existing instance launched moments ago
         // may not have its IPC pipe listening yet (e.g. two clicks on links in a row).
@@ -70,6 +78,7 @@ sealed class Program
         }
         else
         {
+            AnotherIsRunning = true;
             IpcLog($"lock held by another instance; watching for takeover (link={shown})");
             WatchForInstanceLock();
         }

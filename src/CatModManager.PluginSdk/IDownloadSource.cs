@@ -9,6 +9,7 @@ namespace CatModManager.PluginSdk;
 public sealed record RecognisedFile(string Reference, string FileName);
 
 /// <summary>One place CMM can download from, taught by a plugin.</summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IDownloadSource
 {
     /// <summary>Stored with every item of this source, so it must not change between versions.</summary>

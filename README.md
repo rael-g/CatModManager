@@ -153,8 +153,8 @@ Armored Core VI, Dragon's Dogma 2, and others.
 ### Plugins handle the rest
 
 When a game needs behaviour rather than configuration, that goes in a plugin
-against `CatModManager.PluginSdk`. Plugins are loaded at runtime from the
-`plugins/` directory next to the executable — installing one is copying a DLL.
+against `CatModManager.PluginSdk`. A plugin is installed as a NuGet package, apart from CMM, and
+takes effect when CMM next opens. `--no-plugins` opens CMM without any.
 
 This split is deliberate. **If development of the core stops, game support does
 not have to.** A new release can be covered by a TOML file written in five
@@ -175,15 +175,27 @@ codebase.
 - **External tools** — register BodySlide, Nemesis, LOOT, xEdit and friends, and launch them from CMM with the VFS mounted first, so they see the same merged view the game will.
 - **Launch integration** — launch the game directly, or through a platform: put `steam` in the executable field and `-applaunch <appid>` in the arguments to keep the overlay and achievements working.
 
-**Bundled plugins**
+---
 
-| Plugin | What it does |
+## Installing plugins
+
+CMM comes with no plugin. The first time it opens, a window lists ours, none of them ticked: tick
+those you want and press **Install**. **Not now** closes it for good.
+
+Later, **Tools ▸ Browse Plugins** shows what is installed and searches nuget.org, where anybody can
+publish a plugin. **Install from file…** takes a `.nupkg` you got elsewhere.
+
+A plugin can do anything you can do on your computer, so CMM asks before installing or updating one
+and says who publishes it. "By the CMM authors" is said of ours alone. A change takes effect when CMM
+next opens. If a plugin keeps CMM from working, open it with `--no-plugins`.
+
+| Ours | What it does |
 |---|---|
-| `CmmPlugin.NexusMods` | `nxm://` one-click download handler, in-app mod browser with search, Nexus Collections (paste a URL to queue every required mod), per-profile download history |
-| `CmmPlugin.FomodInstaller` | Native FOMOD XML installer wizard |
-| `CmmPlugin.REEngine` | RE Engine / Capcom `.pak` detection and launcher integration |
-| `CmmPlugin.BethesdaTools` | Plugin list (`plugins.txt`) management for Skyrim, Fallout, Starfield |
-| `CmmPlugin.SaveManager` | Save backup (scaffold) |
+| Nexus Mods Integration | `nxm://` one-click downloads, a mod browser with search, update checks |
+| Nexus Collections | Imports a collection as a profile |
+| FOMOD Installer | The wizard of mods that come with a FOMOD installer |
+| Capcom RE Engine | Keeps the pak order of RE Engine games |
+| Bethesda Tools | Load order, loose files and launch setup for Skyrim, Fallout and Starfield |
 
 ---
 
@@ -245,7 +257,7 @@ CatModManager.Core               ← models, services, VFS orchestration
 CatModManager.VirtualFileSystem  ← deployment driver (HardlinkDriver)
 CatModManager.PluginSdk          ← the public plugin API
 CatModManager.Ui                 ← Avalonia MVVM shell
-src/plugins/                     ← the bundled plugins listed above
+src/plugins/                     ← our plugins, published apart from the application
 ```
 
 Dependencies flow `Ui → Core → VirtualFileSystem → PluginSdk`. Plugins depend on
@@ -270,26 +282,8 @@ is nothing to install first.
 
 ## Writing a plugin
 
-Implement `ICmmPlugin`:
-
-```csharp
-public class MyPlugin : ICmmPlugin
-{
-    public string Id          => "my-plugin";
-    public string DisplayName => "My Plugin";
-    public string Version     => "1.0.0";
-    public string Author      => "Me";
-
-    public void Initialize(IPluginContext ctx)
-    {
-        ctx.Ui.RegisterInspectorTab(new MyTab());
-        ctx.Ui.RegisterSidebarAction(new MyAction());
-    }
-}
-```
-
-Build as a class library referencing `CatModManager.PluginSdk.dll` and drop the
-output into `plugins/`, next to `CatModManager.dll`.
+A plugin is a .NET class library built against the `CatModManager.PluginSdk` package and published on
+nuget.org. [docs/plugins.md](docs/plugins.md) goes from an empty folder to a published one.
 
 ---
 

@@ -131,7 +131,7 @@ public sealed class CollectionRecipeReaderTests : IDisposable
         Assert.Equal(["nexus", "manual"], reading.Recipe.NotApplied.Single(n => n.What == "Conflict rules").Mods);
         Assert.Contains(_log, line => line.Contains("'before' rule"));
 
-        var order = reading.Recipe.PluginData["bethesda-tools"]["order"];
+        var order = reading.Recipe.PluginData["CmmPlugin.BethesdaTools"]["order"];
         Assert.Equal([new PluginState("B.esp", true), new PluginState("A.esm", false)],
                      JsonSerializer.Deserialize<PluginOrders.StoredOrder>(order)!.Plugins);
     }

@@ -74,7 +74,7 @@ public sealed class PluginOrderCycleTests : IDisposable
         context.State.Returns(new ModManagerStateAdapter(_session));
         context.Ui.Returns(_host);
         context.Settings.Returns(_settings);
-        context.ProfileData.Returns(_data.For("bethesda-tools"));
+        context.ProfileData.Returns(_data.For("CmmPlugin.BethesdaTools"));
         context.Log.Returns(new SilentLogger());
         new BethesdaToolsPlugin().Initialize(context);
         _tab = _host.InspectorTabs.OfType<PluginsInspectorTab>().Single().ViewModel;
@@ -456,13 +456,13 @@ public sealed class PluginOrderCycleTests : IDisposable
         await SetUpAsync();
         await StartAsync();
         await EnableEveryModAsync();
-        var stored = _data.AllOf(Open)["bethesda-tools"]["order"];
+        var stored = _data.AllOf(Open)["CmmPlugin.BethesdaTools"]["order"];
         Directory.CreateDirectory(PluginsTxt);
 
         Toggle("b.esp");
 
         Assert.Equal("a b c", Shown);
-        Assert.Equal(stored, _data.AllOf(Open)["bethesda-tools"]["order"]);
+        Assert.Equal(stored, _data.AllOf(Open)["CmmPlugin.BethesdaTools"]["order"]);
         Assert.Contains("could not be written", _tab.Status);
     }
 
@@ -500,7 +500,7 @@ public sealed class PluginOrderCycleTests : IDisposable
         sleeper.IsEnabled = false;
         await RemoveAsync("gone");
         Assert.Equal(mounted, File.Exists(Path.Combine(_rig.GamePath, "Data", "gone.esp")));
-        var stored = _data.AllOf(Open)["bethesda-tools"]["order"];
+        var stored = _data.AllOf(Open)["CmmPlugin.BethesdaTools"]["order"];
         Assert.All(["gone", "loose", "kept", "sleeper"], name => Assert.Contains(name + ".esp", stored));
 
         var saved = await ExportAsync();
@@ -513,7 +513,7 @@ public sealed class PluginOrderCycleTests : IDisposable
             Assert.DoesNotContain("sleeper", json, StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("gone.esp", json, StringComparison.OrdinalIgnoreCase);
         }
-        Assert.Equal(stored, _data.AllOf(Open)["bethesda-tools"]["order"]);
+        Assert.Equal(stored, _data.AllOf(Open)["CmmPlugin.BethesdaTools"]["order"]);
         if (mounted) Assert.True((await _app.Vfs.UnmountAsync()).IsSuccess);
     }
 
@@ -573,7 +573,7 @@ public sealed class PluginOrderCycleTests : IDisposable
 
     private static IEnumerable<string> OrderIn(string saved) =>
         JsonSerializer.Deserialize<PluginOrders.StoredOrder>(
-            RecipeArchive.Read(saved, new RecipeLimits(long.MaxValue)).Recipe.PluginData["bethesda-tools"]["order"])!
+            RecipeArchive.Read(saved, new RecipeLimits(long.MaxValue)).Recipe.PluginData["CmmPlugin.BethesdaTools"]["order"])!
             .Plugins.Select(p => p.Name);
 
     private async Task RemoveAsync(string mod)

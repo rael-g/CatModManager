@@ -10,6 +10,7 @@ namespace CatModManager.PluginSdk;
 /// the previous returned. Installs that no installer claimed still arrive here, as an identity
 /// mapping of the archive's own entries.
 /// </summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IPostInstallStage
 {
     /// <summary>

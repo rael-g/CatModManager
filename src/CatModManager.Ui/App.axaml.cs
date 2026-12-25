@@ -1,3 +1,6 @@
+using CatModManager.Core.Plugins.Feed;
+using Avalonia.Controls;
+using System.Threading;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -7,6 +10,7 @@ using CatModManager.Ui.Views;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
 using CatModManager.Core.Imports;
+using CatModManager.Core.Plugins;
 using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
@@ -48,19 +52,47 @@ public partial class App : Application
             {
                 DataContext = vm
             };
+            if (ChecksPluginsAtStart)
+                desktop.MainWindow.Opened += async (_, _) => await LookAtPluginsAsync(Services, desktop.MainWindow, vm);
         }
 
         base.OnFrameworkInitializationCompleted();
     }
 
+    /// <summary>
+    /// Set where the process starts. A test that composes the application asks nuget.org nothing.
+    /// </summary>
+    internal static bool ChecksPluginsAtStart { get; set; }
+
+    private static async Task LookAtPluginsAsync(IServiceProvider services, Window main, MainWindowViewModel vm)
+    {
+        var log = services.GetRequiredService<ILogService>();
+        try
+        {
+            var startup = services.GetRequiredService<PluginStartup>();
+            if (startup.OwesFirstRun(!Program.AnotherIsRunning, Program.NoPlugins))
+                await new PluginOfferWindow(ActivatorUtilities.CreateInstance<FirstRunViewModel>(services)).ShowDialog(main);
+            else if (startup.LeftBehind() is { Count: > 0 } left)
+                await new PluginOfferWindow(new LeftBehindViewModel(left,
+                    services.GetRequiredService<PluginStore>(), services.GetRequiredService<PluginCatalog>(),
+                    services.GetRequiredService<PluginInstalls>(), log)).ShowDialog(main);
+
+            vm.PluginUpdates = await startup.CountUpdatesAsync(CancellationToken.None);
+        }
+        catch (Exception ex) { log.LogError("Could not look at the plugins", ex); }
+    }
+
     private void LoadPlugins(IServiceProvider services)
     {
-        var pathService = services.GetRequiredService<ICatPathService>();
-
         Compose(services, loader =>
         {
-            loader.LoadFrom(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "plugins"));
-            loader.LoadFrom(Path.Combine(pathService.BaseDataPath, "plugins"));
+            var folders = DevelopmentPlugins.Folders(
+                Environment.GetEnvironmentVariable(DevelopmentPlugins.Variable), AppContext.BaseDirectory);
+            var options = new PluginStartOptions(
+                DevelopmentPlugins.In(folders, services.GetRequiredService<ILogService>()),
+                Program.NoPlugins, !Program.AnotherIsRunning);
+
+            services.GetRequiredService<PluginSession>().Start(options, loader.Load);
         });
 
         var downloads = services.GetRequiredService<DownloadService>();
@@ -84,17 +116,19 @@ public partial class App : Application
         var uiHost = services.GetRequiredService<UiExtensionHost>();
 
         var loader          = services.GetRequiredService<PluginLoader>();
-        var pluginBrowserVm = services.GetRequiredService<PluginBrowserViewModel>();
-        pluginBrowserVm.SetPluginLoader(loader);
 
         CatModManager.Ui.Views.BuiltinUi.Register(uiHost, services.GetRequiredService<IModManagerState>(),
             services.GetRequiredService<IDownloads>(),
             services.GetRequiredService<IRecipeExport>(),
             () => services.GetRequiredService<MainWindowViewModel>(),
             services.GetRequiredService<IPluginLogger>());
+        RenamedPluginFiles.Move(services.GetRequiredService<ICatPathService>().BaseDataPath,
+            services.GetRequiredService<ILogService>());
         loadPlugins(loader);
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
+        vm.Vfs.WhatUnmountingGoesWithout = services.GetRequiredService<PluginSession>().UnmountingGoesWithout;
+        vm.NewPluginsView = () => ActivatorUtilities.CreateInstance<PluginsViewModel>(services);
         foreach (var tab    in uiHost.InspectorTabs)           vm.InspectorTabs.Add(tab);
         foreach (var tab    in uiHost.WorkspaceTabs)           vm.WorkspaceTabs.Add(tab);
         foreach (var action in uiHost.SidebarActionsObservable) vm.SidebarActions.Add(action);
@@ -226,7 +260,8 @@ public partial class App : Application
             dispositions: sp.GetRequiredService<IDispositionApplier>(),
             overwrites:   sp.GetRequiredService<IOverwriteRegistry>(),
             pathRewriters: sp.GetRequiredService<UiExtensionHost>().PathRewriters,
-            profiles:     sp.GetRequiredService<IProfileService>()));
+            profiles:     sp.GetRequiredService<IProfileService>(),
+            beforeMount:  () => sp.GetRequiredService<PluginSession>().RecordMounted()));
         services.AddSingleton<IGameLaunchService>(sp => new GameLaunchService(
             sp.GetRequiredService<IProcessService>(),
             sp.GetRequiredService<ILogService>(),
@@ -256,7 +291,7 @@ public partial class App : Application
             sp.GetRequiredService<IArchiveExtractor>(),
             () => sp.GetRequiredService<UiExtensionHost>().RecipeReaders,
             () => sp.GetRequiredService<UiExtensionHost>().DownloadSources,
-            () => sp.GetRequiredService<PluginLoader>().LoadedPlugins.Select(p => p.Id).ToList(),
+            () => sp.GetRequiredService<PluginLoader>().LoadedPlugins.Select(p => p.Metadata.Id).ToList(),
             Path.Combine(sp.GetRequiredService<ICatPathService>().BaseDataPath, "import")));
         services.AddSingleton(sp => new WaitingDownloads(
             sp.GetRequiredService<ImportStore>(),
@@ -301,8 +336,15 @@ public partial class App : Application
             sp.GetRequiredService<IPluginDataStore>(),
             sp.GetRequiredService<IRecipeExport>()));
 
-        services.AddSingleton<NuGetPluginService>();
-        services.AddSingleton<PluginBrowserViewModel>();
+        services.AddSingleton(sp => new PluginStore(
+            sp.GetRequiredService<ICatPathService>(),
+            sp.GetRequiredService<AppDatabase>(),
+            sp.GetRequiredService<ILogService>()));
+        services.AddSingleton<PluginSession>();
+        services.AddSingleton(_ => NuGetOfThisApp.Feed(Environment.GetEnvironmentVariable(NuGetOfThisApp.Variable)));
+        services.AddSingleton<PluginCatalog>();
+        services.AddSingleton<PluginInstalls>();
+        services.AddSingleton<PluginStartup>();
 
         services.AddSingleton<MainWindowViewModel>();
     }

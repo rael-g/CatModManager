@@ -59,6 +59,23 @@ public class VfsOrchestrationServiceTests
     }
 
     [Fact]
+    public async Task MountAsync_SaysItIsAboutToMountBeforeAnyHookRuns()
+    {
+        var hook = new MockVfsHook();
+        var hookHadRun = true;
+        var service = new VfsOrchestrationService(
+            _resolver, new NullHardlinkStateStore(), _logService, [hook], (_, _) => _driver,
+            beforeMount: () => hookHadRun = hook.BeforeMountCalled);
+
+        await service.MountAsync(new MountOptions {
+            GameFolderPath = GameFolder,
+            MountPoints = new List<MountPointDef> { new MountPointDef("default", "Default", "") }
+        });
+
+        Assert.False(hookHadRun);
+    }
+
+    [Fact]
     public async Task MountAsync_TellsTheHooksWhichProfileIsGoingUp()
     {
         var hook = new MockVfsHook();

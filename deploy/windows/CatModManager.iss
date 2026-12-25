@@ -64,9 +64,6 @@ Name: "brazilianportuguese"; MessagesFile: "compiler:Languages\BrazilianPortugue
 [Components]
 Name: "main"; Description: "Cat Mod Manager (Core Application)"; Types: full custom; Flags: fixed
 
-; Include auto-generated plugin components
-#include "plugins_generated.iss"
-
 ; ─────────────────────────────────────────────────────────────────────────────
 [Tasks]
 

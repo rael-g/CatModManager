@@ -55,9 +55,9 @@ public class UiExtensionHost : IPluginRegistrar
                     .ToList();
 
     /// <summary>
-    /// Whose registrations to record while it is set. The host sets it around each plugin's
-    /// <c>Initialize</c>; a plugin never sees it, and one registering later than that is counted
-    /// under nobody rather than under whoever happened to load last.
+    /// Whose registrations to record while it is set. The loader sets it while it hands over what a
+    /// plugin registered in <c>Initialize</c>; a plugin never sees it, and one registering later than
+    /// that is counted under nobody rather than under whoever happened to load last.
     /// </summary>
     public string? AttributingTo { get; set; }
 

@@ -6,6 +6,7 @@ namespace CatModManager.PluginSdk;
 /// <summary>
 /// A mod in the list. It announces its own changes, on whichever thread made them.
 /// </summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IModInfo : INotifyPropertyChanged
 {
     string Name     { get; set; }

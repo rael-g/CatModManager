@@ -30,6 +30,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <CmmPluginProject Include="..\plugins\*\*.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.2" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.2" />
@@ -45,20 +49,18 @@
     <ProjectReference Include="..\CatModManager.Capabilities\CatModManager.Capabilities.csproj" />
     <ProjectReference Include="..\CatModManager.Theme\CatModManager.Theme.csproj" />
     <ProjectReference Include="..\CatModManager.VirtualFileSystem\CatModManager.VirtualFileSystem.csproj" />
-    <!-- Build-order-only: ensures plugins are built and copied before Ui runs -->
-    <ProjectReference Include="..\plugins\CmmPlugin.BethesdaTools\CmmPlugin.BethesdaTools.csproj"
-                      ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\plugins\CmmPlugin.FomodInstaller\CmmPlugin.FomodInstaller.csproj"
-                      ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\plugins\CmmPlugin.NexusCollections\CmmPlugin.NexusCollections.csproj"
-                      ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\plugins\CmmPlugin.NexusMods\CmmPlugin.NexusMods.csproj"
-                      ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\plugins\CmmPlugin.REEngine\CmmPlugin.REEngine.csproj"
-                      ReferenceOutputAssembly="false" />
-    <ProjectReference Include="..\plugins\CmmPlugin.SaveManager\CmmPlugin.SaveManager.csproj"
-                      ReferenceOutputAssembly="false" />
+    <!-- Build-order-only: the development build loads the plugins from where they are built -->
+    <ProjectReference Include="@(CmmPluginProject)" ReferenceOutputAssembly="false" />
   </ItemGroup>
+
+  <!-- Only a build writes this, never a publish: it names folders of this machine. -->
+  <Target Name="CmmWriteDevelopmentPlugins" AfterTargets="Build">
+    <ItemGroup>
+      <_CmmPluginOutput Include="@(CmmPluginProject->'%(RootDir)%(Directory)bin/$(Configuration)/$(TargetFramework)')" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(OutDir)dev-plugins.txt" Lines="@(_CmmPluginOutput)" Overwrite="true"
+                      WriteOnlyWhenDifferent="true" />
+  </Target>
 
   <!-- Bundle game definitions shipped with the app -->
   <ItemGroup>

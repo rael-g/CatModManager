@@ -9,6 +9,7 @@ namespace CatModManager.PluginSdk;
 ///
 /// A tab only takes sections if it makes room for them; see <see cref="TabId"/>.
 /// </summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IInspectorSection
 {
     string SectionId { get; }

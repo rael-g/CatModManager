@@ -5,6 +5,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>CmmPlugin.FomodInstaller</AssemblyName>
+    <Version>0.1.0</Version>
+    <AssemblyTitle>FOMOD Installer</AssemblyTitle>
+    <Authors>CatModManager</Authors>
+    <Description>Installs mods that come with a FOMOD installer.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -16,15 +20,5 @@
     <ProjectReference Include="..\..\CatModManager.PluginSdk\CatModManager.PluginSdk.csproj" />
     <ProjectReference Include="..\..\CatModManager.Theme\CatModManager.Theme.csproj" />
   </ItemGroup>
-
-  <Target Name="CopyToAppPlugins" AfterTargets="Build">
-    <PropertyGroup>
-      <PluginOutputDir>$(MSBuildProjectDirectory)\..\..\CatModManager.Ui\bin\$(Configuration)\$(TargetFramework)\plugins\$(AssemblyName)\</PluginOutputDir>
-    </PropertyGroup>
-    <MakeDir Directories="$(PluginOutputDir)" />
-    <Copy SourceFiles="$(OutputPath)$(AssemblyName).dll"
-          DestinationFolder="$(PluginOutputDir)"
-          SkipUnchangedFiles="true" />
-  </Target>
 
 </Project>

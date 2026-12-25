@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
 
@@ -10,14 +13,25 @@ public class PluginContext : IPluginContext
     public IPluginRegistrar Ui          { get; }
     public IModManagerState State       { get; }
     public IArchiveExtractor ArchiveExtractor { get; }
-    public string           AppDataPath { get; }
+    public string           DataFolder
+    {
+        get
+        {
+            Directory.CreateDirectory(_dataFolder);
+            return _dataFolder;
+        }
+    }
+    public IReadOnlyList<string> GameDefinitionFolders { get; }
     public IPluginSettings  Settings    { get; }
     public IDownloads       Downloads   { get; }
     public IRecipeExport    RecipeExport { get; }
     public IModOrigins      Origins     { get; }
     public IPluginProfileData ProfileData { get; }
 
+    private readonly string _dataFolder;
+
     public PluginContext(
+        string           pluginId,
         IPluginLogger    log, 
         IEventBus        events, 
         IPluginRegistrar ui, 
@@ -35,7 +49,9 @@ public class PluginContext : IPluginContext
         Ui               = ui;
         State            = state;
         ArchiveExtractor = extractor;
-        AppDataPath      = pathService.BaseDataPath;
+        _dataFolder      = Path.Combine(pathService.BaseDataPath, "plugins", pluginId);
+        GameDefinitionFolders =
+            [Path.Combine(AppContext.BaseDirectory, "game_definitions"), pathService.GameSupportsPath];
         Settings         = settings;
         Downloads        = downloads;
         Origins          = origins;

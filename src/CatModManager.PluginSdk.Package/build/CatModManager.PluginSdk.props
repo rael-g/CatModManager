@@ -1,0 +1,12 @@
+<Project>
+  <PropertyGroup>
+    <EnableDynamicLoading>true</EnableDynamicLoading>
+    <!-- In place of the 1.0.0 the .NET SDK would give, so that packing can tell no version was set. -->
+    <VersionPrefix Condition="'$(VersionPrefix)' == ''">0.0.0</VersionPrefix>
+    <PackageType>CmmPlugin</PackageType>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+    <!-- The assemblies of a plugin are under plugin/, not lib/, on purpose. -->
+    <NoWarn>$(NoWarn);NU5100</NoWarn>
+  </PropertyGroup>
+</Project>

@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 namespace CatModManager.PluginSdk;
 
 /// <summary>Something the user can do to the mods selected in the list.</summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IModAction : IModActionEntry
 {
     /// <summary>Whether it can be used on these mods right now. False greys it out.</summary>

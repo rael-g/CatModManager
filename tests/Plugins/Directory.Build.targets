@@ -1,0 +1,8 @@
+<Project>
+  <Import Project="$(MSBuildThisFileDirectory)../../src/plugins/Directory.Build.targets" />
+
+  <ItemGroup>
+    <ProjectReference Include="$(MSBuildThisFileDirectory)../../src/CatModManager.PluginSdk/CatModManager.PluginSdk.csproj"
+                      Private="false" />
+  </ItemGroup>
+</Project>

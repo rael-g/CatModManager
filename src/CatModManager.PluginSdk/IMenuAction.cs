@@ -8,6 +8,7 @@ namespace CatModManager.PluginSdk;
 /// Something in one of the window's top menus: an <see cref="IMenuAction"/> or an
 /// <see cref="IMenuSubmenu"/>. Every property is asked again each time the menu opens.
 /// </summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IMenuEntry
 {
     /// <summary>As the user reads it. An underscore marks the access key.</summary>
@@ -32,6 +33,7 @@ public interface IMenuEntry
 }
 
 /// <summary>A menu entry that does something.</summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IMenuAction : IMenuEntry
 {
     /// <summary>Runs the entry. A thrown exception reaches the log and the status bar.</summary>
@@ -39,6 +41,7 @@ public interface IMenuAction : IMenuEntry
 }
 
 /// <summary>A menu entry that opens onto others. It is greyed out while it has none.</summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IMenuSubmenu : IMenuEntry
 {
     IReadOnlyList<IMenuEntry> Items { get; }

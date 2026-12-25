@@ -13,6 +13,7 @@ public sealed record InstalledOrigin(long GameId, string ModFolder, ModOrigin Or
 public sealed record AdoptedOrigin(string ModFolder, ModOrigin Origin, string? PackagePath);
 
 /// <summary>Where the installed mods of every game came from. CMM keeps it, a mod has one.</summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IModOrigins
 {
     /// <summary>The installed mods whose package came from that source.</summary>

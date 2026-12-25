@@ -6,6 +6,7 @@ namespace CatModManager.PluginSdk;
 /// A program the user launches from CMM. Changes are not saved until
 /// <see cref="IModManagerState.SaveTools"/> is called.
 /// </summary>
+[ImplementedBy(ImplementedBy.Cmm)]
 public interface IExternalTool : INotifyPropertyChanged
 {
     string Name              { get; set; }

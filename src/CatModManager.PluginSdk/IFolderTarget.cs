@@ -4,6 +4,7 @@ namespace CatModManager.PluginSdk;
 /// A folder worth offering to open. The shell collects these and decides where they appear —
 /// the sidebar list, the menu, or both — so nothing that owns a folder has to know about either.
 /// </summary>
+[ImplementedBy(ImplementedBy.Plugins)]
 public interface IFolderTarget
 {
     /// <summary>Short name as the user reads it, e.g. "Downloads".</summary>

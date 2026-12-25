@@ -60,9 +60,9 @@ public class SaveBackupService
     private const string StagingSuffix = ".cmm-loading";
     private const string OutgoingSuffix = ".cmm-previous";
 
-    public SaveBackupService(string appDataPath, IPluginLogger log)
+    public SaveBackupService(string dataFolder, IPluginLogger log)
     {
-        _backupsRoot = Path.Combine(appDataPath, "save_backups");
+        _backupsRoot = Path.Combine(dataFolder, "save_backups");
         _log         = log;
     }
 

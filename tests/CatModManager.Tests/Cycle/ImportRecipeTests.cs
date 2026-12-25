@@ -329,6 +329,32 @@ public sealed class ImportRecipeTests : IDisposable
         Assert.Equal(ImportOutcome.NotARecipe, _outcome);
     }
 
+    [AvaloniaFact]
+    public async Task AMissingPluginIsOnlyOfferedToBeFound()
+    {
+        await StartAsync();
+        var asked = new List<string>();
+        var file = Path.Combine(_root, "shared.cmmrecipe");
+        RecipeArchive.Write(file, Recipe() with
+        {
+            PluginData = new Dictionary<string, IReadOnlyDictionary<string, string>>
+            {
+                ["Some.Plugin"] = new Dictionary<string, string> { ["order"] = "{}" },
+            },
+        });
+        var model = new ImportRecipeViewModel(
+            ct => _services.GetRequiredService<RecipeImport>().OpenAsync(CycleRig.GameId, file, ct),
+            file, fromDownload: false,
+            Screen() with { FindPlugin = id => { asked.Add(id); return Task.CompletedTask; } });
+        await model.LoadAsync();
+
+        var row = Assert.Single(model.Rows, r => r.Title == "Some.Plugin");
+        Assert.Equal("Find", row.ActionText);
+        row.Action!.Execute(null);
+
+        Assert.Equal(["Some.Plugin"], asked);
+    }
+
     private ImportRecipeViewModel Model(Recipe recipe, params RecipeAttachment[] files)
     {
         var file = Path.Combine(_root, "shared.cmmrecipe");

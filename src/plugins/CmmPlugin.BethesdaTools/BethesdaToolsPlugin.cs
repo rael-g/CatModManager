@@ -7,11 +7,6 @@ namespace CmmPlugin.BethesdaTools;
 
 public class BethesdaToolsPlugin : ICmmPlugin
 {
-    public string Id => "bethesda-tools";
-    public string DisplayName => "Bethesda Tools";
-    public string Version => typeof(BethesdaToolsPlugin).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-    public string Author => "CatModManager";
-
     public void Initialize(IPluginContext context)
     {
         var fileService = new PhysicalFileService();
@@ -39,6 +34,6 @@ public class BethesdaToolsPlugin : ICmmPlugin
         context.Ui.RegisterGameLaunchHook(hook);
         context.Ui.RegisterVfsLifecycleHook(new BethesdaPluginOrderHook(orders, context.Log));
 
-        context.Log.Log($"[{DisplayName}] Initialized — supports Skyrim, Fallout, Oblivion, Starfield and more.");
+        context.Log.Log($"[Bethesda Tools] Initialized: supports Skyrim, Fallout, Oblivion, Starfield and more.");
     }
 }

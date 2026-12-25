@@ -55,12 +55,20 @@ public partial class MainWindowViewModel : ObservableObject
     public ModInspectorViewModel    Inspector      { get; }
     public ToolLibrary              Tools          { get; }
 
-    /// <summary>
-    /// The plugin browser's state. Owned here rather than created on demand so the search results and
-    /// the installed list survive closing the window. The view opens it — showing a window needs an
-    /// owner, which is not something a view model should know about.
-    /// </summary>
-    public PluginBrowserViewModel? PluginBrowser { get; }
+    /// <summary>Makes what the window of plugins shows, once the application is composed.</summary>
+    public Func<PluginsViewModel>? NewPluginsView { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PluginCountSummary))]
+    private int _pluginUpdates;
+
+    partial void OnPluginUpdatesChanged(int value)
+    {
+        if (value > 0)
+            StatusMessage = value == 1
+                ? "A plugin has an update. See Tools ▸ Browse Plugins."
+                : $"{value} plugins have updates. See Tools ▸ Browse Plugins.";
+    }
 
     public bool HasActiveDownloads => _sessionState.ReadHasRunningDownloads?.Invoke() ?? false;
 
@@ -93,14 +101,15 @@ public partial class MainWindowViewModel : ObservableObject
     public IReadOnlyList<LoadedPluginItem> LoadedPlugins =>
         _pluginLoader.LoadedPlugins
             .Select(p => new LoadedPluginItem(
-                $"{p.DisplayName}  v{p.Version}",
-                _uiExtensionHost?.DescribeContributions(p.Id) is { Length: > 0 } what
+                $"{p.Metadata.Name}  v{p.Metadata.Version}",
+                _uiExtensionHost?.DescribeContributions(p.Metadata.Id) is { Length: > 0 } what
                     ? what
                     : "contributes nothing to the interface"))
             .ToList();
 
     public string PluginCountSummary =>
-        _pluginLoader.LoadedPlugins.Count == 1 ? "1 plugin" : $"{_pluginLoader.LoadedPlugins.Count} plugins";
+        (_pluginLoader.LoadedPlugins.Count == 1 ? "1 plugin" : $"{_pluginLoader.LoadedPlugins.Count} plugins")
+        + PluginUpdates switch { 0 => "", 1 => " · 1 update", var several => $" · {several} updates" };
 
     public event Action? RequestClearFocus;
 
@@ -150,7 +159,6 @@ public partial class MainWindowViewModel : ObservableObject
         AppSessionState          sessionState,
         PluginLoader             pluginLoader,
         UiExtensionHost?         uiExtensionHost = null,
-        PluginBrowserViewModel?  pluginBrowserVm = null,
         IFileDecisionMemory?     fileDecisions   = null,
         IOverwriteRegistry?      overwrites      = null,
         ICapturedFileService?    capturedFiles   = null,
@@ -174,7 +182,6 @@ public partial class MainWindowViewModel : ObservableObject
         FileDecisions         = fileDecisions;
         _overwrites           = overwrites;
         _capturedFiles        = capturedFiles;
-        PluginBrowser         = pluginBrowserVm;
 
         GameConfig = new GameConfigViewModel(gameSupportService, gameDiscoveryService, logService);
         ModList    = new ModListViewModel(new ModManagerStateAdapter(sessionState));

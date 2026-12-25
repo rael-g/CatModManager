@@ -1,0 +1,182 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CatModManager.Ui.ViewModels"
+        x:Class="CatModManager.Ui.Views.PluginsWindow"
+        x:DataType="vm:PluginsViewModel"
+        Title="Plugins"
+        Width="780" Height="620" MinWidth="560" MinHeight="420"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackground}"
+        Foreground="{DynamicResource TextPrimary}">
+    <Window.Styles>
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="MinHeight" Value="32"/>
+            <Setter Property="Padding" Value="14,0"/>
+        </Style>
+        <Style Selector="Border.plugin">
+            <Setter Property="Background" Value="{DynamicResource SurfaceBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderColor}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="14,10"/>
+            <Setter Property="Margin" Value="0,0,0,6"/>
+        </Style>
+        <Style Selector="Border.plugin TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style Selector="Border.plugin TextBlock.name">
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="TextBlock.muted">
+            <Setter Property="Foreground" Value="{DynamicResource TextMuted}"/>
+        </Style>
+        <Style Selector="TextBlock.warning, TextBlock.failed">
+            <Setter Property="Foreground" Value="{DynamicResource StatusWarning}"/>
+        </Style>
+        <Style Selector="StackPanel.actions > Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+    </Window.Styles>
+
+    <DockPanel>
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource SidebarHeaderBg}"
+                BorderBrush="{DynamicResource BorderColor}" BorderThickness="0,1,0,0" Padding="16,8">
+            <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12">
+                <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" MinWidth="120" Height="3"
+                                 HorizontalAlignment="Left"/>
+                    <TextBlock Name="StatusText" Text="{Binding Footer}" FontSize="11" TextWrapping="Wrap"
+                               IsVisible="{Binding Footer, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Name="ChangedText" Text="{x:Static vm:PluginsViewModel.TakesEffect}" FontSize="11"
+                               TextWrapping="Wrap" Foreground="{DynamicResource StatusWarning}"
+                               IsVisible="{Binding Changed}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Bottom">
+                    <Button Classes="cmm-outline" Content="Install from file…" IsEnabled="{Binding IsIdle}"
+                            Command="{Binding InstallFileCommand}"/>
+                    <Button Name="CloseButton" Classes="cmm-subtle" Content="Close" IsCancel="True"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <TabControl SelectedIndex="{Binding Tab}" Background="Transparent" Padding="0">
+            <TabItem Header="INSTALLED">
+                <Panel>
+                    <TextBlock Text="No plugins installed. Find some under SEARCH." TextWrapping="Wrap" Margin="24"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                               Classes="muted" IsVisible="{Binding NothingInstalled}"/>
+                    <ScrollViewer>
+                        <ItemsControl Name="InstalledList" ItemsSource="{Binding Installed}" Margin="12,8"
+                                      IsEnabled="{Binding IsIdle}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:InstalledPluginRow">
+                                    <Border Classes="plugin">
+                                        <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12">
+                                            <StackPanel Spacing="3">
+                                                <TextBlock Classes="name">
+                                                    <Run Text="{Binding Name}"/>
+                                                    <Run Text="{Binding Version}" FontWeight="Normal" FontSize="11"/>
+                                                </TextBlock>
+                                                <TextBlock Classes="muted" Text="{Binding By}"
+                                                           IsVisible="{Binding By, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                <TextBlock Text="{Binding State}" Classes.failed="{Binding Failed}"/>
+                                                <TextBlock Classes="warning" Text="{Binding Warning}"
+                                                           IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                <TextBlock Classes="muted" Text="{Binding Note}"
+                                                           IsVisible="{Binding Note, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                <TextBlock Foreground="{DynamicResource AccentColor}" Text="{Binding Contributions}"
+                                                           IsVisible="{Binding Contributions, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                            </StackPanel>
+                                            <StackPanel Grid.Column="1" Classes="actions" Spacing="4" MinWidth="110">
+                                                <Button Classes="cmm-primary" Content="{Binding UpdateLabel}" IsVisible="{Binding CanUpdate}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PluginsViewModel)DataContext).UpdateCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <Button Classes="cmm-primary" Content="Try again" IsVisible="{Binding CanTryAgain}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PluginsViewModel)DataContext).TryAgainCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <Button Classes="cmm-primary" Content="Install…" IsVisible="{Binding CanInstall}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PluginsViewModel)DataContext).InstallFolderCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <Button Classes="cmm-outline" Content="Turn on" IsVisible="{Binding CanTurnOn}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PluginsViewModel)DataContext).TurnOnCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <Button Classes="cmm-outline" Content="Turn off" IsVisible="{Binding CanTurnOff}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PluginsViewModel)DataContext).TurnOffCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                                <Button Classes="cmm-danger-outline" Content="Uninstall…" IsVisible="{Binding CanUninstall}"
+                                                        Command="{Binding $parent[ItemsControl].((vm:PluginsViewModel)DataContext).UninstallCommand}"
+                                                        CommandParameter="{Binding}"/>
+                                            </StackPanel>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Panel>
+            </TabItem>
+
+            <TabItem Header="SEARCH">
+                <DockPanel>
+                    <Grid DockPanel.Dock="Top" ColumnDefinitions="*, Auto" ColumnSpacing="8" Margin="12,8,12,0">
+                        <TextBox Name="SearchBox" Text="{Binding SearchText}" PlaceholderText="Search nuget.org for plugins"
+                                 FontSize="12">
+                            <TextBox.KeyBindings>
+                                <KeyBinding Gesture="Enter" Command="{Binding SearchCommand}"/>
+                            </TextBox.KeyBindings>
+                        </TextBox>
+                        <Button Grid.Column="1" Classes="cmm-outline" Content="Search" Command="{Binding SearchCommand}"/>
+                    </Grid>
+                    <ScrollViewer>
+                        <StackPanel Margin="12,8">
+                            <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsSearching}" Width="200" Margin="0,16"/>
+                            <TextBlock Name="SearchStatus" Text="{Binding SearchMessage}" TextWrapping="Wrap" Margin="12,16"
+                                       HorizontalAlignment="Center" TextAlignment="Center" Classes="muted"
+                                       IsVisible="{Binding SearchMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                            <ItemsControl Name="FoundList" ItemsSource="{Binding Found}" IsEnabled="{Binding IsIdle}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:FoundPluginRow">
+                                        <Border Classes="plugin">
+                                            <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12">
+                                                <StackPanel Spacing="3">
+                                                    <TextBlock Classes="name">
+                                                        <Run Text="{Binding Name}"/>
+                                                        <Run Text="{Binding Version}" FontWeight="Normal" FontSize="11"/>
+                                                    </TextBlock>
+                                                    <TextBlock Classes="muted" Text="{Binding IdBeneath}"
+                                                               IsVisible="{Binding IdBeneath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                    <TextBlock Text="{Binding By}"/>
+                                                    <TextBlock Classes="muted" Text="{Binding Claim}"
+                                                               IsVisible="{Binding Claim, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                    <TextBlock Classes="muted" Text="{Binding Description}" MaxLines="3"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Classes="muted" Text="{Binding Downloads}"/>
+                                                    <TextBlock Text="{Binding Fit}" Classes.failed="{Binding Unfit}"/>
+                                                    <TextBlock Classes="warning" Text="{Binding Warning}"
+                                                               IsVisible="{Binding Warning, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="1" Classes="actions" MinWidth="90">
+                                                    <Button Classes="cmm-primary" Content="{Binding ActionLabel}" IsVisible="{Binding CanInstall}"
+                                                            Command="{Binding $parent[ItemsControl].((vm:PluginsViewModel)DataContext).InstallFoundCommand}"
+                                                            CommandParameter="{Binding}"/>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Button Classes="cmm-outline" Content="Load more" HorizontalAlignment="Center"
+                                    Command="{Binding LoadMoreCommand}" IsVisible="{Binding HasMore}" Margin="0,4,0,8"/>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+    </DockPanel>
+</Window>

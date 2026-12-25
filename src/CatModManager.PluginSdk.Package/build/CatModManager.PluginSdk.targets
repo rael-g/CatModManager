@@ -1,0 +1,34 @@
+<Project>
+  <PropertyGroup>
+    <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
+    <CmmSharedLibrariesFile Condition="'$(CmmSharedLibrariesFile)' == ''">$(MSBuildThisFileDirectory)CatModManager.PluginSdk.SharedLibraries.txt</CmmSharedLibrariesFile>
+    <CmmTasks Condition="'$(CmmTasks)' == ''">$(MSBuildThisFileDirectory)../tasks/net10.0/CatModManager.PluginSdk.Build.dll</CmmTasks>
+    <Title Condition="'$(Title)' == ''">$(AssemblyTitle)</Title>
+    <AssemblyTitle Condition="'$(AssemblyTitle)' == ''">$(Title)</AssemblyTitle>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);CmmAddPluginFiles</TargetsForTfmSpecificContentInPackage>
+  </PropertyGroup>
+
+  <UsingTask TaskName="CatModManager.PluginSdk.Build.CmmPluginFiles" AssemblyFile="$(CmmTasks)" />
+  <UsingTask TaskName="CatModManager.PluginSdk.Build.CmmDependOnSdk" AssemblyFile="$(CmmTasks)" />
+
+  <Target Name="CmmAddPluginFiles" DependsOnTargets="ResolveReferences;$(CmmBeforePluginFiles)">
+    <CmmPluginFiles Assembly="@(IntermediateAssembly->'%(FullPath)')" PackageId="$(PackageId)" AssemblyName="$(AssemblyName)"
+                    Version="$(PackageVersion)" Authors="$(Authors)" Description="$(Description)"
+                    SharedLibrariesFile="$(CmmSharedLibrariesFile)"
+                    Files="@(ReferenceCopyLocalPaths)" References="@(ResolvedCompileFileDefinitions)">
+      <Output TaskParameter="Own" ItemName="_CmmOwnFile" />
+    </CmmPluginFiles>
+    <ItemGroup>
+      <TfmSpecificPackageFile Include="@(IntermediateAssembly->'%(FullPath)');$(ProjectDepsFilePath)" PackagePath="plugin" />
+      <TfmSpecificPackageFile Include="@(_CmmOwnFile)" Condition="'%(_CmmOwnFile.DestinationSubDirectory)' == ''"
+                              PackagePath="plugin" />
+      <TfmSpecificPackageFile Include="@(_CmmOwnFile)" Condition="'%(_CmmOwnFile.DestinationSubDirectory)' != ''"
+                              PackagePath="plugin\%(_CmmOwnFile.DestinationSubDirectory)" />
+    </ItemGroup>
+  </Target>
+
+  <Target Name="CmmDependOnTheSdkAlone" AfterTargets="Pack" Condition="'$(IsPackable)' != 'false'">
+    <CmmDependOnSdk Packages="@(NuGetPackOutput)" SharedLibrariesFile="$(CmmSharedLibrariesFile)"
+                    TargetFramework="$(TargetFramework)" />
+  </Target>
+</Project>

@@ -1,0 +1,15 @@
+<Project>
+  <PropertyGroup>
+    <CmmSdkProject>$(MSBuildThisFileDirectory)../CatModManager.PluginSdk.Package/CatModManager.PluginSdk.Package.csproj</CmmSdkProject>
+    <CmmSharedLibrariesFile>$(MSBuildThisFileDirectory)../CatModManager.PluginSdk.Package/obj/CatModManager.PluginSdk.SharedLibraries.txt</CmmSharedLibrariesFile>
+    <CmmTasks>$(MSBuildThisFileDirectory)../CatModManager.PluginSdk.Build/bin/$(Configuration)/net10.0/CatModManager.PluginSdk.Build.dll</CmmTasks>
+    <CmmBeforePluginFiles>CmmWriteSharedLibraries</CmmBeforePluginFiles>
+  </PropertyGroup>
+
+  <Import Project="$(MSBuildThisFileDirectory)../CatModManager.PluginSdk.Package/build/CatModManager.PluginSdk.targets" />
+
+  <Target Name="CmmWriteSharedLibraries">
+    <MSBuild Projects="$(CmmSdkProject)" Targets="Build" Condition="'$(NoBuild)' != 'true'" />
+    <MSBuild Projects="$(CmmSdkProject)" Targets="WriteSharedLibraries" />
+  </Target>
+</Project>

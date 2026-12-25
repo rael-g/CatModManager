@@ -1,0 +1,7 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:SamplePlugin"
+             x:Class="SamplePlugin.SampleView"
+             x:DataType="local:SampleViewModel">
+  <TextBlock Margin="12" Text="{Binding Selected}" />
+</UserControl>

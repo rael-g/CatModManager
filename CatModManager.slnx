@@ -3,6 +3,8 @@
     <Project Path="src/CatModManager.Capabilities/CatModManager.Capabilities.csproj" />
     <Project Path="src/CatModManager.Core/CatModManager.Core.csproj" />
     <Project Path="src/CatModManager.PluginSdk/CatModManager.PluginSdk.csproj" />
+    <Project Path="src/CatModManager.PluginSdk.Build/CatModManager.PluginSdk.Build.csproj" />
+    <Project Path="src/CatModManager.PluginSdk.Package/CatModManager.PluginSdk.Package.csproj" />
     <Project Path="src/CatModManager.Theme/CatModManager.Theme.csproj" />
     <Project Path="src/CatModManager.Ui/CatModManager.Ui.csproj" />
     <Project Path="src/CatModManager.VirtualFileSystem/CatModManager.VirtualFileSystem.csproj" />
@@ -15,7 +17,17 @@
     <Project Path="src/plugins/CmmPlugin.REEngine/CmmPlugin.REEngine.csproj" />
     <Project Path="src/plugins/CmmPlugin.SaveManager/CmmPlugin.SaveManager.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/CatModManager.ApiCheck/CatModManager.ApiCheck.csproj" />
+  </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CatModManager.Tests/CatModManager.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/Plugins/">
+    <Project Path="tests/Plugins/Libraries/Greeting1/Greeting1.csproj" />
+    <Project Path="tests/Plugins/Libraries/Greeting2/Greeting2.csproj" />
+    <Project Path="tests/Plugins/NativePlugin/NativePlugin.csproj" />
+    <Project Path="tests/Plugins/NewerPlugin/NewerPlugin.csproj" />
+    <Project Path="tests/Plugins/OlderPlugin/OlderPlugin.csproj" />
   </Folder>
 </Solution>

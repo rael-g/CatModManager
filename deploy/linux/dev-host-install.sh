@@ -46,18 +46,17 @@ dotnet publish "$REPO_ROOT/src/CatModManager.Ui/CatModManager.Ui.csproj" \
     -p:PublishSingleFile=false \
     -o "$PUBLISH_DIR/app"
 
-# `dotnet publish` doesn't include the plugins/ folder each plugin project's
-# own CopyToAppPlugins target populates — that only fires for the normal
-# Build output dir (bin/Release/net10.0/plugins), not the publish -o dir.
-# Copy it over by hand so the published app isn't plugin-less.
-BUILD_PLUGINS_DIR="$REPO_ROOT/src/CatModManager.Ui/bin/Release/net10.0/plugins"
-if [ -d "$BUILD_PLUGINS_DIR" ]; then
-    echo "== Copying plugins into the published build =="
-    # Delete first: "cp -r source dest" with dest already existing copies INTO
-    # it, so re-running the script used to create app/plugins/plugins/plugins/...
-    rm -rf "$PUBLISH_DIR/app/plugins"
-    cp -r "$BUILD_PLUGINS_DIR" "$PUBLISH_DIR/app/plugins"
-fi
+# A publish carries no plugin. This build from source gets the ones built with it, as plugins in
+# development, listed in the file a build writes next to the application.
+DEV_PLUGINS_DIR="$PUBLISH_DIR/dev-plugins"
+rm -rf "$DEV_PLUGINS_DIR"
+mkdir -p "$DEV_PLUGINS_DIR"
+: > "$PUBLISH_DIR/app/dev-plugins.txt"
+for project in "$REPO_ROOT"/src/plugins/*/; do
+    name="$(basename "$project")"
+    cp -r "$project/bin/Release/net10.0" "$DEV_PLUGINS_DIR/$name"
+    echo "$DEV_PLUGINS_DIR/$name" >> "$PUBLISH_DIR/app/dev-plugins.txt"
+done
 
 # ── Application menu entry ──────────────────────────────────────────────────
 # Without this the app only opens by full path from a terminal. The entry and

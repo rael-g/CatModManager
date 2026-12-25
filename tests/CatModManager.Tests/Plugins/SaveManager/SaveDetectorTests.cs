@@ -42,7 +42,7 @@ SaveFolderPattern = ""C:\\Saves\\Test""
 ");
 
         var detector = NewDetector();
-        detector.Load(_tempDir);
+        detector.Load([defsDir]);
 
         Assert.True(detector.Count >= 1);
         var def = detector.Detect(Path.Combine("Games", "game.exe"));
@@ -75,7 +75,7 @@ SaveFolderPattern = ""%APPDATA%\\Misplaced""
 ");
 
         var detector = NewDetector();
-        detector.Load(_tempDir);
+        detector.Load([defsDir]);
 
         var def = detector.Detect(Path.Combine("Games", "game.exe"));
         Assert.NotNull(def);
@@ -91,7 +91,7 @@ SaveFolderPattern = ""%APPDATA%\\Misplaced""
     public void Load_DetectsSaveManagedGames_FromTheShippedDefinitions()
     {
         var detector = NewDetector();
-        detector.Load(_tempDir);   // _tempDir has no definitions; this loads the bundled ones
+        detector.Load([Path.Combine(AppContext.BaseDirectory, "game_definitions")]);
 
         Assert.True(detector.Count > 0,
             "No shipped game definition exposes a SaveFolderPattern — check that the key sits " +
