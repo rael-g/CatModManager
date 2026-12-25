@@ -15,10 +15,10 @@ public class PluginStartPlanTests
     private static PluginStartPlan Plan(
         PluginRecord[] records, Dictionary<string, string>? mounted = null, bool somethingMounted = false,
         Dictionary<string, string>? loading = null, DevelopmentPlugin[]? development = null,
-        bool noPlugins = false, string[]? missing = null) =>
+        bool noPlugins = false, string[]? missing = null, string[]? copies = null) =>
         PluginStartPlan.Of(new StartFacts(
             records, somethingMounted || mounted != null, mounted, loading ?? [], development ?? [],
-            (_, version) => missing?.Contains(version) != true, noPlugins));
+            (_, version) => missing?.Contains(version) != true, noPlugins, copies ?? []));
 
     private static PluginStartPlan Plan(PluginRecord record) => Plan([record]);
 
@@ -47,6 +47,16 @@ public class PluginStartPlanTests
         Assert.Equal(("2.0.0", null), Only(plan));
         Assert.Equal([typeof(PruneVersions), typeof(CopyPluginData)], Changes(plan));
         Assert.Equal(["2.0.0", "1.0.0"], ((PruneVersions)plan.Changes[0]).Keep);
+    }
+
+    [Fact]
+    public void OnlyACopyOfAnUpdateUnderWayOrAPutBackIsKept()
+    {
+        Assert.Contains(new DropPluginCopy("A"), Plan([Proven], copies: ["A"]).Changes);
+        Assert.Contains(new DropPluginCopy("Gone"), Plan([], copies: ["Gone"]).Changes);
+        Assert.DoesNotContain(new DropPluginCopy("A"), Plan([Updating], copies: ["A"]).Changes);
+        Assert.DoesNotContain(new DropPluginCopy("A"), Plan([Proven with { PutBack = true }], copies: ["A"]).Changes);
+        Assert.Empty(Plan([], somethingMounted: true, copies: ["Gone"]).Changes);
     }
 
     [Fact]

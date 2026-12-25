@@ -182,6 +182,14 @@ public sealed class PluginStore
     /// <summary>Whether an update of the plugin would go without a copy of its data folder.</summary>
     public bool DataTooLargeToCopy(string id) => Folders.Size(_paths.Data(id)) > MostDataToCopy;
 
+    /// <summary>The ids there is a copy of data for.</summary>
+    internal IReadOnlyCollection<string> Copies()
+    {
+        var folders = Directory.Exists(_paths.Copies) ? Directory.GetDirectories(_paths.Copies) : [];
+        return folders.Select(folder => Path.GetFileName(folder)!).Union(Records.CopiedIds(), StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     /// <summary>Deletes what an installation cut short left behind.</summary>
     internal void Sweep()
     {

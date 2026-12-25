@@ -52,7 +52,8 @@ public sealed class PluginSession(PluginStore store, ILogService log)
             options.MayChange ? store.Records.Loading() : new Dictionary<string, string>(),
             _development,
             (id, version) => PluginFolder.MainAssembly(store.FolderOf(id, version), id) != null,
-            options.NoPlugins));
+            options.NoPlugins,
+            options.MayChange ? store.Copies() : []));
 
         var unprepared = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (options.MayChange)
@@ -60,7 +61,7 @@ public sealed class PluginSession(PluginStore store, ILogService log)
             foreach (var change in plan.Changes)
             {
                 if (unprepared.ContainsKey(change.Id)) continue;
-                if (Attempt($"prepare {change.Id}", () => Apply(change)) is { } failure)
+                if (Attempt($"prepare {change.Id}", () => Apply(change)) is { } failure && change is not DropPluginCopy)
                     unprepared[change.Id] = failure;
             }
         }
@@ -90,6 +91,7 @@ public sealed class PluginSession(PluginStore store, ILogService log)
             case RemovePlugin r: store.Remove(r.Record); break;
             case PruneVersions p: store.Prune(p.Id, p.Keep); break;
             case CopyPluginData c: store.CopyData(c.Id); break;
+            case DropPluginCopy d: store.DropCopy(d.Id); break;
         }
     }
 

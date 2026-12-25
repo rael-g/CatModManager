@@ -130,6 +130,8 @@ internal sealed class PluginRecords(AppDatabase database)
             """, ("@id", id));
     });
 
+    public IEnumerable<string> CopiedIds() => Pairs("SELECT plugin_id, '' FROM plugin_data_copies").Keys;
+
     public void DropProfileDataCopy(string id) =>
         Execute("DELETE FROM plugin_data_copies WHERE plugin_id = @id", ("@id", id));
 

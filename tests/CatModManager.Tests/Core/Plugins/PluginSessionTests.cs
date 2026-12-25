@@ -298,6 +298,30 @@ public sealed class PluginSessionTests : IDisposable
     }
 
     [Fact]
+    public void ACopyNothingNeedsAnyMoreIsDeletedWhenNothingIsMounted()
+    {
+        InstalledAndRunOnce();
+        Install("2.0.0");
+        _armed = step =>
+        {
+            if (step == "recorded as loaded") throw new Killed();
+        };
+        Assert.Throws<Killed>(() => Restart());
+        _armed = null;
+        Execute("INSERT INTO mounts (mount_point, started_at) VALUES ('/game', '2026-01-01')");
+
+        Restart();
+
+        Assert.True(Directory.Exists(InData("plugin-copies", Id)));
+
+        Execute("DELETE FROM mounts");
+        Restart();
+
+        Assert.False(Directory.Exists(InData("plugin-copies", Id)));
+        Assert.Equal(0L, Scalar("SELECT COUNT(*) FROM plugin_data_copies"));
+    }
+
+    [Fact]
     public void KilledWhileInstallingThereIsThePluginWholeOrNotAtAll() => KillingAtEveryStep(
         _ => { },
         world =>

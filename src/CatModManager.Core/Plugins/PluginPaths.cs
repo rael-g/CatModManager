@@ -17,5 +17,7 @@ internal sealed record PluginPaths(string DataRoot)
 
     public string Settings(string id) => Path.Combine(DataRoot, "settings", id + ".json");
 
-    public string Copy(string id) => Path.Combine(DataRoot, "plugin-copies", id);
+    public string Copies => Path.Combine(DataRoot, "plugin-copies");
+
+    public string Copy(string id) => Path.Combine(Copies, id);
 }

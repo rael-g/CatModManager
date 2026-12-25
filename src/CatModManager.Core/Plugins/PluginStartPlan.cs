@@ -24,6 +24,7 @@ public enum PluginSkip
 /// <param name="Mounted">The plugins loaded when what stands was mounted, or null when not known.</param>
 /// <param name="Loading">What was being loaded when CMM last died, by id: a version, or a stamp.</param>
 /// <param name="HasFiles">Whether the folder of a version of a plugin holds it.</param>
+/// <param name="Copies">The ids there is a copy of data for, whole or not.</param>
 public sealed record StartFacts(
     IReadOnlyList<PluginRecord> Records,
     bool SomethingMounted,
@@ -31,7 +32,8 @@ public sealed record StartFacts(
     IReadOnlyDictionary<string, string> Loading,
     IReadOnlyList<DevelopmentPlugin> Development,
     Func<string, string, bool> HasFiles,
-    bool NoPlugins);
+    bool NoPlugins,
+    IReadOnlyCollection<string> Copies);
 
 public abstract record PluginChange(string Id);
 
@@ -45,6 +47,9 @@ public sealed record RemovePlugin(PluginRecord Record) : PluginChange(Record.Id)
 public sealed record PruneVersions(string Id, IReadOnlyList<string> Keep) : PluginChange(Id);
 
 public sealed record CopyPluginData(string Id) : PluginChange(Id);
+
+/// <summary>Deletes a copy of data that no update nor put back is going to read.</summary>
+public sealed record DropPluginCopy(string Id) : PluginChange(Id);
 
 /// <summary>Whether one plugin loads, and which version.</summary>
 /// <param name="Version">The version to load, or the one that is skipped.</param>
@@ -83,6 +88,10 @@ public sealed record PluginStartPlan(IReadOnlyList<PluginChange> Changes, IReadO
 
         if (!facts.SomethingMounted)
         {
+            foreach (var id in facts.Copies)
+                if (!records.TryGetValue(id, out var owner) || !(owner.IsUpdating || owner.PutBack))
+                    changes.Add(new DropPluginCopy(id));
+
             foreach (var record in records.Values.OrderBy(r => r.Id, StringComparer.OrdinalIgnoreCase).ToList())
             {
                 if (record.Removal != PluginRemoval.None)
