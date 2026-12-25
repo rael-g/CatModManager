@@ -103,6 +103,12 @@ Before anything is created the window shows: mods the game has, to download and 
 unticked; mount points to create, and those whose folder the user must choose; missing plugins; overrides;
 and what the recipe asks for that CMM does not do. Executables and libraries among the overrides are named
 and need a confirmation of their own. Data of a missing plugin is stored, and is there when it appears.
+While Import cannot be clicked, a line above it says everything that is missing for it.
+
+Until its profile is whole an import can be undone, and one that fails or is killed before that is: its profile,
+its capture folders and the mount points it added are gone, and the game is as it was. A mount point another
+profile or mod came to use stays. Once the profile is whole the window never imports a second time, whatever
+fails after it.
 
 Each mod takes the first of these that applies:
 
