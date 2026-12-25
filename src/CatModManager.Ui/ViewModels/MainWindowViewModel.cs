@@ -296,6 +296,13 @@ public partial class MainWindowViewModel : ObservableObject
         };
         _sessionState.HoldSavesAction = Library.HoldSaves;
 
+        GameConfig.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName != nameof(GameConfigViewModel.ResolvedGameDefinedMountPoints)) return;
+            RefreshModMountPointDisplayNames();
+            _sessionState.NotifyModsChanged();
+        };
+
         _sessionState.ReadMountPoints  = () => GameConfig.EffectiveMountPoints
             .Select(mp => new MountPoint(mp.Id, mp.Name, mp.Path)).ToList();
         _sessionState.ReadIsMounted       = () => Vfs.IsVfsMounted;

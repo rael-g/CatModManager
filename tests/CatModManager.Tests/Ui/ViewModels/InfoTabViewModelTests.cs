@@ -43,15 +43,38 @@ public class InfoTabViewModelTests
     [Fact]
     public void PinningAndMovingTheModAreSeenAsTheyHappen()
     {
+        _state.MountPoints.Returns([new MountPoint("data", "Data", "Data"), new MountPoint("root", "Root", "")]);
         var mod = Inspect("SkyUI");
         _changed.Clear();
 
         mod.IsPinned = true;
-        mod.MountPointDisplayName = "Root";
+        mod.MountPointId = "root";
 
         Assert.True(_tab.IsPinned);
         Assert.Equal("Root", _tab.MountPointName);
         Assert.Equal([nameof(InfoTabViewModel.IsPinned), nameof(InfoTabViewModel.MountPointName)], _changed);
+    }
+
+    [Theory]
+    [InlineData(null, "Game folder")]
+    [InlineData("data", "Data")]
+    [InlineData("DATA", "Data")]
+    [InlineData("gone", "gone")]
+    public void TheMountPointIsTheOneTheModGoesTo(string? id, string expected)
+    {
+        _state.MountPoints.Returns([new MountPoint("root", "Game folder", ""), new MountPoint("data", "Data", "Data")]);
+
+        Inspect("SkyUI").MountPointId = id;
+
+        Assert.Equal(expected, _tab.MountPointName);
+    }
+
+    [Fact]
+    public void WithoutAModThereIsNoMountPoint()
+    {
+        _state.MountPoints.Returns([new MountPoint("data", "Data", "Data")]);
+
+        Assert.Null(_tab.MountPointName);
     }
 
     [Fact]
