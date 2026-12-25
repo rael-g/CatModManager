@@ -29,6 +29,7 @@ public sealed class PluginSession(PluginStore store, ILogService log)
     private readonly Dictionary<string, SkippedPlugin> _skipped = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, string> _missingFromMount = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<DevelopmentPlugin> _development = [];
+    private bool _mountedUnrecorded;
 
     public IReadOnlyCollection<SessionPlugin> Loaded => _loaded.Values;
 
@@ -74,12 +75,20 @@ public sealed class PluginSession(PluginStore store, ILogService log)
             else Load(plugin, options.MayChange, load);
         }
 
-        if (mounted && options.MayChange && store.Records.MountedPlugins() is { } then)
+        if (mounted) NoteWhatUnmountingGoesWithout();
+    }
+
+    private void NoteWhatUnmountingGoesWithout()
+    {
+        if (store.Records.MountedPlugins() is not { } then)
         {
-            foreach (var (id, version) in then)
-                if (!_loaded.ContainsKey(id))
-                    _missingFromMount[id] = _skipped.TryGetValue(id, out var skipped) ? skipped.Reason : "Not loaded";
+            _mountedUnrecorded = _loaded.Count == 0;
+            return;
         }
+
+        foreach (var (id, version) in then)
+            if (!_loaded.ContainsKey(id))
+                _missingFromMount[id] = _skipped.TryGetValue(id, out var skipped) ? skipped.Reason : "Not loaded";
     }
 
     private void Apply(PluginChange change)
@@ -215,13 +224,16 @@ public sealed class PluginSession(PluginStore store, ILogService log)
     public void RecordMounted()
     {
         _missingFromMount.Clear();
+        _mountedUnrecorded = false;
         store.Records.RecordMountedPlugins(
             _loaded.Values.Where(p => !p.Development).ToDictionary(p => p.Id, p => p.Version));
     }
 
     /// <summary>What to say before unmounting, or null when no plugin of the mount is missing.</summary>
     public string? UnmountingGoesWithout() =>
-        _missingFromMount.Count == 0
+        _mountedUnrecorded
+            ? "Plugins may have been there when it was mounted, and none is loaded. Unmounting goes without them."
+            : _missingFromMount.Count == 0
             ? null
             : "Unmounting goes without these plugins, which were there when it was mounted:\n"
               + string.Join('\n', _missingFromMount.OrderBy(p => p.Key).Select(p => $"{p.Key}: {p.Value}"));

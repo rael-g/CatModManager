@@ -322,6 +322,32 @@ public sealed class PluginSessionTests : IDisposable
     }
 
     [Fact]
+    public void WhatWasMountedWithNoRecordOfPluginsIsUnmountedWithAWarningWhileNoneIsLoaded()
+    {
+        Execute("INSERT INTO mounts (mount_point, started_at) VALUES ('/game', '2026-01-01')");
+
+        Start();
+
+        Assert.Contains("goes without them", _session.UnmountingGoesWithout());
+
+        _session.RecordMounted();
+
+        Assert.Null(_session.UnmountingGoesWithout());
+    }
+
+    [Fact]
+    public void ThereIsNoSuchWarningWithAPluginLoaded()
+    {
+        Install("1.0.0");
+        Execute("INSERT INTO mounts (mount_point, started_at) VALUES ('/game', '2026-01-01')");
+
+        Restart();
+
+        Assert.Single(_session.Loaded);
+        Assert.Null(_session.UnmountingGoesWithout());
+    }
+
+    [Fact]
     public void KilledWhileInstallingThereIsThePluginWholeOrNotAtAll() => KillingAtEveryStep(
         _ => { },
         world =>
