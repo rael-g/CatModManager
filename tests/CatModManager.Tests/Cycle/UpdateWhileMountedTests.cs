@@ -31,6 +31,7 @@ public sealed class UpdateWhileMountedTests : IDisposable
     public async Task OnlyWhatTheGameWroteIsReported(SameNameAnswer answer)
     {
         var (rig, app) = await StartMountedAsync();
+        FileClock.PastEverythingIn(rig.Data);
         File.WriteAllText(Path.Combine(rig.Data, "played.esp"), "written by the game");
         var mod = app.Library.AllMods.Single();
 

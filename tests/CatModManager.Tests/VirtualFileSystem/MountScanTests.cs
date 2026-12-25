@@ -54,7 +54,7 @@ public class MountScanTests : IDisposable
     public void WhatWasThereBeforeTheMountIsNotWhatAppearedDuringIt()
     {
         Write("game.esm", "shipped with the game");
-        var mountStart = ClockPastEverythingHere();
+        var mountStart = FileClock.PastEverythingIn(_dir);
 
         Write("d3d11.log", "chatter");
         Write(Path.Combine("enbcache", "cache_0f2a.bin"), "cache");
@@ -130,25 +130,6 @@ public class MountScanTests : IDisposable
         Assert.Equal("and 2 more director(ies)", lines[^1]);
     }
 
-
-    /// <summary>
-    /// A mount instant the files written so far are strictly older than.
-    ///
-    /// Inode timestamps come from a clock that ticks, and everything written inside one tick carries
-    /// the same stamp. The scan counts a tie as having appeared — a file it cannot place is one it
-    /// reports rather than one it hides — so a test about telling before from after has to step over
-    /// the tick where there is no before and after.
-    /// </summary>
-    private DateTime ClockPastEverythingHere()
-    {
-        var newest = Directory.EnumerateFiles(_dir, "*", SearchOption.AllDirectories)
-                              .Select(FileFacts.ChangedAtUtc)
-                              .Max() ?? DateTime.MinValue;
-
-        DateTime now;
-        while ((now = FileFacts.ClockOf(_dir)) <= newest) System.Threading.Thread.Sleep(1);
-        return now;
-    }
 
     private void Write(string relPath, string content)
     {

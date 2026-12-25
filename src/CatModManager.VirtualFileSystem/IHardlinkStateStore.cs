@@ -143,7 +143,8 @@ public readonly record struct MountOwner(long GameId, string ProfileName, long P
 /// determined, or when the row predates the column — unmount then falls back to trusting the path.
 /// </param>
 /// <param name="ChangedAt">
-/// When that file last changed, per <see cref="FileFacts.ChangedAtUtc"/>, read at deploy time. The
+/// When that file last changed, per <see cref="FileFacts.ChangedAtUtc"/>, read once the mount had
+/// deployed everything. The
 /// identity survives a write that truncates the file in place; this does not. Null is "cannot tell",
 /// and nothing is concluded from it.
 /// </param>

@@ -90,6 +90,7 @@ public class HardlinkDriver : IFileSystemDriver
         _mountPoint = mountPoint;
         _reportedCopyFallback = false;
         var entries = new List<HardlinkStateEntry>();
+        var untouchedElsewhere = UntouchedElsewhere();
 
         // Before the first link, not after the last: a file deployed early in a long mount would
         // otherwise look older than the mount that deployed it.
@@ -98,11 +99,13 @@ public class HardlinkDriver : IFileSystemDriver
         try
         {
             WalkAndLink(this, fileSystem, "", mountPoint, entries, new HashSet<string>(PathComparer));
-            _store.Save(mountPoint, entries);
+
+            // After the last link: each one moves the change time of every name its file has.
+            _store.Save(mountPoint, entries.Select(AsItIsNow).ToList());
         }
         catch (Exception ex)
         {
-            var stranded = Rollback(entries);
+            var stranded = Rollback(entries).Select(AsItIsNow).ToList();
 
             if (stranded.Count > 0)
                 try { _store.Save(mountPoint, stranded); } catch { /* nothing better to try */ }
@@ -115,6 +118,10 @@ public class HardlinkDriver : IFileSystemDriver
                     $"Run CMM as administrator or move the game outside of Program Files. ({ex.Message})", ex);
 
             throw;
+        }
+        finally
+        {
+            Restamp(untouchedElsewhere);
         }
 
         _isMounted = true;
@@ -200,6 +207,14 @@ public class HardlinkDriver : IFileSystemDriver
 
         var replaced = new HashSet<string>(PathComparer);
 
+        // Read before the first removal: taking out one name moves the change time of the others.
+        var edited = entries.Where(WasEditedInPlace).ToHashSet();
+        foreach (var e in entries)
+            if (edited.Contains(e) && !_edited.Contains(e.RelPath))
+                _edited.Add(e.RelPath);
+
+        var untouchedElsewhere = sweepingEverySession ? [] : UntouchedElsewhere();
+
         foreach (var e in entries)
         {
             try
@@ -210,8 +225,6 @@ public class HardlinkDriver : IFileSystemDriver
                     replaced.Add(e.DestPath);
                     continue;
                 }
-
-                if (WasEditedInPlace(e)) _edited.Add(e.RelPath);
 
                 // Delete straight out: File.Delete is silent about a file that is already gone, and
                 // probing first doubles the syscalls for every entry. It is not silent about a
@@ -235,6 +248,8 @@ public class HardlinkDriver : IFileSystemDriver
             CollectAncestors(e.DestPath, dirsToCheck);
             if (e.BackupPath != null) CollectAncestors(e.BackupPath, dirsToCheck);
         }
+
+        Restamp(untouchedElsewhere);
 
         _revertedMountPoint = _mountPoint;
         foreach (var e in entries)
@@ -261,10 +276,40 @@ public class HardlinkDriver : IFileSystemDriver
             return;
         }
 
-        if (_mountPoint != null) _store.Replace(_mountPoint, failed);
+        if (_mountPoint != null)
+            _store.Replace(_mountPoint, failed.Select(e => edited.Contains(e) ? e : AsItIsNow(e)).ToList());
 
         throw new UnrevertedFilesException(_mountPoint ?? "", entries.Count, reasons);
     }
+
+    private static HardlinkStateEntry AsItIsNow(HardlinkStateEntry e) =>
+        e with { ChangedAt = FileFacts.ChangedAtUtc(e.DestPath) };
+
+    /// <summary>The links of other mount points that are still as they were recorded.</summary>
+    private List<HardlinkStateEntry> UntouchedElsewhere() =>
+        _store.StartedMounts()
+            .Where(other => !PathComparer.Equals(other, _mountPoint))
+            .SelectMany(_store.Load)
+            .Where(e => e.ChangedAt != null && IsStillDeployed(e) && !WasEditedInPlace(e))
+            .ToList();
+
+    /// <summary>Takes links this driver may have moved the change time of as they stand now.</summary>
+    private void Restamp(IReadOnlyList<HardlinkStateEntry> links)
+    {
+        var changed = new Dictionary<string, DateTime>(PathComparer);
+        foreach (var e in links)
+            if (IsStillDeployed(e) && FileFacts.ChangedAtUtc(e.DestPath) is { } at && at != e.ChangedAt)
+                changed[e.DestPath] = at;
+
+        if (changed.Count == 0) return;
+
+        // All this costs is a report at their unmount, which must not stop this mount or unmount.
+        try { _store.Restamp(changed); }
+        catch (Exception ex) { _log?.Invoke($"[VFS] Could not record the state of other mount points: {ex.Message}"); }
+    }
+
+    private bool IsStillDeployed(HardlinkStateEntry e) =>
+        e.Identity != null && Identify(e.DestPath) == e.Identity;
 
     private static void CollectAncestors(string path, HashSet<string> into)
     {
@@ -302,13 +347,11 @@ public class HardlinkDriver : IFileSystemDriver
     /// in-place edit is the mod's own file and the link comes out as always, because the edit is
     /// already in the mod folder and taking the link out cannot remove it.
     ///
-    /// Only the change time can see this, and only where the platform moves it: on Linux ctime,
-    /// which no program can set. Windows has no equivalent to ask for, so there this answers false.
+    /// Only the change time can see this, so where either side of it is unknown this answers false.
     /// </summary>
     private bool WasEditedInPlace(HardlinkStateEntry e)
     {
-        if (e.Identity == null || e.ChangedAt == null) return false;
-        if (Identify(e.DestPath) is not { } now || now != e.Identity) return false;
+        if (e.ChangedAt == null || !IsStillDeployed(e)) return false;
 
         return FileFacts.ChangedAtUtc(e.DestPath) is { } changed && changed != e.ChangedAt;
     }
@@ -406,8 +449,7 @@ public class HardlinkDriver : IFileSystemDriver
             {
                 if (driver.IsSameFile(destPath, physPath))
                 {
-                    entries.Add(new HardlinkStateEntry(
-                        rel, destPath, null, driver.Identify(destPath), FileFacts.ChangedAtUtc(destPath)));
+                    entries.Add(new HardlinkStateEntry(rel, destPath, null, driver.Identify(destPath)));
                     continue;
                 }
 
@@ -457,11 +499,7 @@ public class HardlinkDriver : IFileSystemDriver
 
             driver.DeployFile(physPath, destPath, rel);
 
-            entries[^1] = entries[^1] with
-            {
-                Identity  = driver.Identify(destPath),
-                ChangedAt = FileFacts.ChangedAtUtc(destPath),
-            };
+            entries[^1] = entries[^1] with { Identity = driver.Identify(destPath) };
         }
     }
 
@@ -623,7 +661,12 @@ public class HardlinkDriver : IFileSystemDriver
     /// </summary>
     private static void TryClearHidden(string path)
     {
-        try { File.SetAttributes(path, File.GetAttributes(path) & ~FileAttributes.Hidden); }
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            if (attributes.HasFlag(FileAttributes.Hidden))
+                File.SetAttributes(path, attributes & ~FileAttributes.Hidden);
+        }
         catch { }
     }
 
