@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Version>1.0.0</Version>
+    <Authors>A plugin author</Authors>
+    <Description>Adds a tab to the inspector that says which mod is selected.</Description>
+    <AssemblyTitle>Sample Plugin</AssemblyTitle>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CatModManager.PluginSdk" Version="0.*" />
+  </ItemGroup>
+
+</Project>
