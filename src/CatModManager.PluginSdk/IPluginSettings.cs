@@ -2,7 +2,7 @@ namespace CatModManager.PluginSdk;
 
 /// <summary>
 /// The plugin's own preferences, kept by CMM and private to the plugin that was handed them.
-/// Values are stored as JSON, so <typeparamref name="T"/> must survive a round trip through
+/// Values are stored as JSON, so a value must survive a round trip through
 /// <c>System.Text.Json</c>.
 /// </summary>
 [ImplementedBy(ImplementedBy.Cmm)]

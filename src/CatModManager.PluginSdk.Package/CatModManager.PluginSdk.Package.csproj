@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <PackageId>CatModManager.PluginSdk</PackageId>
+    <Version>$(PluginSdkVersion)</Version>
+    <Authors>CatModManager</Authors>
+    <Description>The contract, controls and capabilities a Cat Mod Manager plugin is built with, and the rules that pack it.</Description>
+    <PackageTags>catmodmanager;plugin;sdk</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageProjectUrl>https://github.com/rael-g/CatModManager</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/rael-g/CatModManager</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
+    <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddSdkFiles</TargetsForTfmSpecificContentInPackage>
+    <SharedLibrariesFile>$(MSBuildProjectDirectory)/obj/CatModManager.PluginSdk.SharedLibraries.txt</SharedLibrariesFile>
+  </PropertyGroup>
+
+  <!-- What a plugin compiles against. PrivateAssets="none" hands it the XAML compiler and the
+       source generators as well. -->
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="[12.1.2,13.0.0)" PrivateAssets="none" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" PrivateAssets="none" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CatModManager.PluginSdk\CatModManager.PluginSdk.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\CatModManager.Capabilities\CatModManager.Capabilities.csproj" PrivateAssets="all" />
+    <ProjectReference Include="..\CatModManager.Theme\CatModManager.Theme.csproj" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\CatModManager.PluginSdk.Build\CatModManager.PluginSdk.Build.csproj"
+                      ReferenceOutputAssembly="false" OutputItemType="_CmmTasks" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+    <None Include="build\*" Pack="true" PackagePath="build\" />
+  </ItemGroup>
+
+  <!-- Lines of "id version": this package first, then everything it depends on. -->
+  <Target Name="WriteSharedLibraries" DependsOnTargets="ResolvePackageAssets">
+    <ItemGroup>
+      <_SharedAsset Include="@(RuntimeCopyLocalItems);@(NativeCopyLocalItems);@(ResolvedCompileFileDefinitions)" />
+      <_Shared Include="@(_SharedAsset->'%(NuGetPackageId) %(NuGetPackageVersion)')" Condition="'%(NuGetPackageId)' != ''" />
+    </ItemGroup>
+    <RemoveDuplicates Inputs="@(_Shared)">
+      <Output TaskParameter="Filtered" ItemName="_SharedOnce" />
+    </RemoveDuplicates>
+    <WriteLinesToFile File="$(SharedLibrariesFile)" Lines="$(PackageId) $(PackageVersion);@(_SharedOnce)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+  </Target>
+
+  <Target Name="AddSdkFiles" DependsOnTargets="ResolveReferences;WriteSharedLibraries">
+    <ItemGroup>
+      <_SdkAssembly Include="@(ReferenceCopyLocalPaths)"
+                    Condition="'%(ReferenceCopyLocalPaths.ReferenceSourceTarget)' == 'ProjectReference'" />
+      <TfmSpecificPackageFile Include="@(_SdkAssembly);@(_SdkAssembly->'%(RootDir)%(Directory)%(Filename).xml')"
+                              PackagePath="lib\$(TargetFramework)\" />
+      <TfmSpecificPackageFile Include="$(SharedLibrariesFile)" PackagePath="build\" />
+      <TfmSpecificPackageFile Include="@(_CmmTasks)" PackagePath="tasks\$(TargetFramework)\" />
+    </ItemGroup>
+  </Target>
+
+</Project>

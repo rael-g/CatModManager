@@ -136,7 +136,7 @@ public static class CmmControls
         return button;
     }
 
-    /// <inheritdoc cref="ConfirmButton(string, string, Func{Task}, CmmButtonKind)"/>
+    /// <inheritdoc cref="ConfirmButton(string, string, Func{Task}, CmmButtonKind, TimeSpan?)"/>
     public static Button ConfirmButton(string label, string confirmLabel, Action action,
                                        CmmButtonKind kind = CmmButtonKind.Outline,
                                        TimeSpan? guard = null)

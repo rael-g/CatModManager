@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <Version>0.1.0</Version>
+    <PluginSdkVersion>0.1.0</PluginSdkVersion>
 
     <!-- A vulnerability advisory as a warning is a warning among dozens, and two of them reached a
          release that way. NU1901-NU1904 are the audit's four severity levels. -->
