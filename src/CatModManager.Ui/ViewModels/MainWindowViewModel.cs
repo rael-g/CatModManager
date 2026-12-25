@@ -971,7 +971,7 @@ public partial class MainWindowViewModel : ObservableObject
             // The scan still learned which rows are capture folders, and that is written onto rows
             // already in the list: nothing was added or removed, and what each row is changed.
             Library.NotifyChanged();
-            StatusMessage = $"Up to date — {Library.AllMods.Count} mods.";
+            StatusMessage = $"Up to date, {Library.AllMods.Installed().Count()} mods.";
             return;
         }
 

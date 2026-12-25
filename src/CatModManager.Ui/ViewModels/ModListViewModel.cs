@@ -190,7 +190,7 @@ public partial class ModListViewModel : ObservableObject
     /// a mount deploys; the total only says how much is sitting in the folder.
     /// </summary>
     public string ModCountSummary =>
-        $"{AllMods.Count(m => m.IsEnabled && !m.IsOverwrite)} / {AllMods.Count(m => !m.IsOverwrite)} Mods";
+        $"{AllMods.Installed().Count(m => m.IsEnabled)} / {AllMods.Installed().Count()} Mods";
 
     /// <summary>
     /// The master of the ✓ column: true when every listed mod is enabled, false when none is, null
