@@ -79,7 +79,7 @@ public sealed partial class FoundPluginRow(FeedPlugin plugin) : ObservableObject
     public string By => PluginQuestion.Publisher(Plugin.Owners);
     public string Claim => Plugin.Authors.Count > 0 ? $"Says it is by {string.Join(", ", Plugin.Authors)}" : "";
     public string Description => Plugin.Description;
-    public string Downloads => Plugin.Downloads == 1 ? "1 download" : $"{Plugin.Downloads:N0} downloads";
+    public string Downloads => Plugin.Downloads == 1 ? "1 download" : $"{Plugin.Downloads} downloads";
 
     [ObservableProperty] private string _version = plugin.Version;
 
