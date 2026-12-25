@@ -14,10 +14,10 @@ namespace CatModManager.Core.Recipes;
 public sealed class ImportTargets(
     IInstallDataStore installData, PackageHasher packages, IGameSupportService supports)
 {
-    /// <param name="sources">The ids of the download sources installed.</param>
+    /// <param name="sources">The download sources installed.</param>
     /// <param name="plugins">The ids of the plugins installed.</param>
     public async Task<ImportTarget> ReadAsync(Game game, Recipe recipe,
-        IReadOnlyCollection<string> sources, IReadOnlyCollection<string> plugins, CancellationToken ct = default)
+        IReadOnlyList<IDownloadSource> sources, IReadOnlyCollection<string> plugins, CancellationToken ct = default)
     {
         var support = supports.GetSupportById(game.GameSupportId);
 
@@ -33,10 +33,15 @@ public sealed class ImportTargets(
             ExecutablePath = game.GameExecutablePath,
             GameFolder = game.BaseDataPath,
             NexusDomain = support.NexusDomain,
+            ListIsForIt = recipe.Game.NexusDomain is { } domain
+                ? sources.Select(s => s.IsListFor(domain, new ManagedGame(
+                        game.Id, game.DisplayName, false, support.NexusDomain, support.GameId)))
+                    .FirstOrDefault(answer => answer != null)
+                : null,
             MountPoints = MountPointDef.Effective(support.GameDefinedMountPoints, game.UserMountPoints),
             Mods = mods,
             Downloads = await DownloadsAsync(game.DownloadsFolderPath, recipe, ct),
-            Sources = sources,
+            Sources = sources.Select(s => s.Id).ToList(),
             Plugins = plugins,
         };
     }

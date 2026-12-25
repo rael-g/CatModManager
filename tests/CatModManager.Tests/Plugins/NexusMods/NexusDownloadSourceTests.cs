@@ -212,6 +212,8 @@ public class NexusDownloadSourceTests : IDisposable
         _api.SetDomainOverride("generic", "skyrimspecialedition");
 
         Assert.True(_source.IsFor(Sword, new ManagedGame(1, "Mine", IsOpen: false, DefinitionId: "generic")));
+        Assert.True(_source.IsListFor("skyrimspecialedition",
+            new ManagedGame(1, "Mine", IsOpen: false, DefinitionId: "generic")));
     }
 
     [Fact]

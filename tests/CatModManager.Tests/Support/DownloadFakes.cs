@@ -26,6 +26,10 @@ public sealed class FakeSource(string id = "fake") : IDownloadSource
 
     public Func<string, ManagedGame, bool?> For { get; set; } = (_, _) => true;
 
+    public Func<string, ManagedGame, bool?> ListFor { get; set; } = (_, _) => null;
+
+    public bool? IsListFor(string domain, ManagedGame game) => ListFor(domain, game);
+
     public string? Folder { get; set; }
 
     public DownloadRequest? Read(string link)

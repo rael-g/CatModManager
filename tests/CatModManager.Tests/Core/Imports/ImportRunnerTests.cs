@@ -113,7 +113,7 @@ public sealed class ImportRunnerTests : IDisposable
         params RecipeAttachment[] files)
     {
         var target = await new ImportTargets(_installData, new PackageHasher(_database), DownloadFakes.Supports())
-            .ReadAsync((await _games.LoadGameAsync(_game.Id))!, recipe, ["fake"], []);
+            .ReadAsync((await _games.LoadGameAsync(_game.Id))!, recipe, [_source], []);
         var id = await _importer.ImportAsync(new ConfirmedImport(_game.Id, recipe, ImportPlan.For(recipe, target), profile)
         {
             Files = files,

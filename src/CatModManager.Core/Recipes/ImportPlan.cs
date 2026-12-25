@@ -21,6 +21,9 @@ public sealed record ImportTarget
 
     /// <summary>The domain of the game definition on Nexus Mods, or null.</summary>
     public string? NexusDomain { get; init; }
+
+    /// <summary>What a download source says of the domain of the recipe, which counts over the above.</summary>
+    public bool? ListIsForIt { get; init; }
     public IReadOnlyList<MountPointDef> MountPoints { get; init; } = [];
     public IReadOnlyList<GameMod> Mods { get; init; } = [];
 
@@ -169,7 +172,7 @@ public sealed record ImportPlan(
             return string.Equals(game.Definition, definition, StringComparison.OrdinalIgnoreCase);
 
         if (game.Executable.Length == 0)
-            return string.Equals(game.NexusDomain, target.NexusDomain, StringComparison.OrdinalIgnoreCase);
+            return target.ListIsForIt ?? string.Equals(game.NexusDomain, target.NexusDomain, StringComparison.OrdinalIgnoreCase);
 
         var executable = target.ExecutablePath.Replace('\\', '/').Split('/')[^1];
         return string.Equals(game.Executable, executable, StringComparison.OrdinalIgnoreCase);

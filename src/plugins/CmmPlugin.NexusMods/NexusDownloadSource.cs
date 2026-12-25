@@ -58,10 +58,11 @@ internal sealed class NexusDownloadSource : IDownloadSource
         };
     }
 
-    public bool? IsFor(string reference, ManagedGame game)
-    {
-        if (NexusReference.Domain(reference) is not { } domain) return null;
+    public bool? IsFor(string reference, ManagedGame game) =>
+        NexusReference.Domain(reference) is { } domain ? IsListFor(domain, game) : null;
 
+    public bool? IsListFor(string domain, ManagedGame game)
+    {
         var theirs = _api.GetDomainOverride(game.DefinitionId) ?? game.NexusDomain;
         return theirs == null ? null : string.Equals(theirs, domain, StringComparison.OrdinalIgnoreCase);
     }

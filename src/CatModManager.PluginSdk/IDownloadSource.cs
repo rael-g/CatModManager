@@ -21,6 +21,12 @@ public interface IDownloadSource
     /// <summary>Whether the file is for that game, or null when it cannot tell.</summary>
     bool? IsFor(string reference, ManagedGame game);
 
+    /// <summary>
+    /// Whether a list that names only this Nexus Mods style domain is for that game, or null when it
+    /// cannot tell.
+    /// </summary>
+    bool? IsListFor(string domain, ManagedGame game) => null;
+
     /// <summary>Called off the UI thread. Cancelled when the item is.</summary>
     Task<DownloadAnswer> ResolveAsync(DownloadRequest request, CancellationToken cancellation);
 

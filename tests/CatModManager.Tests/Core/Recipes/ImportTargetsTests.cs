@@ -62,7 +62,7 @@ public sealed class ImportTargetsTests : IDisposable
         };
 
         var target = await new ImportTargets(store, new PackageHasher(database), supports)
-            .ReadAsync(game, recipe, ["nexus"], ["bethesda-tools"]);
+            .ReadAsync(game, recipe, [new FakeSource("nexus")], ["bethesda-tools"]);
 
         Assert.Equal(("skyrim", "skyrimdomain"), (target.Definition, target.NexusDomain));
         Assert.Equal(["default", "extra"], target.MountPoints.Select(mp => mp.Id));
@@ -72,5 +72,12 @@ public sealed class ImportTargetsTests : IDisposable
         Assert.Equal((Path.Combine(downloads, "asked.7z"), md5), (download.Path, download.Md5));
         Assert.Equal(["nexus"], target.Sources);
         Assert.Equal(["bethesda-tools"], target.Plugins);
+
+        var picked = new FakeSource { ListFor = (domain, its) => domain == "picked" && its.DefinitionId == "skyrim" };
+        var list = new Recipe { Game = new RecipeGame(null, "", "picked") };
+        var read = await new ImportTargets(store, new PackageHasher(database), supports)
+            .ReadAsync(game, list, [new FakeSource("silent"), picked], []);
+
+        Assert.Empty(ImportPlan.For(list, read).Mods);
     }
 }
