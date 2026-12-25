@@ -41,11 +41,12 @@ search on that exact id. It never offers to install: a recipe comes from a stran
 - The SDK has one version, apart from that of the application.
 - While it is 0.x, another second number breaks and another third number only adds. A plugin made for 0.2.1
   loads in 0.2.1 or later, and not in 0.3. From 1.0 on the first number breaks.
-- Another major version of Avalonia is a break.
+- Another major version of a shared library is a break.
 - `eng/ci.sh` fails on a break without the number that says so, compared with the last published version. Before
   there is one, it compares with a recorded baseline. An interface CMM implements may gain members. One a plugin
   implements only gains members with a default implementation. Each interface is marked as one or the other, and
-  one with no mark fails.
+  one with no mark fails. Publishing the SDK fails unless the recorded baseline is the API being published, so that the
+  next break is measured from it.
 - Packing fails when a plugin uses a shared library in a version later than that of the SDK.
 - The newest version that works in this CMM is installed, which may not be the newest.
 - The loader checks again from the metadata, without running the plugin, for a plugin too old or too new.
