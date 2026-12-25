@@ -32,7 +32,7 @@ public class DispositionApplier : IDispositionApplier
     {
         var decisions = await _memory.LoadAsync(gameId);
 
-        int captured = 0, ignored = 0;
+        int captured = 0, ignored = 0, notCaptured = 0;
         var undecided = new List<AppearedFile>();
         var emptied   = new List<string>();
 
@@ -58,6 +58,7 @@ public class DispositionApplier : IDispositionApplier
                     _log.Log($"[VFS] '{file.RelPath}' is recorded as Capture, but no overwrite folder " +
                              $"is configured. Leaving it in the game folder, still pending.");
                     undecided.Add(file);
+                    notCaptured++;
                     break;
 
                 case FileDisposition.Capture:
@@ -65,6 +66,11 @@ public class DispositionApplier : IDispositionApplier
                     {
                         captured++;
                         emptied.Add(source);
+                    }
+                    else if (File.Exists(source))
+                    {
+                        undecided.Add(file);
+                        notCaptured++;
                     }
                     break;
 
@@ -84,7 +90,7 @@ public class DispositionApplier : IDispositionApplier
             _log.Log($"[VFS] {captured} file(s) captured in '{mountPoint}', " +
                      $"by decisions recorded earlier.");
 
-        return new DispositionOutcome(captured, ignored, undecided);
+        return new DispositionOutcome(captured, ignored, undecided, notCaptured);
     }
 
     private bool Capture(string source, string destination)

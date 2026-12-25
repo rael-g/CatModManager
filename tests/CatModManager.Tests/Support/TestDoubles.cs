@@ -152,6 +152,7 @@ public class MockVfsOrchestrationService : IVfsOrchestrationService
     public Func<MountOwner>? OpenProfile { get; set; }
     public Task<int> ApplyPendingAsync(long gameId, IReadOnlyDictionary<string, CaptureTarget>? captureRoots = null) => Task.FromResult(0);
     public int CapturedWhileUnmounting { get; set; }
+    public int NotCaptured { get; set; }
     public IReadOnlyList<string> EditedInPlace { get; set; } = [];
 
     public Func<MountOptions, OperationResult>? MountResult { get; set; }

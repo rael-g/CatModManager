@@ -167,7 +167,25 @@ public class DispositionApplierTests : IDisposable
         var outcome = await Apply(("gone.log", 1));
 
         Assert.Equal(0, outcome.Captured);
+        Assert.Equal(0, outcome.NotCaptured);
+        Assert.Empty(outcome.Undecided);
         Assert.Contains(_logged, l => l.Contains("Could not capture"));
+    }
+
+    [Fact]
+    public async Task AFileThatCouldNotBeCapturedIsPutUpForReviewAndTheRestAreStillCaptured()
+    {
+        var stuck = Write(Path.Combine("cache", "stuck.bin"), "x");
+        Write(Path.Combine("cache", "moves.bin"), "y");
+        Directory.CreateDirectory(Path.Combine(_capture, "cache", "stuck.bin"));
+        await _memory.RememberAsync(_gameId, "cache", FileDisposition.Capture);
+
+        var outcome = await Apply((Path.Combine("cache", "stuck.bin"), 1), (Path.Combine("cache", "moves.bin"), 1));
+
+        Assert.Equal(1, outcome.Captured);
+        Assert.Equal(1, outcome.NotCaptured);
+        Assert.Equal(Path.Combine("cache", "stuck.bin"), Assert.Single(outcome.Undecided).RelPath);
+        Assert.Equal("x", File.ReadAllText(stuck));
     }
 
     /// <summary>
@@ -186,6 +204,7 @@ public class DispositionApplierTests : IDisposable
 
         Assert.True(File.Exists(file));
         Assert.Equal(0, outcome.Captured);
+        Assert.Equal(1, outcome.NotCaptured);
         Assert.Equal(Path.Combine("enbcache", "a.bin"), Assert.Single(outcome.Undecided).RelPath);
     }
 

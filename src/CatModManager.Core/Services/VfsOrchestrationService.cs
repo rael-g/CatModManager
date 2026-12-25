@@ -113,6 +113,9 @@ public class VfsOrchestrationService : IVfsOrchestrationService
     public int CapturedWhileUnmounting { get; private set; }
 
     /// <inheritdoc/>
+    public int NotCaptured { get; private set; }
+
+    /// <inheritdoc/>
     public IReadOnlyList<string> EditedInPlace { get; private set; } = [];
 
     public bool IsMounted => _adopted.Count > 0 || AllPoints.Any(v => v.IsMounted);
@@ -222,6 +225,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
 
         var pending    = new List<MountAftermath>();
         int capturedAll = 0;
+        int notCapturedAll = 0;
 
         foreach (var mount in mounts)
         {
@@ -246,7 +250,8 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                     await _profiles!.AddCaptureFolderAsync(profileId, into.Root, into.MountPointId);
             }
 
-            capturedAll += outcome.Captured;
+            capturedAll    += outcome.Captured;
+            notCapturedAll += outcome.NotCaptured;
 
             _stateStore.SaveUnanswered(mount.MountPoint, outcome.Undecided);
 
@@ -254,6 +259,7 @@ public class VfsOrchestrationService : IVfsOrchestrationService
                 pending.Add(mount with { Appeared = outcome.Undecided });
         }
 
+        NotCaptured = notCapturedAll;
         return (pending, capturedAll);
     }
 

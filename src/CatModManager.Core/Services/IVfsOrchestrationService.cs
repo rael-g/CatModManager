@@ -68,6 +68,12 @@ public interface IVfsOrchestrationService
     int CapturedWhileUnmounting { get; }
 
     /// <summary>
+    /// How many files of <see cref="PendingReview"/> were to be captured and could not be, so they are
+    /// still in the game folder. Current as of the last unmount or <see cref="ApplyPendingAsync"/>.
+    /// </summary>
+    int NotCaptured { get; }
+
+    /// <summary>
     /// Paths, relative to their mount point, written through the link during the session that just
     /// came down. The deployed file is the mod's own file, so the mod now carries an edit it did not
     /// ship, in every profile that uses it.
