@@ -45,8 +45,8 @@
                 <StackPanel VerticalAlignment="Center" Spacing="2">
                     <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" MinWidth="120" Height="3"
                                  HorizontalAlignment="Left"/>
-                    <TextBlock Name="StatusText" Text="{Binding Status}" FontSize="11" TextWrapping="Wrap"
-                               IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+                    <TextBlock Name="StatusText" Text="{Binding Footer}" FontSize="11" TextWrapping="Wrap"
+                               IsVisible="{Binding Footer, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                     <TextBlock Name="ChangedText" Text="{x:Static vm:PluginsViewModel.TakesEffect}" FontSize="11"
                                TextWrapping="Wrap" Foreground="{DynamicResource StatusWarning}"
                                IsVisible="{Binding Changed}"/>

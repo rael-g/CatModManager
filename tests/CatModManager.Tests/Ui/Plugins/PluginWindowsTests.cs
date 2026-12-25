@@ -98,6 +98,9 @@ public sealed class PluginWindowsTests : IDisposable
 
         Assert.Equal("Could not reach nuget.org.", window.SearchMessage);
         Assert.Equal("Could not reach nuget.org.", window.Status);
+        Assert.Equal("Could not reach nuget.org.", window.Footer);
+        window.Tab = PluginsViewModel.SearchTab;
+        Assert.Equal("", window.Footer);
         Assert.Equal("Some.Plugin title", Assert.Single(window.Installed).Name);
     }
 

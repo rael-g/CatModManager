@@ -256,6 +256,10 @@ public sealed class PluginPictures
         var left = new PluginStartup(world.Session, world.Store, world.Catalog, world.Log).LeftBehind();
         var behind = new LeftBehindViewModel(left, world.Store, world.Catalog, world.Installs, world.Log);
         await Shoot("left-behind" + suffix, new PluginOfferWindow(behind), [SmallestOffer, UsualOffer], () => behind.Rows.Count > 0);
+
+        world.NuGet.Offline = true;
+        var unreached = new LeftBehindViewModel(left, world.Store, world.Catalog, world.Installs, world.Log);
+        await Shoot("left-behind-offline" + suffix, new PluginOfferWindow(unreached), [SmallestOffer], () => unreached.CanRetry);
     }
 
     private async Task Shoot(

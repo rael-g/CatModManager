@@ -43,15 +43,24 @@ public sealed partial class PluginsViewModel(
     public ObservableCollection<InstalledPluginRow> Installed { get; } = new();
     public ObservableCollection<FoundPluginRow> Found { get; } = new();
 
-    [ObservableProperty] private int _tab;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Footer))]
+    private int _tab;
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private bool _isSearching;
-    [ObservableProperty] private string _searchMessage = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Footer))]
+    private string _searchMessage = "";
     [ObservableProperty] private bool _hasMore;
     [ObservableProperty] private bool _nothingInstalled;
 
     /// <summary>What is being done, or what went wrong.</summary>
-    [ObservableProperty] private string _status = "";
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Footer))]
+    private string _status = "";
+
+    /// <summary>The status, unless the search on screen already says the same.</summary>
+    public string Footer => Tab == SearchTab && Status == SearchMessage ? "" : Status;
 
     /// <summary>Set once anything was changed.</summary>
     [ObservableProperty] private bool _changed;
