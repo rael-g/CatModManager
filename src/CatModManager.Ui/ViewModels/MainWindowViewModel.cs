@@ -55,11 +55,6 @@ public partial class MainWindowViewModel : ObservableObject
     public ModInspectorViewModel    Inspector      { get; }
     public ToolLibrary              Tools          { get; }
 
-    /// <summary>
-    /// The plugin browser's state. Owned here rather than created on demand so the search results and
-    /// the installed list survive closing the window. The view opens it — showing a window needs an
-    /// owner, which is not something a view model should know about.
-    /// </summary>
     /// <summary>Makes what the window of plugins shows, once the application is composed.</summary>
     public Func<PluginsViewModel>? NewPluginsView { get; set; }
 
