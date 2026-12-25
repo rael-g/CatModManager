@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Fails on a break of the plugin SDK that its version does not tell. --update records the current API.
+set -euo pipefail
+if [ ! -e /run/.containerenv ] && [ ! -e /.dockerenv ]; then
+    exec distrobox enter dev -- "$(realpath "$0")" "$@"
+fi
+
+root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+dotnet run --project "$root/tools/CatModManager.ApiCheck" ${CMM_NO_BUILD:+--no-build} -- "$root/eng/sdk-api.txt" "$@"

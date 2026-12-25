@@ -35,6 +35,7 @@
     <ProjectReference Include="..\..\src\plugins\CmmPlugin.NexusMods\CmmPlugin.NexusMods.csproj" />
     <ProjectReference Include="..\..\src\plugins\CmmPlugin.NexusCollections\CmmPlugin.NexusCollections.csproj" />
     <ProjectReference Include="..\..\src\plugins\CmmPlugin.SaveManager\CmmPlugin.SaveManager.csproj" />
+    <ProjectReference Include="..\..\tools\CatModManager.ApiCheck\CatModManager.ApiCheck.csproj" />
   </ItemGroup>
 
 </Project>
