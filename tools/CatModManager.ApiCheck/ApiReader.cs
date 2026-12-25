@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using CatModManager.Core.Plugins;
 using CatModManager.PluginSdk;
 
 namespace CatModManager.ApiCheck;
@@ -115,8 +116,8 @@ public static class ApiReader
 
         var version = sdk.GetName().Version!;
         var surface = new ApiSurface(new Version(version.Major, version.Minor, version.Build));
-        var avalonia = typeof(Avalonia.AvaloniaObject).Assembly.GetName().Version!;
-        surface.Dependencies["Avalonia"] = new Version(avalonia.Major, avalonia.Minor, avalonia.Build);
+        foreach (var (name, shared) in SharedLibraries.Packages)
+            surface.Dependencies[name] = Version.Parse(shared.Split('-', '+')[0]);
         Add(surface, types);
 
         var interfaces = types.Where(t => t.IsInterface)

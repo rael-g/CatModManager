@@ -31,6 +31,22 @@
   <ItemGroup>
     <ProjectReference Include="..\CatModManager.VirtualFileSystem\CatModManager.VirtualFileSystem.csproj" />
     <ProjectReference Include="..\CatModManager.PluginSdk\CatModManager.PluginSdk.csproj" />
+    <ProjectReference Include="..\CatModManager.PluginSdk.Package\CatModManager.PluginSdk.Package.csproj"
+                      ReferenceOutputAssembly="false" PrivateAssets="all" ExcludeAssets="all" />
   </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\CatModManager.PluginSdk.Build\PluginTypes.cs" Link="Plugins\PluginTypes.cs" />
+  </ItemGroup>
+
+  <!-- What the SDK package is made of, written by its build. -->
+  <Target Name="EmbedSharedLibraries" DependsOnTargets="ResolveProjectReferences" BeforeTargets="AssignTargetPaths">
+    <ItemGroup>
+      <EmbeddedResource Include="..\CatModManager.PluginSdk.Package\obj\CatModManager.PluginSdk.SharedLibraries.txt"
+                        LogicalName="SharedLibraries.txt" />
+      <EmbeddedResource Include="..\CatModManager.PluginSdk.Package\obj\CatModManager.PluginSdk.SharedAssemblies.txt"
+                        LogicalName="SharedAssemblies.txt" />
+    </ItemGroup>
+  </Target>
 
 </Project>

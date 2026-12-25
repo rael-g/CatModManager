@@ -9,6 +9,7 @@ public class ApiCheckTests
     private const string Recorded = """
         version 0.1.0
         dependency Avalonia 12.1.2
+        dependency CommunityToolkit.Mvvm 8.4.2
         type Sdk.IFromCmm | interface
           must System.Void Do()
         type Sdk.IFromPlugins | interface
@@ -68,6 +69,14 @@ public class ApiCheckTests
     public void AnotherMajorVersionOfAvaloniaFails() =>
         Assert.False(Check(Current(r => r.Replace("Avalonia 12.1.2", "Avalonia 13.0.0"))).Passed);
 
+    [Fact]
+    public void AnotherMajorVersionOfAnyOtherSharedLibraryFails() =>
+        Assert.False(Check(Current(r => r.Replace("Mvvm 8.4.2", "Mvvm 9.0.0"))).Passed);
+
+    [Fact]
+    public void ALibraryNoLongerSharedFails() =>
+        Assert.False(Check(Current(r => r.Replace("dependency CommunityToolkit.Mvvm 8.4.2\n", ""))).Passed);
+
     [Theory]
     [InlineData("0.2.0")]
     [InlineData("1.0.0")]
@@ -115,4 +124,31 @@ public class ApiCheckTests
         Assert.Equal(Overriding.Must, members["System.Void Required()"]);
         Assert.Equal(Overriding.May, members["System.Int32 Optional()"]);
     }
+
+    private static (bool Passed, IReadOnlyList<string> Says, string? Record) Publishing(
+        ApiSurface current, string? recorded) =>
+        ApiCheckCommand.Run(recorded, current, Plugins, [], update: false, published: true);
+
+    [Fact]
+    public void PublishingTheRecordedApiPasses()
+    {
+        var current = Current(r => r);
+
+        Assert.True(Publishing(current, current.Write()).Passed);
+        Assert.True(Publishing(current, current.Write().Replace("\n", "\r\n")).Passed);
+    }
+
+    [Fact]
+    public void PublishingAnApiThatOnlyAddsToTheRecordedOneFails()
+    {
+        var (passed, says, record) = Publishing(
+            Current(AddingTo("Sdk.IFromCmm", "must System.Void More()")), Current(r => r).Write());
+
+        Assert.False(passed);
+        Assert.Contains("eng/api.sh --update", says[^1]);
+        Assert.Null(record);
+    }
+
+    [Fact]
+    public void PublishingWithNothingRecordedFails() => Assert.False(Publishing(Current(r => r), null).Passed);
 }

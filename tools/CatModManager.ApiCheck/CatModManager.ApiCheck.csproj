@@ -13,6 +13,7 @@
     <ProjectReference Include="..\..\src\CatModManager.PluginSdk\CatModManager.PluginSdk.csproj" />
     <ProjectReference Include="..\..\src\CatModManager.Theme\CatModManager.Theme.csproj" />
     <ProjectReference Include="..\..\src\CatModManager.Capabilities\CatModManager.Capabilities.csproj" />
+    <ProjectReference Include="..\..\src\CatModManager.Core\CatModManager.Core.csproj" />
   </ItemGroup>
 
 </Project>

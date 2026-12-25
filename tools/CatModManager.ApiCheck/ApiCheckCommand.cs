@@ -6,10 +6,12 @@ public static class ApiCheckCommand
 
     /// <param name="recorded">The recorded API, or null when nothing was recorded yet.</param>
     /// <param name="update">Whether the current API is to be recorded.</param>
+    /// <param name="published">Whether the current API is being published, and so has to be the recorded one.</param>
     /// <returns>Whether it passes, what to say, and what to record, if anything.</returns>
     public static (bool Passed, IReadOnlyList<string> Says, string? Record) Run(
         string? recorded, ApiSurface current, IReadOnlySet<string> pluginsImplement,
-        IReadOnlyList<string> unmarked, bool update)
+        IReadOnlyList<string> unmarked, bool update,
+        bool published = false)
     {
         if (unmarked.Count > 0)
         {
@@ -26,6 +28,12 @@ public static class ApiCheckCommand
         }
 
         var baseline = ApiSurface.Parse(recorded);
+        if (published && baseline.Write() != current.Write())
+        {
+            return (false,
+                [$"The API being published is not the recorded one. Run {Update}, commit it, and publish that."], null);
+        }
+
         if (current.Version < baseline.Version)
         {
             return (false,

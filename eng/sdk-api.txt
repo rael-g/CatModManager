@@ -1,5 +1,8 @@
 version 0.1.0
 dependency Avalonia 12.1.2
+dependency Avalonia.Remote.Protocol 12.1.2
+dependency CommunityToolkit.Mvvm 8.4.2
+dependency MicroCom.Runtime 0.11.6
 type CatModManager.Capabilities.CmmSectionHost | class
   base Avalonia.Controls.IResourceHost
   base Avalonia.Controls.IResourceNode

@@ -16,6 +16,7 @@
     <BuildProjectReferences Condition="'$(NoBuild)' == 'true'">false</BuildProjectReferences>
     <TargetsForTfmSpecificContentInPackage>$(TargetsForTfmSpecificContentInPackage);AddSdkFiles</TargetsForTfmSpecificContentInPackage>
     <SharedLibrariesFile>$(MSBuildProjectDirectory)/obj/CatModManager.PluginSdk.SharedLibraries.txt</SharedLibrariesFile>
+    <SharedAssembliesFile>$(MSBuildProjectDirectory)/obj/CatModManager.PluginSdk.SharedAssemblies.txt</SharedAssembliesFile>
   </PropertyGroup>
 
   <!-- What a plugin compiles against. PrivateAssets="none" hands it the XAML compiler and the
@@ -41,8 +42,9 @@
     <None Include="build\*" Pack="true" PackagePath="build\" />
   </ItemGroup>
 
-  <!-- Lines of "id version": this package first, then everything it depends on. -->
-  <Target Name="WriteSharedLibraries" DependsOnTargets="ResolvePackageAssets">
+  <!-- Lines of "id version": this package first, then everything it depends on. And the names of the
+       assemblies all of them bring. The application embeds both. -->
+  <Target Name="WriteSharedLibraries" DependsOnTargets="ResolvePackageAssets" AfterTargets="Build">
     <ItemGroup>
       <_SharedAsset Include="@(RuntimeCopyLocalItems);@(NativeCopyLocalItems);@(ResolvedCompileFileDefinitions)" />
       <_Shared Include="@(_SharedAsset->'%(NuGetPackageId) %(NuGetPackageVersion)')" Condition="'%(NuGetPackageId)' != ''" />
@@ -51,6 +53,16 @@
       <Output TaskParameter="Filtered" ItemName="_SharedOnce" />
     </RemoveDuplicates>
     <WriteLinesToFile File="$(SharedLibrariesFile)" Lines="$(PackageId) $(PackageVersion);@(_SharedOnce)"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <_SharedName Include="@(RuntimeCopyLocalItems->'%(Filename)')" />
+      <_SharedName Include="@(ProjectReference->'%(Filename)')"
+                   Condition="'%(ProjectReference.ReferenceOutputAssembly)' != 'false'" />
+    </ItemGroup>
+    <RemoveDuplicates Inputs="@(_SharedName)">
+      <Output TaskParameter="Filtered" ItemName="_SharedNameOnce" />
+    </RemoveDuplicates>
+    <WriteLinesToFile File="$(SharedAssembliesFile)" Lines="@(_SharedNameOnce)"
                       Overwrite="true" WriteOnlyWhenDifferent="true" />
   </Target>
 

@@ -14,7 +14,9 @@ public static class ApiComparison
 
         foreach (var (name, was) in baseline.Dependencies)
         {
-            if (current.Dependencies.TryGetValue(name, out var now) && now.Major != was.Major)
+            if (!current.Dependencies.TryGetValue(name, out var now))
+                breaks.Add($"{name}: no longer a shared library");
+            else if (now.Major != was.Major)
                 breaks.Add($"{name}: another major version, {was} became {now}");
         }
 
