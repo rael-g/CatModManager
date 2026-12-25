@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using CatModManager.Core.Imports;
@@ -79,6 +80,25 @@ public partial class MainWindowViewModel
         if (await _gameService.LoadGameAsync(gameId) is not { } game) return;
 
         game.UserMountPoints.AddRange(mountPoints);
+        await _gameService.SaveGameAsync(game);
+    }
+
+    internal async Task RemoveMountPointsAsync(long gameId, IReadOnlyList<string> ids)
+    {
+        await InitialLoadTask;
+        if (CurrentGameId == gameId)
+        {
+            // A mod put there on screen may not be saved yet. Rows of folders already deleted do not count.
+            var shown = Library.AllMods.Where(m => Directory.Exists(m.ModRootPath))
+                .Select(m => m.MountPointId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            GameConfig.RemoveMountPoints(ids.Where(id => !shown.Contains(id)).ToList());
+            await GameManager.SaveCurrentGameAsync();
+            return;
+        }
+
+        if (await _gameService.LoadGameAsync(gameId) is not { } game) return;
+
+        game.UserMountPoints.RemoveAll(mp => ids.Contains(mp.Id));
         await _gameService.SaveGameAsync(game);
     }
 

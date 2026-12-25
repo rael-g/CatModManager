@@ -20,6 +20,9 @@ public sealed class UiImportHost(Func<MainWindowViewModel> shell) : IImportHost
     public Task AddMountPointsAsync(long gameId, IReadOnlyList<MountPointDef> mountPoints) =>
         Dispatcher.UIThread.InvokeAsync(() => shell().AddMountPointsAsync(gameId, mountPoints));
 
+    public Task RemoveMountPointsAsync(long gameId, IReadOnlyList<string> ids) =>
+        Dispatcher.UIThread.InvokeAsync(() => shell().RemoveMountPointsAsync(gameId, ids));
+
     public Task<PlannedInstall?> PlanAsync(PlanRequest request) =>
         Dispatcher.UIThread.InvokeAsync(() => shell().PlanInstallAsync(request));
 }

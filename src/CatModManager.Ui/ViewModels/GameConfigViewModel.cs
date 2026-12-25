@@ -250,6 +250,14 @@ public partial class GameConfigViewModel : ViewModelBase
         NotifyMountPointsChanged();
     }
 
+    public void RemoveMountPoints(IReadOnlyList<string> ids)
+    {
+        foreach (var mountPoint in UserMountPoints.Where(mp => ids.Contains(mp.Id)).ToList())
+            UserMountPoints.Remove(mountPoint);
+        Save();
+        NotifyMountPointsChanged();
+    }
+
     /// <summary>Notifies bindings that EffectiveMountPoints has changed. Called from code-behind after editing a mount point in-place.</summary>
     public void NotifyMountPointsChanged()
     {

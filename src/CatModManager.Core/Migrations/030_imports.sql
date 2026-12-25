@@ -5,7 +5,8 @@ CREATE TABLE imports (
     game_id    INTEGER NOT NULL REFERENCES games(id) ON DELETE CASCADE,
     profile_id INTEGER NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
     preparing  INTEGER NOT NULL DEFAULT 1,
-    captures   TEXT
+    captures   TEXT,
+    mount_points TEXT
 );
 
 CREATE TABLE import_mods (

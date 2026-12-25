@@ -51,10 +51,16 @@ public sealed class Importer(
             name = await FreeNameAsync(game.Id, import.ProfileName);
             (var id, profileId) = store.Prepare(game.Id, name);
             var captures = new List<string>();
+            var addedIds = new List<string>();
             try
             {
                 var (mountPoints, added) = MountPoints(game, import);
-                if (added.Count > 0) await host.AddMountPointsAsync(game.Id, added);
+                if (added.Count > 0)
+                {
+                    addedIds.AddRange(added.Select(mp => mp.Id));
+                    store.SetMountPoints(id, addedIds);
+                    await host.AddMountPointsAsync(game.Id, added);
+                }
                 var local = CopyPackages(game.DownloadsFolderPath, import);
                 SetPluginData(profileId, import.Recipe);
                 await AddOverridesAsync(game, new Profile { Id = profileId, Name = name, GameId = game.Id },
@@ -65,7 +71,10 @@ public sealed class Importer(
             {
                 try
                 {
-                    await runner.UndoAsync(new StoredImport(id, game.Id, profileId, []) { Captures = captures });
+                    await runner.UndoAsync(new StoredImport(id, game.Id, profileId, []) 
+                    {
+                        Captures = captures, MountPoints = addedIds,
+                    });
                 }
                 catch (Exception ex) { log.LogError($"The import into '{name}' will be undone later", ex); }
                 throw;

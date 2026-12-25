@@ -131,6 +131,10 @@ public sealed class ImportRunner
             if (Directory.Exists(folder)) Directory.Delete(folder, recursive: true);
         }
 
+        var used = _store.UsedMountPoints(import.GameId, import.ProfileId);
+        var unused = import.MountPoints.Where(id => !used.Contains(id)).ToList();
+        if (unused.Count > 0) await _host.RemoveMountPointsAsync(import.GameId, unused);
+
         // Last, since the import goes with it and takes what is needed to do this again.
         await _profiles.DeleteProfileAsync(import.ProfileId);
         ProfileRemoved?.Invoke();

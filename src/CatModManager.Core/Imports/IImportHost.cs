@@ -39,6 +39,11 @@ public interface IImportHost
     /// <summary>Gives the game mount points, whether or not it is open.</summary>
     Task AddMountPointsAsync(long gameId, IReadOnlyList<MountPointDef> mountPoints);
 
+    /// <summary>
+    /// Takes mount points from the game, whether or not it is open. One that a mod on screen is at stays.
+    /// </summary>
+    Task RemoveMountPointsAsync(long gameId, IReadOnlyList<string> ids);
+
     /// <summary>Has an installer say what to copy from a package that has no recorded result.</summary>
     /// <returns>Null when the user has to be asked and may not be, or gave up.</returns>
     Task<PlannedInstall?> PlanAsync(PlanRequest request);

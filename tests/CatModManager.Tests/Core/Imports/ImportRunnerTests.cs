@@ -562,6 +562,68 @@ public sealed class ImportRunnerTests : IDisposable
         Assert.Empty(_downloads.Items);
     }
 
+    private static Recipe WithAMountPoint(params RecipeMod[] mods) => new()
+    {
+        Game = new RecipeGame(null, "Game.exe"),
+        Mods = mods,
+        MountPoints = [new RecipeMountPoint("Ini", "ini")],
+    };
+
+    private async Task<IEnumerable<string>> MountPoints() =>
+        (await _games.LoadGameAsync(_game.Id))!.UserMountPoints.Select(mp => mp.Name);
+
+    [Fact]
+    public async Task AnImportThatFailsAfterAddingMountPointsLeavesNone()
+    {
+        var gone = new RecipeAttachment("files/0/loose.ini", Path.Combine(_root, "not there"));
+
+        await Assert.ThrowsAnyAsync<IOException>(
+            () => Import(WithAMountPoint(Mod("m", Package("m").Entry)), "p", gone));
+
+        Assert.Empty(await MountPoints());
+        Assert.Empty(await _profiles.ListProfilesAsync(_game.Id));
+    }
+
+    [Theory]
+    [InlineData("before")]
+    [InlineData("after")]
+    public async Task KilledAroundTheAddingOfMountPointsNoneIsLeftAtTheNextStart(string moment)
+    {
+        var recipe = WithAMountPoint(Mod("m", Package("m").Entry));
+        _host.DiesAdding = moment;
+        await Assert.ThrowsAnyAsync<IOException>(() => Import(recipe, "p"));
+
+        _host.DiesAdding = null;
+        Start();
+        await _runner.AdvanceAsync();
+
+        Assert.Empty(await MountPoints());
+        Assert.Empty(await _profiles.ListProfilesAsync(_game.Id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AMountPointSomethingElseCameToUseStaysWhenTheImportIsUndone(bool anotherProfile)
+    {
+        _host.DiesAdding = "after";
+        await Assert.ThrowsAnyAsync<IOException>(
+            () => Import(WithAMountPoint(Mod("m", Package("m").Entry)), "p"));
+        var added = (await _games.LoadGameAsync(_game.Id))!.UserMountPoints.Single().Id;
+        var folder = Directory.CreateDirectory(Path.Combine(_game.ModsFolderPath, "theirs")).FullName;
+        var mod = new Mod("theirs", folder, 0) { MountPointId = added, GameMountPointId = added };
+        var theirs = new Profile { Name = "theirs", GameId = _game.Id, Mods = [mod] };
+        await _profiles.SaveProfileAsync(theirs);
+        // A mod of the game keeps its mount point when no profile lists it any more.
+        if (!anotherProfile) await _profiles.DeleteProfileAsync(theirs.Id);
+
+        _host.DiesAdding = null;
+        Start();
+        await _runner.AdvanceAsync();
+
+        Assert.Equal(["Ini"], await MountPoints());
+    }
+
     /// <summary>The application dying at a call: that one and every later one fail.</summary>
     private sealed class Kill(string at)
     {
@@ -664,10 +726,25 @@ public sealed class ImportRunnerTests : IDisposable
 
         public IGameService Games { get; set; } = null!;
 
+        /// <summary>Dies when the mount points are added: "before" or "after" they are.</summary>
+        public string? DiesAdding { get; set; }
+
         public async Task AddMountPointsAsync(long gameId, IReadOnlyList<MountPointDef> mountPoints)
         {
+            if (DiesAdding == "before") throw new IOException("killed");
+
             var game = (await Games.LoadGameAsync(gameId))!;
             game.UserMountPoints.AddRange(mountPoints);
+            await Games.SaveGameAsync(game);
+            if (DiesAdding == "after") throw new IOException("killed");
+        }
+
+        public async Task RemoveMountPointsAsync(long gameId, IReadOnlyList<string> ids)
+        {
+            if (DiesAdding != null) throw new IOException("killed");
+
+            var game = (await Games.LoadGameAsync(gameId))!;
+            game.UserMountPoints.RemoveAll(mp => ids.Contains(mp.Id));
             await Games.SaveGameAsync(game);
         }
 

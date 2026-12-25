@@ -58,6 +58,9 @@ public sealed record StoredImport(long Id, long GameId, long ProfileId, IReadOnl
 
     /// <summary>The capture folders made for its profile while being prepared.</summary>
     public IReadOnlyList<string> Captures { get; init; } = [];
+
+    /// <summary>The ids of the mount points it adds to the game.</summary>
+    public IReadOnlyList<string> MountPoints { get; init; } = [];
 }
 
 /// <summary>What is left of each import. It goes with its profile.</summary>
@@ -88,6 +91,34 @@ public sealed class ImportStore(AppDatabase database)
             ("@i", importId), ("@c", JsonSerializer.Serialize(folders)));
     }
 
+    public void SetMountPoints(long importId, IReadOnlyList<string> ids)
+    {
+        using var conn = database.Open();
+        Db.Execute(conn, null, "UPDATE imports SET mount_points = @m WHERE id = @i",
+            ("@i", importId), ("@m", JsonSerializer.Serialize(ids)));
+    }
+
+    /// <summary>The mount points of a game that a mod or a capture folder of it is at, but for a profile.</summary>
+    public IReadOnlySet<string> UsedMountPoints(long gameId, long exceptProfileId)
+    {
+        using var conn = database.Open();
+        using var cmd  = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT mount_point_id FROM game_mods WHERE game_id = @g
+            UNION SELECT e.mount_point_id FROM profile_entries e JOIN profiles p ON p.id = e.profile_id
+                  WHERE p.game_id = @g AND p.id <> @p
+            UNION SELECT mount_point_id FROM overwrite_folders WHERE game_id = @g AND profile_id <> @p
+            """;
+        cmd.Parameters.AddWithValue("@g", gameId);
+        cmd.Parameters.AddWithValue("@p", exceptProfileId);
+
+        var ids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+            if (!reader.IsDBNull(0)) ids.Add(reader.GetString(0));
+        return ids;
+    }
+
     /// <summary>Ends the preparation, with what there is to do.</summary>
     public void Ready(long importId, IReadOnlyList<StoredImportMod> mods)
     {
@@ -111,7 +142,7 @@ public sealed class ImportStore(AppDatabase database)
         using var conn = database.Open();
         using var cmd  = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT i.id, i.game_id, i.profile_id, i.preparing, i.captures, m.position, m.mod, m.folder, m.done
+            SELECT i.id, i.game_id, i.profile_id, i.preparing, i.captures, m.position, m.mod, m.folder, m.done, i.mount_points
             FROM imports i LEFT JOIN import_mods m ON m.import_id = i.id
             ORDER BY i.id, m.position
             """;
@@ -129,6 +160,7 @@ public sealed class ImportStore(AppDatabase database)
                 {
                     Preparing = reader.GetInt32(3) != 0,
                     Captures = reader.IsDBNull(4) ? [] : JsonSerializer.Deserialize<List<string>>(reader.GetString(4))!,
+                    MountPoints = reader.IsDBNull(9) ? [] : JsonSerializer.Deserialize<List<string>>(reader.GetString(9))!,
                 });
             }
 

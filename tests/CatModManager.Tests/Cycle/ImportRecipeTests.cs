@@ -7,6 +7,7 @@ using System.Security.Cryptography;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using CatModManager.Core.Imports;
+using CatModManager.Core.Models;
 using CatModManager.Core.Recipes;
 using CatModManager.Core.Services.Downloads;
 using CatModManager.PluginSdk;
@@ -99,6 +100,58 @@ public sealed class ImportRecipeTests : IDisposable
             .IsEnabled);
         Assert.DoesNotContain((await _rig.Profiles.LoadProfileAsync(shown))!.Mods,
             m => m is { Name: "Later", IsEnabled: true });
+    }
+
+    [AvaloniaFact]
+    public async Task TheOpenGameDoesNotWriteBackTheMountPointsOfAFailedImport()
+    {
+        await StartAsync();
+        var program = Path.Combine(_root, "loose.ini");
+        File.WriteAllText(program, "x");
+        var file = Path.Combine(_root, "shared.cmmrecipe");
+        RecipeArchive.Write(file, Recipe() with { MountPoints = [new RecipeMountPoint("Extra", "extra")] },
+            [new RecipeAttachment("files/0/loose.ini", program)]);
+        using var opened = await _services.GetRequiredService<RecipeImport>().OpenAsync(CycleRig.GameId, file);
+        File.Delete(opened!.Files.Single().Path);
+
+        await Assert.ThrowsAnyAsync<IOException>(
+            () => opened.ImportAsync("Shared", new HashSet<int>(), new Dictionary<int, string>()));
+        _app.GameConfig.SaveGame!();
+        await _app.GameManager.SaveCurrentGameAsync();
+
+        Assert.DoesNotContain(_app.GameConfig.UserMountPoints, mp => mp.Name == "Extra");
+        Assert.DoesNotContain((await _rig.Games.LoadGameAsync(CycleRig.GameId))!.UserMountPoints,
+            mp => mp.Name == "Extra");
+    }
+
+    [AvaloniaTheory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MountPointsAreTakenFromAGameOpenOrNot(bool open)
+    {
+        await StartAsync();
+        var game = open ? CycleRig.GameId : await _rig.CreateOtherGameAsync();
+        var host = _services.GetRequiredService<IImportHost>();
+        await host.AddMountPointsAsync(game, [new MountPointDef("added", "Added", "added")]);
+
+        await host.RemoveMountPointsAsync(game, ["added"]);
+
+        Assert.DoesNotContain((await _rig.Games.LoadGameAsync(game))!.UserMountPoints, mp => mp.Id == "added");
+        Assert.DoesNotContain(_app.GameConfig.UserMountPoints, mp => mp.Id == "added");
+    }
+
+    [AvaloniaFact]
+    public async Task AMountPointAModOnScreenIsAtStaysWithTheOpenGame()
+    {
+        await StartAsync();
+        var host = _services.GetRequiredService<IImportHost>();
+        await host.AddMountPointsAsync(CycleRig.GameId, [new MountPointDef("added", "Added", "added")]);
+        var folder = Directory.CreateDirectory(Path.Combine(_rig.Mods, "Theirs")).FullName;
+        _app.Library.AllMods.Add(new Mod("Theirs", folder, 0) { MountPointId = "added" });
+
+        await host.RemoveMountPointsAsync(CycleRig.GameId, ["added"]);
+
+        Assert.Contains(_app.GameConfig.UserMountPoints, mp => mp.Id == "added");
     }
 
     [AvaloniaFact]
