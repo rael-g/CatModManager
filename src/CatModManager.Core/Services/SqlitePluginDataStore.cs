@@ -31,7 +31,9 @@ public sealed class SqlitePluginDataStore(AppDatabase database, ILogService log)
             ("@p", profileId), ("@plugin", pluginId), ("@key", key), ("@value", json));
     }
 
-    public void Drop(string pluginId) => _handedOut.RemoveAll(d => d.PluginId == pluginId);
+    public void Drop(string pluginId) => _handedOut.RemoveAll(d => IsSame(d.PluginId, pluginId));
+
+    private static bool IsSame(string one, string other) => string.Equals(one, other, StringComparison.OrdinalIgnoreCase);
 
     public void Gather(long profileId)
     {
@@ -47,7 +49,7 @@ public sealed class SqlitePluginDataStore(AppDatabase database, ILogService log)
         cmd.CommandText = "SELECT plugin_id, key, value FROM plugin_profile_data WHERE profile_id = @p";
         cmd.Parameters.AddWithValue("@p", profileId);
 
-        var all = new Dictionary<string, IReadOnlyDictionary<string, string>>();
+        var all = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
         {
@@ -60,18 +62,18 @@ public sealed class SqlitePluginDataStore(AppDatabase database, ILogService log)
 
     public RecipePluginData ForRecipe(long profileId, IReadOnlyList<EnabledMod> enabled)
     {
-        var kept = new Dictionary<string, IReadOnlyDictionary<string, string>>();
+        var kept = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
         var failed = new List<string>();
         var notLoaded = new List<string>();
         foreach (var (plugin, values) in AllOf(profileId))
         {
-            if (_handedOut.All(d => d.PluginId != plugin))
+            if (!_handedOut.Any(d => IsSame(d.PluginId, plugin)))
             {
                 notLoaded.Add(plugin);
                 continue;
             }
 
-            var filter = _handedOut.LastOrDefault(d => d.PluginId == plugin && d.Filter != null)?.Filter;
+            var filter = _handedOut.LastOrDefault(d => IsSame(d.PluginId, plugin) && d.Filter != null)?.Filter;
             var written = new Dictionary<string, string>();
             foreach (var (key, value) in values)
             {

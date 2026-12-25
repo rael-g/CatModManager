@@ -93,8 +93,8 @@ public partial class MainWindowViewModel : ObservableObject
     public IReadOnlyList<LoadedPluginItem> LoadedPlugins =>
         _pluginLoader.LoadedPlugins
             .Select(p => new LoadedPluginItem(
-                $"{p.DisplayName}  v{p.Version}",
-                _uiExtensionHost?.DescribeContributions(p.Id) is { Length: > 0 } what
+                $"{p.Metadata.Name}  v{p.Metadata.Version}",
+                _uiExtensionHost?.DescribeContributions(p.Metadata.Id) is { Length: > 0 } what
                     ? what
                     : "contributes nothing to the interface"))
             .ToList();

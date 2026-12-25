@@ -5,6 +5,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>CmmPlugin.NexusCollections</AssemblyName>
+    <Version>0.1.0</Version>
+    <AssemblyTitle>Nexus Collections</AssemblyTitle>
+    <Authors>CatModManager</Authors>
+    <Description>Imports Nexus Mods collections as profiles.</Description>
   </PropertyGroup>
 
   <ItemGroup>

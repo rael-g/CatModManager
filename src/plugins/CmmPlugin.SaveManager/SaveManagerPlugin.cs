@@ -7,11 +7,6 @@ namespace CmmPlugin.SaveManager;
 
 public class SaveManagerPlugin : ICmmPlugin
 {
-    public string Id          => "save-manager";
-    public string DisplayName => "Save Manager";
-    public string Version     => typeof(SaveManagerPlugin).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-    public string Author      => "CatModManager";
-
     public void Initialize(IPluginContext context)
     {
         var detector = new SaveDetector(context.Log, new WindowsUserFolders(new PhysicalFileService(), context.Log));
@@ -35,6 +30,6 @@ public class SaveManagerPlugin : ICmmPlugin
         context.Ui.RegisterMenuAction("Saves", new MenuAction(
             "_Rescan Save Folder", () => { vm.Refresh(); return Task.CompletedTask; }));
 
-        context.Log.Log($"[{DisplayName}] Initialized — {detector.Count} save-managed game(s) detected from definitions.");
+        context.Log.Log($"[Save Manager] Initialized: {detector.Count} save-managed game(s) detected from definitions.");
     }
 }

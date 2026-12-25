@@ -5,6 +5,11 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>CmmPlugin.SaveManager</AssemblyName>
+    <Version>0.1.0</Version>
+    <AssemblyTitle>Save Manager</AssemblyTitle>
+    <Authors>CatModManager</Authors>
+    <Description>Backs up and restores game saves.</Description>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>

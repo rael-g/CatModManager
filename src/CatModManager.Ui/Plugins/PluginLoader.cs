@@ -5,11 +5,14 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.Loader;
 using System.Threading.Tasks;
+using CatModManager.Core.Plugins;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
 using CatModManager.Ui.Services;
 
 namespace CatModManager.Ui.Plugins;
+
+public sealed record LoadedPlugin(PluginAssemblyMetadata Metadata, ICmmPlugin Instance);
 
 /// <summary>
 /// Scans the plugins directory, loads each plugin in an isolated AssemblyLoadContext,
@@ -30,9 +33,9 @@ public class PluginLoader
     private readonly IPluginDataStore   _profileData;
     private readonly IRecipeExport      _recipeExport;
 
-    private readonly List<ICmmPlugin> _loaded = new();
+    private readonly List<LoadedPlugin> _loaded = new();
 
-    public IReadOnlyList<ICmmPlugin> LoadedPlugins => _loaded;
+    public IReadOnlyList<LoadedPlugin> LoadedPlugins => _loaded;
 
     public PluginLoader(
         ILogService        log,
@@ -76,10 +79,10 @@ public class PluginLoader
 
     public virtual async Task ShutdownAllAsync()
     {
-        foreach (var plugin in _loaded)
+        foreach (var (metadata, plugin) in _loaded)
         {
             try { await plugin.ShutdownAsync(); }
-            catch (Exception ex) { _log.LogError($"Plugin shutdown error: {plugin.DisplayName}", ex); }
+            catch (Exception ex) { _log.LogError($"Plugin shutdown error: {metadata.Name}", ex); }
         }
         _loaded.Clear();
     }
@@ -88,6 +91,7 @@ public class PluginLoader
     {
         try
         {
+            var metadata = PluginAssemblyMetadata.Read(dllPath);
             var alc      = new AssemblyLoadContext(Path.GetFileNameWithoutExtension(dllPath), isCollectible: false);
             var assembly = alc.LoadFromAssemblyPath(dllPath);
 
@@ -99,13 +103,13 @@ public class PluginLoader
                 if (Activator.CreateInstance(type) is ICmmPlugin plugin)
                 {
                     var context = new PluginContext(
-                        _pluginLogger, _events, _ui, _state, _extractor, _pathService, _settings.For(plugin.Id), _downloads, _origins,
-                        _profileData.For(plugin.Id),
+                        _pluginLogger, _events, _ui, _state, _extractor, _pathService, _settings.For(metadata.Id), _downloads, _origins,
+                        _profileData.For(metadata.Id),
                         _recipeExport);
 
                     var host = _ui as UiExtensionHost;
                     bool initialized = false;
-                    if (host != null) host.AttributingTo = plugin.Id;
+                    if (host != null) host.AttributingTo = metadata.Id;
                     try
                     {
                         plugin.Initialize(context);
@@ -114,11 +118,11 @@ public class PluginLoader
                     finally
                     {
                         if (host != null) host.AttributingTo = null;
-                        if (!initialized) _profileData.Drop(plugin.Id);
+                        if (!initialized) _profileData.Drop(metadata.Id);
                     }
 
-                    _loaded.Add(plugin);
-                    _log.Log($"Plugin loaded: {plugin.DisplayName} v{plugin.Version} by {plugin.Author}");
+                    _loaded.Add(new LoadedPlugin(metadata, plugin));
+                    _log.Log($"Plugin loaded: {metadata.Name} v{metadata.Version} by {metadata.Author}");
                 }
             }
         }

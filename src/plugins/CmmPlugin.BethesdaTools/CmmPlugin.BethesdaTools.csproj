@@ -5,6 +5,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>CmmPlugin.BethesdaTools</AssemblyName>
+    <Version>0.1.0</Version>
+    <AssemblyTitle>Bethesda Tools</AssemblyTitle>
+    <Authors>CatModManager</Authors>
+    <Description>Plugin load order, loose files and launch setup for Bethesda games.</Description>
   </PropertyGroup>
 
   <ItemGroup>

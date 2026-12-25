@@ -7,6 +7,7 @@ using CatModManager.Ui.Views;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
 using CatModManager.Core.Imports;
+using CatModManager.Core.Plugins;
 using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
@@ -92,6 +93,8 @@ public partial class App : Application
             services.GetRequiredService<IRecipeExport>(),
             () => services.GetRequiredService<MainWindowViewModel>(),
             services.GetRequiredService<IPluginLogger>());
+        RenamedPluginFiles.Move(services.GetRequiredService<ICatPathService>().BaseDataPath,
+            services.GetRequiredService<ILogService>());
         loadPlugins(loader);
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
@@ -256,7 +259,7 @@ public partial class App : Application
             sp.GetRequiredService<IArchiveExtractor>(),
             () => sp.GetRequiredService<UiExtensionHost>().RecipeReaders,
             () => sp.GetRequiredService<UiExtensionHost>().DownloadSources,
-            () => sp.GetRequiredService<PluginLoader>().LoadedPlugins.Select(p => p.Id).ToList(),
+            () => sp.GetRequiredService<PluginLoader>().LoadedPlugins.Select(p => p.Metadata.Id).ToList(),
             Path.Combine(sp.GetRequiredService<ICatPathService>().BaseDataPath, "import")));
         services.AddSingleton(sp => new WaitingDownloads(
             sp.GetRequiredService<ImportStore>(),

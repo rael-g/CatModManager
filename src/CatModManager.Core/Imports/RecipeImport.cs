@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
+using CatModManager.Core.Plugins;
 using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
@@ -54,9 +55,10 @@ public sealed class RecipeImport(
                 return null;
             }
 
-            var target = await targets.ReadAsync(game, read.Recipe, sources(), plugins(), ct);
-            ImportPlan.For(read.Recipe, target);
-            return new OpenedRecipe(importer, workspace, game.Id, read.Recipe, read.Files, target);
+            var recipe = RenamedPlugins.Apply(read.Recipe);
+            var target = await targets.ReadAsync(game, recipe, sources(), plugins(), ct);
+            ImportPlan.For(recipe, target);
+            return new OpenedRecipe(importer, workspace, game.Id, recipe, read.Files, target);
         }
         catch
         {

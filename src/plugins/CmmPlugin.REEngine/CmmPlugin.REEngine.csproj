@@ -5,6 +5,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>CmmPlugin.REEngine</AssemblyName>
+    <Version>0.1.0</Version>
+    <AssemblyTitle>Capcom RE Engine</AssemblyTitle>
+    <Authors>CatModManager</Authors>
+    <Description>Keeps the pak order of RE Engine games.</Description>
   </PropertyGroup>
 
   <ItemGroup>

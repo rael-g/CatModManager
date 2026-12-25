@@ -6,7 +6,7 @@ namespace CmmPlugin.NexusCollections;
 public static class CollectionTranslator
 {
     private const string NexusSource = "nexus";
-    private const string BethesdaTools = "bethesda-tools";
+    private const string BethesdaTools = "CmmPlugin.BethesdaTools";
     private const string PluginOrderKey = "order";
     private const int MaxName = 255;
     private const int MaxText = 8192;

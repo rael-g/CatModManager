@@ -153,18 +153,17 @@ public partial class PluginBrowserViewModel : ObservableObject
         var nugetIds = manifest.Installed
             .ToDictionary(p => p.PackageId, p => p.Version, StringComparer.OrdinalIgnoreCase);
 
-        foreach (var plugin in _pluginLoader?.LoadedPlugins ?? [])
+        foreach (var (plugin, _) in _pluginLoader?.LoadedPlugins ?? [])
         {
-            string assemblyName = plugin.GetType().Assembly.GetName().Name ?? plugin.Id;
-            bool isNuGet = nugetIds.ContainsKey(assemblyName);
+            bool isNuGet = nugetIds.ContainsKey(plugin.Id);
 
             InstalledPlugins.Add(new InstalledPluginItem
             {
-                DisplayName  = plugin.DisplayName,
-                Version      = isNuGet ? nugetIds[assemblyName] : plugin.Version,
+                DisplayName  = plugin.Name,
+                Version      = isNuGet ? nugetIds[plugin.Id] : plugin.Version,
                 Author       = plugin.Author,
                 CanUninstall = isNuGet,
-                PackageId    = isNuGet ? assemblyName : null,
+                PackageId    = isNuGet ? plugin.Id : null,
                 Contributions = _uiExtensionHost?.DescribeContributions(plugin.Id) ?? string.Empty
             });
         }

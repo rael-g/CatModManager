@@ -5,6 +5,10 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>CmmPlugin.NexusMods</AssemblyName>
+    <Version>0.1.0</Version>
+    <AssemblyTitle>Nexus Mods Integration</AssemblyTitle>
+    <Authors>CatModManager</Authors>
+    <Description>Browse, download and update mods from Nexus Mods.</Description>
   </PropertyGroup>
 
   <ItemGroup>

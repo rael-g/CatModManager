@@ -5,11 +5,6 @@ namespace CmmPlugin.NexusMods;
 
 public class NexusModsPlugin : ICmmPlugin
 {
-    public string Id          => "nexus-mods";
-    public string DisplayName => "Nexus Mods Integration";
-    public string Version     => typeof(NexusModsPlugin).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
-    public string Author      => "CMM";
-
     internal const string ActionSection = "nexus";
 
     public void Initialize(IPluginContext ctx)
@@ -33,6 +28,6 @@ public class NexusModsPlugin : ICmmPlugin
         _ = NexusOldDownloads.AdoptOnceAsync(database.Path, ctx.Downloads, ctx.Settings, ctx.Log);
         _ = NexusOldTracks.AdoptOnceAsync(database.Path, ctx.Origins, ctx.Settings, ctx.Log);
 
-        ctx.Log.Log($"[{DisplayName}] Initialized — Nexus Mods integration ready.");
+        ctx.Log.Log($"[Nexus Mods Integration] Initialized: Nexus Mods integration ready.");
     }
 }

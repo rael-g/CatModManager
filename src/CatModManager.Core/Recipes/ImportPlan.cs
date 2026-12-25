@@ -145,7 +145,7 @@ public sealed record ImportPlan(
         return new ImportPlan(
             mods,
             recipe.MountPoints.Select(mp => Place(mp, target)).ToList(),
-            recipe.PluginData.Keys.Except(target.Plugins, StringComparer.Ordinal).ToList());
+            recipe.PluginData.Keys.Except(target.Plugins, StringComparer.OrdinalIgnoreCase).ToList());
     }
 
     /// <summary>The mod of the game that is this one, or null.</summary>
