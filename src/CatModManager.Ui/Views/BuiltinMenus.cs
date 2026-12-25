@@ -72,6 +72,9 @@ internal sealed class BuiltinMenus(
         });
         ui.RegisterMenuAction("Profile", new MenuAction("_Rename Profile", () => shell().ProfileManager.RenameProfile()) { Section = "edit" });
 
+        ui.RegisterMenuAction("Profile", new MenuAction("_Import Recipe…",
+            () => WorkspaceActions.ImportRecipeAsync(shell()), () => state.Games.Any(g => g.IsOpen)) { Section = "recipe" });
+
         ui.RegisterMenuAction("Profile", new MenuAction("_Export Recipe…",
             () => WorkspaceActions.ExportRecipeAsync(recipes), () => state.Games.Any(g => g.IsOpen)) { Section = "recipe" });
 

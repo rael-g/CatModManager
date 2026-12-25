@@ -26,7 +26,7 @@ public sealed record ConfirmedImport(long GameId, Recipe Recipe, ImportPlan Plan
 /// <summary>Creates the profile of a confirmed import and starts carrying it out.</summary>
 public sealed class Importer(
     IGameService games, IProfileService profiles, IPluginDataStore pluginData, IOverwriteRegistry overwrites,
-    ImportStore store, ImportRunner runner, DownloadService downloads, ILogService log)
+    ImportStore store, ImportRunner runner, DownloadService downloads, IImportHost host, ILogService log)
 {
     /// <returns>The id of the new profile. No other profile changes.</returns>
     /// <exception cref="RecipeException">Something the import needs is not set; nothing was created.</exception>
@@ -53,8 +53,8 @@ public sealed class Importer(
             var captures = new List<string>();
             try
             {
-                var mountPoints = AddMountPoints(game, import);
-                await games.SaveGameAsync(game);
+                var (mountPoints, added) = MountPoints(game, import);
+                if (added.Count > 0) await host.AddMountPointsAsync(game.Id, added);
                 var local = CopyPackages(game.DownloadsFolderPath, import);
                 SetPluginData(profileId, import.Recipe);
                 await AddOverridesAsync(game, new Profile { Id = profileId, Name = name, GameId = game.Id },
@@ -77,10 +77,11 @@ public sealed class Importer(
         return profileId;
     }
 
-    /// <summary>The id each mount point of the recipe has in the game, adding those it lacks.</summary>
-    private static List<string> AddMountPoints(Game game, ConfirmedImport import)
+    /// <summary>The id each mount point of the recipe will have in the game, and those it lacks.</summary>
+    private static (List<string> Ids, List<MountPointDef> Added) MountPoints(Game game, ConfirmedImport import)
     {
         var ids = new List<string>();
+        var added = new List<MountPointDef>();
         var names = game.UserMountPoints.Select(mp => mp.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < import.Plan.MountPoints.Count; i++)
         {
@@ -96,10 +97,10 @@ public sealed class Importer(
             for (var number = 2; !names.Add(name); number++) name = $"{planned.MountPoint.Name} ({number})";
 
             var id = "import-" + Guid.NewGuid().ToString("N")[..8];
-            game.UserMountPoints.Add(new MountPointDef(id, name, chosen ?? planned.MountPoint.Path ?? ""));
+            added.Add(new MountPointDef(id, name, chosen ?? planned.MountPoint.Path ?? ""));
             ids.Add(id);
         }
-        return ids;
+        return (ids, added);
     }
 
     private static bool SameFolder(string one, string? other) =>

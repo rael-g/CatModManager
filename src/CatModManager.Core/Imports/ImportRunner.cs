@@ -524,12 +524,12 @@ public sealed class ImportRunner
         var earlier = mods.Where(m => m.Position < mod.Position && m.Done && m.Folder != null)
             .OrderByDescending(m => m.Position).Select(m => m.Folder!).ToList();
 
-        await _host.EditProfileAsync(import.ProfileId,
+        await _host.EditProfileAsync(import.GameId, import.ProfileId,
             list => Place(list, mod.Mod, mod.Folder!, earlier));
     }
 
     /// <summary>After the nearest earlier mod of the import that the profile has on, or first.</summary>
-    private static void Place(List<Mod> list, ImportMod wanted, string folder, IReadOnlyList<string> earlier)
+    private static Mod Place(List<Mod> list, ImportMod wanted, string folder, IReadOnlyList<string> earlier)
     {
         static bool Is(Mod mod, string folder) =>
             string.Equals(mod.ModRootPath, folder, StringComparison.OrdinalIgnoreCase);
@@ -546,5 +546,6 @@ public sealed class ImportRunner
         mine.IsEnabled = true;
         mine.MountPointId = wanted.MountPointId;
         if (!wanted.OfTheGame && wanted.Groups.Count > 0) mine.SetGroups(wanted.Groups[0], wanted.Groups.Skip(1));
+        return mine;
     }
 }

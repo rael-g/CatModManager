@@ -1,0 +1,55 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CatModManager.Ui.ViewModels"
+        xmlns:views="using:CatModManager.Ui.Views"
+        x:Class="CatModManager.Ui.Views.ImportRecipeWindow"
+        x:DataType="vm:ImportRecipeViewModel"
+        Title="Import Recipe"
+        Width="640" Height="660" MinWidth="460" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackground}"
+        Foreground="{DynamicResource TextPrimary}">
+    <Grid RowDefinitions="Auto, Auto, *, Auto, Auto, Auto, Auto" Margin="20" RowSpacing="12">
+
+        <StackPanel Grid.Row="0" Spacing="4">
+            <TextBlock Text="{Binding Heading}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Summary}" FontSize="12" TextWrapping="Wrap"
+                       Foreground="{DynamicResource TextMuted}"/>
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1" MaxHeight="110"
+                      IsVisible="{Binding Instructions, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+            <SelectableTextBlock Name="InstructionsText" Text="{Binding Instructions}" FontSize="12"
+                                 TextWrapping="Wrap"/>
+        </ScrollViewer>
+
+        <Border Grid.Row="2" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="4">
+            <Panel>
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsLoading}" Width="200"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <views:RecipeList/>
+            </Panel>
+        </Border>
+
+        <CheckBox Grid.Row="3" IsChecked="{Binding TrustPrograms}" IsVisible="{Binding HasPrograms}" FontSize="12"
+                  Content="I trust the programs that come with this recipe"/>
+
+        <DockPanel Grid.Row="4">
+            <TextBlock DockPanel.Dock="Left" Text="New profile" FontSize="12" VerticalAlignment="Center"
+                       Margin="0,0,8,0"/>
+            <TextBox Name="ProfileNameBox" Text="{Binding ProfileName}" FontSize="12"/>
+        </DockPanel>
+
+        <TextBlock Grid.Row="5" Text="{Binding Status}" FontSize="11" TextWrapping="Wrap"
+                   IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+
+        <DockPanel Grid.Row="6" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Classes="cmm-outline" Content="Install as a mod instead"
+                    Command="{Binding InstallAsModCommand}" IsVisible="{Binding CanInstallAsMod}"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button Classes="cmm-outline" Content="Cancel" IsCancel="True" Command="{Binding CancelCommand}"/>
+                <Button Classes="cmm-primary" Content="Import" Command="{Binding ImportCommand}"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

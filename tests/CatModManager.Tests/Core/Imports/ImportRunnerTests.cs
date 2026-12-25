@@ -81,7 +81,8 @@ public sealed class ImportRunnerTests : IDisposable
         _runner = new ImportRunner(store, _downloads, _games,
             new ModManagementService(new PhysicalFileService(), log, extractor),
             new InstallDataRecorder(_reads, new PackageHasher(_database)), profiles, overwrites, extractor, _host, log);
-        _importer = new Importer(games, profiles, pluginData, overwrites, store, _runner, _downloads, log);
+        _host.Games = games;
+        _importer = new Importer(games, profiles, pluginData, overwrites, store, _runner, _downloads, _host, log);
     }
 
     /// <summary>A zip of one file named after it, and the package of a recipe that installs it.</summary>
@@ -641,8 +642,19 @@ public sealed class ImportRunnerTests : IDisposable
         public int? DiesAfter { get; set; }
         public IReadOnlyList<FileMove> Answers { get; set; } = [];
 
-        public Task EditProfileAsync(long profileId, Action<List<Mod>> edit) =>
-            Dies || DiesAfter-- <= 0 ? throw new IOException("killed") : StoredProfiles.EditAsync(profiles, profileId, edit);
+        public IGameService Games { get; set; } = null!;
+
+        public async Task AddMountPointsAsync(long gameId, IReadOnlyList<MountPointDef> mountPoints)
+        {
+            var game = (await Games.LoadGameAsync(gameId))!;
+            game.UserMountPoints.AddRange(mountPoints);
+            await Games.SaveGameAsync(game);
+        }
+
+        public Task EditProfileAsync(long gameId, long profileId, Func<List<Mod>, Mod> edit) =>
+            Dies || DiesAfter-- <= 0
+                ? throw new IOException("killed")
+                : StoredProfiles.EditAsync(profiles, profileId, mods => edit(mods));
 
         /// <summary>What each package installs as; one not here has to ask.</summary>
         public Dictionary<string, FileMove> Silent { get; } = [];

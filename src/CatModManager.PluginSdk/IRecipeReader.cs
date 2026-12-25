@@ -5,6 +5,12 @@ namespace CatModManager.PluginSdk;
 /// <summary>Reads a kind of file that says how to recreate a profile.</summary>
 public interface IRecipeReader
 {
+    /// <summary>
+    /// Whether a file that lists these entries is worth extracting to ask <see cref="CanRead"/>.
+    /// </summary>
+    /// <param name="entries">Paths relative to the root of the file, with backslashes.</param>
+    bool MayRead(IReadOnlyList<string> entries) => true;
+
     /// <param name="folder">The file, extracted.</param>
     bool CanRead(string folder);
 

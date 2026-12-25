@@ -33,7 +33,11 @@ public interface IImportHost
     /// Changes the list of a profile and saves it, whether or not the profile is open. A profile that
     /// is gone is left so.
     /// </summary>
-    Task EditProfileAsync(long profileId, Action<List<Mod>> edit);
+    /// <param name="edit">Returns the mod it placed, which the open profile of the game lists too.</param>
+    Task EditProfileAsync(long gameId, long profileId, Func<List<Mod>, Mod> edit);
+
+    /// <summary>Gives the game mount points, whether or not it is open.</summary>
+    Task AddMountPointsAsync(long gameId, IReadOnlyList<MountPointDef> mountPoints);
 
     /// <summary>Has an installer say what to copy from a package that has no recorded result.</summary>
     /// <returns>Null when the user has to be asked and may not be, or gave up.</returns>

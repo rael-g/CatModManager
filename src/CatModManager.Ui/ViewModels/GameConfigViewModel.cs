@@ -242,6 +242,14 @@ public partial class GameConfigViewModel : ViewModelBase
         DownloadsFolderPath = defaults.DownloadsFolderPath;
     }
 
+    /// <summary>Gives the open game mount points that something other than its settings made.</summary>
+    public void AddMountPoints(IReadOnlyList<MountPointDef> mountPoints)
+    {
+        foreach (var mountPoint in mountPoints) UserMountPoints.Add(mountPoint);
+        Save();
+        NotifyMountPointsChanged();
+    }
+
     /// <summary>Notifies bindings that EffectiveMountPoints has changed. Called from code-behind after editing a mount point in-place.</summary>
     public void NotifyMountPointsChanged()
     {

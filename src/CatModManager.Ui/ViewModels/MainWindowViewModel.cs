@@ -37,6 +37,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>Held for uninstall, which is a change to the game's inventory and not to a profile.</summary>
     private readonly IProfileService          _profileService;
+    private readonly IGameService            _gameService;
     private readonly AppSessionState          _sessionState;
     private readonly PluginLoader             _pluginLoader;
     private readonly IGameSupportService      _gameSupports;
@@ -155,6 +156,7 @@ public partial class MainWindowViewModel : ObservableObject
         ICapturedFileService?    capturedFiles   = null,
         IConflictResolver?       conflictResolver = null)
     {
+        _gameService          = gameService;
         _modScanner           = modScanner;
         _modManagementService = modManagementService;
         _processService       = processService;

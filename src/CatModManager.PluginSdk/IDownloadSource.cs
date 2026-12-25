@@ -26,7 +26,7 @@ public interface IDownloadSource
     bool? IsFor(string reference, ManagedGame game);
 
     /// <summary>
-    /// Whether a list that names only this Nexus Mods style domain is for that game, or null when it
+    /// Whether a list that names only this domain, as <see cref="ManagedGame.NexusDomain"/> does, is for that game, or null when it
     /// cannot tell.
     /// </summary>
     bool? IsListFor(string domain, ManagedGame game) => null;

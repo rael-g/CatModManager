@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using CatModManager.Core.Models;
 using CatModManager.Core.Services;
@@ -17,7 +18,8 @@ internal static class App
     /// <summary>The application over the rig's database, as opening it and waiting for it leaves it.</summary>
     public static async Task<MainWindowViewModel> StartAsync(
         CycleRig rig, AppSessionState? session = null, IProfileService? profiles = null, IModScanner? scanner = null,
-        IModManagementService? management = null, IGameLaunchService? launcher = null)
+        IModManagementService? management = null, IGameLaunchService? launcher = null,
+        Action<IServiceProvider>? composed = null)
     {
         var services = new ServiceCollection();
         CatModManager.Ui.App.ConfigureServices(services);
@@ -42,6 +44,7 @@ internal static class App
         CatModManager.Ui.App.Compose(provider, loadPlugins: _ => { });
         var app = provider.GetRequiredService<MainWindowViewModel>();
         await app.InitialLoadTask;
+        composed?.Invoke(provider);
 
         if (app.GameConfig.UserMountPoints.Count == 0)
             app.GameConfig.UserMountPoints.Add(
