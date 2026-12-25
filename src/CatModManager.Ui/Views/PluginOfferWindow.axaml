@@ -1,0 +1,58 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:CatModManager.Ui.ViewModels"
+        x:Class="CatModManager.Ui.Views.PluginOfferWindow"
+        x:DataType="vm:PluginOfferViewModel"
+        Title="{Binding Title}"
+        Width="560" Height="520" MinWidth="460" MinHeight="360"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource AppBackground}"
+        Foreground="{DynamicResource TextPrimary}">
+    <Grid RowDefinitions="Auto, *, Auto, Auto" Margin="20" RowSpacing="12">
+        <StackPanel Spacing="4">
+            <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock Text="{Binding Intro}" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource TextMuted}"/>
+        </StackPanel>
+
+        <Border Grid.Row="1" BorderBrush="{DynamicResource BorderColor}" BorderThickness="1" CornerRadius="4">
+            <Panel>
+                <ScrollViewer>
+                    <ItemsControl Name="OfferList" ItemsSource="{Binding Rows}" Margin="12,8">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:OfferedPluginRow">
+                                <Grid ColumnDefinitions="Auto, *" ColumnSpacing="8" Margin="0,4">
+                                    <CheckBox IsChecked="{Binding Ticked}" IsVisible="{Binding CanTick}" MinWidth="0"
+                                              VerticalAlignment="Top"/>
+                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <TextBlock Text="{Binding Detail}" FontSize="11" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource TextMuted}"/>
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+                <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="200"
+                             HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
+            </Panel>
+        </Border>
+
+        <StackPanel Grid.Row="2" Spacing="8">
+            <TextBlock Name="MessageText" Text="{Binding Message}" FontSize="11" TextWrapping="Wrap"
+                       IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <Button Classes="cmm-outline" Content="Try again" Command="{Binding LoadCommand}"
+                    IsVisible="{Binding CanRetry}" HorizontalAlignment="Left"/>
+        </StackPanel>
+
+        <DockPanel Grid.Row="3" LastChildFill="False">
+            <Button DockPanel.Dock="Left" Classes="cmm-outline" Content="Install from file…"
+                    Command="{Binding InstallFileCommand}" IsVisible="{Binding OffersFile}"/>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                <Button Classes="cmm-subtle" Content="{Binding DismissLabel}" IsCancel="True"
+                        Command="{Binding DismissCommand}"/>
+                <Button Classes="cmm-primary" Content="{Binding AcceptLabel}" Command="{Binding AcceptCommand}"/>
+            </StackPanel>
+        </DockPanel>
+    </Grid>
+</Window>

@@ -1,3 +1,6 @@
+using CatModManager.Core.Plugins.Feed;
+using Avalonia.Controls;
+using System.Threading;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
@@ -49,9 +52,34 @@ public partial class App : Application
             {
                 DataContext = vm
             };
+            if (ChecksPluginsAtStart)
+                desktop.MainWindow.Opened += async (_, _) => await LookAtPluginsAsync(Services, desktop.MainWindow, vm);
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// Set where the process starts. A test that composes the application asks nuget.org nothing.
+    /// </summary>
+    internal static bool ChecksPluginsAtStart { get; set; }
+
+    private static async Task LookAtPluginsAsync(IServiceProvider services, Window main, MainWindowViewModel vm)
+    {
+        var log = services.GetRequiredService<ILogService>();
+        try
+        {
+            var startup = services.GetRequiredService<PluginStartup>();
+            if (startup.OwesFirstRun(!Program.AnotherIsRunning, Program.NoPlugins))
+                await new PluginOfferWindow(services.GetRequiredService<FirstRunViewModel>()).ShowDialog(main);
+            else if (startup.LeftBehind() is { Count: > 0 } left)
+                await new PluginOfferWindow(new LeftBehindViewModel(left,
+                    services.GetRequiredService<PluginStore>(), services.GetRequiredService<PluginCatalog>(),
+                    services.GetRequiredService<PluginInstalls>(), log)).ShowDialog(main);
+
+            vm.PluginUpdates = await startup.CountUpdatesAsync(CancellationToken.None);
+        }
+        catch (Exception ex) { log.LogError("Could not look at the plugins", ex); }
     }
 
     private void LoadPlugins(IServiceProvider services)
@@ -100,6 +128,7 @@ public partial class App : Application
 
         var vm = services.GetRequiredService<MainWindowViewModel>();
         vm.Vfs.WhatUnmountingGoesWithout = services.GetRequiredService<PluginSession>().UnmountingGoesWithout;
+        vm.NewPluginsView = () => services.GetRequiredService<PluginsViewModel>();
         foreach (var tab    in uiHost.InspectorTabs)           vm.InspectorTabs.Add(tab);
         foreach (var tab    in uiHost.WorkspaceTabs)           vm.WorkspaceTabs.Add(tab);
         foreach (var action in uiHost.SidebarActionsObservable) vm.SidebarActions.Add(action);
@@ -312,8 +341,12 @@ public partial class App : Application
             sp.GetRequiredService<AppDatabase>(),
             sp.GetRequiredService<ILogService>()));
         services.AddSingleton<PluginSession>();
-        services.AddSingleton<NuGetPluginService>();
-        services.AddSingleton<PluginBrowserViewModel>();
+        services.AddSingleton(_ => NuGetOfThisApp.Feed(Environment.GetEnvironmentVariable(NuGetOfThisApp.Variable)));
+        services.AddSingleton<PluginCatalog>();
+        services.AddSingleton<PluginInstalls>();
+        services.AddSingleton<PluginStartup>();
+        services.AddTransient<PluginsViewModel>();
+        services.AddTransient<FirstRunViewModel>();
 
         services.AddSingleton<MainWindowViewModel>();
     }

@@ -37,6 +37,16 @@ public sealed class PluginCatalog(PluginFeed feed, PluginStore store)
     public async Task<IReadOnlyList<string>> OwnersAsync(string id, CancellationToken cancellation) =>
         (await feed.FindAsync(id, cancellation))?.Owners ?? [];
 
+    /// <summary>
+    /// The version to offer in place of the installed one, or null. A plugin that does not load here takes
+    /// any that works, and one that does only a newer one.
+    /// </summary>
+    public static FeedVersion? UpdateOf(PluginRecord record, PublishedPlugin published, bool incompatible) =>
+        published.Choice.Best is { } best && record.Removal == PluginRemoval.None && best.Version != record.Version
+        && (incompatible || PluginVersions.Order.Compare(best.Version, record.Version) > 0)
+            ? best
+            : null;
+
     /// <summary>Downloads, checks against the published hash, and installs.</summary>
     /// <exception cref="PluginFeedException">It could not be fetched.</exception>
     /// <exception cref="PluginInstallException">The package is refused.</exception>

@@ -51,6 +51,7 @@ sealed class Program
             .FirstOrDefault(LinkText.IsLink);
         string shown = link == null ? "none" : LinkText.Redacted(link);
         NoPlugins = args.Contains("--no-plugins");
+        App.ChecksPluginsAtStart = true;
 
         // Retried with backoff because an existing instance launched moments ago
         // may not have its IPC pipe listening yet (e.g. two clicks on links in a row).

@@ -19,7 +19,8 @@ public partial class ImportRecipeWindow : Window
         var model = new ImportRecipeViewModel(
             cancellation => import.OpenAsync(game, path, cancellation), path, fromDownload,
             new ImportScreen(AskFolderAsync, url => DesktopOpen.Try(url), shell.ShowImportedAsync,
-                outcome => Close(outcome), shell.LogImportFailure));
+                outcome => Close(outcome), shell.LogImportFailure,
+                id => shell.NewPluginsView is { } make ? new PluginsWindow(make(), find: id).ShowDialog(this) : Task.CompletedTask));
         DataContext = model;
         Closing += (_, e) => e.Cancel = model.IsImporting;
         Closed += (_, _) => model.Dispose();
