@@ -88,4 +88,20 @@ public class MountChangesQueueTests
         Assert.Equal(1, _orchestrator.UnmountCount);
         Assert.False(_coordinator.IsVfsMounted);
     }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task UnmountingWithoutAPluginOfTheMountAsksFirst(bool goAhead, int unmounts)
+    {
+        string? asked = null;
+        _coordinator.WhatUnmountingGoesWithout = () => "without Some.Plugin";
+        _coordinator.ConfirmUnmountWithout = text => { asked = text; return Task.FromResult(goAhead); };
+        await _coordinator.MountAsync();
+
+        await _coordinator.UnmountAsync();
+
+        Assert.Equal("without Some.Plugin", asked);
+        Assert.Equal(unmounts, _orchestrator.UnmountCount);
+    }
 }
