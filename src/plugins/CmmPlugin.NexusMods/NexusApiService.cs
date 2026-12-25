@@ -167,7 +167,6 @@ public class NexusApiService
     {
         try
         {
-
             if (!string.IsNullOrEmpty(key) || !string.IsNullOrEmpty(expires))
             {
                 var queryParts = new List<string>();
