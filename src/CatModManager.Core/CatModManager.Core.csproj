@@ -20,6 +20,7 @@
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.12" />
     <PackageReference Include="Nett" Version="0.15.0" />
     <PackageReference Include="SharpCompress" Version="0.50.4" />
+    <PackageReference Include="System.IO.Hashing" Version="10.0.12" />
   </ItemGroup>
 
   <ItemGroup>
