@@ -58,6 +58,16 @@ public class NotCapturedIsToldTests
     }
 
     [Fact]
+    public async Task TheReviewAtStartupSaysItToo()
+    {
+        _orchestrator.NotCaptured.Returns(1);
+
+        await _coordinator.ReviewWhatAppearedAsync();
+
+        Assert.Single(_told);
+    }
+
+    [Fact]
     public async Task AnUnmountThatCapturedEverythingSaysNothing()
     {
         await _coordinator.UnmountAsync();
