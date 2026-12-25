@@ -245,27 +245,6 @@ public class DownloadListTests
     }
 
     [Fact]
-    public async Task AnExpansionReplacesTheItemAndKeepsTheOrder()
-    {
-        _games.Add("game");
-        _source.Answer = r => Task.FromResult<DownloadAnswer>(r.Reference == "collection"
-            ? new DownloadAnswer.Expands([Request("a"), Request("b", "missing"), Request("c")])
-            : new DownloadAnswer.Refused("no"));
-        var service = Service();
-        service.Pause();
-        await Asked(service, "first", "collection", "last");
-
-        service.Resume();
-        await service.WhenIdle();
-
-        Assert.Equal(["first", "a", "b", "c", "last"], service.Items.Select(i => i.Reference));
-        Assert.Equal(["first", "a", "b", "c", "last"],
-            _store.Records.Values.OrderBy(r => r.Position).Select(r => r.Reference));
-        Assert.Contains("'missing'", service.Item("b").Message);
-        Assert.Equal(DownloadState.Failed, service.Item("b").State);
-    }
-
-    [Fact]
     public async Task ASourceMissingAtTheNextStartKeepsItsItemsAndIsNamedOnRetry()
     {
         _games.Add("game");

@@ -873,10 +873,6 @@ public sealed class DownloadService : IDownloads
                     if (open) OpenPage(entry, needs.Page);
                     break;
 
-                case DownloadAnswer.Expands expands:
-                    lock (_lock) Expand(entry, attempt, expands.Requests);
-                    break;
-
                 case DownloadAnswer.Refused refused:
                     Fail(entry, attempt, Hide(refused.Message, grant));
                     break;
@@ -984,66 +980,6 @@ public sealed class DownloadService : IDownloads
         }
     }
 
-    private void Expand(Entry parent, CancellationTokenSource attempt, IReadOnlyList<DownloadRequest> requests)
-    {
-        if (parent.Attempt != attempt) return;
-
-        var ancestors = new HashSet<(string, string)>(parent.Ancestors)
-        {
-            (parent.Record.Source, parent.Record.Reference),
-        };
-
-        if (requests.Count == 0)
-        {
-            Fail(parent, attempt, "There is nothing to download in it.");
-            return;
-        }
-
-        var at = _entries.IndexOf(parent);
-        parent.Attempt = null;
-        Drop(parent);
-
-        var added = new List<Entry>();
-        foreach (var request in requests)
-        {
-            if (ancestors.Contains((request.Source, request.Reference))) continue;
-
-            var existing = Find(parent.Record.GameId, request.Source, request.Reference)
-                           ?? added.FirstOrDefault(e => e.Record.Source == request.Source &&
-                                                        e.Record.Reference == request.Reference);
-            if (existing != null)
-            {
-                if (!existing.Ended) continue;
-                Update(existing.Record, request);
-                existing.Grant = request.Grant;
-                Requeue(existing);
-                continue;
-            }
-
-            var entry = NewEntry(parent.Record.GameId, request, parent.Record.AddedAt, 0);
-            entry.Grant = request.Grant;
-            entry.Record.State = DownloadState.Queued;
-            entry.Ancestors = ancestors;
-            added.Add(entry);
-        }
-
-        _entries.InsertRange(at, added);
-        Renumber(at);
-        foreach (var entry in added) Publish(entry);
-    }
-
-    private void Renumber(int from)
-    {
-        var position = from == 0 ? 0 : _entries[from - 1].Record.Position + 1;
-        for (var i = from; i < _entries.Count; i++, position++)
-        {
-            var entry = _entries[i];
-            if (entry.Record.Position == position) continue;
-            entry.Record.Position = position;
-            if (entry.Record.Id != 0) Save(entry.Record);
-        }
-    }
-
     private void SetState(Entry entry, CancellationTokenSource attempt, DownloadState state)
     {
         if (entry.Attempt != attempt) return;
@@ -1140,7 +1076,6 @@ public sealed class DownloadService : IDownloads
 
         public CancellationTokenSource? Attempt { get; set; }
         public int Attempts { get; set; }
-        public HashSet<(string, string)> Ancestors { get; set; } = [];
 
         /// <summary>No source can fetch it.</summary>
         public bool Unsourced => Record.Source.Length == 0;

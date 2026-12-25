@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading;
@@ -20,19 +21,16 @@ internal sealed class NexusDownloadSource : IDownloadSource
     private readonly NexusInstalled _installed;
     private readonly Func<IReadOnlyList<ManagedGame>> _games;
     private readonly IPluginLogger _log;
-    private readonly Action<string> _tell;
-    private readonly NexusCollectionResolver _resolver;
     private readonly Func<object?> _statusView;
 
     public NexusDownloadSource(NexusApiService api, NexusInstalled installed,
-        Func<IReadOnlyList<ManagedGame>> games, IPluginLogger log, Action<string> tell, Func<object?>? statusView = null)
+        Func<IReadOnlyList<ManagedGame>> games, IPluginLogger log,
+        Func<object?>? statusView = null)
     {
         _api = api;
         _installed = installed;
         _games = games;
         _log = log;
-        _tell = tell;
-        _resolver = new NexusCollectionResolver(api, log);
         _statusView = statusView ?? (() => null);
     }
 
@@ -84,14 +82,12 @@ internal sealed class NexusDownloadSource : IDownloadSource
         var (key, expires) = ParseGrant(request.Grant);
 
         if (NexusReference.TryCollection(request.Reference, out var domain, out var slug, out var revision))
-            return await ResolveCollectionAsync(
-                new NxmCollectionLink(domain, slug, revision, key, expires, null), cancellation);
+            return await ResolveCollectionAsync(request, domain, slug, revision, cancellation);
 
         if (!NexusReference.TryMod(request.Reference, out domain, out var modId, out var fileId))
             return new DownloadAnswer.Refused("This file cannot be downloaded again.");
 
-        if (!_api.HasApiKey)
-            return new DownloadAnswer.Refused("No API key. Click the 'Nexus' button to configure.");
+        if (!_api.HasApiKey) return NoApiKey();
 
         var (name, version, group) = await DescribeAsync(domain, modId, fileId, cancellation);
 
@@ -102,8 +98,7 @@ internal sealed class NexusDownloadSource : IDownloadSource
         }
         catch (NexusKeyRefusedException)
         {
-            return new DownloadAnswer.Refused(
-                "Nexus refused the API key. Change it with the Nexus button at the top of the DOWNLOADS tab.");
+            return KeyRefused();
         }
         catch (UnauthorizedAccessException)
         {
@@ -112,7 +107,7 @@ internal sealed class NexusDownloadSource : IDownloadSource
         }
 
         if (links.Count == 0 || string.IsNullOrWhiteSpace(links[0].URI))
-            return new DownloadAnswer.Refused("No download links available.");
+            return NoLinks();
 
         var fileName = NexusFileName.For(
             request.Name ?? name, modId, fileId, request.Version ?? version, links[0].URI);
@@ -151,30 +146,44 @@ internal sealed class NexusDownloadSource : IDownloadSource
                 string.IsNullOrEmpty(category) ? Uncategorized : category);
     }
 
+    /// <summary>A collection is one file, which says how to recreate a profile.</summary>
     private async Task<DownloadAnswer> ResolveCollectionAsync(
-        NxmCollectionLink link, CancellationToken cancellation)
+        DownloadRequest request, string domain, string slug, int revision, CancellationToken cancellation)
     {
-        if (!_api.HasApiKey)
-            return new DownloadAnswer.Refused("No API key. Click the 'Nexus' button to configure.");
+        if (!_api.HasApiKey) return NoApiKey();
 
-        var resolved = await _resolver.ResolveAsync(link, _log.Log, cancellation);
-        if (resolved.Mods.Count == 0)
-            return new DownloadAnswer.Refused("The collection was not found or is empty.");
+        var (key, expires) = ParseGrant(request.Grant);
+        List<NexusDownloadLink> links;
+        try
+        {
+            links = await _api.GetCollectionLinksAsync(slug, revision, key, expires, cancellation);
+        }
+        catch (NexusKeyRefusedException)
+        {
+            return KeyRefused();
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return new DownloadAnswer.NeedsUser($"https://www.nexusmods.com/games/{domain}/collections/{slug}");
+        }
 
-        if (!resolved.HasManifest)
-            _tell("The choices and the install order of the collection's author were not available. " +
-                  "Its mods are queued in the order Nexus lists them.");
+        if (links.Count == 0 || string.IsNullOrWhiteSpace(links[0].URI)) return NoLinks();
 
-        var requests = resolved.Mods.Select(mod =>
-            new DownloadRequest(SourceId, NexusReference.Mod(mod.Domain, mod.ModId, mod.FileId))
-            {
-                Name = mod.Name.Length > 0 ? mod.Name : null,
-                Version = mod.Version.Length > 0 ? mod.Version : null,
-                Choices = mod.FomodPreset?.ToChoices()
-            }).ToList();
-
-        return new DownloadAnswer.Expands(requests);
+        var name = request.Name ?? slug;
+        var version = revision.ToString(CultureInfo.InvariantCulture);
+        return new DownloadAnswer.Ready(links[0].URI, NexusFileName.ForCollection(name, revision, links[0].URI))
+        {
+            Name = name, Version = version,
+        };
     }
+
+    private static DownloadAnswer NoApiKey() =>
+        new DownloadAnswer.Refused("No API key. Click the 'Nexus' button to configure.");
+
+    private static DownloadAnswer KeyRefused() => new DownloadAnswer.Refused(
+        "Nexus refused the API key. Change it with the Nexus button at the top of the DOWNLOADS tab.");
+
+    private static DownloadAnswer NoLinks() => new DownloadAnswer.Refused("No download links available.");
 
     private static string? Grant(string? key, string? expires) =>
         key == null && expires == null

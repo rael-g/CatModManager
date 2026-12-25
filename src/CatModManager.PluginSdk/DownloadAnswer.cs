@@ -1,5 +1,3 @@
-using System.Collections.Generic;
-
 namespace CatModManager.PluginSdk;
 
 /// <summary>What a source says about a request.</summary>
@@ -19,9 +17,6 @@ public abstract record DownloadAnswer
 
     /// <summary>The user has to click on a page, which sends a link back.</summary>
     public sealed record NeedsUser(string Page) : DownloadAnswer;
-
-    /// <summary>The request stands for these, in this order.</summary>
-    public sealed record Expands(IReadOnlyList<DownloadRequest> Requests) : DownloadAnswer;
 
     /// <param name="Message">Shown to the user.</param>
     public sealed record Refused(string Message) : DownloadAnswer;

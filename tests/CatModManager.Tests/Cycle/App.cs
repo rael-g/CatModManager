@@ -19,7 +19,7 @@ internal static class App
     public static async Task<MainWindowViewModel> StartAsync(
         CycleRig rig, AppSessionState? session = null, IProfileService? profiles = null, IModScanner? scanner = null,
         IModManagementService? management = null, IGameLaunchService? launcher = null,
-        Action<IServiceProvider>? composed = null)
+        Action<IServiceProvider>? composed = null, Action<IServiceCollection>? replace = null)
     {
         var services = new ServiceCollection();
         CatModManager.Ui.App.ConfigureServices(services);
@@ -40,6 +40,7 @@ internal static class App
         if (management != null) services.AddSingleton(management);
         if (launcher != null) services.AddSingleton(launcher);
 
+        replace?.Invoke(services);
         var provider = services.BuildServiceProvider();
         CatModManager.Ui.App.Compose(provider, loadPlugins: _ => { });
         var app = provider.GetRequiredService<MainWindowViewModel>();
