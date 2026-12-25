@@ -19,8 +19,9 @@ public partial class ImportRecipeWindow : Window
         var model = new ImportRecipeViewModel(
             cancellation => import.OpenAsync(game, path, cancellation), path, fromDownload,
             new ImportScreen(AskFolderAsync, url => DesktopOpen.Try(url), shell.ShowImportedAsync,
-                outcome => Close(outcome)));
+                outcome => Close(outcome), shell.LogImportFailure));
         DataContext = model;
+        Closing += (_, e) => e.Cancel = model.IsImporting;
         Closed += (_, _) => model.Dispose();
         Opened += async (_, _) => await model.LoadAsync();
     }

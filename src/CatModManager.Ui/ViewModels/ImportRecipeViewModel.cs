@@ -17,9 +17,10 @@ namespace CatModManager.Ui.ViewModels;
 /// <param name="OpenPage">Opens an address the user clicked.</param>
 /// <param name="Imported">Takes in the profile that was made.</param>
 /// <param name="Close">Leaves the window.</param>
+/// <param name="Failed">Logs what went wrong after there was nothing left to take back.</param>
 public sealed record ImportScreen(
     Func<string, Task<string?>> AskFolder, Action<string> OpenPage, Func<long, Task> Imported,
-    Action<ImportOutcome> Close);
+    Action<ImportOutcome> Close, Action<string, Exception> Failed);
 
 /// <summary>Says what importing a recipe would do, and does it once confirmed.</summary>
 public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDisposable
@@ -31,6 +32,7 @@ public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDispos
     private readonly Dictionary<int, string> _folders = new();
     private readonly Dictionary<int, RecipeRow> _optional = new();
     private OpenedRecipe? _opened;
+    private bool _disposed;
     private ImportPlan? _plan;
 
     /// <param name="fromDownload">The file may also be installed as any mod.</param>
@@ -61,6 +63,13 @@ public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDispos
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Missing))] [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
     private bool _isBusy;
+
+    /// <summary>The recipe is being imported, which nothing interrupts.</summary>
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(CancelCommand), nameof(InstallAsModCommand))]
+    private bool _isImporting;
+
+    private bool CanLeave => !IsImporting;
 
     private bool CanImport => !IsBusy && _plan != null && !Lacks().Any();
 
@@ -96,6 +105,11 @@ public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDispos
                 _screen.Close(ImportOutcome.NotARecipe);
                 return;
             }
+            if (_disposed)
+            {
+                _opened.Dispose();
+                return;
+            }
 
             // With every optional mod ticked, so that each says what ticking it would do.
             _plan = _opened.Plan(Enumerable.Range(0, _opened.Recipe.Mods.Count).ToHashSet());
@@ -115,32 +129,43 @@ public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDispos
     [RelayCommand(CanExecute = nameof(CanImport))]
     private async Task Import()
     {
-        IsBusy = true;
+        IsBusy = IsImporting = true;
         Status = "Importing…";
+        long profile;
         try
         {
             var chosen = _optional.Where(o => o.Value.IsChecked).Select(o => o.Key).ToHashSet();
-            var profile = await _opened!.ImportAsync(ProfileName, chosen, _folders);
-            await _screen.Imported(profile);
-            _screen.Close(ImportOutcome.Imported);
+            profile = await _opened!.ImportAsync(ProfileName, chosen, _folders);
         }
         catch (Exception ex)
         {
             Status = ex.Message;
-            IsBusy = false;
+            IsBusy = IsImporting = false;
+            if (_disposed) _opened!.Dispose();
+            return;
         }
+
+        // The profile is made: the window stays busy until it is gone, so that it cannot be made twice.
+        try { await _screen.Imported(profile); }
+        catch (Exception ex) { _screen.Failed($"Could not show the imported profile '{ProfileName}'", ex); }
+
+        IsImporting = false;
+        if (_disposed) _opened.Dispose();
+        _screen.Close(ImportOutcome.Imported);
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanLeave))]
     private void InstallAsMod() => _screen.Close(ImportOutcome.AsMod);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanLeave))]
     private void Cancel() => _screen.Close(ImportOutcome.Closed);
 
     public void Dispose()
     {
+        _disposed = true;
         _closing.Cancel();
-        _opened?.Dispose();
+        // An import copies from what was opened, and lets go of it when it ends.
+        if (!IsImporting) _opened?.Dispose();
     }
 
     private void Show(OpenedRecipe opened, ImportPlan plan)

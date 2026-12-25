@@ -14,6 +14,8 @@ using CatModManager.PluginSdk;
 using CatModManager.Tests.Pictures;
 using CatModManager.Tests.Support;
 using CatModManager.Ui.ViewModels;
+using CatModManager.Ui.Views;
+using CatModManager.Ui.Plugins;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
@@ -29,6 +31,7 @@ public sealed class ImportRecipeTests : IDisposable
 
     private ImportOutcome? _outcome;
     private long _imported;
+    private string _failure = "";
     private string? _folder;
 
     private string Downloads => Path.Combine(_root, "downloads");
@@ -236,6 +239,83 @@ public sealed class ImportRecipeTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task AFailureAfterTheProfileWasMadeLeavesNothingToImportAgain()
+    {
+        await StartAsync();
+        var file = Path.Combine(_root, "shared.cmmrecipe");
+        RecipeArchive.Write(file, Recipe());
+        var model = new ImportRecipeViewModel(
+            ct => _services.GetRequiredService<RecipeImport>().OpenAsync(CycleRig.GameId, file, ct),
+            file, fromDownload: false,
+            Screen() with { Imported = _ => throw new InvalidOperationException("the screen broke") });
+        await model.LoadAsync();
+
+        await model.ImportCommand.ExecuteAsync(null);
+
+        Assert.Equal(ImportOutcome.Imported, _outcome);
+        Assert.False(model.ImportCommand.CanExecute(null));
+        Assert.Contains("the screen broke", _failure);
+    }
+
+    [AvaloniaFact]
+    public async Task WhileItImportsTheWindowStaysAndKeepsWhatItCopiesFrom()
+    {
+        var host = new HeldHost(() => _app);
+        await StartAsync(services => services.AddSingleton<IImportHost>(host));
+        var loose = Path.Combine(_root, "loose.ini");
+        File.WriteAllText(loose, "x");
+        var file = Path.Combine(_root, "shared.cmmrecipe");
+        RecipeArchive.Write(file, Recipe() with { MountPoints = [new RecipeMountPoint("Extra", "extra")] },
+            [new RecipeAttachment("files/0/loose.ini", loose)]);
+        var window = new ImportRecipeWindow(
+            _app, _services.GetRequiredService<RecipeImport>(), file, fromDownload: true);
+        window.Show();
+        var model = (ImportRecipeViewModel)window.DataContext!;
+        await ScreenSession.UntilAsync(() => model.ImportCommand.CanExecute(null), "the recipe is read");
+
+        var importing = model.ImportCommand.ExecuteAsync(null);
+        await host.Reached.Task;
+
+        Assert.False(model.CancelCommand.CanExecute(null));
+        Assert.False(model.InstallAsModCommand.CanExecute(null));
+        window.Close();
+        Assert.True(window.IsVisible);
+        model.Dispose();
+
+        host.Release.SetResult();
+        await importing;
+
+        var profile = Assert.Single(await _rig.Profiles.ListProfilesAsync(CycleRig.GameId), p => p.Name == "shared");
+        var captures = Assert.Single((await _rig.Profiles.LoadProfileAsync(profile.Id))!.Mods, m => m.Name == "shared overrides");
+        Assert.True(File.Exists(Path.Combine(captures.ModRootPath, "loose.ini")));
+        Assert.False(window.IsVisible);
+    }
+
+    /// <summary>Holds an import at the middle of its preparation.</summary>
+    private sealed class HeldHost(Func<MainWindowViewModel> shell) : IImportHost
+    {
+        private readonly UiImportHost _inner = new(shell);
+
+        public TaskCompletionSource Reached { get; } = new();
+        public TaskCompletionSource Release { get; } = new();
+
+        public async Task AddMountPointsAsync(long gameId, IReadOnlyList<MountPointDef> mountPoints)
+        {
+            Reached.SetResult();
+            await Release.Task;
+            await _inner.AddMountPointsAsync(gameId, mountPoints);
+        }
+
+        public Task EditProfileAsync(long gameId, long profileId, Func<List<Mod>, Mod> edit) =>
+            _inner.EditProfileAsync(gameId, profileId, edit);
+
+        public Task RemoveMountPointsAsync(long gameId, IReadOnlyList<string> ids) =>
+            _inner.RemoveMountPointsAsync(gameId, ids);
+
+        public Task<PlannedInstall?> PlanAsync(PlanRequest request) => _inner.PlanAsync(request);
+    }
+
+    [AvaloniaFact]
     public async Task AFileThatIsNoRecipeClosesTheWindow()
     {
         await StartAsync();
@@ -261,7 +341,8 @@ public sealed class ImportRecipeTests : IDisposable
     private ImportScreen Screen() => new(
         _ => Task.FromResult(_folder), _ => { },
         profile => { _imported = profile; return Task.CompletedTask; },
-        outcome => _outcome = outcome);
+        outcome => _outcome = outcome,
+        (_, failure) => _failure = failure.Message);
 
     private static Recipe Recipe(params RecipeMod[] mods) =>
         new() { Game = new RecipeGame(null, "Game.exe"), Mods = mods };
@@ -282,11 +363,11 @@ public sealed class ImportRecipeTests : IDisposable
         });
     }
 
-    private async Task StartAsync()
+    private async Task StartAsync(Action<IServiceCollection>? replace = null)
     {
         _rig = new CycleRig(_root);
         await _rig.CreateGameAsync();
-        _app = await App.StartAsync(_rig, composed: services => _services = services);
+        _app = await App.StartAsync(_rig, composed: services => _services = services, replace: replace);
 
         Directory.CreateDirectory(Downloads);
         _app.GameConfig.DownloadsFolderPath = Downloads;

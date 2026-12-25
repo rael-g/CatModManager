@@ -112,6 +112,8 @@ public partial class MainWindowViewModel
             MountPointDef.Effective(support.GameDefinedMountPoints, game.UserMountPoints), game.ModsFolderPath);
     }
 
+    public void LogImportFailure(string message, Exception failure) => _logService.LogError(message, failure);
+
     /// <summary>Takes in the profile an import made, and opens it.</summary>
     public async Task ShowImportedAsync(long profileId)
     {
