@@ -24,7 +24,7 @@ public class NexusModsPluginTests : IDisposable
     public void ItIsADownloadSourceAndAddsNoInspectorTab()
     {
         var context = Substitute.For<IPluginContext>();
-        context.AppDataPath.Returns(_dir);
+        context.DataFolder.Returns(_dir);
         context.Settings.Returns(new MemoryPluginSettings());
         context.Origins.Returns(new FakeModOrigins());
 

@@ -103,7 +103,7 @@ public class PluginLoader
                 if (Activator.CreateInstance(type) is ICmmPlugin plugin)
                 {
                     var context = new PluginContext(
-                        _pluginLogger, _events, _ui, _state, _extractor, _pathService, _settings.For(metadata.Id), _downloads, _origins,
+                        metadata.Id, _pluginLogger, _events, _ui, _state, _extractor, _pathService, _settings.For(metadata.Id), _downloads, _origins,
                         _profileData.For(metadata.Id),
                         _recipeExport);
 

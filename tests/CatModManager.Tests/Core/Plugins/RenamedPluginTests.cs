@@ -56,6 +56,54 @@ public sealed class RenamedPluginTests : IDisposable
         Assert.Equal("old", File.ReadAllText(Settings("save-manager")));
     }
 
+    private string InData(params string[] path) => Path.Combine([_paths.BaseDataPath, .. path]);
+
+    [Fact]
+    public void DataFoldersAreRenamedWithWhatTheyHold()
+    {
+        Write(InData("plugins", "nexusmods", "nexus.db"), "db");
+        Write(InData("save_backups", "re2", "slot.zip"), "slot");
+
+        RenamedPluginFiles.Move(_paths.BaseDataPath, new MockLogService());
+
+        Assert.Equal("db", File.ReadAllText(InData("plugins", "CmmPlugin.NexusMods", "nexus.db")));
+        Assert.Equal("slot",
+            File.ReadAllText(InData("plugins", "CmmPlugin.SaveManager", "save_backups", "re2", "slot.zip")));
+        Assert.False(Directory.Exists(InData("plugins", "nexusmods")));
+        Assert.False(Directory.Exists(InData("save_backups")));
+    }
+
+    [Fact]
+    public void ADatabaseUnderTheNewIdKeepsItsOwnFilesAndTheOldOneStaysWhole()
+    {
+        Write(InData("plugins", "nexusmods", "nexus.db"), "old");
+        Write(InData("plugins", "nexusmods", "nexus.db-journal"), "old journal");
+        Write(InData("plugins", "CmmPlugin.NexusMods", "nexus.db"), "new");
+
+        RenamedPluginFiles.Move(_paths.BaseDataPath, new MockLogService());
+
+        Assert.Equal("new", File.ReadAllText(InData("plugins", "CmmPlugin.NexusMods", "nexus.db")));
+        Assert.False(File.Exists(InData("plugins", "CmmPlugin.NexusMods", "nexus.db-journal")));
+        Assert.Equal("old", File.ReadAllText(InData("plugins", "nexusmods", "nexus.db")));
+        Assert.Equal("old journal", File.ReadAllText(InData("plugins", "nexusmods", "nexus.db-journal")));
+    }
+
+    [Fact]
+    public void ARenameCutShortIsFinishedByTheNextOne()
+    {
+        var target = InData("plugins", "CmmPlugin.SaveManager", "save_backups");
+        Write(Path.Combine(target, "re2", "first.zip"), "moved already");
+        Write(InData("save_backups", "re2", "second.zip"), "still to move");
+        Write(InData("save_backups", "settings.json"), "settings");
+
+        RenamedPluginFiles.Move(_paths.BaseDataPath, new MockLogService());
+
+        Assert.Equal("moved already", File.ReadAllText(Path.Combine(target, "re2", "first.zip")));
+        Assert.Equal("still to move", File.ReadAllText(Path.Combine(target, "re2", "second.zip")));
+        Assert.Equal("settings", File.ReadAllText(Path.Combine(target, "settings.json")));
+        Assert.False(Directory.Exists(InData("save_backups")));
+    }
+
     [Fact]
     public void DataPerProfileMovesToTheNewIdAndKeepsBothWhenBothHaveAValue()
     {

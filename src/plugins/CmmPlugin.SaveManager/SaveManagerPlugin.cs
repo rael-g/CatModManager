@@ -10,11 +10,11 @@ public class SaveManagerPlugin : ICmmPlugin
     public void Initialize(IPluginContext context)
     {
         var detector = new SaveDetector(context.Log, new WindowsUserFolders(new PhysicalFileService(), context.Log));
-        detector.Load(context.AppDataPath);
+        detector.Load(context.GameDefinitionFolders);
 
-        var backupService = new SaveBackupService(context.AppDataPath, context.Log);
+        var backupService = new SaveBackupService(context.DataFolder, context.Log);
         var settings      = new SaveManagerSettings(
-            context.Settings, Path.Combine(context.AppDataPath, "save_backups", "settings.json"), context.Log);
+            context.Settings, Path.Combine(context.DataFolder, "save_backups", "settings.json"), context.Log);
         var autoSaver     = new AutoSaver(backupService, context.Log);
         var vm            = new SaveManagerTabViewModel(detector, backupService, settings, autoSaver, context.State, context.Log);
         var tab           = new SaveManagerInspectorTab(vm);

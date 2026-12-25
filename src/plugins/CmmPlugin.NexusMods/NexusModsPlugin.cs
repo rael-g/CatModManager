@@ -1,4 +1,3 @@
-using System.IO;
 using CatModManager.PluginSdk;
 
 namespace CmmPlugin.NexusMods;
@@ -9,10 +8,7 @@ public class NexusModsPlugin : ICmmPlugin
 
     public void Initialize(IPluginContext ctx)
     {
-        var folder = Path.Combine(ctx.AppDataPath, "plugins", "nexusmods");
-        Directory.CreateDirectory(folder);
-
-        var database = new NexusDatabase(folder);
+        var database = new NexusDatabase(ctx.DataFolder);
         var api      = new NexusApiService(database, ctx.Log);
         var installed = new NexusInstalled(ctx.Origins);
         var source   = new NexusDownloadSource(api, installed, () => ctx.State.Games, ctx.Log,

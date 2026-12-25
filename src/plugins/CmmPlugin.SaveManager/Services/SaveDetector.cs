@@ -5,7 +5,7 @@ using Nett;
 namespace CmmPlugin.SaveManager.Services;
 
 /// <summary>
-/// Reads game definition TOMLs from the same directories the main app uses,
+/// Reads the game definition TOMLs the main app reads,
 /// extracting the optional <c>SaveFolderPattern</c> field.
 /// CMM itself has no knowledge of this field — the plugin owns it entirely.
 /// </summary>
@@ -22,19 +22,13 @@ public class SaveDetector
     }
 
     /// <summary>
-    /// Loads (or re-loads) save definitions from the two standard game_definitions directories:
-    /// the bundled one (alongside the executable) and the user-installed one (AppData).
-    /// Call once during plugin initialization.
+    /// Loads (or re-loads) save definitions from the game definition folders, a later one replacing
+    /// an earlier one by GameId. Call once during plugin initialization.
     /// </summary>
-    public void Load(string appDataPath)
+    public void Load(IReadOnlyList<string> definitionFolders)
     {
         _defs.Clear();
-
-        var bundled = Path.Combine(AppContext.BaseDirectory, "game_definitions");
-        LoadDirectory(bundled);
-
-        var user = Path.Combine(appDataPath, "game_definitions");
-        LoadDirectory(user);   // user definitions can override bundled ones by GameId
+        foreach (var folder in definitionFolders) LoadDirectory(folder);
     }
 
     private void LoadDirectory(string directory)
