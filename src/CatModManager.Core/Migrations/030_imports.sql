@@ -18,3 +18,4 @@ CREATE TABLE import_mods (
 );
 
 ALTER TABLE downloads ADD COLUMN wants TEXT;
+ALTER TABLE downloads ADD COLUMN hold INTEGER NOT NULL DEFAULT 0;

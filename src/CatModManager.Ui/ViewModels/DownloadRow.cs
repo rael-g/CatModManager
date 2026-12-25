@@ -65,8 +65,8 @@ public sealed partial class DownloadRow : ObservableObject
         CanOpenPage = actionable && IsWaiting && (!unsourced || item.Page != null);
         ShowsPageHint = IsWaiting && !unsourced;
         CanChooseFile = actionable && item.ForImport && state is not (DownloadState.Completed or DownloadState.Running);
-        CanInstall = actionable && state == DownloadState.Completed;
-        InstallText = item.ForImport ? "Answer…" : "Install";
+        CanInstall = actionable && state == DownloadState.Completed && item.Hold != ImportHold.OtherPackages;
+        InstallText = item.Hold == ImportHold.Answer ? "Answer…" : "Install";
         CanRetry = actionable && ended && !unsourced;
         CanRemove = actionable
                     && (ended || state == DownloadState.Completed || item.ForImport && state != DownloadState.Running);

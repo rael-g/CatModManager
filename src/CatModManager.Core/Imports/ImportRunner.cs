@@ -294,8 +294,10 @@ public sealed class ImportRunner
             if (item == null && why == null) continue;
 
             var message = Join(part.Differs ? NotTheFile : null, why ?? WaitsForTheRest);
-            if (item == null) Ask(game, mod.Mod, want, part.Entry, part.Path, message);
-            else _downloads.Say(item.Id, message);
+            // A failed install is offered again, like a question.
+            var hold = why == null ? ImportHold.OtherPackages : ImportHold.Answer;
+            if (item == null) Ask(game, mod.Mod, want, part.Entry, part.Path, message, hold);
+            else _downloads.Say(item.Id, message, hold);
         }
     }
 
@@ -358,7 +360,7 @@ public sealed class ImportRunner
 
     /// <summary>Puts an item on the download list for a part.</summary>
     private void Ask(Game game, ImportMod mod, ImportWant want, RecipePackageEntry entry,
-        string? file = null, string? message = null)
+        string? file = null, string? message = null, ImportHold hold = ImportHold.None)
     {
         var origin = entry.Origin;
         var request = origin != null && _downloads.Sources.Any(s => s.Id == origin.Source)
@@ -376,7 +378,7 @@ public sealed class ImportRunner
             Name = mod.Name,
             Version = mod.Version.Length > 0 ? mod.Version : null,
             Group = group,
-        }, want, message ?? (request.Source.Length == 0 ? Instructions(entry) : null), file);
+        }, want, message ?? (request.Source.Length == 0 ? Instructions(entry) : null), file, hold);
     }
 
     private static string? Instructions(RecipePackageEntry entry) =>

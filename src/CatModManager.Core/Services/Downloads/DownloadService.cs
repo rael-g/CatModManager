@@ -101,7 +101,7 @@ public sealed class DownloadService : IDownloads
     /// </summary>
     /// <param name="file">The file, when it is already on disk.</param>
     public void Want(long gameId, DownloadRequest request, ImportWant want,
-        string? message = null, string? file = null)
+        string? message = null, string? file = null, ImportHold hold = ImportHold.None)
     {
         if (!Owns()) return;
 
@@ -120,7 +120,7 @@ public sealed class DownloadService : IDownloads
             if (file != null)
             {
                 Complete(entry, file);
-                entry.Record.Message = message;
+                (entry.Record.Message, entry.Record.Hold) = (message, hold);
             }
             else if (!here && (added || entry.Ended))
             {
@@ -142,19 +142,19 @@ public sealed class DownloadService : IDownloads
         {
             if (ById(itemId) is not { } entry || entry.Record.Wants.RemoveAll(want.IsFor) == 0) return;
 
-            if (entry.Record.Wants.Count == 0) entry.Record.Message = note;
+            if (entry.Record.Wants.Count == 0) (entry.Record.Message, entry.Record.Hold) = (note, ImportHold.None);
             Publish(entry);
         }
 
         _events.Run();
     }
 
-    public void Say(long itemId, string? message)
+    public void Say(long itemId, string? message, ImportHold hold = ImportHold.None)
     {
         lock (_lock)
         {
-            if (ById(itemId) is not { } entry || entry.Record.Message == message) return;
-            entry.Record.Message = message;
+            if (ById(itemId) is not { } entry || entry.Record.Message == message && entry.Record.Hold == hold) return;
+            (entry.Record.Message, entry.Record.Hold) = (message, hold);
             Publish(entry);
         }
 
@@ -1059,6 +1059,7 @@ public sealed class DownloadService : IDownloads
             FilePath = record.State == DownloadState.Completed ? record.FilePath : null,
             AddedAt = record.AddedAt,
             ForImport = record.Wants.Count > 0,
+            Hold = record.State == DownloadState.Completed ? record.Hold : ImportHold.None,
             Page = record.Wants.Select(w => w.Page).FirstOrDefault(page => page != null),
         };
     }

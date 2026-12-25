@@ -14,6 +14,18 @@ public enum DownloadState
     Removed,
 }
 
+/// <summary>Why the file of an import is here and its mod is not in the game yet.</summary>
+public enum ImportHold
+{
+    None,
+
+    /// <summary>The installer has a question for the user.</summary>
+    Answer,
+
+    /// <summary>Other packages of the same mod are still to arrive.</summary>
+    OtherPackages,
+}
+
 /// <summary>One entry of the download list, as it was when it was handed over.</summary>
 public sealed record DownloadItem(long Id, long GameId, string Source, string Reference)
 {
@@ -38,6 +50,8 @@ public sealed record DownloadItem(long Id, long GameId, string Source, string Re
 
     /// <summary>An import waits for the file: CMM installs it, not the user.</summary>
     public bool ForImport { get; init; }
+
+    public ImportHold Hold { get; init; }
 
     /// <summary>Where the user looks for the file of an import that no source can fetch, or null.</summary>
     public string? Page { get; init; }

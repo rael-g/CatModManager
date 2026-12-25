@@ -280,7 +280,8 @@ public sealed class ImportRunnerTests : IDisposable
         await Give("joined", main.Path);
 
         Assert.False(Directory.Exists(Path.Combine(_game.ModsFolderPath, "joined")));
-        Assert.Contains(_downloads.Items, i => i.Message == "Waits for the other packages of the mod.");
+        Assert.Contains(_downloads.Items,
+            i => i is { Message: "Waits for the other packages of the mod.", Hold: ImportHold.OtherPackages });
 
         _downloads.Remove(_downloads.Items.First(i => i.State == DownloadState.WaitingForUser).Id);
         await Settled();
@@ -339,7 +340,8 @@ public sealed class ImportRunnerTests : IDisposable
         var profile = await Import("p", Mod("asked", asked.Entry with { Result = null }));
 
         var item = Assert.Single(_downloads.Items);
-        Assert.Equal(("", "Needs your answer to install."), (await Enabled(profile), item.Message));
+        Assert.Equal(("", "Needs your answer to install.", ImportHold.Answer),
+                     (await Enabled(profile), item.Message, item.Hold));
 
         await _downloads.Install(item.Id);
         await Settled();

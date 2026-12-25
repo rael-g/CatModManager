@@ -6,13 +6,14 @@ namespace CatModManager.Tests.Ui.ViewModels;
 
 public class DownloadRowImportTests
 {
-    private static DownloadRow Row(DownloadState state, string source, bool forImport = true, string? message = null)
+    private static DownloadRow Row(DownloadState state, string source, bool forImport = true, string? message = null,
+        ImportHold hold = ImportHold.None)
     {
         var row = new DownloadRow(1);
         row.Update(new DownloadItem(1, 1, source, "ref")
         {
             Name = "Armour", State = state, ForImport = forImport,
-            Message = message,
+            Message = message, Hold = hold,
         }, "", actionable: true);
         return row;
     }
@@ -30,11 +31,21 @@ public class DownloadRowImportTests
     [Fact]
     public void AFileThatArrivedAndNeedsTheUserSaysSo()
     {
-        var row = Row(DownloadState.Completed, "test", message: "The installer has a question.");
+        var row = Row(DownloadState.Completed, "test", message: "The installer has a question.",
+            hold: ImportHold.Answer);
 
         Assert.Equal(("Answer…", "The installer has a question."), (row.InstallText, row.Note));
         Assert.True(row.CanInstall);
         Assert.False(row.CanChooseFile);
+    }
+
+    [Fact]
+    public void AFileThatWaitsForOtherPackagesHasNothingToInstall()
+    {
+        var row = Row(DownloadState.Completed, "test", hold: ImportHold.OtherPackages);
+
+        Assert.False(row.CanInstall);
+        Assert.True(row.CanRemove);
     }
 
     [Fact]
