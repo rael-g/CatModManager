@@ -1,42 +1,16 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using Avalonia;
 using CatModManager.PluginSdk;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace CatModManager.Ui.ViewModels;
 
-/// <summary>One line of the export window. A line that opens holds the lines under it.</summary>
-public sealed partial class ExportRow : ObservableObject
-{
-    private const double Indent = 20;
-    private const double Spacing = 3;
-
-    /// <summary>Tells the line apart between two looks at the profile.</summary>
-    public required string Key { get; init; }
-    public required string Title { get; init; }
-    public string Detail { get; init; } = "";
-    public string Explanation { get; init; } = "";
-    public int Depth { get; init; }
-    public bool IsHeader { get; init; }
-    public bool CanCheck { get; init; }
-    public IReadOnlyList<ExportRow> Children { get; init; } = [];
-
-    public bool CanOpen => Children.Count > 0;
-    public Thickness Margin => new(Depth * Indent, Spacing, 0, Spacing);
-    public string Chevron => CanOpen ? IsOpen ? "▾" : "▸" : "";
-
-    [ObservableProperty] [NotifyPropertyChangedFor(nameof(Chevron))] private bool _isOpen;
-    [ObservableProperty] private bool _isChecked;
-}
-
 /// <summary>Says what exporting the open profile would write, and writes it.</summary>
-public sealed partial class ExportRecipeViewModel : ObservableObject
+public sealed partial class ExportRecipeViewModel : RecipeRowsViewModel
 {
     private const int FilesShownOpen = 20;
 
@@ -51,8 +25,6 @@ public sealed partial class ExportRecipeViewModel : ObservableObject
         _export = export;
         _askPath = askPath;
     }
-
-    public ObservableCollection<ExportRow> Rows { get; } = new();
 
     [ObservableProperty] private string _heading = "Export recipe";
     [ObservableProperty] private string _summary = "";
@@ -117,18 +89,6 @@ public sealed partial class ExportRecipeViewModel : ObservableObject
     [RelayCommand]
     public void Stop() => _work?.Cancel();
 
-    [RelayCommand]
-    private void Toggle(ExportRow row)
-    {
-        int at = Rows.IndexOf(row);
-        if (at < 0 || !row.CanOpen) return;
-
-        row.IsOpen = !row.IsOpen;
-        if (row.IsOpen) Insert(at + 1, row.Children);
-        else
-            while (at + 1 < Rows.Count && Rows[at + 1].Depth > row.Depth) Rows.RemoveAt(at + 1);
-    }
-
     private async Task Run(Func<CancellationToken, Task> work)
     {
         using var cancellation = new CancellationTokenSource();
@@ -144,40 +104,17 @@ public sealed partial class ExportRecipeViewModel : ObservableObject
         }
     }
 
-    private int Insert(int at, IReadOnlyList<ExportRow> rows)
-    {
-        foreach (var row in rows)
-        {
-            Rows.Insert(at++, row);
-            if (row.IsOpen) at = Insert(at, row.Children);
-        }
-        return at;
-    }
-
     private void Show(ExportReport report)
     {
-        var before = Rows.ToDictionary(r => r.Key);
         Heading = $"Export \"{report.ProfileName}\"";
         Summary = Describe(report);
         RecogniseText = report.Unrecognised > 0
             ? $"Recognise files ({Count(report.Unrecognised, "package")})"
             : "Recognise files";
 
-        var rows = Sections(report).ToList();
-        foreach (var row in rows.SelectMany(AndUnder))
-            if (before.TryGetValue(row.Key, out var was))
-            {
-                row.IsOpen = was.IsOpen;
-                row.IsChecked = was.IsChecked;
-            }
-
-        Rows.Clear();
-        Insert(0, rows);
+        ShowRows(Sections(report).ToList());
         RecogniseCommand.NotifyCanExecuteChanged();
     }
-
-    private static IEnumerable<ExportRow> AndUnder(ExportRow row) =>
-        row.Children.SelectMany(AndUnder).Prepend(row);
 
     private static string Describe(ExportReport report)
     {
@@ -190,9 +127,9 @@ public sealed partial class ExportRecipeViewModel : ObservableObject
     }
 
     /// <summary>What needs attention first.</summary>
-    private static IEnumerable<ExportRow> Sections(ExportReport report)
+    private static IEnumerable<RecipeRow> Sections(ExportReport report)
     {
-        ExportRow? State(ExportState state, string title, string explanation, bool open) =>
+        RecipeRow? State(ExportState state, string title, string explanation, bool open) =>
             Section(state.ToString(), title, explanation, open, report.Mods
                 .Select((mod, position) => (mod, position))
                 .Where(m => m.mod.State == state)
@@ -227,28 +164,14 @@ public sealed partial class ExportRecipeViewModel : ObservableObject
                 report.Mods.Select((mod, position) => (mod, position)).Where(m => m.mod.Changes == null)
                     .Select(m => Line($"unknown/{m.position}", m.mod.Name, m.mod.Version))),
             State(ExportState.Complete, "Complete", "Download and install by themselves.", open: false),
-        }.OfType<ExportRow>();
+        }.OfType<RecipeRow>();
     }
 
-    private static ExportRow? Section(
-        string key, string title, string explanation, bool open, IEnumerable<ExportRow> lines)
-    {
-        var children = lines.ToList();
-        return children.Count == 0 ? null : new ExportRow
-        {
-            Key = key, Title = title, Detail = children.Count(c => c.Depth == 1).ToString(),
-            Explanation = explanation, IsHeader = true, Children = children, IsOpen = open,
-        };
-    }
-
-    private static ExportRow Line(string key, string title, string detail = "", int depth = 1) =>
-        new() { Key = key, Title = title, Detail = detail, Depth = depth };
-
-    private static ExportRow Changed(int position, ExportedMod mod, bool open)
+    private static RecipeRow Changed(int position, ExportedMod mod, bool open)
     {
         var changes = mod.Changes!;
         var kinds = new[] { ("added", changes.Added), ("missing", changes.Missing), ("modified", changes.Modified) };
-        return new ExportRow
+        return new RecipeRow
         {
             Key = $"changed/{position}",
             Title = mod.Name,
@@ -260,7 +183,7 @@ public sealed partial class ExportRecipeViewModel : ObservableObject
         };
     }
 
-    private static ExportRow Folder(ExportFolder folder) => new()
+    private static RecipeRow Folder(ExportFolder folder) => new()
     {
         Key = folder.Id,
         Title = folder.Name,
@@ -271,6 +194,4 @@ public sealed partial class ExportRecipeViewModel : ObservableObject
         Children = folder.Withheld
             .Select((what, i) => Line($"{folder.Id}/withheld/{i}", "Left out: " + what, depth: 2)).ToList(),
     };
-
-    private static string Count(int count, string what) => count == 1 ? $"1 {what}" : $"{count} {what}s";
 }

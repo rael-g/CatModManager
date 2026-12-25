@@ -1,4 +1,5 @@
 using System;
+using Avalonia.LogicalTree;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -148,7 +149,7 @@ public class ExportRecipeViewModelTests
         Dispatcher.UIThread.RunJobs();
 
         var model = (ExportRecipeViewModel)window.DataContext!;
-        var lines = window.FindControl<ListBox>("Lines")!;
+        var lines = Assert.Single(window.GetLogicalDescendants().OfType<ListBox>());
 
         Assert.True(model.Rows.Count > 300);
         Assert.InRange(lines.GetVisualDescendants().OfType<ListBoxItem>().Count(), 1, 80);
