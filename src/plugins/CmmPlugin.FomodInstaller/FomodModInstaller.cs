@@ -42,6 +42,8 @@ public class FomodModInstaller : IModInstaller
 
     public string Name => FomodPreset.Installer;
 
+    public bool HeedsMayAsk => true;
+
     public bool CanInstall(string archivePath) => FomodParser.IsFomod(archivePath, ExtractorFor(archivePath));
 
     public async Task<InstallResult> InstallAsync(string archivePath, IInstallContext ctx)
@@ -73,6 +75,8 @@ public class FomodModInstaller : IModInstaller
             }
             _log.Log($"[FOMOD] Not every choice of the collection was found in '{config.ModuleName}'.");
         }
+
+        if (!ctx.MayAsk) return InstallResult.HasToAsk();
 
         _log.Log($"[FOMOD] Launching wizard for: {config.ModuleName}");
 
