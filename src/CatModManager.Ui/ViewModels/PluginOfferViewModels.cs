@@ -84,6 +84,7 @@ public abstract partial class PluginOfferViewModel(PluginInstalls installs, ILog
             Shown = true;
             Message = rows.Count == 0 ? "nuget.org has no plugin for this CMM yet." : "";
             Loaded();
+            OnPropertyChanged(nameof(DismissLabel));
         }
         catch (OperationCanceledException) when (Closing.IsCancellationRequested) { return; }
         catch (PluginFeedException ex)
@@ -166,7 +167,7 @@ public sealed class FirstRunViewModel(PluginStore store, PluginCatalog catalog, 
     public override string Intro =>
         "CatModManager comes without plugins. These are ours, and you can add or remove any of them later.";
     public override string AcceptLabel => "Install";
-    public override string DismissLabel => CanRetry ? "Close" : "Not now";
+    public override string DismissLabel => CanRetry || Shown && Rows.Count == 0 ? "Close" : "Not now";
     public override bool OffersFile => true;
 
     protected override bool Updates => false;
@@ -209,10 +210,13 @@ public sealed class FirstRunViewModel(PluginStore store, PluginCatalog catalog, 
         return true;
     }
 
-    /// <summary>Closing the window once ours were shown is "Not now", however it was closed.</summary>
+    /// <summary>
+    /// Closing the window once ours were shown is "Not now", however it was closed. With nothing to
+    /// offer there was nothing to say no to.
+    /// </summary>
     public override void WindowClosed()
     {
-        if (Shown) store.CloseFirstRun();
+        if (Shown && Rows.Count > 0) store.CloseFirstRun();
     }
 }
 

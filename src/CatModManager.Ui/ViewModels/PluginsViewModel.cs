@@ -66,7 +66,7 @@ public sealed partial class PluginsViewModel(
     public async Task OpenAsync()
     {
         Refresh();
-        var search = Found.Count == 0 && !IsSearching ? SearchAsync() : Task.CompletedTask;
+        var search = _search == null ? SearchAsync() : Task.CompletedTask;
         await LookUpInstalledAsync();
         await search;
     }

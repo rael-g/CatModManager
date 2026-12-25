@@ -179,6 +179,7 @@ public sealed class PluginWindowsTests : IDisposable
     [Fact]
     public async Task ClosingTheFirstRunSettlesItOnlyOnceOursWereShown()
     {
+        _world.Publish(new TestPackage("CmmPlugin.Alpha"), CmmPublisher.Owner);
         _world.NuGet.Offline = true;
         var window = FirstRun();
         await window.LoadAsync();
@@ -192,6 +193,18 @@ public sealed class PluginWindowsTests : IDisposable
         Assert.Equal("Not now", window.DismissLabel);
         window.WindowClosed();
         Assert.False(_world.Store.OwesFirstRun);
+    }
+
+    [Fact]
+    public async Task AFirstRunWithNothingToOfferIsStillOwed()
+    {
+        var window = FirstRun();
+
+        await window.LoadAsync();
+        window.WindowClosed();
+
+        Assert.Equal(("nuget.org has no plugin for this CMM yet.", "Close"), (window.Message, window.DismissLabel));
+        Assert.True(_world.Store.OwesFirstRun);
     }
 
     private static HostVersions Later() =>

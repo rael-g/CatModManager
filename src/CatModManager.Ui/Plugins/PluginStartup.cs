@@ -47,7 +47,8 @@ public sealed class PluginStartup(PluginSession session, PluginStore store, Plug
             var found = await Task.WhenAll(records.Select(async record =>
             {
                 var published = await catalog.LookUpAsync(record.Id, record.Version, cancellation);
-                var incompatible = session.Skipped.Any(s => s.Why == PluginSkip.Incompatible && s.Id == record.Id);
+                var incompatible = session.Skipped.Any(s => s.Why == PluginSkip.Incompatible
+                                                               && s.Id.Equals(record.Id, StringComparison.OrdinalIgnoreCase));
                 var update = PluginCatalog.UpdateOf(record, published, incompatible);
                 return update != null && update.Version != record.FailedVersion;
             }));
