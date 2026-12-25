@@ -16,5 +16,6 @@ start hooks            bash "$root/eng/test-hooks.sh"
 start app              bash "$root/eng/app.sh"
 start api              env CMM_NO_BUILD=1 bash "$root/eng/api.sh"
 start packages         bash "$root/eng/packages.sh"
+start publish          bash "$root/eng/test-publish.sh"
 
 report
