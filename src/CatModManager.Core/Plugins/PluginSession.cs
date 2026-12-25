@@ -189,6 +189,26 @@ public sealed class PluginSession(PluginStore store, ILogService log)
         }
     }
 
+    /// <summary>The installed plugins and those in development, with what can be asked of each.</summary>
+    public IReadOnlyList<PluginListing> List() => PluginList.Of(new ListFacts(
+        store.All(), _loaded.Values, _skipped.Values, _development, store.NotInstalledByCmm(),
+        store.Records.SomethingMounted(), Describe));
+
+    private PluginAssemblyMetadata? Describe(string id, string version)
+    {
+        var dll = version.Length == 0
+            ? _development.FirstOrDefault(d => string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase))?.Dll
+            : PluginFolder.MainAssembly(store.FolderOf(id, version), id);
+        try
+        {
+            return dll == null ? null : PluginAssemblyMetadata.Read(dll);
+        }
+        catch (Exception ex) when (ex is BadImageFormatException or IOException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Call before mounting: what is loaded now is what loads while the mount stands.</summary>
     public void RecordMounted()
     {
