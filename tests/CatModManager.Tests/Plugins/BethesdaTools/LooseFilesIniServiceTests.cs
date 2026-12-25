@@ -22,8 +22,8 @@ public class LooseFilesIniServiceTests
     private static readonly BethesdaGame Starfield =
         new("Starfield", UsesStarFormat: true, CustomIniFile: "StarfieldCustom.ini");
 
-    private const string MyGames = "/prefix/Documents/My Games/Starfield";
-    private const string IniPath = MyGames + "/StarfieldCustom.ini";
+    private static readonly string MyGames = Path.Combine("prefix", "Documents", "My Games", "Starfield");
+    private static readonly string IniPath = Path.Combine(MyGames, "StarfieldCustom.ini");
 
     public LooseFilesIniServiceTests() => _service = new LooseFilesIniService(_fs, _log);
 
