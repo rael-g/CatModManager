@@ -536,6 +536,7 @@ public sealed class DownloadService : IDownloads
         {
             _entries.AddRange(_store.Load().Select(r => new Entry(r)));
             foreach (var entry in _entries.Where(e => !e.Ended && !e.AwaitsFile)) Interrupt(entry);
+            DeleteLeftovers();
             foreach (var entry in _entries) Notify(entry);
             _owned.SetResult();
         }
@@ -723,22 +724,29 @@ public sealed class DownloadService : IDownloads
     {
         entry.Record.State = DownloadState.Interrupted;
         entry.Record.Message = null;
-        DeleteLeftovers(entry.Record);
         Save(entry.Record);
     }
 
-    private void DeleteLeftovers(DownloadRecord record)
+    /// <summary>
+    /// Deletes the unfinished files of every item, those an earlier start could not delete too.
+    /// Only while nothing is being transferred.
+    /// </summary>
+    private void DeleteLeftovers()
     {
-        if (record.FilePath.Length == 0) return;
+        var byFolder = _entries.Where(e => e.Record.FilePath.Length > 0)
+            .GroupBy(e => Path.GetDirectoryName(e.Record.FilePath)!, e => $".cmm{e.Record.Id}-");
 
-        try
+        foreach (var folder in byFolder)
         {
-            var folder = Path.GetDirectoryName(record.FilePath);
-            if (!Directory.Exists(folder)) return;
+            try
+            {
+                if (!Directory.Exists(folder.Key)) continue;
 
-            foreach (var part in Directory.GetFiles(folder, $"*.cmm{record.Id}-*.part")) File.Delete(part);
+                foreach (var part in Directory.GetFiles(folder.Key, "*.cmm*-*.part"))
+                    if (folder.Any(Path.GetFileName(part).Contains)) File.Delete(part);
+            }
+            catch (Exception ex) { _log.LogError($"Could not delete the unfinished files in {folder.Key}", ex); }
         }
-        catch (Exception ex) { _log.LogError($"Could not delete the unfinished file of {record.Name}", ex); }
     }
 
     private void Drop(Entry entry)
