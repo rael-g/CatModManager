@@ -204,6 +204,38 @@ public sealed class ImportRecipeTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task WhileImportCannotBeClickedALineSaysEverythingThatIsMissing()
+    {
+        await StartAsync();
+        var program = Path.Combine(_root, "tool.exe");
+        File.WriteAllText(program, "x");
+        var model = Model(Recipe() with
+        {
+            MountPoints =
+            [
+                new RecipeMountPoint("Data", "Data"), new RecipeMountPoint("Saves", null),
+                new RecipeMountPoint("Configs", null),
+            ],
+        }, new RecipeAttachment("files/0/tool.exe", program));
+        Assert.Equal("", model.Missing);
+        await model.LoadAsync();
+        model.ProfileName = " ";
+
+        Assert.Equal("Before importing: choose a folder for Saves and Configs, confirm the programs, " +
+                     "name the profile.", model.Missing);
+
+        _folder = Path.Combine(_root, "saves");
+        model.Rows.Single(r => r is { Title: "Saves", HasAction: true }).Action!.Execute(null);
+        model.TrustPrograms = true;
+        Assert.Equal("Before importing: choose a folder for Configs, name the profile.", model.Missing);
+
+        model.Rows.Single(r => r is { Title: "Configs", HasAction: true }).Action!.Execute(null);
+        model.ProfileName = "Shared";
+        Assert.Equal("", model.Missing);
+        Assert.True(model.ImportCommand.CanExecute(null));
+    }
+
+    [AvaloniaFact]
     public async Task AFileThatIsNoRecipeClosesTheWindow()
     {
         await StartAsync();

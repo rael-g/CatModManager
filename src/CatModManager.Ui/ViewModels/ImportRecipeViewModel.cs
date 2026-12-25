@@ -50,14 +50,39 @@ public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDispos
     [ObservableProperty] private bool _isLoading;
     [ObservableProperty] private bool _hasPrograms;
 
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(ImportCommand))] private string _profileName = "";
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(ImportCommand))] private bool _trustPrograms;
-    [ObservableProperty] [NotifyCanExecuteChangedFor(nameof(ImportCommand))] private bool _isBusy;
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Missing))] [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    private string _profileName = "";
 
-    private bool CanImport =>
-        !IsBusy && _plan != null && !string.IsNullOrWhiteSpace(ProfileName) && (!HasPrograms || TrustPrograms)
-        && _plan.MountPoints.Select((p, i) => (p, i))
-            .All(x => x.p.Action != MountPointAction.ChooseFolder || _folders.ContainsKey(x.i));
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Missing))] [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    private bool _trustPrograms;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Missing))] [NotifyCanExecuteChangedFor(nameof(ImportCommand))]
+    private bool _isBusy;
+
+    private bool CanImport => !IsBusy && _plan != null && !Lacks().Any();
+
+    /// <summary>Everything Import waits for, or "" when it does not wait for the user.</summary>
+    public string Missing =>
+        !IsBusy && _plan != null && Lacks().ToList() is { Count: > 0 } lacks
+            ? $"Before importing: {string.Join(", ", lacks)}."
+            : "";
+
+    private IEnumerable<string> Lacks()
+    {
+        var unplaced = _plan!.MountPoints.Select((p, i) => (p, i))
+            .Where(x => x.p.Action == MountPointAction.ChooseFolder && !_folders.ContainsKey(x.i))
+            .Select(x => x.p.MountPoint.Name)
+            .ToList();
+        if (unplaced.Count > 0)
+            yield return "choose a folder for " + (unplaced.Count == 1
+                ? unplaced[0]
+                : $"{string.Join(", ", unplaced.SkipLast(1))} and {unplaced[^1]}");
+        if (HasPrograms && !TrustPrograms) yield return "confirm the programs";
+        if (string.IsNullOrWhiteSpace(ProfileName)) yield return "name the profile";
+    }
 
     public async Task LoadAsync()
     {
@@ -82,6 +107,7 @@ public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDispos
         finally
         {
             IsBusy = IsLoading = false;
+            OnPropertyChanged(nameof(Missing));
             ImportCommand.NotifyCanExecuteChanged();
         }
     }
@@ -195,6 +221,7 @@ public sealed partial class ImportRecipeViewModel : RecipeRowsViewModel, IDispos
 
                 _folders[position] = folder;
                 row!.Detail = folder;
+                OnPropertyChanged(nameof(Missing));
                 ImportCommand.NotifyCanExecuteChanged();
             }),
         };

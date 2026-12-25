@@ -40,8 +40,13 @@
             <TextBox Name="ProfileNameBox" Text="{Binding ProfileName}" FontSize="12"/>
         </DockPanel>
 
-        <TextBlock Grid.Row="5" Text="{Binding Status}" FontSize="11" TextWrapping="Wrap"
-                   IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        <StackPanel Grid.Row="5" Spacing="4">
+            <TextBlock Text="{Binding Status}" FontSize="11" TextWrapping="Wrap"
+                       IsVisible="{Binding Status, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+            <TextBlock Name="MissingText" Text="{Binding Missing}" FontSize="11" TextWrapping="Wrap"
+                       Foreground="{DynamicResource StatusWarning}"
+                       IsVisible="{Binding Missing, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
 
         <DockPanel Grid.Row="6" LastChildFill="False">
             <Button DockPanel.Dock="Left" Classes="cmm-outline" Content="Install as a mod instead"
