@@ -103,8 +103,11 @@ A plugin is code with the powers of CMM, and no check makes it safe. What is off
   anything the user can. Several chosen together are one question that names each.
 - "By the CMM authors" is said only when the owner on nuget.org is `CmmPublisher.Owner`. The id counts for
   nothing. Installed from a file, nothing is said of the author but what the file claims, as a claim.
-- Nothing is installed or updated without a click. When CMM starts it asks nuget.org which installed plugins have
-  updates, sending their ids and nothing of the user.
+- Nothing is installed or updated without a click. When CMM starts it asks nuget.org which of the plugins installed
+  from there have updates, sending their ids and nothing of the user.
+- One installed from a file is never looked up nor offered an update: the same id on nuget.org may be a stranger's.
+  Putting the one of nuget.org in its place is done from the search, and the question says the installed one came
+  from a file. The question of an update also says when the owners are not those it was installed from.
 - CMM never asks for administrator rights.
 
 ## 7. Ours
