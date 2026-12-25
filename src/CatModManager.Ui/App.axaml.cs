@@ -128,6 +128,8 @@ public partial class App : Application
         var log = services.GetRequiredService<ILogService>();
 
         downloads.Supplier = runner.SupplyAsync;
+        runner.ProfileRemoved += () => Dispatcher.UIThread.Post(() =>
+            _ = Logged(vm.ProfileManager.RefreshListAsync(vm.ProfileManager.ShownProfileId), log));
         vm.ProfileManager.ProfileDeleted = () => _ = Logged(runner.AdvanceAsync(), log);
         vm.OpenImport = (path, fromDownload) => ImportRecipeWindow.OpenAsync(vm, import, path, fromDownload);
         vm.Installer.OfferImport = async path =>
@@ -162,7 +164,6 @@ public partial class App : Application
         finally { downloads.GamesLoaded(); }
 
         await imports.AdvanceAsync();
-        await vm.ProfileManager.RefreshListAsync(vm.ProfileManager.ShownProfileId);
     }
 
     private static async Task Logged(Task work, ILogService log)

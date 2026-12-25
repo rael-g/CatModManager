@@ -1,4 +1,3 @@
-using Avalonia.Platform.Storage;
 using System.Threading.Tasks;
 using CatModManager.PluginSdk;
 using CatModManager.Theme;
@@ -40,16 +39,9 @@ internal static class WorkspaceActions
     {
         if (CmmWindow.Main is not { } owner || vm.OpenImport is not { } open) return;
 
-        var picked = await owner.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Import Recipe",
-            FileTypeFilter =
-            [
-                new FilePickerFileType("Recipes and collections") { Patterns = ["*.cmmrecipe", "*.7z", "*.zip"] },
-                FilePickerFileTypes.All,
-            ],
-        });
-        if (picked.Count == 0 || picked[0].TryGetLocalPath() is not { } path) return;
+        var path = await CmmPick.FileAsync(owner, "Import Recipe",
+            [CmmPick.Kind("Recipes and collections", "*.cmmrecipe", "*.7z", "*.zip"), CmmPick.AnyFile]);
+        if (path == null) return;
 
         if (await open(path, false) == ImportOutcome.NotARecipe && vm.Tell != null)
             await vm.Tell("Import recipe", "This is not a recipe, nor a file a plugin reads as one.");

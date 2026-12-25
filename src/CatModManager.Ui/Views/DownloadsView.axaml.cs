@@ -1,7 +1,7 @@
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
-using Avalonia.Platform.Storage;
+using CatModManager.Theme;
 using CatModManager.Ui.ViewModels;
 
 namespace CatModManager.Ui.Views;
@@ -18,13 +18,5 @@ public partial class DownloadsView : UserControl
         };
     }
 
-    private async Task<string?> AskFileAsync(string title)
-    {
-        if (TopLevel.GetTopLevel(this) is not { } top) return null;
-
-        var picked = await top.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions { Title = title });
-        return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
-    }
-
-    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
+    private Task<string?> AskFileAsync(string title) => CmmPick.FileAsync(this, title);
 }

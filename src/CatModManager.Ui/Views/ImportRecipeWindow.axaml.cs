@@ -1,6 +1,5 @@
 using System.Threading.Tasks;
 using Avalonia.Controls;
-using Avalonia.Platform.Storage;
 using CatModManager.Core.Imports;
 using CatModManager.PluginSdk;
 using CatModManager.Theme;
@@ -41,9 +40,5 @@ public partial class ImportRecipeWindow : Window
             .ShowDialog<ImportOutcome>(owner);
     }
 
-    private async Task<string?> AskFolderAsync(string title)
-    {
-        var picked = await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title = title });
-        return picked.Count > 0 ? picked[0].TryGetLocalPath() : null;
-    }
+    private Task<string?> AskFolderAsync(string title) => CmmPick.FolderAsync(this, title);
 }

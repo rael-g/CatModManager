@@ -399,7 +399,7 @@ public class HeadlessUiTests
         Assert.Equal(["Add Mod", "_Rescan Mods Folder", "Open Folder", "E_xit"], In("_File"));
         Assert.Equal(["_Add Game", "_Edit Game…", "Re_move Game", "_Switch To", "Mount", "_Launch Game",
                       "Manage File _Decisions…"], In("_Game").Take(7));
-        Assert.Equal(["_New Profile", "D_uplicate Profile", "_Rename Profile", "_Export Recipe…", "_Delete Profile", "_Switch To"],
+        Assert.Equal(["_New Profile", "D_uplicate Profile", "_Rename Profile", "_Import Recipe…", "_Export Recipe…", "_Delete Profile", "_Switch To"],
                      In("_Profile"));
         Assert.Equal(["Add _Tool…", "_Browse Plugins…", "Active _Plugins"], In("_Tools"));
     }

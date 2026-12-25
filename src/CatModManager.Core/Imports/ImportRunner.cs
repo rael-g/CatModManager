@@ -118,6 +118,9 @@ public sealed class ImportRunner
         catch (Exception ex) { _log.LogError("Could not go on with an import", ex); }
     }
 
+    /// <summary>The profile of an import was taken back, so the list of profiles changed.</summary>
+    public event Action? ProfileRemoved;
+
     /// <summary>Takes back an import that was cut short while being prepared.</summary>
     internal async Task UndoAsync(StoredImport import)
     {
@@ -130,6 +133,7 @@ public sealed class ImportRunner
 
         // Last, since the import goes with it and takes what is needed to do this again.
         await _profiles.DeleteProfileAsync(import.ProfileId);
+        ProfileRemoved?.Invoke();
     }
 
     private async Task PassAsync(IReadOnlyList<ImportWant> mayAsk)
