@@ -6,7 +6,8 @@ namespace CatModManager.Tests.Tools;
 
 public class ApiCheckTests
 {
-    private const string Recorded = """
+    /// <summary>With LF endings however this file was checked out.</summary>
+    private static readonly string Recorded = """
         version 0.1.0
         dependency Avalonia 12.1.2
         dependency CommunityToolkit.Mvvm 8.4.2
@@ -17,7 +18,7 @@ public class ApiCheckTests
         type Sdk.Thing | sealed class
           no System.Int32 Count()
 
-        """;
+        """.ReplaceLineEndings("\n");
 
     private static readonly HashSet<string> Plugins = ["Sdk.IFromPlugins"];
 
@@ -25,8 +26,8 @@ public class ApiCheckTests
         ApiSurface.Parse(change(Recorded).Replace("version 0.1.0", "version " + version));
 
     private static (bool Passed, IReadOnlyList<string> Says, string? Record) Check(
-        ApiSurface current, bool update = false, string recorded = Recorded) =>
-        ApiCheckCommand.Run(recorded, current, Plugins, [], update);
+        ApiSurface current, bool update = false, string? recorded = null) =>
+        ApiCheckCommand.Run(recorded ?? Recorded, current, Plugins, [], update);
 
     private static Func<string, string> AddingTo(string type, string member) =>
         recorded => recorded.Replace($"type {type} | interface\n", $"type {type} | interface\n  {member}\n");

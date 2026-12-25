@@ -19,6 +19,9 @@ public sealed class PackedPluginTests : IDisposable
 {
     private static readonly string Fixtures = Path.Combine(RepositoryRoot(), "tests", "Plugins");
 
+    /// <summary>Debug or Release, whichever these tests and so the fixtures were built as.</summary>
+    private static readonly string Configuration = new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name;
+
     private readonly TempPathService _paths = new();
     private readonly List<string> _said = [];
     private readonly PluginStore _store;
@@ -86,14 +89,15 @@ public sealed class PackedPluginTests : IDisposable
         Assert.Empty(session.Skipped);
         Assert.Equal(["Native runs SQLite 3", "Newer says greeting 2", "Older says greeting 1"],
             _said.Order().ToList());
-        Assert.StartsWith(_paths.BaseDataPath, LoadedFrom("Microsoft.Data.Sqlite", "NativePlugin"));
+        Assert.StartsWith(Path.GetFullPath(_paths.BaseDataPath),
+            Path.GetFullPath(LoadedFrom("Microsoft.Data.Sqlite", "NativePlugin")), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public void TheOutputFolderOfAProjectLoadsInDevelopmentWithTheSharedLibrariesOfTheApplication()
     {
         var output = Path.Combine(_paths.BaseDataPath, "output");
-        Folders.Copy(Path.Combine(Fixtures, "OlderPlugin", "bin", "Debug", "net10.0"), output);
+        Folders.Copy(Path.Combine(Fixtures, "OlderPlugin", "bin", Configuration, "net10.0"), output);
         File.Copy(typeof(ICmmPlugin).Assembly.Location, Path.Combine(output, "CatModManager.PluginSdk.dll"));
 
         var found = DevelopmentPlugins.In([output], new MockLogService());
