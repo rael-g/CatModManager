@@ -17,6 +17,7 @@ public sealed partial class OfferedPluginRow(string id, string name, bool canTic
 {
     public string Id { get; } = id;
     public string Name { get; } = name;
+    public string IdBeneath => Name == Id ? "" : Id;
     public bool CanTick { get; } = canTick;
 
     [ObservableProperty] private bool _ticked;
@@ -186,10 +187,10 @@ public sealed class FirstRunViewModel(PluginStore store, PluginCatalog catalog, 
             var published = await catalog.LookUpAsync(plugin.Id, null, cancellation);
             return published.Choice.Best is not { } version
                 ? null
-                : new OfferedPluginRow(plugin.Id, plugin.Id, canTick: true)
+                : new OfferedPluginRow(plugin.Id, plugin.Name, canTick: true)
                 {
                     Detail = plugin.Description,
-                    Wanted = new WantedPlugin(plugin.Id, version, plugin.Owners),
+                    Wanted = new WantedPlugin(plugin.Name, version, plugin.Owners),
                 };
         }));
 
@@ -242,8 +243,14 @@ public sealed class LeftBehindViewModel(
         return await Task.WhenAll(left.Select(async plugin =>
         {
             var record = records[plugin.Id];
-            var published = await catalog.LookUpAsync(plugin.Id, record.Version, cancellation);
             var row = new OfferedPluginRow(plugin.Id, plugin.Name, canTick: false);
+            if (record.Owners == null)
+            {
+                row.Detail = $"{plugin.Reason}. A version for this CMM has to come from where it was obtained.";
+                return row;
+            }
+
+            var published = await catalog.LookUpAsync(plugin.Id, record.Version, cancellation);
 
             if (PluginCatalog.UpdateOf(record, published, incompatible: true) is { } version)
             {

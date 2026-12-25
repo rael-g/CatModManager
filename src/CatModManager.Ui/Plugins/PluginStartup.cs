@@ -39,7 +39,7 @@ public sealed class PluginStartup(PluginSession session, PluginStore store, Plug
     {
         var inDevelopment = session.Development.Select(d => d.Id).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var records = store.All()
-            .Where(r => r.Removal == PluginRemoval.None && !inDevelopment.Contains(r.Id)).ToList();
+            .Where(r => r.Owners != null && r.Removal == PluginRemoval.None && !inDevelopment.Contains(r.Id)).ToList();
         if (records.Count == 0) return 0;
 
         try

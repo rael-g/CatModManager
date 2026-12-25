@@ -90,7 +90,7 @@ public sealed class PluginWindowsTests : IDisposable
     [Fact]
     public async Task WithNoNetworkTheInstalledOnesAreListedAndItSaysSo()
     {
-        _world.Store.Install(_world.Pack(new TestPackage("Some.Plugin")));
+        InstallFromNuGet("Some.Plugin", "stranger");
         _world.NuGet.Offline = true;
         var window = _world.Window();
 
@@ -112,8 +112,9 @@ public sealed class PluginWindowsTests : IDisposable
         await _world.Window().InstallFileCommand.ExecuteAsync(null);
 
         var lines = Assert.Single(_world.Dialogs.Asked).Plugins.Single().Lines;
-        Assert.Contains("the file ", lines[0]);
-        Assert.Equal("It says its author is \"Somebody\". Nothing checks that.", lines[1]);
+        Assert.Equal("Some.Plugin", lines[0]);
+        Assert.Contains("the file ", lines[1]);
+        Assert.Equal("It says its author is \"Somebody\". Nothing checks that.", lines[2]);
         Assert.Null(Assert.Single(_world.Store.All()).Owners);
     }
 
@@ -210,15 +211,93 @@ public sealed class PluginWindowsTests : IDisposable
         Assert.True(_world.Store.OwesFirstRun);
     }
 
+    private void InstallFromNuGet(string id, params string[] owners) =>
+        _world.Store.Install(_world.Pack(new TestPackage(id)), owners: owners);
+
+    private bool Asked(string id) =>
+        _world.NuGet.Requests.Any(r => r.RequestUri!.AbsoluteUri.Contains(id, StringComparison.OrdinalIgnoreCase));
+
+    [Fact]
+    public async Task OneInstalledFromAFileIsNeverLookedUp()
+    {
+        _world.Store.Install(_world.Pack(new TestPackage("From.File")));
+        _world.NuGet.Publish("From.File", "2.0.0", "stranger");
+        var window = _world.Window();
+        window.SearchText = "nothing matches this";
+
+        await window.OpenAsync();
+        var updates = await new PluginStartup(_world.Session, _world.Store, _world.Catalog, _world.Log)
+            .CountUpdatesAsync(TestContext.Current.CancellationToken);
+
+        Assert.False(Assert.Single(window.Installed).CanUpdate);
+        Assert.Equal(0, updates);
+        Assert.False(Asked("From.File"));
+    }
+
+    [Fact]
+    public async Task TheSearchPutsTheOneOfNuGetInPlaceOfAFileSayingSo()
+    {
+        _world.Store.Install(_world.Pack(new TestPackage("From.File")));
+        _world.Publish(new TestPackage("From.File", "0.5.0"), "stranger");
+        var window = _world.Window();
+        await window.OpenAsync();
+        var found = Assert.Single(window.Found);
+        Assert.Equal(("Replace", "Version 1.0.0 is installed from a file. 0.5.0 of nuget.org can take its place."),
+            (found.ActionLabel, found.Fit));
+
+        await window.InstallFoundCommand.ExecuteAsync(found);
+
+        var question = _world.Dialogs.Asked.Single();
+        Assert.Equal("Replace From.File?", question.Title);
+        Assert.Contains("The installed one came from a file.", question.Plugins.Single().Lines);
+        Assert.Equal(["stranger"], _world.Store.All().Single().Owners);
+    }
+
+    [Fact]
+    public async Task AnUpdateSaysWhenThePublisherIsNotTheOneItWasInstalledFrom()
+    {
+        InstallFromNuGet("Some.Plugin", "first-owner");
+        _world.Publish(new TestPackage("Some.Plugin", "1.1.0"), "another-owner");
+        var window = _world.Window();
+        await window.OpenAsync();
+
+        await window.UpdateCommand.ExecuteAsync(window.Installed.Single());
+
+        Assert.Contains("The installed one was published by first-owner.",
+            _world.Dialogs.Asked.Single().Plugins.Single().Lines);
+    }
+
+    [Fact]
+    public async Task ATitleIsShownAsTheNameWithTheIdBeneath()
+    {
+        _world.Publish(new TestPackage("CmmPlugin.BethesdaTools"), CmmPublisher.Owner).Title = "Bethesda Tools";
+        var window = _world.Window();
+        await window.OpenAsync();
+        var found = Assert.Single(window.Found);
+        var first = FirstRun();
+        await first.LoadAsync();
+        var offered = Assert.Single(first.Rows);
+
+        await window.InstallFoundCommand.ExecuteAsync(found);
+
+        Assert.Equal(("Bethesda Tools", "CmmPlugin.BethesdaTools"), (found.Name, found.IdBeneath));
+        Assert.Equal(("Bethesda Tools", "CmmPlugin.BethesdaTools"), (offered.Name, offered.IdBeneath));
+        var question = _world.Dialogs.Asked.Single();
+        Assert.Equal("Install Bethesda Tools?", question.Title);
+        Assert.Equal("CmmPlugin.BethesdaTools", question.Plugins.Single().Lines[0]);
+    }
+
     private static HostVersions Later() =>
         HostVersions.OfThisApp() with { Sdk = new Version(0, 2, 0) };
 
     [Fact]
     public async Task WhatANewSdkLeftBehindIsNamedOnceAndUpdatedTogether()
     {
-        _world.Store.Install(_world.Pack(new TestPackage("With.Update")));
-        _world.Store.Install(_world.Pack(new TestPackage("Without.Update")));
+        InstallFromNuGet("With.Update", "stranger");
+        InstallFromNuGet("Without.Update", "stranger");
         _world.NuGet.Publish("With.Update", "2.0.0", "stranger").Range = "[0.2.0, 0.3.0)";
+        _world.Store.Install(_world.Pack(new TestPackage("From.File")));
+        _world.NuGet.Publish("From.File", "2.0.0", "stranger").Range = "[0.2.0, 0.3.0)";
         _world.Start(Later());
         var startup = new PluginStartup(_world.Session, _world.Store, _world.Catalog, _world.Log);
 
@@ -229,10 +308,13 @@ public sealed class PluginWindowsTests : IDisposable
         };
         await window.LoadAsync();
 
-        Assert.Equal(["With.Update title", "Without.Update title"], window.Rows.Select(r => r.Name));
-        Assert.Equal("Made for SDK 0.1, this CMM has 0.2. Version 2.0.0 works.", window.Rows[0].Detail);
+        Assert.Equal(["From.File title", "With.Update title", "Without.Update title"], window.Rows.Select(r => r.Name));
+        Assert.Equal("Made for SDK 0.1, this CMM has 0.2. A version for this CMM has to come from where it was "
+                     + "obtained.", window.Rows[0].Detail);
+        Assert.Equal("Made for SDK 0.1, this CMM has 0.2. Version 2.0.0 works.", window.Rows[1].Detail);
         Assert.Equal("Made for SDK 0.1, this CMM has 0.2. No version on nuget.org works with this CMM yet.",
-            window.Rows[1].Detail);
+            window.Rows[2].Detail);
+        Assert.False(Asked("From.File"));
         Assert.Empty(startup.LeftBehind());
         Assert.True(window.AcceptCommand.CanExecute(null));
     }
@@ -240,7 +322,7 @@ public sealed class PluginWindowsTests : IDisposable
     [Fact]
     public async Task TheStartCountsUpdatesAndInstallsNothing()
     {
-        _world.Store.Install(_world.Pack(new TestPackage("Some.Plugin")));
+        InstallFromNuGet("Some.Plugin", "stranger");
         _world.NuGet.Publish("Some.Plugin", "1.5.0", "stranger");
         var startup = new PluginStartup(_world.Session, _world.Store, _world.Catalog, _world.Log);
 

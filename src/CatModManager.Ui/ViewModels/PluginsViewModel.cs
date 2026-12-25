@@ -158,7 +158,18 @@ public sealed partial class PluginsViewModel(
         row.Version = best?.Version ?? row.Plugin.Version;
         row.Unfit = best == null;
         row.IsUpdate = false;
+        row.ReplacesAFile = false;
         row.Offered = null;
+
+        if (record is { Removal: PluginRemoval.None, Owners: null })
+        {
+            row.IsUpdate = true;
+            row.ReplacesAFile = best != null;
+            row.Offered = best;
+            row.Fit = $"Version {record.Version} is installed from a file."
+                      + (best == null ? "" : $" {best.Version} of nuget.org can take its place.");
+            return;
+        }
 
         if (record != null && record.Removal == PluginRemoval.None)
         {
@@ -199,7 +210,7 @@ public sealed partial class PluginsViewModel(
 
     private async Task LookUpInstalledAsync()
     {
-        var unknown = Installed.Where(r => r.Record != null && !_published.ContainsKey(r.Id)).ToList();
+        var unknown = Installed.Where(r => r.Record?.Owners != null && !_published.ContainsKey(r.Id)).ToList();
         try
         {
             await Task.WhenAll(unknown.Select(async row =>
@@ -215,12 +226,12 @@ public sealed partial class PluginsViewModel(
 
     private void Annotate(InstalledPluginRow row)
     {
-        if (row.Record is not { } record || !_published.TryGetValue(row.Id, out var published)) return;
+        if (row.Record is not { Owners: not null } record || !_published.TryGetValue(row.Id, out var published)) return;
 
         row.Update = PluginCatalog.UpdateOf(record, published, IsIncompatible(row.Id));
         row.Warning = PluginWarnings.Of(published.Installed);
         row.Note =
-            published.Gone ? record.Owners != null ? "No longer on nuget.org." : ""
+            published.Gone ? "No longer on nuget.org."
             : published.Choice.Best == null && IsIncompatible(row.Id) ? "No version works with this CMM yet."
             : published.Choice.Newer is { } newer && newer != record.Version
                 ? $"Version {newer} is out, and does not work with this CMM."
@@ -264,7 +275,7 @@ public sealed partial class PluginsViewModel(
     [RelayCommand]
     private Task InstallFound(FoundPluginRow row) => ChangeAsync(async () =>
         row.Offered is { } version
-        && await FetchAsync(new WantedPlugin(row.Id, version, row.Plugin.Owners), row.IsUpdate));
+        && await FetchAsync(new WantedPlugin(row.Name, version, row.Plugin.Owners), row.IsUpdate));
 
     [RelayCommand]
     private Task Update(InstalledPluginRow row) => ChangeAsync(async () =>

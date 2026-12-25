@@ -51,7 +51,8 @@ public sealed class PluginFeed(HttpClient http, Uri index, ProductInfoHeaderValu
                 (string?)found["description"] ?? "",
                 Names(found["authors"]),
                 Names(found["owners"]),
-                (long?)found["totalDownloads"] ?? 0)).ToList(),
+                (long?)found["totalDownloads"] ?? 0,
+                OneLine((string?)found["title"]))).ToList(),
             (int?)answer["totalHits"] ?? 0));
     }
 
@@ -145,6 +146,9 @@ public sealed class PluginFeed(HttpClient http, Uri index, ProductInfoHeaderValu
         JsonValue one when (string?)one is { Length: > 0 } name => [name],
         _ => [],
     };
+
+    private static string OneLine(string? text) =>
+        string.Join(' ', (text ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
     private static FeedVersion? Version(string id, JsonNode leaf)
     {

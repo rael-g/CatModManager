@@ -71,10 +71,13 @@ public sealed class PluginPictures
 
     private static void Catalogue(PluginWorld world)
     {
-        world.Publish(new TestPackage("CmmPlugin.BethesdaTools"), CmmPublisher.Owner).Description =
-            "Load order, plugin lists and script extender support for Skyrim, Fallout and Starfield.";
-        world.Publish(new TestPackage("CmmPlugin.NexusMods"), CmmPublisher.Owner).Description =
-            "Downloads from Nexus Mods, with the links its site opens.";
+        var bethesda = world.Publish(new TestPackage("CmmPlugin.BethesdaTools"), CmmPublisher.Owner);
+        bethesda.Title = Titled(bethesda.Id);
+        bethesda.Description =
+            "Plugin load order, loose files and launch setup for Bethesda games.";
+        var nexus = world.Publish(new TestPackage("CmmPlugin.NexusMods"), CmmPublisher.Owner);
+        nexus.Title = "Nexus Mods";
+        nexus.Description = "Browse, download and update mods from Nexus Mods.";
         var odd = world.Publish(new TestPackage("A.Very.Long.Plugin.Id.That.Goes.On.And.On.To.See.What.Wraps"),
             "a-stranger", "another-one-with-a-long-name");
         odd.Description = string.Join(' ', Enumerable.Repeat("A long description that says a lot about very little.", 12));
@@ -86,11 +89,20 @@ public sealed class PluginPictures
         world.NuGet.Publish("Partly.Newer", "2.0.0", "a-stranger").Range = "[0.9.0, 0.10.0)";
     }
 
+    private static string Titled(string id) => id.Split('.')[^1] switch
+    {
+        "BethesdaTools" => "Bethesda Tools",
+        "FomodInstaller" => "FOMOD Installer",
+        "NexusCollections" => "Nexus Collections",
+        "NexusMods" => "Nexus Mods",
+        _ => "Capcom RE Engine",
+    };
+
     private async Task Searches(string suffix)
     {
         using var world = new PluginWorld();
         Catalogue(world);
-        world.Store.Install(world.Pack(new TestPackage("CmmPlugin.NexusMods")));
+        world.Store.Install(world.Pack(new TestPackage("CmmPlugin.NexusMods")), owners: [CmmPublisher.Owner]);
         world.Start();
 
         var model = world.Window();
@@ -129,12 +141,16 @@ public sealed class PluginPictures
         IReadOnlyList<string> ours = [CmmPublisher.Owner];
         var several = new[] { "CmmPlugin.BethesdaTools", "CmmPlugin.FomodInstaller", "CmmPlugin.NexusCollections",
             "CmmPlugin.NexusMods", "CmmPlugin.REEngine" }
-            .Select(id => new PluginQuestion.FromNuGet(id, "1.0.0", ours)).ToList();
+            .Select(id => new PluginQuestion.FromNuGet(id, Titled(id), "1.0.0", ours)).ToList();
 
         await Ask("question-one" + suffix, PluginQuestion.Published([several[0]], update: false));
         await Ask("question-several" + suffix, PluginQuestion.Published(several, update: false));
         await Ask("question-update-data" + suffix, PluginQuestion.Published(
-            [new PluginQuestion.FromNuGet("Save keeper", "2.0.0", ["a-stranger"], DataTooLarge: true)], update: true));
+            [new PluginQuestion.FromNuGet("Some.SaveKeeper", "Save keeper", "2.0.0", ["a-stranger"], DataTooLarge: true,
+                Installed: new PluginRecord("Some.SaveKeeper", "1.0.0") { Owners = ["the-one-before"] })], update: true));
+        await Ask("question-replace-file" + suffix, PluginQuestion.Published(
+            [new PluginQuestion.FromNuGet("Some.SaveKeeper", "Save keeper", "2.0.0", ["a-stranger"],
+                Installed: new PluginRecord("Some.SaveKeeper", "1.0.0"))], update: true));
         await Ask("question-file" + suffix, PluginQuestion.Local(
             new PluginAssemblyMetadata("Some.Plugin", "Some plugin", "1.0.0", "The CMM authors", null),
             "the file /home/someone/Downloads/a-folder-with-a-long-name/Some.Plugin.1.0.0.nupkg"));
@@ -249,8 +265,9 @@ public sealed class PluginPictures
         await Shoot("first-run-offline" + suffix, new PluginOfferWindow(offline), [SmallestOffer], () => offline.CanRetry);
         world.NuGet.Offline = false;
 
-        world.Store.Install(world.Pack(new TestPackage("With.An.Update")));
-        world.Store.Install(world.Pack(new TestPackage("Without.One")));
+        world.Store.Install(world.Pack(new TestPackage("With.An.Update")), owners: ["a-stranger"]);
+        world.Store.Install(world.Pack(new TestPackage("Without.One")), owners: ["a-stranger"]);
+        world.Store.Install(world.Pack(new TestPackage("From.A.File")));
         world.NuGet.Publish("With.An.Update", "2.0.0", "a-stranger").Range = "[0.2.0, 0.3.0)";
         world.Start(HostVersions.OfThisApp() with { Sdk = new Version(0, 2, 0) });
         var left = new PluginStartup(world.Session, world.Store, world.Catalog, world.Log).LeftBehind();

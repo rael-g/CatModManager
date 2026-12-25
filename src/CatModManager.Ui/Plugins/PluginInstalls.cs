@@ -26,8 +26,10 @@ public sealed class PluginInstalls(PluginCatalog catalog, PluginStore store, ILo
         IReadOnlyList<WantedPlugin> wanted, bool update, Func<PluginQuestion, Task<bool>> ask, Action<string> say,
         CancellationToken cancellation)
     {
+        var records = store.All().ToDictionary(r => r.Id, StringComparer.OrdinalIgnoreCase);
         var question = PluginQuestion.Published(wanted.Select(w => new PluginQuestion.FromNuGet(
-            w.Name, w.Version.Version, w.Owners, update && store.DataTooLargeToCopy(w.Version.Id))).ToList(), update);
+            w.Version.Id, w.Name, w.Version.Version, w.Owners,
+            update && store.DataTooLargeToCopy(w.Version.Id), records.GetValueOrDefault(w.Version.Id))).ToList(), update);
         if (!await ask(question)) return null;
 
         var installed = 0;

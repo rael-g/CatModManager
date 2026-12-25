@@ -39,6 +39,7 @@ expect_plugin() {
     [ -f "$package" ] || fail "$id was not packed"
     nuspec=$(unzip -p "$package" '*.nuspec')
     grep -q '<packageType name="CmmPlugin"' <<<"$nuspec" || fail "$id is not of the type CmmPlugin"
+    grep -q '<title>' <<<"$nuspec" || fail "$id has no title"
     [ "$(grep -c '<dependency ' <<<"$nuspec")" = 1 ] || fail "$id does not depend on the SDK alone"
     grep -qF "id=\"CatModManager.PluginSdk\" version=\"$range\"" <<<"$nuspec" \
         || fail "$id does not depend on the SDK $range"

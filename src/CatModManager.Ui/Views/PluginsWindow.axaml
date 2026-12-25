@@ -146,9 +146,11 @@
                                             <Grid ColumnDefinitions="*, Auto" ColumnSpacing="12">
                                                 <StackPanel Spacing="3">
                                                     <TextBlock Classes="name">
-                                                        <Run Text="{Binding Id}"/>
+                                                        <Run Text="{Binding Name}"/>
                                                         <Run Text="{Binding Version}" FontWeight="Normal" FontSize="11"/>
                                                     </TextBlock>
+                                                    <TextBlock Classes="muted" Text="{Binding IdBeneath}"
+                                                               IsVisible="{Binding IdBeneath, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
                                                     <TextBlock Text="{Binding By}"/>
                                                     <TextBlock Classes="muted" Text="{Binding Claim}"
                                                                IsVisible="{Binding Claim, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>

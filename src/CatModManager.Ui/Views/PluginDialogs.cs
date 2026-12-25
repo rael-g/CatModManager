@@ -28,7 +28,7 @@ internal sealed class PluginDialogs(Window owner) : IPluginDialogs
         var body = CmmAsk.Heading(question.Title);
         body.Spacing = 12;
         body.VerticalAlignment = VerticalAlignment.Top;
-        body.Children.Add(new ScrollViewer { MaxHeight = 320, Content = plugins });
+        body.Children.Add(new ScrollViewer { MaxHeight = 440, Content = plugins });
         body.Children.Add(new TextBlock
         {
             Text = PluginQuestion.Powers, FontSize = 12, TextWrapping = Avalonia.Media.TextWrapping.Wrap,

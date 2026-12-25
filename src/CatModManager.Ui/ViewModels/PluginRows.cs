@@ -76,6 +76,8 @@ public sealed partial class FoundPluginRow(FeedPlugin plugin) : ObservableObject
     public FeedPlugin Plugin { get; } = plugin;
 
     public string Id => Plugin.Id;
+    public string Name => Plugin.Name;
+    public string IdBeneath => Name == Id ? "" : Id;
     public string By => PluginQuestion.Publisher(Plugin.Owners);
     public string Claim => Plugin.Authors.Count > 0 ? $"Says it is by {string.Join(", ", Plugin.Authors)}" : "";
     public string Description => Plugin.Description;
@@ -99,8 +101,13 @@ public sealed partial class FoundPluginRow(FeedPlugin plugin) : ObservableObject
     [NotifyPropertyChangedFor(nameof(ActionLabel))]
     private bool _isUpdate;
 
+    /// <summary>What is installed came from a file, and this would take its place.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ActionLabel))]
+    private bool _replacesAFile;
+
     public bool CanInstall => Offered != null;
-    public string ActionLabel => IsUpdate ? "Update" : "Install";
+    public string ActionLabel => ReplacesAFile ? "Replace" : IsUpdate ? "Update" : "Install";
 }
 
 /// <summary>What nuget.org holds against a version, in words.</summary>

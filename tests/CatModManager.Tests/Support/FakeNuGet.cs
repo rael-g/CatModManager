@@ -28,6 +28,7 @@ public sealed class FakeNuGet : HttpMessageHandler
         public required string Id { get; init; }
         public required string Version { get; init; }
         public string Range { get; set; } = "[0.1.0, 0.2.0)";
+        public string Title { get; set; } = "";
         public string Description { get; set; } = "Does something.";
         public string Authors { get; set; } = "Somebody";
         public string[] Owners { get; set; } = ["somebody"];
@@ -78,6 +79,7 @@ public sealed class FakeNuGet : HttpMessageHandler
 
         var published = Publish(Value("id"), Value("version"), owners);
         published.Package = bytes;
+        published.Title = Value("title");
         published.Description = Value("description");
         published.Authors = Value("authors");
         published.Range = (string?)metadata.Descendants().FirstOrDefault(e => e.Name.LocalName == "dependency")
@@ -209,6 +211,7 @@ public sealed class FakeNuGet : HttpMessageHandler
             {
                 id = p.Id,
                 version = p.Version,
+                title = p.Title.Length > 0 ? p.Title : p.Id,
                 description = p.Description,
                 authors = new[] { p.Authors },
                 owners = p.Owners,
