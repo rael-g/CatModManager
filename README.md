@@ -191,7 +191,7 @@ next opens. If a plugin keeps CMM from working, open it with `--no-plugins`.
 
 | Ours | What it does |
 |---|---|
-| Nexus Mods | `nxm://` one-click downloads, a mod browser with search, update checks |
+| Nexus Mods Integration | `nxm://` one-click downloads, a mod browser with search, update checks |
 | Nexus Collections | Imports a collection as a profile |
 | FOMOD Installer | The wizard of mods that come with a FOMOD installer |
 | Capcom RE Engine | Keeps the pak order of RE Engine games |
