@@ -391,6 +391,21 @@ public sealed class ImportRunnerTests : IDisposable
     }
 
     [Fact]
+    public async Task KilledAfterTheModWasPutInTheProfileItIsThereOnceAtTheNextStart()
+    {
+        var package = Package("m", _game.DownloadsFolderPath);
+        _host.DiesOnceStored = true;
+        var profile = await Import("p", Mod("m", package.Entry));
+
+        _host.DiesOnceStored = false;
+        Start();
+        await _runner.AdvanceAsync();
+
+        Assert.Equal("m", await Enabled(profile));
+        Assert.Single(Directory.GetDirectories(_game.ModsFolderPath));
+    }
+
+    [Fact]
     public async Task KilledBeforeAnyItemWasListedTheItemsComeAtTheNextStart()
     {
         var missing = Package("m");
@@ -642,6 +657,9 @@ public sealed class ImportRunnerTests : IDisposable
 
         /// <summary>How many changes of a profile are still made before it dies.</summary>
         public int? DiesAfter { get; set; }
+
+        /// <summary>Whether it dies with the next change already stored.</summary>
+        public bool DiesOnceStored { get; set; }
         public IReadOnlyList<FileMove> Answers { get; set; } = [];
 
         public IGameService Games { get; set; } = null!;
@@ -653,10 +671,13 @@ public sealed class ImportRunnerTests : IDisposable
             await Games.SaveGameAsync(game);
         }
 
-        public Task EditProfileAsync(long gameId, long profileId, Func<List<Mod>, Mod> edit) =>
-            Dies || DiesAfter-- <= 0
-                ? throw new IOException("killed")
-                : StoredProfiles.EditAsync(profiles, profileId, mods => edit(mods));
+        public async Task EditProfileAsync(long gameId, long profileId, Func<List<Mod>, Mod> edit)
+        {
+            if (Dies || DiesAfter-- <= 0) throw new IOException("killed");
+
+            await StoredProfiles.EditAsync(profiles, profileId, mods => edit(mods));
+            if (DiesOnceStored) throw new IOException("killed");
+        }
 
         /// <summary>What each package installs as; one not here has to ask.</summary>
         public Dictionary<string, FileMove> Silent { get; } = [];

@@ -79,6 +79,29 @@ public sealed class ImportRecipeTests : IDisposable
     }
 
     [AvaloniaFact]
+    public async Task AModThatArrivesWhileAnotherProfileIsOpenIsEnabledInItsOwn()
+    {
+        await StartAsync();
+        var (file, missing) = Package("Later", Path.Combine(_root, "elsewhere"));
+        var profile = await ImportAsync(Recipe(new RecipeMod { Name = "Later", Packages = [missing] }));
+        var shown = _app.ProfileManager.CurrentProfile!.Id;
+        var downloads = _services.GetRequiredService<DownloadService>();
+
+        await downloads.SupplyAsync(downloads.Items.Single(i => i.ForImport).Id, file);
+
+        await ScreenSession.UntilAsync(
+            () => _app.Library.AllMods.Any(m => m.Name == "Later"), "the mod is on the list of the open profile");
+        _app.ProfileManager.AutoSave();
+        await _app.ProfileManager.FinishSavesAsync();
+        Assert.NotEqual(profile, shown);
+        Assert.False(Assert.Single(_app.Library.AllMods, m => m.Name == "Later").IsEnabled);
+        Assert.True(Assert.Single((await _rig.Profiles.LoadProfileAsync(profile))!.Mods, m => m.Name == "Later")
+            .IsEnabled);
+        Assert.DoesNotContain((await _rig.Profiles.LoadProfileAsync(shown))!.Mods,
+            m => m is { Name: "Later", IsEnabled: true });
+    }
+
+    [AvaloniaFact]
     public async Task ImportWaitsForTheProgramsToBeTrustedAndShowsWhatTheRecipeSays()
     {
         await StartAsync();
