@@ -23,42 +23,14 @@ quietly() {
     "$@" >"$work/out" 2>&1 || { cat "$work/out" >&2; fail "$* failed"; }
 }
 
-# The files of a package, without what NuGet adds to every one.
-holds() {
-    unzip -Z1 "$1" | grep -vE '^(_rels/|package/|\[Content_Types\]|[^/]*\.nuspec$)' | LC_ALL=C sort
-}
+. "$root/eng/package-checks.sh"
 
-expect_files() {
-    local package=$1 wanted=$2
-    diff <(tr ' ' '\n' <<<"$wanted" | LC_ALL=C sort) <(holds "$package") \
-        || fail "$(basename "$package") does not hold what it should (< expected, > found)"
-}
-
-expect_plugin() {
-    local package=$1 id=$2 nuspec
-    [ -f "$package" ] || fail "$id was not packed"
-    nuspec=$(unzip -p "$package" '*.nuspec')
-    grep -q '<packageType name="CmmPlugin"' <<<"$nuspec" || fail "$id is not of the type CmmPlugin"
-    grep -q '<title>' <<<"$nuspec" || fail "$id has no title"
-    [ "$(grep -c '<dependency ' <<<"$nuspec")" = 1 ] || fail "$id does not depend on the SDK alone"
-    grep -qF "id=\"CatModManager.PluginSdk\" version=\"$range\"" <<<"$nuspec" \
-        || fail "$id does not depend on the SDK $range"
-}
-
-version=$(dotnet msbuild "$root/src/CatModManager.PluginSdk" -getProperty:PluginSdkVersion -nodeReuse:false)
-IFS=. read -r major minor _ <<<"$version"
-if [ "$major" = 0 ]; then range="[$version, 0.$((minor + 1)).0)"; else range="[$version, $((major + 1)).0.0)"; fi
+version=$(sdk_version "$root")
+range=$(sdk_range "$version")
 
 quietly dotnet pack "$root/src/CatModManager.PluginSdk.Package" -c Debug --no-build -o "$feed"
 sdk=$feed/CatModManager.PluginSdk.$version.nupkg
-expected="README.md tasks/net10.0/CatModManager.PluginSdk.Build.dll"
-for file in props targets SharedLibraries.txt; do
-    expected+=" build/CatModManager.PluginSdk.$file"
-done
-for assembly in PluginSdk Theme Capabilities; do
-    expected+=" lib/net10.0/CatModManager.$assembly.dll lib/net10.0/CatModManager.$assembly.xml"
-done
-expect_files "$sdk" "$expected"
+expect_sdk "$sdk"
 
 packing=()
 for project in "$root"/src/plugins/*/; do
@@ -72,19 +44,7 @@ done
 ! compgen -G "$feed/CmmPlugin.SaveManager.*" >/dev/null || fail "SaveManager is not to be packed"
 for name in BethesdaTools FomodInstaller NexusCollections NexusMods REEngine; do
     id=CmmPlugin.$name
-    package=$(echo "$feed/$id".[0-9]*.nupkg)
-    expect_plugin "$package" "$id"
-    if [ "$name" = NexusMods ]; then
-        for file in "plugin/$id.dll" "plugin/$id.deps.json" plugin/Microsoft.Data.Sqlite.dll \
-            plugin/runtimes/linux-x64/native/libe_sqlite3.so plugin/runtimes/win-x64/native/e_sqlite3.dll; do
-            holds "$package" | grep -qxF "$file" || fail "$id lacks $file"
-        done
-        ! holds "$package" | grep -qvE '^plugin/' || fail "$id holds files outside plugin/"
-        ! holds "$package" | grep -E '/(CatModManager|Avalonia|CommunityToolkit|MicroCom)[^/]*$' \
-            || fail "$id holds a shared library"
-    else
-        expect_files "$package" "plugin/$id.dll plugin/$id.deps.json"
-    fi
+    expect_ours "$(echo "$feed/$id".[0-9]*.nupkg)" "$id" "$range"
 done
 
 # Somebody else's plugin: out of the repository, with nothing of it but the packages. The package
@@ -110,7 +70,7 @@ CONFIG
 export NUGET_PACKAGES=$work/packages
 quietly dotnet restore "$sample" --ignore-failed-sources
 quietly dotnet pack "$sample" --no-restore -o "$work/sample"
-expect_plugin "$work/sample/SamplePlugin.1.0.0.nupkg" SamplePlugin
+expect_plugin "$work/sample/SamplePlugin.1.0.0.nupkg" SamplePlugin "$range"
 expect_files "$work/sample/SamplePlugin.1.0.0.nupkg" "plugin/SamplePlugin.dll plugin/SamplePlugin.deps.json"
 
 # The application and the tests that install are those built with the repository's own packages.
