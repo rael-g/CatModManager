@@ -132,7 +132,7 @@ public class ProcessService : IProcessService
 
         phase?.Report(LaunchPhase.LookingForTheGame);
 
-        var prefix = gameDir.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var prefix = Path.GetFullPath(gameDir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var userSession = _runner.GetSessionId(Process.GetCurrentProcess());
 
         bool everSeen = false;

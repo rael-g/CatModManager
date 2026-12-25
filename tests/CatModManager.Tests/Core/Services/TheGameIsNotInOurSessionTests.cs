@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Threading.Tasks;
 using CatModManager.Core.Services;
 using CatModManager.Tests.Support;
@@ -16,6 +17,8 @@ namespace CatModManager.Tests.Core.Services;
 /// </summary>
 public class TheGameIsNotInOurSessionTests
 {
+    private static readonly string Game = Path.GetFullPath(Path.Combine("/games", "skyrim"));
+
     /// <summary>Reports where they are made, so a test does not race the thread pool for them.</summary>
     private sealed class Phases : IProgress<LaunchPhase>
     {
@@ -33,7 +36,7 @@ public class TheGameIsNotInOurSessionTests
         var phases = new Phases();
 
         await new ProcessService(new MockLogService(), Running(null, null), clock: new VirtualClock())
-            .StartProcessAsync("steam", "", false, waitForChildren: true, watchFolder: "/games/skyrim",
+            .StartProcessAsync("steam", "", false, waitForChildren: true, watchFolder: Game,
                                phase: phases);
 
         Assert.Equal([LaunchPhase.LookingForTheGame, LaunchPhase.Playing], phases.Seen);
@@ -42,7 +45,7 @@ public class TheGameIsNotInOurSessionTests
     private static async Task<ProcessRunResult> Search(IProcessRunner runner) =>
         await new ProcessService(new MockLogService(), runner, clock: new VirtualClock())
             .StartProcessAsync("steam", "-applaunch 489830", false,
-                               waitForChildren: true, watchFolder: "/games/skyrim");
+                               waitForChildren: true, watchFolder: Game);
 
     /// <summary>
     /// The game appears once and is gone afterwards, which is what a process that exited does. A
@@ -56,7 +59,7 @@ public class TheGameIsNotInOurSessionTests
 
         runner.Start(Arg.Any<ProcessStartInfo>()).Returns(new Process());
         runner.GetProcesses().Returns(_ => polls++ == 0 ? [game] : Array.Empty<Process>());
-        runner.GetMainModuleFileName(Arg.Any<Process>()).Returns("/games/skyrim/SkyrimSE.exe");
+        runner.GetMainModuleFileName(Arg.Any<Process>()).Returns(Path.Combine(Game, "SkyrimSE.exe"));
         runner.WaitForExitAsync(Arg.Any<Process>()).Returns(Task.CompletedTask);
         runner.GetSessionId(Arg.Any<Process>()).Returns(ci => ci.Arg<Process>() == game ? itsSession : mySession);
 
