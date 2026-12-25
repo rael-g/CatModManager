@@ -32,6 +32,12 @@ public sealed record ExportProfile
 
     public IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> PluginData { get; init; } =
         new Dictionary<string, IReadOnlyDictionary<string, string>>();
+
+    /// <summary>The plugins whose data already lacks a value that could not be trimmed.</summary>
+    public IReadOnlyList<string> PluginDataFailed { get; init; } = [];
+
+    /// <summary>The plugins whose data was left out because they are not loaded.</summary>
+    public IReadOnlyList<string> PluginsNotLoaded { get; init; } = [];
 }
 
 /// <param name="Withheld">What was left out because it holds a path of this machine.</param>
@@ -95,7 +101,7 @@ public static class RecipeBuilder
                 Named(privacy.Clean(FileName(profile.ExecutablePath)), "game")),
             Mods = mods,
             MountPoints = mountPoints,
-            PluginData = PluginData(profile.PluginData, privacy, withheld),
+            PluginData = PluginData(profile, privacy, withheld),
         };
         return new BuiltRecipe(recipe, attachments, withheld);
     }
@@ -155,16 +161,19 @@ public static class RecipeBuilder
     }
 
     private static Dictionary<string, IReadOnlyDictionary<string, string>> PluginData(
-        IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> data, RecipePrivacy privacy,
-        List<string> withheld)
+        ExportProfile profile, RecipePrivacy privacy, List<string> withheld)
     {
+        string Lost(string plugin) => $"data of the plugin '{privacy.Clean(plugin)}'";
+
+        withheld.AddRange(profile.PluginDataFailed.Select(Lost));
+        withheld.AddRange(profile.PluginsNotLoaded.Select(p => $"{Lost(p)}, which is not loaded"));
         var kept = new Dictionary<string, IReadOnlyDictionary<string, string>>();
-        foreach (var (plugin, values) in data)
+        foreach (var (plugin, values) in profile.PluginData)
         {
             var clean = values
                 .Where(v => !privacy.IsPrivate(plugin) && !privacy.IsPrivate(v.Key) && !privacy.IsPrivateData(v.Value))
                 .ToDictionary(v => v.Key, v => v.Value);
-            if (clean.Count < values.Count) withheld.Add($"data of the plugin '{privacy.Clean(plugin)}'");
+            if (clean.Count < values.Count && !withheld.Contains(Lost(plugin))) withheld.Add(Lost(plugin));
             if (clean.Count > 0) kept[plugin] = clean;
         }
         return kept;

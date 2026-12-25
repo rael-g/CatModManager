@@ -18,7 +18,8 @@ public static class BuiltinUi
 {
     /// <param name="shell">Asked for only when an entry is shown or used, never while registering.</param>
     public static void Register(
-        IPluginRegistrar ui, IModManagerState state, IDownloads downloads, Func<MainWindowViewModel> shell,
+        IPluginRegistrar ui, IModManagerState state, IDownloads downloads, IRecipeExport recipes,
+        Func<MainWindowViewModel> shell,
         IPluginLogger log)
     {
         var openFolder       = new OpenModFolderAction();
@@ -26,7 +27,7 @@ public static class BuiltinUi
         var remove           = new RemoveModsAction(state);
         var tools            = new ToolsTabViewModel(state);
 
-        new BuiltinMenus(state, shell, tools).Register(ui);
+        new BuiltinMenus(state, recipes, shell, tools).Register(ui);
 
         foreach (var tab in BuiltinWorkspaceTab.Create(state, downloads, log)) ui.RegisterWorkspaceTab(tab);
         foreach (var tab in BuiltinInspectorTab.Create(

@@ -59,6 +59,9 @@ public partial class VfsLifecycleCoordinator : ObservableObject
     /// </summary>
     public bool IsVfsMounted => _vfsOrchestrator.MountedOwners.Any(IsOnScreen);
 
+    /// <summary>Whether any profile of the game on screen is mounted.</summary>
+    public bool IsGameMounted => _vfsOrchestrator.MountedOwners.Any(o => o?.GameId == CurrentOwner.GameId);
+
     private bool IsOnScreen(MountOwner? owner) => owner?.Matches(CurrentOwner) == true;
 
     /// <summary>

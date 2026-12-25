@@ -35,6 +35,11 @@ internal static class WorkspaceActions
             await state.InstallModAsync(picked);
     }
 
+    public static async Task ExportRecipeAsync(IRecipeExport recipes)
+    {
+        if (CmmWindow.Main is { } owner) await new ExportRecipeWindow(recipes).ShowDialog(owner);
+    }
+
     /// <summary>Opens the plugin browser and takes in whatever it installed.</summary>
     public static async Task BrowsePluginsAsync(MainWindowViewModel vm)
     {

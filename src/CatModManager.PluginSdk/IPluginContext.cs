@@ -11,6 +11,7 @@ public interface IPluginContext
     IPluginSettings  Settings    { get; }
     IPluginProfileData ProfileData { get; }
     IDownloads       Downloads   { get; }
+    IRecipeExport    RecipeExport { get; }
     IModOrigins      Origins     { get; }
     /// <summary>CMM's persistent data directory. Plugins may store data in sub-folders here.</summary>
     string           AppDataPath { get; }

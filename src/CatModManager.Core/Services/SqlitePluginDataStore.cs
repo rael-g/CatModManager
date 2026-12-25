@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using CatModManager.PluginSdk;
 
@@ -15,6 +16,8 @@ public sealed class SqlitePluginDataStore(AppDatabase database, ILogService log)
         _handedOut.Add(data);
         return data;
     }
+
+    public void Drop(string pluginId) => _handedOut.RemoveAll(d => d.PluginId == pluginId);
 
     public void Gather(long profileId)
     {
@@ -41,9 +44,48 @@ public sealed class SqlitePluginDataStore(AppDatabase database, ILogService log)
         return all;
     }
 
+    public RecipePluginData ForRecipe(long profileId, IReadOnlyList<EnabledMod> enabled)
+    {
+        var kept = new Dictionary<string, IReadOnlyDictionary<string, string>>();
+        var failed = new List<string>();
+        var notLoaded = new List<string>();
+        foreach (var (plugin, values) in AllOf(profileId))
+        {
+            if (_handedOut.All(d => d.PluginId != plugin))
+            {
+                notLoaded.Add(plugin);
+                continue;
+            }
+
+            var filter = _handedOut.LastOrDefault(d => d.PluginId == plugin && d.Filter != null)?.Filter;
+            var written = new Dictionary<string, string>();
+            foreach (var (key, value) in values)
+            {
+                try
+                {
+                    if ((filter == null ? value : filter(key, value, enabled)) is { } trimmed)
+                        written[key] = trimmed;
+                }
+                catch (Exception ex)
+                {
+                    log.LogError($"Plugin '{plugin}' could not trim '{key}' for a recipe, which leaves it out", ex);
+                    if (!failed.Contains(plugin)) failed.Add(plugin);
+                }
+            }
+            if (written.Count > 0) kept[plugin] = written;
+        }
+        return new RecipePluginData(kept, failed, notLoaded);
+    }
+
     private sealed class OfPlugin(AppDatabase database, string pluginId) : IPluginProfileData
     {
         public event Action<long>? Gathering;
+
+        public string PluginId => pluginId;
+
+        public RecipeValueFilter? Filter { get; private set; }
+
+        public void ForRecipes(RecipeValueFilter filter) => Filter = filter;
 
         public void Gather(long profileId, ILogService log)
         {

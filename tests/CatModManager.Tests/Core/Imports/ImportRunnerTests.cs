@@ -592,6 +592,8 @@ public sealed class ImportRunnerTests : IDisposable
         public Task AppendAsync(long gameId, Mod mod, InstallData data) => store.AppendAsync(gameId, mod, data);
         public IReadOnlyList<StoredMod> ModsOf(long gameId) => store.ModsOf(gameId);
         public IReadOnlyList<InstalledOrigin> OriginsOf(string source) => store.OriginsOf(source);
+        public Task SetOriginAsync(long gameId, string modRootPath, string md5, ModOrigin origin) =>
+            store.SetOriginAsync(gameId, modRootPath, md5, origin);
         public Task AdoptAsync(IReadOnlyList<AdoptedOrigin> origins) => store.AdoptAsync(origins);
         public IReadOnlyList<OwedPackage> PackagesWithoutHashes() => store.PackagesWithoutHashes();
         public Task SetPackageAsync(long modId, int position, InstallPackage package) =>

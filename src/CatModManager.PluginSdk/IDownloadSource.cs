@@ -4,6 +4,10 @@ using System.Threading.Tasks;
 
 namespace CatModManager.PluginSdk;
 
+/// <param name="Reference">Names the file inside its source, as in <see cref="DownloadRequest"/>.</param>
+/// <param name="FileName">What the source calls the file.</param>
+public sealed record RecognisedFile(string Reference, string FileName);
+
 /// <summary>One place CMM can download from, taught by a plugin.</summary>
 public interface IDownloadSource
 {
@@ -32,6 +36,16 @@ public interface IDownloadSource
 
     /// <summary>The folder of the mod this file updates, or null when it makes a new one.</summary>
     string? InstalledFolder(string reference);
+
+    /// <summary>
+    /// The files of that game whose content has this MD5, or none. Nothing but the hash, and what names
+    /// the game, may be sent. Called off the UI thread.
+    /// </summary>
+    /// <param name="md5">In hexadecimal.</param>
+    /// <exception cref="System.Exception">
+    /// The source could not be asked. Its message is shown to the user.
+    /// </exception>
+    Task<IReadOnlyList<RecognisedFile>> RecogniseAsync(string md5, ManagedGame game, CancellationToken cancellation);
 
     /// <summary>
     /// What it shows about the account, or null. The host casts it to Avalonia.Controls.Control.

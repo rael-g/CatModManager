@@ -13,7 +13,7 @@ namespace CatModManager.Ui.Views;
 /// adding a game or a profile, which is not offered to plugins.
 /// </summary>
 internal sealed class BuiltinMenus(
-    IModManagerState state, Func<MainWindowViewModel> shell, ToolsTabViewModel tools)
+    IModManagerState state, IRecipeExport recipes, Func<MainWindowViewModel> shell, ToolsTabViewModel tools)
 {
     public void Register(IPluginRegistrar ui)
     {
@@ -71,6 +71,9 @@ internal sealed class BuiltinMenus(
             ToolTip = "A new profile with this one's mods, already enabled and in the same order.",
         });
         ui.RegisterMenuAction("Profile", new MenuAction("_Rename Profile", () => shell().ProfileManager.RenameProfile()) { Section = "edit" });
+
+        ui.RegisterMenuAction("Profile", new MenuAction("_Export Recipe…",
+            () => WorkspaceActions.ExportRecipeAsync(recipes), () => state.Games.Any(g => g.IsOpen)) { Section = "recipe" });
 
         ui.RegisterMenuAction("Profile", new MenuAction("_Delete Profile", () => shell().ProfileManager.DeleteProfile()) { Section = "delete" });
 

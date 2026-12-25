@@ -26,6 +26,11 @@ public interface IInstallDataStore
 
     Task<IReadOnlyList<InstallData>> LoadAsync(long gameId, string modRootPath);
 
+    /// <summary>
+    /// Gives the package of that mod with that MD5 the origin, unless it has one.
+    /// </summary>
+    Task SetOriginAsync(long gameId, string modRootPath, string md5, ModOrigin origin);
+
     /// <summary>Every mod of the game but the capture folders, which belong to a profile.</summary>
     IReadOnlyList<StoredMod> ModsOf(long gameId);
 

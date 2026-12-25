@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Avalonia.Media;
 using CatModManager.Core.Models;
+using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
 using CatModManager.VirtualFileSystem;
 using CatModManager.Core.Services.GameDiscovery;
@@ -296,6 +297,7 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState.ReadMountPoints  = () => GameConfig.EffectiveMountPoints
             .Select(mp => new MountPoint(mp.Id, mp.Name, mp.Path)).ToList();
         _sessionState.ReadIsMounted       = () => Vfs.IsVfsMounted;
+        _sessionState.ReadIsGameMounted   = () => Vfs.IsGameMounted;
         _sessionState.ReadOpenGameId      = () => CurrentGameId is > 0 and var id ? id : null;
         _sessionState.SwitchGameAction    = GameManager.SwitchToAsync;
         _sessionState.SwitchProfileAction = ProfileManager.SwitchToAsync;
@@ -304,6 +306,7 @@ public partial class MainWindowViewModel : ObservableObject
         _sessionState.LaunchAction        = () => LaunchGameCommand.ExecuteAsync(null);
         _sessionState.InstallModAction    = path => Installer.InstallModAtMountPointAsync(path, null);
         PublishTheLibrary();
+        _sessionState.ReadProfileSnapshot = SnapshotProfile;
         _sessionState.RescanModsAction = Refresh;
         _sessionState.RemoveModsAction = mods => AskAndRemoveAsync(mods.OfType<Mod>().Where(Library.AllMods.Contains).ToList());
         _sessionState.ChangeTogetherAction = change => Library.Batch(() => { change(); return true; });
@@ -333,6 +336,34 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public Task InitialLoadTask { get; }
 
+
+    private ProfileSnapshot? SnapshotProfile()
+    {
+        if (GameManager.CurrentGame is not { Id: > 0 } game) return null;
+
+        var support = GameConfig.ActiveGameSupport;
+        return new ProfileSnapshot
+        {
+            Game = new ManagedGame(game.Id, game.DisplayName, IsOpen: true, support?.NexusDomain, support?.GameId),
+            ProfileId = ProfileManager.CurrentProfile?.Id ?? 0,
+            ProfileName = ProfileManager.CurrentProfileName ?? "Default",
+            Definition = support?.GameId,
+            ExecutablePath = GameConfig.GameExecutablePath ?? "",
+            GameFolder = GameConfig.BaseFolderPath ?? "",
+            MountPoints = GameConfig.EffectiveMountPoints,
+            Mods = Library.AllMods
+                .Select(m => new ProfileMod(m.Name, m.Version,
+                    m.Groups.Where(g => g != Mod.NoGroup).ToList(), m.IsPinned, m.IsEnabled, m.MountPointId,
+                    m.ModRootPath, m.IsOverwrite, m.AwaitsFirstInstall))
+                .ToList(),
+            PrivateFolders = new[]
+                {
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), _pathService.BaseDataPath,
+                    GameConfig.ModsFolderPath, GameConfig.DownloadsFolderPath, GameConfig.WinePrefixPath,
+                }
+                .OfType<string>().ToList(),
+        };
+    }
 
     private void WireInspectorContract()
     {

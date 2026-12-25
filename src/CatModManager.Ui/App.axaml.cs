@@ -5,6 +5,8 @@ using CatModManager.Ui.ViewModels;
 using CatModManager.Ui.Views;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.Services;
+using CatModManager.Core.Imports;
+using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
 using CatModManager.Core.Services.GameDiscovery;
 using CatModManager.Core.Services.Downloads;
@@ -85,6 +87,7 @@ public partial class App : Application
 
         CatModManager.Ui.Views.BuiltinUi.Register(uiHost, services.GetRequiredService<IModManagerState>(),
             services.GetRequiredService<IDownloads>(),
+            services.GetRequiredService<IRecipeExport>(),
             () => services.GetRequiredService<MainWindowViewModel>(),
             services.GetRequiredService<IPluginLogger>());
         loadPlugins(loader);
@@ -199,6 +202,19 @@ public partial class App : Application
         services.AddSingleton<IInstallDataStore, SqliteInstallDataStore>();
         services.AddSingleton<InstallDataRecorder>();
         services.AddSingleton<DeployedFiles>();
+        services.AddSingleton(sp => new WaitingDownloads(
+            new ImportStore(sp.GetRequiredService<AppDatabase>()),
+            () => sp.GetRequiredService<DownloadService>().Wanted,
+            () => sp.GetRequiredService<DownloadService>().Items));
+        services.AddSingleton(sp => new RecipeExporter(
+            sp.GetRequiredService<IInstallDataStore>(),
+            sp.GetRequiredService<IPluginDataStore>(),
+            () => sp.GetRequiredService<UiExtensionHost>().DownloadSources,
+            sp.GetRequiredService<ILogService>())
+        {
+            Waiting = profileId => sp.GetRequiredService<WaitingDownloads>().Of(profileId),
+        });
+        services.AddSingleton<IRecipeExport, RecipeExportAdapter>();
         services.AddSingleton<ModOrigins>();
         services.AddSingleton<IModOrigins>(sp => sp.GetRequiredService<ModOrigins>());
         services.AddSingleton<IDownloadStore>(sp => new SqliteDownloadStore(sp.GetRequiredService<AppDatabase>()));
@@ -226,7 +242,8 @@ public partial class App : Application
             sp.GetRequiredService<SettingsStores>(),
             sp.GetRequiredService<IDownloads>(),
             sp.GetRequiredService<IModOrigins>(),
-            sp.GetRequiredService<IPluginDataStore>()));
+            sp.GetRequiredService<IPluginDataStore>(),
+            sp.GetRequiredService<IRecipeExport>()));
 
         services.AddSingleton<NuGetPluginService>();
         services.AddSingleton<PluginBrowserViewModel>();

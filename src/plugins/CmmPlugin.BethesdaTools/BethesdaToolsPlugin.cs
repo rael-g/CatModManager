@@ -31,6 +31,7 @@ public class BethesdaToolsPlugin : ICmmPlugin
                                         context.State.ActiveMods);
             if (file != null) orders.BringUpToDate(file, profile);
         };
+        context.ProfileData.ForRecipes(orders.ForRecipe);
         context.State.ProfileChanged += _ => vm.Refresh();
         context.State.ModInstalled += (_, _) => vm.Refresh();
 

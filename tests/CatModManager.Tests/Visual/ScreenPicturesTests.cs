@@ -149,6 +149,63 @@ public class ScreenPicturesTests
     }
 
     [AvaloniaFact]
+    public async Task TheExportWindowLooksAsItDid()
+    {
+        await PictureExportAsync("export-recipe", EverythingToSay(), lines => lines > 0);
+        await PictureExportAsync("export-recipe-complete", AllComplete(), lines => lines > 0);
+        Assert.True(_failures.Count == 0, string.Join(Environment.NewLine, _failures));
+    }
+
+    private async Task PictureExportAsync(string name, ExportReport report, Func<int, bool> shown)
+    {
+        var draft = Substitute.For<IExportDraft>();
+        draft.Report.Returns(report);
+        var export = Substitute.For<IRecipeExport>();
+        export.ExamineAsync(default).ReturnsForAnyArgs(Task.FromResult(draft));
+
+        var window = new ExportRecipeWindow(export) { Height = name.EndsWith("complete") ? 420 : 1100 };
+        window.Show();
+        await ScreenSession.UntilAsync(
+            () => shown(((ExportRecipeViewModel)window.DataContext!).Rows.Count), "the report is shown");
+        await CompareAsync(name, window);
+        window.Close();
+    }
+
+    private static ExportReport EverythingToSay()
+    {
+        var unchanged = new FileChanges([], [], []);
+        ExportedMod Of(string name, ExportState state, FileChanges? changes) => new(name, "1.2", state, changes);
+
+        return new ExportReport("Survival",
+            [
+                Of("Water Patch for Weathers", ExportState.Complete, unchanged),
+                Of("Hand Made Tweaks", ExportState.Neither, null),
+                Of("Better Water", ExportState.NoResult, unchanged),
+                Of("Old Textures With a Very Long Name That Has To Wrap Onto a Second Line Of The Window",
+                   ExportState.NoOrigin, unchanged),
+                Of("Essential Fixes", ExportState.Complete, new FileChanges(
+                    ["SKSE/Plugins/essential.ini"], ["meshes/door.nif"], ["textures/landscape/snow/snow01_n.dds"])),
+                .. Enumerable.Range(1, 40).Select(i => Of($"Complete Mod {i}", ExportState.Complete, unchanged)),
+            ],
+            NotInstalled: ["Broken Archive"],
+            Waiting: ["Lanterns of the North"],
+            Overrides:
+            [
+                new ExportFolder("one", "[overwrite] Survival \u2014 data", "Data", 12, 3_400_000, []),
+                new ExportFolder("two", "[overwrite] Survival \u2014 root", "Game folder", 1, 812,
+                    ["the override 'logs/session.log'"]),
+            ],
+            Withheld: ["the installer choices of 'Better Water'"],
+            Unrecognised: 3);
+    }
+
+    private static ExportReport AllComplete() => new("Default",
+        Enumerable.Range(1, 300)
+            .Select(i => new ExportedMod($"Mod {i}", "1.0", ExportState.Complete, new FileChanges([], [], [])))
+            .ToList(),
+        [], [], [], [], 0);
+
+    [AvaloniaFact]
     public async Task ThePluginsTabLooksAsItDid()
     {
         var files = Substitute.For<IFileService>();
@@ -193,6 +250,7 @@ public class ScreenPicturesTests
         public T Get<T>(long profileId, string key) where T : class, new() => new();
         public void Set<T>(long profileId, string key, T value) where T : class { }
         public event Action<long>? Gathering { add { } remove { } }
+        public void ForRecipes(RecipeValueFilter filter) { }
     }
 
     /// <summary>

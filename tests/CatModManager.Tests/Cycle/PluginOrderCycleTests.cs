@@ -1,16 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Text.Json;
 using System.Threading.Tasks;
 using Avalonia.Headless.XUnit;
 using CatModManager.Core.Models;
+using CatModManager.Core.Recipes;
 using CatModManager.Core.Services;
 using CatModManager.PluginSdk;
 using CatModManager.Tests.Support;
 using CatModManager.Ui.Plugins;
 using CatModManager.Ui.ViewModels;
 using CmmPlugin.BethesdaTools;
+using CmmPlugin.BethesdaTools.Services;
 using CmmPlugin.BethesdaTools.Tabs;
 using NSubstitute;
 using Xunit;
@@ -29,6 +33,7 @@ public sealed class PluginOrderCycleTests : IDisposable
     private MainWindowViewModel _app = null!;
     private PluginsTabViewModel _tab = null!;
     private SqlitePluginDataStore _data = null!;
+    private AppSessionState _session = null!;
 
     public void Dispose() { try { Directory.Delete(_root, true); } catch { } }
 
@@ -64,9 +69,9 @@ public sealed class PluginOrderCycleTests : IDisposable
         _rig = new CycleRig(_root, hooks: _host.VfsHooks);
         _data = _rig.PluginData;
 
-        var session = new AppSessionState();
+        _session = new AppSessionState();
         var context = Substitute.For<IPluginContext>();
-        context.State.Returns(new ModManagerStateAdapter(session));
+        context.State.Returns(new ModManagerStateAdapter(_session));
         context.Ui.Returns(_host);
         context.Settings.Returns(_settings);
         context.ProfileData.Returns(_data.For("bethesda-tools"));
@@ -74,7 +79,7 @@ public sealed class PluginOrderCycleTests : IDisposable
         new BethesdaToolsPlugin().Initialize(context);
         _tab = _host.InspectorTabs.OfType<PluginsInspectorTab>().Single().ViewModel;
 
-        _app = await App.StartAsync(_rig, session, launcher: launcher);
+        _app = await App.StartAsync(_rig, _session, launcher: launcher);
     }
 
     private async Task EnableEveryModAsync()
@@ -282,12 +287,12 @@ public sealed class PluginOrderCycleTests : IDisposable
         await EnableEveryModAsync();
         long first = Open;
         await DuplicateAsync();
-        var owned = _settings.Stored.Values.Single();
+        var owned = _settings.Stored["plugins-txt"];
         Directory.CreateDirectory(PluginsTxt);
 
         await MountAndUnmountAsync();
 
-        Assert.Equal(owned, _settings.Stored.Values.Single());
+        Assert.Equal(owned, _settings.Stored["plugins-txt"]);
         Assert.Contains($"\"ProfileId\":{first}", owned);
     }
 
@@ -474,8 +479,108 @@ public sealed class PluginOrderCycleTests : IDisposable
         Assert.Equal("Mounted.", _app.Vfs.StatusMessage);
         Assert.False(Directory.Exists(Path.Combine(Prefix, "drive_c")));
         Assert.Empty(_data.AllOf(Open));
-        Assert.Empty(_settings.Stored);
+        Assert.DoesNotContain("plugins-txt", _settings.Stored.Keys);
         Assert.True((await _app.Vfs.UnmountAsync()).IsSuccess);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ARecipeNamesNoPluginOfADisabledOrARemovedMod(bool mounted)
+    {
+        await SetUpAsync("SkyrimSE.exe", "kept.esp", "sleeper.esp", "gone.esp", "loose.esp");
+        await StartAsync();
+        await EnableEveryModAsync();
+        Drag("loose.esp", "kept.esp");
+        await MountAndUnmountAsync();
+        await RemoveAsync("loose");
+        PutByHand("loose.esp");
+        if (mounted) Assert.True((await _app.Vfs.MountAsync()).IsSuccess);
+        var sleeper = _app.Library.AllMods.Single(m => m.Name == "sleeper");
+        sleeper.IsEnabled = false;
+        await RemoveAsync("gone");
+        Assert.Equal(mounted, File.Exists(Path.Combine(_rig.GamePath, "Data", "gone.esp")));
+        var stored = _data.AllOf(Open)["bethesda-tools"]["order"];
+        Assert.All(["gone", "loose", "kept", "sleeper"], name => Assert.Contains(name + ".esp", stored));
+
+        var saved = await ExportAsync();
+
+        Assert.Equal(["loose.esp", "kept.esp"], OrderIn(saved));
+        using (var zip = ZipFile.OpenRead(saved))
+        using (var reader = new StreamReader(zip.GetEntry("recipe.json")!.Open()))
+        {
+            var json = reader.ReadToEnd();
+            Assert.DoesNotContain("sleeper", json, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("gone.esp", json, StringComparison.OrdinalIgnoreCase);
+        }
+        Assert.Equal(stored, _data.AllOf(Open)["bethesda-tools"]["order"]);
+        if (mounted) Assert.True((await _app.Vfs.UnmountAsync()).IsSuccess);
+    }
+
+    [AvaloniaFact]
+    public async Task AfterAMountOfAnEarlierSessionIsTakenDownWhatIsLooseInDataIsReadAsItIs()
+    {
+        await SetUpAsync("SkyrimSE.exe", "kept.esp", "loose.esp");
+        await StartAsync();
+        await EnableEveryModAsync();
+        Assert.True((await _app.Vfs.MountAsync()).IsSuccess);
+        await StartAsync();
+        Assert.True((await _app.Vfs.UnmountAsync()).IsSuccess);
+        await RemoveAsync("loose");
+        PutByHand("loose.esp");
+
+        Assert.Equal(["kept.esp", "loose.esp"], OrderIn(await ExportAsync()));
+        Assert.DoesNotContain("kept.esp", _settings.Stored.GetValueOrDefault("loose-before-mount", ""));
+    }
+
+    [AvaloniaFact]
+    public async Task AMountOfAnEarlierSessionStillHidesWhatARemovedModLeftDeployed()
+    {
+        await SetUpAsync("SkyrimSE.exe", "kept.esp", "gone.esp");
+        await StartAsync();
+        await EnableEveryModAsync();
+        Assert.True((await _app.Vfs.MountAsync()).IsSuccess);
+        await StartAsync();
+        await RemoveAsync("gone");
+
+        Assert.Equal(["kept.esp"], OrderIn(await ExportAsync()));
+        Assert.True((await _app.Vfs.UnmountAsync()).IsSuccess);
+    }
+
+    [AvaloniaFact]
+    public async Task WhileAnotherProfileIsMountedWhatARemovedModLeftDeployedIsStillHidden()
+    {
+        await SetUpAsync("SkyrimSE.exe", "kept.esp", "gone.esp");
+        await StartAsync();
+        await EnableEveryModAsync();
+        Assert.True((await _app.Vfs.MountAsync()).IsSuccess);
+        await DuplicateAsync();
+        await RemoveAsync("gone");
+
+        Assert.Equal(["kept.esp"], OrderIn(await ExportAsync()));
+        Assert.True((await _app.Vfs.UnmountAsync()).IsSuccess);
+    }
+
+    private async Task<string> ExportAsync()
+    {
+        var saved = Path.Combine(_root, "profile.cmmrecipe");
+        var installs = new SqliteInstallDataStore(new AppDatabase(new TempPathService(_rig.AppData)));
+        var draft = await new RecipeExporter(installs, _data, () => [], _rig.Log)
+            .ExamineAsync(_session.ReadProfileSnapshot!()!, default);
+        await draft.SaveAsync(saved, [], default);
+        return saved;
+    }
+
+    private static IEnumerable<string> OrderIn(string saved) =>
+        JsonSerializer.Deserialize<PluginOrders.StoredOrder>(
+            RecipeArchive.Read(saved, new RecipeLimits(long.MaxValue)).Recipe.PluginData["bethesda-tools"]["order"])!
+            .Plugins.Select(p => p.Name);
+
+    private async Task RemoveAsync(string mod)
+    {
+        Assert.True(await _app.RemoveModsAsync([_app.Library.AllMods.Single(m => m.Name == mod)]));
+        await _app.ProfileManager.FinishSavesAsync();
+        _tab.Refresh();
     }
 
     private sealed class Fails : IVfsLifecycleHook

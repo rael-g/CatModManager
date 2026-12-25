@@ -45,7 +45,9 @@ Remove Mod uninstalls from the game, and its confirmation names the other profil
 ## 3. Data of a plugin per profile, and the plugin order
 
 A plugin can store data per profile in the application. It is copied when the profile is duplicated,
-deleted with it, and exported in a recipe. Before either, the plugin is asked to bring it up to date.
+deleted with it, and exported in a recipe. Before either, the plugin is asked to bring it up to date. For a
+recipe it is also given the enabled mods and may leave part of its data out. The data of a plugin that is not
+loaded stays out of the recipe, and the window says so.
 
 The order and state of `.esp`, `.esm` and `.esl` files belong to the profile. `plugins.txt` belongs to the
 profile mounted last. BethesdaTools:
@@ -56,6 +58,7 @@ profile mounted last. BethesdaTools:
 - saves every change at once. There is no Save button;
 - never loses an order to a missing, unreadable or emptied file;
 - keeps the place and state of a stored name whose file is not installed, without writing it;
+- puts in a recipe only names an enabled mod brings, or that are in the game folder and no mod brings;
 - never removes or changes a name in the file that is in the Data folder and comes from no mod.
 
 ## 4. Export
@@ -81,12 +84,12 @@ A mod made of several packages is in the worst state among them. The window also
 
 - mods changed by hand, with the files added, missing or modified since the install: a recipe repeats the
   install, not the edit;
-- downloads this profile still waits for, which are left out;
+- downloads this profile still waits for, and enabled mods with no finished install, which are left out;
 - the overrides by folder with their size, unticked, and that INIs outside the game folder are not included.
 
 **Recognise files** asks the sources for the packages without origin, by MD5, only when clicked. Only the
 hash is sent. With several answers the one with the same file name is used; with none equal, none is. A
-source that cannot be reached is reported and changes nothing.
+source that cannot be reached is reported and changes nothing. The origin found is kept with the mod.
 
 ## 5. Import
 
