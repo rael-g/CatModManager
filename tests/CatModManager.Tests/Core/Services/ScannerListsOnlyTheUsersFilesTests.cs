@@ -62,7 +62,8 @@ public class ScannerListsOnlyTheUsersFilesTests : IDisposable
     [Fact]
     public async Task AHiddenFolderIsNotOfferedEither()
     {
-        Directory.CreateDirectory(Path.Combine(_dir, ".downloading"));
+        var hidden = Directory.CreateDirectory(Path.Combine(_dir, ".downloading"));
+        if (OperatingSystem.IsWindows()) hidden.Attributes |= FileAttributes.Hidden;
 
         Assert.Empty(await Scan());
     }

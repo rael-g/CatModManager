@@ -151,17 +151,41 @@ public sealed class DownloadTransferTests : IDisposable
     [Fact]
     public async Task WhatWasRunningComesBackInterruptedAndLeavesNoFile()
     {
-        var halfWritten = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _service.Changed += item => { if (item.Progress > 0) halfWritten.TrySetResult(); };
-        await Ask("a");
-        await halfWritten.Task;
-        Assert.NotEmpty(Files());
+        await LeftByAProcessThatDied();
 
         var again = Start();
 
         Assert.Equal(DownloadState.Interrupted, again.Item("a").State);
         Assert.Empty(Files());
+    }
+
+    [Fact]
+    public async Task AnUnfinishedFileThatCouldNotBeDeletedIsDeletedAtALaterStart()
+    {
+        var part = await LeftByAProcessThatDied();
+
+        using (new Stuck(part))
+            Assert.Equal(DownloadState.Interrupted, Start().Item("a").State);
+        Assert.NotEmpty(Files());
+        Start();
+
+        Assert.Empty(Files());
+    }
+
+    /// <summary>The list and the unfinished file as a process killed during a transfer leaves them.</summary>
+    /// <returns>The unfinished file.</returns>
+    private async Task<string> LeftByAProcessThatDied()
+    {
+        var halfWritten = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _service.Changed += item => { if (item.Progress > 0) halfWritten.TrySetResult(); };
+        await Ask("a");
+        await halfWritten.Task;
+        var part = Path.Combine(_folder, Assert.Single(Files()));
+
         await _service.Shutdown();
+        _store.Records.Values.Single().State = DownloadState.Running;
+        await File.WriteAllTextAsync(part, "half");
+        return part;
     }
 
     [Fact]

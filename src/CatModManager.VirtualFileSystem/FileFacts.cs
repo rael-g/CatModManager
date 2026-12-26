@@ -31,22 +31,18 @@ public static class FileFacts
     }
 
     /// <summary>
-    /// When the file arrived at this name: the inode change time on Linux, the creation time on
-    /// Windows.
+    /// When the file or its record last changed: ctime on Linux, the ChangeTime of NTFS on Windows.
+    /// Writing to it, adding or removing one of its hard links, renaming it and changing its
+    /// attributes all move it, for every name the file has. Null where the volume keeps none.
     ///
     /// Not the write time, which a program is free to set to anything and which archive extraction
-    /// routinely backdates. Linux has no creation time to ask for, but ctime cannot be set from
-    /// userspace at all, which is the stronger guarantee of the two.
+    /// routinely backdates.
     /// </summary>
     public static DateTime? ChangedAtUtc(string path)
     {
         try
         {
-            if (OperatingSystem.IsWindows())
-            {
-                var t = System.IO.File.GetCreationTimeUtc(path);
-                return t.Year > 1601 ? t : null;
-            }
+            if (OperatingSystem.IsWindows()) return WindowsChangeTime(path);
 
             if (OperatingSystem.IsLinux() && statx(AtFdCwd, path, 0, StatxCtime, out var s) == 0)
                 return DateTimeOffset.FromUnixTimeSeconds(s.CtimeSeconds).UtcDateTime
@@ -55,6 +51,23 @@ public static class FileFacts
         catch { }
 
         return null;
+    }
+
+    /// <summary>
+    /// When the file arrived where it is, as near as the volume can tell: <see cref="ChangedAtUtc"/>,
+    /// or the creation time on a Windows volume that keeps no change time.
+    /// </summary>
+    public static DateTime? ArrivedAtUtc(string path)
+    {
+        if (ChangedAtUtc(path) is { } changed) return changed;
+        if (!OperatingSystem.IsWindows()) return null;
+
+        try
+        {
+            var created = System.IO.File.GetCreationTimeUtc(path);
+            return created > DateTime.FromFileTimeUtc(0) ? created : null;
+        }
+        catch { return null; }
     }
 
     /// <summary>
@@ -74,7 +87,7 @@ public static class FileFacts
         try
         {
             using (System.IO.File.Create(probe)) { }
-            return ChangedAtUtc(probe) ?? DateTime.UtcNow;
+            return ArrivedAtUtc(probe) ?? DateTime.UtcNow;
         }
         catch { return DateTime.UtcNow; }
         finally { try { System.IO.File.Delete(probe); } catch { } }
@@ -112,13 +125,27 @@ public static class FileFacts
     [DllImport("libc", EntryPoint = "statx", SetLastError = true, CharSet = CharSet.Ansi)]
     private static extern int statx(int dirfd, string pathname, int flags, uint mask, out Statx buf);
 
-    private static string? WindowsIdentity(string path)
+    private static DateTime? WindowsChangeTime(string path)
     {
-        // FILE_READ_ATTRIBUTES only, and sharing everything: identifying a file must never be the
-        // thing that locks it out from under whatever else is reading it.
-        using var handle = CreateFileW(
+        using var handle = OpenForAttributes(path);
+
+        if (handle.IsInvalid) return null;
+        if (!GetFileInformationByHandleEx(handle, FileBasicInfoClass, out var info, Marshal.SizeOf<FileBasicInfo>()))
+            return null;
+
+        return info.ChangeTime > 0 ? DateTime.FromFileTimeUtc(info.ChangeTime) : null;
+    }
+
+    // FILE_READ_ATTRIBUTES only, and sharing everything: asking about a file must never be the thing
+    // that locks it out from under whatever else is reading it.
+    private static Microsoft.Win32.SafeHandles.SafeFileHandle OpenForAttributes(string path) =>
+        CreateFileW(
             path, FileReadAttributes, FileShareAll, IntPtr.Zero,
             OpenExisting, FileFlagBackupSemantics, IntPtr.Zero);
+
+    private static string? WindowsIdentity(string path)
+    {
+        using var handle = OpenForAttributes(path);
 
         if (handle.IsInvalid) return null;
         if (!GetFileInformationByHandle(handle, out var info)) return null;
@@ -127,6 +154,7 @@ public static class FileFacts
         return $"win:{info.VolumeSerialNumber}:{index}";
     }
 
+    private const int  FileBasicInfoClass      = 0;
     private const uint FileReadAttributes      = 0x0080;
     private const uint FileShareRead           = 0x0001;
     private const uint FileShareWrite          = 0x0002;
@@ -144,6 +172,21 @@ public static class FileFacts
         uint dwCreationDisposition,
         uint dwFlagsAndAttributes,
         IntPtr hTemplateFile);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct FileBasicInfo
+    {
+        public long CreationTime;
+        public long LastAccessTime;
+        public long LastWriteTime;
+        public long ChangeTime;
+        public uint FileAttributes;
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    private static extern bool GetFileInformationByHandleEx(
+        Microsoft.Win32.SafeHandles.SafeFileHandle hFile, int fileInformationClass,
+        out FileBasicInfo lpFileInformation, int dwBufferSize);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct ByHandleFileInformation

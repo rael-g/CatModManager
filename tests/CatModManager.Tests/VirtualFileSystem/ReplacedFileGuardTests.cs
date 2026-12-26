@@ -143,6 +143,7 @@ public class ReplacedFileGuardTests : IDisposable
     {
         var driver = Mounted("enbseries.ini");
 
+        FileClock.PastEverythingIn(_gameDir);
         File.AppendAllText(Path.Combine(_gameDir, "enbseries.ini"), "\nTechnique=4");
 
         driver.Unmount();

@@ -35,8 +35,16 @@ internal sealed class ModOverwrite
 
     private readonly HashSet<string> _brought = new(StringComparer.Ordinal);
 
-    public ModOverwrite(string folder, OverMod over, ILogService log, IOwnWrites? writes)
+    private readonly Func<string, bool> _isThere;
+    private readonly Dictionary<string, ILookup<string, string>> _listed = new(StringComparer.Ordinal);
+
+    /// <param name="isThere">
+    /// Whether the disk has something at a path, which one that ignores case answers for any spelling.
+    /// </param>
+    public ModOverwrite(
+        string folder, OverMod over, ILogService log, IOwnWrites? writes, Func<string, bool>? isThere = null)
     {
+        _isThere = isThere ?? Path.Exists;
         _folder = folder;
         _over = over;
         _installed = new InstalledFiles(folder, over.Installed);
@@ -90,6 +98,7 @@ internal sealed class ModOverwrite
                 Directory.Delete(inner);
             Directory.Delete(folder);
         }
+        _listed.Clear();
     }
 
     /// <summary>
@@ -111,7 +120,7 @@ internal sealed class ModOverwrite
             }
 
             var found = Match(spelled, part);
-            if (found != wanted && Path.Exists(found)) Rename(found, wanted);
+            if (found != wanted && _isThere(found)) Rename(found, wanted);
             _spelled[wanted] = spelled = wanted;
         }
         return spelled;
@@ -153,6 +162,7 @@ internal sealed class ModOverwrite
             Directory.Move(from, aside);
             Directory.Move(aside, to);
         }
+        _listed.Clear();
     }
 
     private bool CanRemove(string path) =>
@@ -186,14 +196,17 @@ internal sealed class ModOverwrite
     /// <summary>The path as what is there spells it.</summary>
     private string Existing(string path) => Parts(path).Aggregate(_folder, Match);
 
-    private static string Match(string folder, string name)
+    private string Match(string folder, string name)
     {
         var exact = Path.Combine(folder, name);
-        if (Path.Exists(exact) || !Directory.Exists(folder)) return exact;
+        var isThere = _isThere(exact);
+        if (!Directory.Exists(folder)) return exact;
 
-        return Directory.EnumerateFileSystemEntries(folder)
-            .Where(entry => string.Equals(Path.GetFileName(entry), name, StringComparison.OrdinalIgnoreCase))
-            .Order(StringComparer.Ordinal)
-            .FirstOrDefault() ?? exact;
+        if (!isThere || !_listed.TryGetValue(folder, out var entries))
+            _listed[folder] = entries = Directory.EnumerateFileSystemEntries(folder)
+                .ToLookup(entry => Path.GetFileName(entry), StringComparer.OrdinalIgnoreCase);
+
+        var spellings = entries[name];
+        return spellings.Contains(exact) ? exact : spellings.Order(StringComparer.Ordinal).FirstOrDefault() ?? exact;
     }
 }

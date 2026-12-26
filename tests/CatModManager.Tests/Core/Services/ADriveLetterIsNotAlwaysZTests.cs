@@ -23,15 +23,18 @@ public class ADriveLetterIsNotAlwaysZTests : IDisposable
         _library = Path.Combine(_prefix, "library", "steamapps");
         Directory.CreateDirectory(_library);
         Directory.CreateDirectory(Path.Combine(_prefix, "dosdevices"));
-
-        Directory.CreateSymbolicLink(Path.Combine(_prefix, "dosdevices", "s:"), _library);
     }
+
+    private void AssignTheLibraryItsLetter() =>
+        Directory.CreateSymbolicLink(Path.Combine(_prefix, "dosdevices", "s:"), _library);
 
     public void Dispose() => Directory.Delete(_prefix, true);
 
-    [Fact]
+    [UnixFact("a Wine prefix maps drive letters with symbolic links.")]
     public void ALetterTheDosdevicesKnowsResolvesToWhatItPointsAt()
     {
+        AssignTheLibraryItsLetter();
+
         Assert.Equal($"{_library}/common/Starfield/Starfield.exe",
                      WinePath.ToHostPath(@"S:\common\Starfield\Starfield.exe", _prefix));
     }
@@ -54,15 +57,17 @@ public class ADriveLetterIsNotAlwaysZTests : IDisposable
     /// A letter this prefix never assigned is not a host path. Guessing one would match a game
     /// against another prefix's library, which is the same letter pointing somewhere else.
     /// </summary>
-    [Fact]
+    [UnixFact("a Wine prefix maps drive letters with symbolic links.")]
     public void ALetterTheDosdevicesDoesNotKnowIsNotAPath()
     {
+        AssignTheLibraryItsLetter();
+
         Assert.Null(WinePath.ToHostPath(@"D:\common\Starfield\Starfield.exe", _prefix));
         Assert.Null(WinePath.ToHostPath(@"S:\common\Starfield\Starfield.exe"));
     }
 
     /// <summary>C: is inside the prefix, and what is in it is not the host's.</summary>
-    [Fact]
+    [UnixFact("a Wine prefix maps drive letters with symbolic links.")]
     public void WindowsOwnFilesResolveInsideThePrefix()
     {
         Directory.CreateSymbolicLink(Path.Combine(_prefix, "dosdevices", "c:"),

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using Microsoft.Data.Sqlite;
 using Xunit;
 using CatModManager.Tests.Support;
 using CatModManager.Core.Models;
@@ -86,5 +87,9 @@ public class CoreModelsAndSourcesTests : IDisposable
         Assert.NotNull(stream);
     }
 
-    public void Dispose() { if (Directory.Exists(_tempDir)) Directory.Delete(_tempDir, true); }
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        if (Directory.Exists(_tempDir)) Directory.Delete(_tempDir, true);
+    }
 }

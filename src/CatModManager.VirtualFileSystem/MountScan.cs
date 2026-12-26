@@ -76,7 +76,7 @@ public static class MountScan
             if (ours.Contains(path)) continue;
 
             var relative = Path.GetRelativePath(mountPoint, path);
-            var arrived = FileFacts.ChangedAtUtc(path);
+            var arrived = FileFacts.ArrivedAtUtc(path);
             if (!PartialCopy.Holds(relative) && (arrived == null || arrived < since)) continue;
 
             long size;

@@ -51,7 +51,7 @@ public sealed class ChangedByHandTests : IDisposable
         Assert.False(ChangedByHand.Of(_mod, [first, second])!.Any);
     }
 
-    [Fact]
+    [UnixFact("two spellings of one name are one file on Windows")]
     public void ASecondSpellingOfAnInstalledNameIsAnAddition()
     {
         var data = Installed("a.txt");

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using CatModManager.Tests.Support;
 using Xunit;
 using NSubstitute;
 using CatModManager.PluginSdk;
@@ -35,7 +36,7 @@ public class GamePathResolverTests
         _resolver = new GamePathResolver(_tree, _log);
     }
 
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void GetPluginsTextPath_FindsFileInsideProtonPrefix()
     {
         _tree.AddFile($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt");
@@ -45,7 +46,7 @@ public class GamePathResolverTests
         Assert.Equal($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt", result);
     }
 
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void GetPluginsTextPath_MatchesExistingFileCaseInsensitively()
     {
         _tree.AddFile($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/plugins.txt");
@@ -55,7 +56,7 @@ public class GamePathResolverTests
         Assert.Equal($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/plugins.txt", result);
     }
 
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void GetPluginsTextPath_ReturnsCreatablePath_WhenFileDoesNotExistYet()
     {
         _tree.AddDirectory($"{Prefix}/drive_c/users/steamuser/AppData/Local");
@@ -65,7 +66,7 @@ public class GamePathResolverTests
         Assert.Equal($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt", result);
     }
 
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void GetPluginsTextPath_ProbesEveryCompatdataPrefix()
     {
         _tree.AddDirectory("/home/u/.steam/steam/steamapps/compatdata/228980/pfx/drive_c/users/steamuser");
@@ -76,7 +77,7 @@ public class GamePathResolverTests
         Assert.StartsWith(Prefix, result);
     }
 
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void GetPluginsTextPath_ReturnsNull_WhenNoPrefixExists()
     {
         _tree.AddDirectory("/home/u/.steam/steam/steamapps/common/Starfield");
@@ -86,7 +87,7 @@ public class GamePathResolverTests
         Assert.Null(result);
     }
 
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void GetMyGamesPath_ResolvesDocumentsInsidePrefix()
     {
         _tree.AddDirectory($"{Prefix}/drive_c/users/steamuser/Documents/My Games/Starfield");
@@ -96,7 +97,7 @@ public class GamePathResolverTests
         Assert.Equal($"{Prefix}/drive_c/users/steamuser/Documents/My Games/Starfield", result);
     }
 
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void GetUserDirectory_FallsBackToNonSteamUser_ForPlainWinePrefixes()
     {
         _tree.AddFile($"{Prefix}/drive_c/users/raelg/AppData/Local/Starfield/Plugins.txt");
@@ -107,7 +108,7 @@ public class GamePathResolverTests
         Assert.Equal($"{Prefix}/drive_c/users/raelg/AppData/Local/Starfield/Plugins.txt", result);
     }
 
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void AFirstRunWritesIntoTheGamesOwnPrefix_NotTheFirstOneOnDisk()
     {
         _tree.AddDirectory("/home/u/.steam/steam/steamapps/compatdata/489830/pfx/drive_c/users/steamuser");
@@ -118,7 +119,7 @@ public class GamePathResolverTests
         Assert.Equal($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt", result);
     }
 
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void AGameWithNoSteamAppIdStillFindsThePrefixHoldingItsFiles()
     {
         _tree.AddFile($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt");
@@ -129,7 +130,7 @@ public class GamePathResolverTests
         Assert.Equal($"{Prefix}/drive_c/users/steamuser/AppData/Local/Starfield/Plugins.txt", result);
     }
 
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void AManualPrefixIsUsedEvenWhenNothingWouldHaveBeenDetected()
     {
         _tree.AddDirectory("/opt/games/Starfield");
@@ -146,7 +147,7 @@ public class GamePathResolverTests
     /// The dialog shows the user directory it settled on, so that is the path the user has in front
     /// of them to paste back. Naming it must mean the same as naming the prefix above it.
     /// </summary>
-    [Fact]
+    [UnixFact("Windows keeps these in the user profile, with no prefix.")]
     public void AManualPrefixMayNameTheUserFolderInsteadOfThePrefix()
     {
         _tree.AddDirectory("/opt/games/Starfield");
